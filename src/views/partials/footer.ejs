@@ -7,6 +7,5 @@
       <a href="https://github.com/aishikrehman/Zury/issues" rel="noopener"><%= t('Report an issue') %></a>
       <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" rel="noopener"><%= t('Wikimedia privacy policy') %></a>
     </nav>
-    <nav class="z-foot-lang" aria-label="<%= t('Language') %>"><i class="ti ti-language"></i><% Object.values(LANGUAGES).forEach((l) => { %><a href="/preferences/language/<%= l.code %>?next=<%= encodeURIComponent(currentPath) %>" lang="<%= l.code %>"<%- l.code === lang.code ? ' aria-current="true" class="is-on"' : '' %>><%= l.native %></a><% }) %></nav>
   </div>
 </footer>

@@ -37,7 +37,7 @@ async function index(req, res, next) {
       const rank = (c) => (STATUS_GROUPS.active.includes(c.status) || c.status === 'paused' ? 0 : STATUS_GROUPS.upcoming.includes(c.status) || c.status === 'draft' ? 1 : 2);
       const keyOf = (c) => {
         const sr = (c.editionOf && c.editionOf.series) || c.series;
-        return rank(c) === 2 || !sr ? `one:${c.id}` : c.editionId ? `${rank(c)}:e${c.editionId}` : `${rank(c)}:s${sr.slug}`;
+        return !sr ? `one:${c.id}` : c.editionId ? `${rank(c)}:e${c.editionId}` : `${rank(c)}:s${sr.slug}`;
       };
       const units = new Map();
       for (const c of all.items) { const k = keyOf(c); if (!units.has(k)) units.set(k, { rank: rank(c), items: [] }); units.get(k).items.push(c); }

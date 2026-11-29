@@ -100,7 +100,7 @@
             <% sections.forEach(([key, label, icon]) => { const list = result.items.filter((c) => sectionOf(c) === key); if (!list.length) return; %>
               <section class="z-ev-section is-<%= key %>">
                 <h2 class="z-ev-section-head"><i class="ti ti-<%= icon %>"></i><%= label %><span class="z-ev-count"><%= formatNumber(list.length) %></span><a class="ms-auto small" href="/events/<%= key %><%= qs({}) %>"><%= t('Only these') %> <i class="ti ti-arrow-right"></i></a></h2>
-                <% if (key !== 'completed') { %>
+                <% if (key !== 'completed' || filters.view === 'series') { %>
                   <%# Grouped by series (a tree: series → its events, by language); events outside a series last. %>
                   <% const sOf = (c) => (c.editionOf && c.editionOf.series) || c.series || null; const groups = new Map(); const grouped = filters.view === 'series';
                      list.forEach((c) => { const sr = grouped ? sOf(c) : null; const ed = sr && c.editionOf && c.editionOf.slug ? c.editionOf : null; const g = ed ? 'e' + c.editionId : sr ? 's' + sr.slug : '~'; if (!groups.has(g)) groups.set(g, { sr, ed, items: [] }); groups.get(g).items.push(c); });
