@@ -1,0 +1,32 @@
+<%# Pick many: select like files (click, Shift-click a range, Ctrl-click, Space, Ctrl+A), then one decision for all. %>
+<%- include('../../partials/contestHeader', { active: 'review' }) %>
+<div class="page-body"><div class="container-xl">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a class="btn btn-icon btn-ghost-secondary" href="<%= base %>/review" aria-label="<%= t('Back') %>"><i class="ti ti-arrow-left"></i></a>
+    <div><div class="h3 m-0"><%= t('Pick many') %></div><div class="text-secondary small"><%= t('Click to pick; Shift-click for a range; Ctrl-click or Space for one more; Ctrl+A for all.') %></div></div>
+    <span class="ms-auto text-secondary small"><%= tn('{n} waiting', '{n} waiting', remaining) %></span>
+  </div>
+  <form method="post" action="<%= base %>/review/bulk" data-pick-form>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="<%= base %>/review/pick">
+    <div class="card"><div class="z-pick-list" data-pick-list tabindex="0" role="listbox" aria-multiselectable="true">
+      <% if (!rows.length) { %><div class="card-body text-secondary"><%= t('Nothing is waiting for you.') %></div><% } %>
+      <% rows.forEach((r, i) => { %>
+        <label class="z-pick-row" data-pick-row data-i="<%= i %>" role="option" aria-selected="false">
+          <input type="checkbox" class="form-check-input m-0" name="ids" value="<%= r.id %>">
+          <span class="z-pick-n"><%= formatNumber(i + 1) %></span>
+          <span class="z-pick-t"><%= r.title %></span>
+          <span class="z-pick-p"><%= r.participant ? r.participant.username : '' %></span>
+          <span class="z-pick-w"><%= r.wordCount != null ? t('{n} words', { n: formatNumber(r.wordCount) }) : '' %></span>
+          <a class="z-pick-open" href="<%= base %>/review?entry=<%= r.id %>" title="<%= t('Open') %>"><i class="ti ti-external-link"></i></a>
+        </label>
+      <% }) %>
+    </div></div>
+    <div class="z-pick-bar" data-pick-bar hidden>
+      <b data-pick-count>0</b> <span class="text-secondary"><%= t('picked') %></span>
+      <input class="form-control form-control-sm" name="comment" maxlength="2000" placeholder="<%= t('A note for all of them (needed to reject)') %>">
+      <button class="btn btn-sm btn-success" type="submit" name="decision" value="accept"><i class="ti ti-check me-1"></i><%= t('Accepted?') %></button>
+      <button class="btn btn-sm btn-danger" type="submit" name="decision" value="reject"><i class="ti ti-x me-1"></i><%= t('Not accepted?') %></button>
+    </div>
+  </form>
+</div></div>

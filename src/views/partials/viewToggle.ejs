@@ -1,0 +1,6 @@
+<%# Cards or list for a page's events/editions; the choice rides in ?view= (cards is the default). %>
+<% const vDef = typeof def !== 'undefined' && def ? def : 'cards'; const vNow = typeof view !== 'undefined' && view ? view : vDef; const vHref = (v) => { const q = new URLSearchParams(typeof query !== 'undefined' ? query : {}); if (v === vDef) q.delete('view'); else q.set('view', v); const s = q.toString(); return '?' + s; }; %>
+<div class="z-seg" role="group" aria-label="<%= t('View') %>">
+  <a class="<%= vNow === 'cards' ? 'active' : '' %>" href="<%= vHref('cards') %>" title="<%= t('Cards') %>" aria-label="<%= t('Cards') %>"><i class="ti ti-layout-grid"></i></a>
+  <a class="<%= vNow === 'list' ? 'active' : '' %>" href="<%= vHref('list') %>" title="<%= t('List') %>" aria-label="<%= t('List') %>"><i class="ti ti-list"></i></a>
+</div>

@@ -82,7 +82,15 @@
             <a class="btn btn-sm btn-primary" href="/series/<%= series.slug %>/new-edition"><i class="ti ti-calendar-plus me-1"></i><%= t('New edition') %></a>
           </div><% } %>
         </div>
-        <% if (!summary.length) { %><div class="card-body text-secondary"><%= t('No editions yet') %></div><% } else { %>
+        <% if (!summary.length) { %><div class="card-body text-secondary"><%= t('No editions yet') %></div><% } else if (true) { %>
+          <%# Editions as cards: the same card as an event, with the edition's totals. %>
+          <div class="card-body"><div class="row row-cards">
+            <% summary.forEach((e) => { const ev0 = e.events[0] || {}; const nW = new Set(e.wikis.map((w) => w.wiki)).size || 1;
+                 const card = { id: 'e' + e.id, title: e.title, path: edHref(e), status: e.status, startDate: e.startDate || ev0.startDate, endDate: e.endDate || ev0.endDate, primaryWiki: (e.wikis[0] && e.wikis[0].wiki) || '', wikis: e.wikis, type: ev0.type || '', logoUrl: e.logoUrl || series.logoUrl || null, description: e.description || series.shortDescription || '', visibility: e.visibility || 'public', _count: { memberships: e.participants || 0 } }; %>
+              <div class="col-md-6 col-xl-4"><%- include('../../partials/contestCard', { c: card, roles: [], sub: tn('{n} event', '{n} events', e.events.length), stats: { e: e.entries || 0, a: e.approved || 0 }, communityCount: nW }) %></div>
+            <% }) %>
+          </div></div>
+        <% } else { %>
           <div class="list-group list-group-flush">
             <% summary.forEach((e, i) => { const st = CONTEST_STATUSES[e.status] || { label: e.status, badge: 'secondary' }; %>
               <div class="list-group-item">

@@ -70,7 +70,7 @@ async function start(req, res, next) {
     const name = String(req.body.username || '').replace(/^(User|ব্যবহারকারী):/i, '').replace(/_/g, ' ').trim();
     const other = name && await prisma.user.findFirst({ where: { username: name }, select: { id: true } });
     if (!other || !(await chat.mayWrite(req.user.id, other.id))) {
-      req.flash('danger', 'You can write to someone who takes part in an event with you.');
+      req.flash('danger', 'That person has not signed in to Zury yet.');
       return res.redirect(req.get('Referer') || '/inbox');
     }
     res.redirect(`/inbox?c=d${Math.min(req.user.id, other.id)}.${Math.max(req.user.id, other.id)}`);

@@ -91,6 +91,15 @@ function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Se
     // Wiktionary: the entry's language section.
     const heading = (typeConfig.languageHeading || '').trim();
     if (heading && meta.sections && !meta.sections.some((s) => s.includes(heading))) rule('language', `The entry has no "${heading}" section.`);
+    // Required sections (e.g. ব্যুৎপত্তি, উচ্চারণ): any heading level counts.
+    const needed = [].concat(typeConfig.requiredSections || []).map((x) => String(x).trim()).filter(Boolean);
+    if (needed.length) {
+      if (!meta.headings) warnings.push("The entry's sections couldn't be read here; check them by hand.");
+      else {
+        const missing = needed.filter((h) => !meta.headings.some((x) => x.includes(h)));
+        if (missing.length) rule('sections', `Missing sections: ${missing.join(', ')}.`);
+      }
+    }
     if (typeConfig.createdDuringEventOnly && !within(meta.createdAt, contest.startDate, contest.endDate)) {
       if (typeConfig.allowExpansions) warnings.push('Article was created before the event; check that it was substantially expanded.');
       else rule('created', 'The article was not created during the event.');

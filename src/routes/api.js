@@ -100,6 +100,9 @@ router.get('/api/communities', async (req, res, next) => {
 });
 
 // Wiki picker, step 1: languages with wikis (and "special" for Commons, Wikidata…).
+// Wikis an event can be held on.
+const MULTI_KEEP = ['commonswiki', 'wikidatawiki', 'metawiki', 'specieswiki', 'mediawikiwiki', 'wikifunctionswiki', 'incubatorwiki', 'sourceswiki', 'outreachwiki'];
+const eventWiki = (w) => !/wikimedia$|^test|^(donate|thankyou|nostalgia|login|vote|labs|foundation|wikimania|abstract)wiki$|^beta/.test(w.value);
 router.get('/api/wiki-languages', async (req, res, next) => {
   try {
     res.json(await catalog.wikiLanguages());
@@ -112,7 +115,9 @@ router.get('/api/wiki-languages', async (req, res, next) => {
 // ?db=bnwiki answers which language group a wiki is in, for pre-filled forms.
 router.get('/api/wiki-languages/:code', async (req, res, next) => {
   try {
-    res.json(await catalog.wikisForLanguage(req.params.code.slice(0, 30)));
+    // Only wikis an event can use: no chapter, test, fundraising or login wikis.
+    const list = (await catalog.wikisForLanguage(req.params.code.slice(0, 30))).filter(eventWiki);
+    res.json(req.params.code === 'special' ? list.filter((w) => MULTI_KEEP.includes(w.value)) : list);
   } catch (err) {
     next(err);
   }

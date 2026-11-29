@@ -21,6 +21,10 @@
       <span class="small text-secondary"><%= t('days') %></span>
       <button class="btn" type="submit"<%= overview.jurors.length > 1 ? '' : ' disabled' %>><i class="ti ti-user-share me-1"></i><%= t('Reassign') %></button>
     </form>
+    <form method="post" action="<%= base %>/assignments/rebalance" data-confirm="<%= t('Share out every waiting entry again? Reviews already given stay.') %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn" type="submit"<%= overview.jurors.length > 1 ? '' : ' disabled' %> title="<%= t('Share out every waiting entry again: fewest options first, least busy reviewer, conflicts respected') %>"><i class="ti ti-scale me-1"></i><%= t('Rebalance') %></button>
+    </form>
     <form method="post" action="<%= base %>/assignments/distribute">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button class="btn btn-primary" type="submit"<%= overview.unassigned && overview.jurors.length ? '' : ' disabled' %>><i class="ti ti-arrows-split me-1"></i><%= t('Share out {n} entries', { n: overview.unassigned }) %></button>
@@ -50,7 +54,26 @@
               <span><%= t('{a} of {b}', { a: j.reviewed, b: j.assigned }) %></span>
               <span class="text-secondary"><%= t('{n} left', { n: j.remaining }) %></span>
             </div>
-            <div class="progress"><div class="progress-bar" style="width: <%= pct %>%"></div></div>
+            <div class="progress"><div class="progress-bar" style="width: <%= pct %>%">  <%# Conflicts of interest: a reviewer never gets, nor sees in the queue, this participant's entries. %>
+  <div class="card mt-3" id="conflicts">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-user-x me-2"></i><%= t('Conflicts of interest') %></h3></div>
+    <div class="card-body">
+      <form method="post" action="<%= base %>/assignments/conflicts" class="row g-2 align-items-end mb-2">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="col-sm-5"><label class="form-label" for="coi-j"><%= t('Reviewer') %></label><select class="form-select" id="coi-j" name="juror" required><option value=""></option><% overview.jurors.forEach((j) => { %><option value="<%= j.username %>"><%= j.username %></option><% }) %></select></div>
+        <div class="col-sm-5"><label class="form-label" for="coi-p"><%= t('Must not review') %></label><select class="form-select" id="coi-p" name="participant" required data-picker="user" placeholder="<%= t('Search Wikimedia users…') %>"></select></div>
+        <div class="col-sm-2"><button class="btn btn-primary w-100" type="submit"><%= t('Add') %></button></div>
+      </form>
+      <% if (!conflicts.length) { %><div class="text-secondary small"><%= t('None yet.') %></div><% } else { %>
+        <div class="list-group list-group-flush">
+          <% conflicts.forEach((c) => { %><div class="list-group-item d-flex align-items-center gap-2 px-0"><span class="z-user-name"><%= c.juror %></span><i class="ti ti-arrow-narrow-right text-secondary"></i><span class="z-user-name"><%= c.participant %></span>
+            <form method="post" action="<%= base %>/assignments/conflicts/<%= c.id %>/remove" class="ms-auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-danger" type="submit" aria-label="<%= t('Remove') %>"><i class="ti ti-x"></i></button></form></div><% }) %>
+        </div>
+      <% } %>
+      <div class="text-secondary small mt-2"><i class="ti ti-info-circle me-1"></i><%= t('People banned from the event are left out too: their waiting entries leave the review queue; decisions already made stay.') %></div>
+    </div>
+  </div>
+</div></div>
           </div>
           <% if (j.remaining) { %>
             <div class="card-footer py-2">

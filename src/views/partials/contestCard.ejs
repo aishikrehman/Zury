@@ -1,22 +1,47 @@
+<%# An event card, campaign style: status, kind and dates; title; description; countdown; numbers; open.
+    Locals: c (the event), roles, sub (a line under the title instead of the wiki and type),
+    stats ({ e, a } entries and accepted; else from entryCounts when the page has them), photo. %>
 <% const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; const proj = eventProject(c); const stColor = st.badge === 'dark' ? 'secondary' : st.badge;
    const parentSeries = (c.editionOf && c.editionOf.series) || c.series || null;
-   const logo = c.logoUrl || (c.editionOf && c.editionOf.logoUrl) || (parentSeries && parentSeries.logoUrl) || null; %>
-<div class="card card-link h-100 z-ev2 is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
+   const logo = c.logoUrl || (c.editionOf && c.editionOf.logoUrl) || (parentSeries && parentSeries.logoUrl) || null;
+   const nWikis = c.wikis && c.wikis.length ? c.wikis.length : 1;
+   const kind = typeof sub !== 'undefined' && sub ? sub : (nWikis > 1 ? t('Multi-wiki event') : wikiLocal(c.primaryWiki));
+   const n = typeof stats !== 'undefined' && stats ? stats : (typeof entryCounts !== 'undefined' && entryCounts[c.id] ? { e: entryCounts[c.id].entries, a: entryCounts[c.id].accepted } : null);
+   const communities = typeof communityCount !== 'undefined' && communityCount ? communityCount : nWikis;
+   const desc = String(c.description || (c.editionOf && c.editionOf.description) || (parentSeries && parentSeries.shortDescription) || '').replace(/\s+/g, ' ').slice(0, 220);
+   const day = 86400000; const toStart = c.startDate ? Math.ceil((new Date(c.startDate) - Date.now()) / day) : null; const toEnd = c.endDate ? Math.ceil((new Date(c.endDate) - Date.now()) / day) : null;
+   const href = eventPath(c);
+   const short = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: c.timezone || 'UTC' });
+   const span = c.startDate && c.endDate ? new Date(c.endDate) - new Date(c.startDate) : 0;
+   const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(c.startDate)) / span) * 100))) : 0; %>
+<div class="card h-100 z-ev2 z-camp is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
   <% if (typeof photo !== 'undefined' && photo) { %><img class="z-ev2-photo" src="<%= photo %>" alt="" loading="lazy" decoding="async"><% } %>
   <div class="card-body">
-    <div class="z-ev2-top">
-      <% if (logo) { %><span class="z-ev2-icon z-ev-logo" title="<%= proj.label %>"><img src="<%= logo %>" alt="" loading="lazy"></span><% } else { %><span class="z-ev2-icon" title="<%= proj.label %>"><i class="ti ti-<%= proj.icon %>"></i></span><% } %>
-      <div class="min-w-0 flex-fill">
-        <h3 class="z-ev2-title"><a href="<%= eventPath(c) %>" class="stretched-link text-reset"><%= c.title %></a></h3>
-        <div class="z-ev2-sub"><%= c.wikis && c.wikis.length > 1 ? t('{n} wikis', { n: c.wikis.length }) : (c.primaryWiki === 'metawiki' && c.wikis && !c.wikis.length ? t('No wikis yet') : wikiLocal(c.primaryWiki)) %> · <%= CONTEST_TYPES[c.type] || c.type %></div>
-      </div>
-    </div>
-    <div class="z-ev2-foot">
+    <div class="z-camp-top">
       <span class="z-ev2-status is-<%= stColor %>"><i></i><%= t(st.label) %></span>
-      <% const left = c.status === 'active' && c.endDate ? Math.ceil((new Date(c.endDate) - Date.now()) / 86400000) : null; if (left != null && left >= 0 && left <= 7) { %><span class="badge bg-<%= left <= 3 ? 'red' : 'orange' %>-lt"><i class="ti ti-hourglass-low me-1"></i><%= left === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', left) %></span><% } %>
+      <span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span>
       <% if (c.visibility === 'private') { %><span class="badge bg-yellow-lt"><%= t('Private') %></span><% } %>
-      <span class="z-ev2-meta"><i class="ti ti-calendar"></i><% if (c.startDate) { %><%= formatDate(c.startDate, c.timezone) %> – <%= formatDate(c.endDate, c.timezone) %><% } else { %><%= t('Dates not set') %><% } %></span>
-      <% if (c._count) { %><span class="z-ev2-meta"><i class="ti ti-users"></i><%= formatNumber(c._count.memberships) %></span><% } %>
+    </div>
+    <div class="z-camp-head">
+      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><% } else { %><i class="ti ti-<%= proj.icon %>" style="color: <%= proj.color %>"></i><% } %></span>
+      <h3 class="z-camp-title"><a href="<%= href %>" class="text-reset"><%= c.title %></a></h3>
+    </div>
+    <% if (desc) { %><p class="z-camp-desc"><%= desc %></p><% } %>
+    <div class="z-camp-when">
+      <% if (toStart != null && toStart > 0) { %><span class="is-soon"><i class="ti ti-clock"></i><%= tn('Starts in {n} day', 'Starts in {n} days', toStart) %></span>
+      <% } else if (toEnd != null && toEnd >= 0 && !['completed', 'archived', 'cancelled'].includes(c.status)) { %><span class="<%= toEnd === 0 ? 'is-last' : 'is-live' %>"><i class="ti ti-hourglass-low"></i><%= toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', toEnd) %></span>
+      <% } else if (c.endDate && new Date(c.endDate) < new Date()) { %><span class="is-done"><i class="ti ti-flag-check"></i><%= t('Ended') %></span><% } %>
+      <span class="z-camp-type"><%= c.startDate ? short(toStart != null && toStart > 0 ? c.startDate : c.endDate) : '' %></span>
+    </div>
+    <div class="z-camp-bar"><i style="width: <%= pct %>%"></i></div>
+    <div class="z-camp-stats">
+      <span title="<%= t('Entries') %>"><i class="ti ti-file-text"></i><b><%= n ? formatNumber(n.e) : '–' %></b> <%= t('Submitted') %></span>
+      <span title="<%= t('Accepted') %>"><i class="ti ti-circle-check"></i><b><%= n ? formatNumber(n.a) : '–' %></b> <%= t('Accepted') %></span>
+      <span class="ms-auto z-camp-comm"><i class="ti ti-world"></i><b><%= formatNumber(communities) %></b> <%= t('communities') %></span>
+    </div>
+    <div class="z-camp-actions">
+      <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
+      <a class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" href="<%= href %>/statistics" title="<%= t('Statistics') %>" aria-label="<%= t('Statistics') %>"><i class="ti ti-chart-bar"></i></a>
     </div>
     <% if (typeof roles !== 'undefined' && roles.length) { %>
       <div class="mt-2"><% roles.forEach((r) => { %><span class="badge bg-blue-lt me-1"><%= EVENT_ROLES[r] ? t(EVENT_ROLES[r].label) : r %></span><% }) %></div>

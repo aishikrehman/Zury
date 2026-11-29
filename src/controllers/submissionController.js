@@ -92,6 +92,7 @@ function submitForm(req, res) {
 async function handleSubmit(req, res, next, { confirm }) {
   const text = typeof req.body.entries === 'string' ? req.body.entries : '';
   const participantName = typeof req.body.participant === 'string' ? req.body.participant : '';
+  res.locals.bypassOn = req.body.bypass === 'on';
   try {
     if (submissionService.splitLines(text).length > 1) {
       throw new SubmissionError('This event accepts one entry at a time.');
@@ -114,7 +115,8 @@ async function handleSubmit(req, res, next, { confirm }) {
       eventWikis: req.eventWikis,
       defaultWiki: req.contextWiki?.wiki,
       lateAllowed: req.permissions.has('submitOthersEntry'),
-      bypassRules: req.permissions.has('maintainSite'),
+      // Superusers always; organizers when they tick it and the entry is someone else's (an article the checker can't read).
+      bypassRules: req.permissions.has('maintainSite') || (req.body.bypass === 'on' && req.permissions.has('manageEvent') && who.participant.id !== req.user.id),
     });
     const mineName = who.participant.username;
     const byOther = (i) => i.ok && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== mineName && req.body[`as:${i.input}`] !== 'expansion';
@@ -202,6 +204,9 @@ async function index(req, res, next) {
     const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 300 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
     const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
     const staffView = req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
+    // Reviewers see each other's comments too (unless the event keeps reviews secret until decided).
+    res.locals.reviewerSees = (req.scope.eventRoles || []).includes('jury') || !!(req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').length);
+    res.locals.secretReviews = !!req.eventSettings.secretBallot;
     res.locals.showReviewers = staffView || require('../services/participationService').read(req.settings).rules.reviewerNames === 'yes';
     const templateLink = (s) => (tc.entryTemplate ? require('../wiki/wikiUrls').templateEditUrl({ wiki: s.wiki, title: s.title, namespace: s.entryType === 'article' ? 0 : -1 }, tc.entryTemplate, tc.entryTemplateOnTalk !== false) : null);
     const reviewService = require('../services/reviewService');
@@ -276,7 +281,10 @@ async function show(req, res, next) {
       canAppeal: reviewService.canAppeal({ submission, contest: req.effective.contest, settings: req.settings, user: req.user }),
       // Jury verdicts: for the jury and organizers, and for the participant once results are out.
       reviews:
-        req.permissions.has('reviewEvent') || (isOwner && reviewService.resultsOpen(req.contest, req.settings))
+        // Organizers; reviewers of this wiki (unless reviews are secret while the entry waits); the author once results are open.
+        req.permissions.has('reviewEvent') || (isOwner && reviewService.resultsOpen(req.contest, req.settings)) ||
+        (((req.scope.eventRoles || []).includes('jury') || (req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').includes(submission.wiki))) &&
+          (!req.eventSettings.secretBallot || !['pending', 'validated', 'under_review'].includes(submission.status)))
           ? await prisma.review.findMany({ where: { submissionId: submission.id }, include: { juror: { select: { username: true } } }, orderBy: { createdAt: 'asc' } })
           : [],
       showName: isOwner || !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions'),
@@ -459,3 +467,29 @@ async function useRevision(req, res, next) {
   res.redirect(`${req.base}/review?entry=${req.params.submissionId}`);
 }
 module.exports.useRevision = useRevision;
+
+// "My articles": the pages this person created on the event's wikis during the event, not yet
+// entered here, so they can be submitted with one click (each is still checked as usual).
+async function mine(req, res, next) {
+  try {
+    const prisma = require('../config/prisma');
+    const wikiApi = require('../wiki/wikiApi');
+    const c = req.effective.contest;
+    const wikis = req.wikiScope ? [req.wikiScope.wiki] : (req.eventWikis.length ? req.eventWikis.map((w) => w.wiki) : [c.primaryWiki]).slice(0, 5);
+    const start = c.startDate ? new Date(c.startDate) : null;
+    const end = c.endDate ? new Date(Math.min(new Date(c.endDate).getTime(), Date.now())) : new Date();
+    const have = new Set((await prisma.submission.findMany({ where: { contestId: req.contest.id, participantId: req.user.id }, select: { wiki: true, title: true } })).map((s) => s.wiki + '|' + s.title));
+    const items = [];
+    for (const wiki of wikis) {
+      const d = await wikiApi.get(wiki, { action: 'query', list: 'usercontribs', ucuser: req.user.username, ucshow: 'new', ucnamespace: '0', uclimit: '500', ucprop: 'title|timestamp|sizediff', ucstart: end.toISOString(), ...(start && { ucend: start.toISOString() }) }).catch(() => null);
+      for (const x of (d && d.query && d.query.usercontribs) || []) {
+        if (have.has(wiki + '|' + x.title)) continue;
+        items.push({ wiki, title: x.title, created: x.timestamp, bytes: x.sizediff });
+      }
+    }
+    res.json({ items: items.slice(0, 500) });
+  } catch (err) {
+    next(err);
+  }
+}
+module.exports.mine = mine;

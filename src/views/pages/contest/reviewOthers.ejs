@@ -1,0 +1,25 @@
+<%# Organizers: the other reviewers' decisions, newest first (read-only). %>
+<%- include('../../partials/contestHeader', { active: 'review' }) %>
+<div class="page-body"><div class="container-xl">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a class="btn btn-icon btn-ghost-secondary" href="<%= base %>/review" aria-label="<%= t('Back') %>"><i class="ti ti-arrow-left"></i></a>
+    <div class="h3 m-0"><%= t('Other reviewers') %></div>
+    <form method="get" class="ms-auto"><select class="form-select form-select-sm" name="reviewer" data-autosubmit>
+      <option value=""><%= t('Everyone else') %></option>
+      <% reviewers.forEach((p) => { %><option value="<%= p.id %>"<%= jurorId === p.id ? ' selected' : '' %>><%= p.username %> (<%= formatNumber(p.n) %>)</option><% }) %>
+    </select></form>
+  </div>
+  <div class="card"><div class="table-responsive"><table class="table table-vcenter card-table">
+    <thead><tr><th><%= t('Entry') %></th><th><%= t('Reviewer') %></th><th><%= t('Decision') %></th><th><%= t('Note') %></th><th class="text-end"><%= t('When') %></th></tr></thead>
+    <tbody>
+      <% if (!reviews.length) { %><tr><td colspan="5" class="text-secondary"><%= t('No reviews yet.') %></td></tr><% } %>
+      <% reviews.forEach((r) => { %><tr>
+        <td><a href="<%= base %>/review?entry=<%= r.submission.id %>"><%= r.submission.title %></a><div class="small text-secondary"><%= r.submission.participant ? r.submission.participant.username : '' %></div></td>
+        <td class="z-user-name"><%= r.juror.username %></td>
+        <td><span class="badge bg-<%= r.decision === 'accept' ? 'green' : r.decision === 'reject' ? 'red' : 'secondary' %>-lt"><%= r.decision === 'accept' ? t('Accepted') : r.decision === 'reject' ? t('Not accepted') : r.decision %></span></td>
+        <td class="small text-secondary" style="max-width: 22rem"><%= r.comment %></td>
+        <td class="text-end small text-secondary text-nowrap"><%= formatDateTime(r.updatedAt, contest.timezone) %></td>
+      </tr><% }) %>
+    </tbody>
+  </table></div></div>
+</div></div>

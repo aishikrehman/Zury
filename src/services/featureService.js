@@ -8,7 +8,7 @@ const SWITCHES = {
   juryChat: ['Reviewers’ room', 'A private chat room for each event’s reviewers and organizers.', true, true],
   levelChat: ['Series and edition chat', 'Rooms for series and editions, on the chat page, for people in their events.', true, true],
   liveChat: ['Live chat', 'On: new messages arrive by themselves, with a dot on the chat icon. Off: a refresh button brings new ones.', true, true],
-  directMessages: ['Direct messages', 'People who share an event can write to each other.', true, true],
+  directMessages: ['Direct messages', 'Anyone can write to anyone.', true, true],
   inbox: ['Chat page', 'The chat page (/inbox) and its icon in the header.', true, true],
   toasts: ['Pop-up alerts', 'New notifications and messages pop up at the corner of the page.', true, true],
   massMessages: ['Mass messages', 'Organizers can send a message to many people, or make a MassMessage list on the wiki.', false, true],

@@ -176,12 +176,11 @@ const STAFF_ROLES = ['jury', 'organizer'];
 const OLD_DAYS = 90; // events that ended longer ago leave the chat lists
 const DIRECT_DAYS = 90; // messages between two people are kept this long
 
-// Two people may write to each other when they share an event (organizers, reviewers or participants).
+// Two people may write to each other: anyone with an active account (no shared event needed).
 async function mayWrite(a, b) {
   if (!a || !b || a === b) return false;
-  const mine = await prisma.contestMembership.findMany({ where: { userId: a, status: 'active' }, select: { contestId: true } });
-  if (!mine.length) return false;
-  return (await prisma.contestMembership.count({ where: { userId: b, status: 'active', contestId: { in: mine.map((m) => m.contestId) } } })) > 0;
+  // Anyone may write to anyone (no shared event needed); only active accounts.
+  return (await prisma.user.count({ where: { id: { in: [a, b] }, status: 'active' } })) === 2;
 }
 async function myRooms(userId) {
   const F = require('./featureService').now();

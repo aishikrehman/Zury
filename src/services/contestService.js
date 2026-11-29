@@ -30,10 +30,11 @@ const CARD_SELECT = {
   endDate: true,
   path: true,
   logoUrl: true,
+  description: true,
   seriesId: true,
   editionId: true,
-  series: { select: { slug: true, title: true, logoUrl: true } },
-  editionOf: { select: { title: true, slug: true, logoUrl: true, series: { select: { slug: true, title: true, logoUrl: true } } } },
+  series: { select: { slug: true, title: true, logoUrl: true, shortDescription: true } },
+  editionOf: { select: { title: true, slug: true, logoUrl: true, description: true, series: { select: { slug: true, title: true, logoUrl: true, shortDescription: true } } } },
   wikis: { where: { status: { not: 'pending' } }, select: { wiki: true, code: true }, orderBy: { code: 'asc' } },
   _count: { select: { memberships: { where: { role: 'participant', status: 'active' } } } },
 };

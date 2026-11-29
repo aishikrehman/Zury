@@ -14,6 +14,12 @@
     </form>
 
     <div class="z-topbar-end">
+      <div class="dropdown">
+        <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<%= t('Language') %>" title="<%= t('Language') %>: <%= lang.native %>"><i class="ti ti-language"></i></button>
+        <div class="dropdown-menu dropdown-menu-end">
+          <% Object.values(LANGUAGES).forEach((l) => { %><a class="dropdown-item<%= l.code === lang.code ? ' active' : '' %>" href="/preferences/language/<%= l.code %>?next=<%= encodeURIComponent(currentPath) %>" lang="<%= l.code %>"<%- l.code === lang.code ? ' aria-current="true"' : '' %>><%= l.native %></a><% }) %>
+        </div>
+      </div>
 
       <% if (currentUser) { %>
         <% if (features.inbox) { %><a class="z-bell-btn" href="/inbox" aria-label="<%= t('Chat') %>" title="<%= t('Chat') %>"><i class="ti ti-messages"></i><span class="z-chat-dot" data-chat-dot<%= unreadRooms ? '' : ' hidden' %>></span></a><% } %>

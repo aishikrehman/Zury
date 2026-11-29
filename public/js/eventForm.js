@@ -191,7 +191,7 @@
   const rule = form.querySelector('[data-decision-rule]');
   const picked = (name) => {
     const sel = form.querySelector(`select[name="${name}"]`);
-    return sel ? sel.value : (form.querySelector(`input[name="${name}"]:checked`) || {}).value;
+    return sel ? sel.value : (form.querySelector(`input[name="${name}"]:checked`) || form.querySelector(`input[type=hidden][name="${name}"][data-switch-val]`) || {}).value;
   };
   const show = () => {
     form.querySelectorAll('[data-show-when], [data-show-for]').forEach((el) => {
@@ -230,3 +230,17 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest && e.target.closest('[data-rule3]');
   if (el) el.className = el.className.replace(/is-(off|on|warn)/, 'is-' + el.value);
 });
+
+// A rule that is off: its value box next to it is greyed out and locked (the value is kept for later).
+function syncRule3(el) {
+  const box = el.closest('.z-set-control') || el.parentElement;
+  if (!box) return;
+  box.querySelectorAll('input:not([type=hidden]), textarea').forEach((i) => {
+    const off = el.value === 'off';
+    i.readOnly = off;
+    i.classList.toggle('z-rule-off', off);
+    i.tabIndex = off ? -1 : 0;
+  });
+}
+document.querySelectorAll('[data-rule3]').forEach(syncRule3);
+document.addEventListener('change', (e) => { const el = e.target.closest && e.target.closest('[data-rule3]'); if (el) syncRule3(el); });

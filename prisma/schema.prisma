@@ -176,6 +176,8 @@ model Contest {
   reviews             Review[]
   appeals             Appeal[]
   assignments         ReviewAssignment[]
+  reviewConflicts     ReviewConflict[]
+  talkJobs            TalkJob[]
   sessions            EventSession[]
   contributions       Contribution[]
 
@@ -495,6 +497,9 @@ model Submission {
 
   // Words in the article at the last check (from metadata), for sorting and totals.
   wordCount Int?
+  // Review lock: who has the entry open in the review window, and until when (15 minutes).
+  reviewLockBy    Int?
+  reviewLockUntil DateTime?
 
   @@index([contestId, pageKey])
   @@index([contestId, status])
@@ -884,4 +889,37 @@ model Tracker {
   createdAt   DateTime @default(now())
 
   @@index([level, levelId])
+}
+
+// A reviewer who must not review one participant's entries (a conflict of interest).
+model ReviewConflict {
+  id            Int      @id @default(autoincrement())
+  contestId     Int
+  jurorId       Int
+  participantId Int
+  createdById   Int?
+  createdAt     DateTime @default(now())
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, jurorId, participantId])
+}
+
+// A talk-page template to post for one entry: waiting, done or failed (with the error).
+model TalkJob {
+  id           Int       @id @default(autoincrement())
+  contestId    Int
+  submissionId Int
+  wiki         String
+  page         String    @db.VarChar(1000)
+  status       String    @default("waiting") @db.VarChar(16)
+  error        String    @default("") @db.Text
+  createdById  Int?
+  createdAt    DateTime  @default(now())
+  doneAt       DateTime?
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, submissionId])
+  @@index([contestId, status])
 }

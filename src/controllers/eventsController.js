@@ -49,7 +49,14 @@ async function index(req, res, next) {
     } else {
       result = await contestService.listPublic({ ...filters, page, perPage: filters.view === 'list' ? 30 : 12 });
     }
+    // Entries and accepted per event, for the series cards' totals.
+    const counts = {};
+    if (result.items.length) {
+      const rows = await require('../config/prisma').submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: result.items.map((c) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } });
+      for (const r of rows) { const c = counts[r.contestId] || (counts[r.contestId] = { entries: 0, accepted: 0 }); c.entries += r._count._all; if (r.status === 'approved') c.accepted += r._count._all; }
+    }
     res.render('pages/events/index', {
+      entryCounts: counts,
       title: `${GROUP_TITLES[group] || 'All events'} — Zury`,
       heading: GROUP_TITLES[group] || 'All events',
       filters,
@@ -144,7 +151,8 @@ async function create(req, res, next) {
     const problems = await addStartingTeam(req, contest, { ...contestForm.defaultSettings(type), ...parsed.settings });
     if (!(await require('../services/approvalService').canApproveWiki(req, contest.primaryWiki))) {
       await prisma.contest.update({ where: { id: contest.id }, data: { approval: 'pending' } });
-      req.flash('warning', req.t('The event waits for approval before it can be published.'));
+      require('../services/approvalService').notifyApprovers(contest).catch(() => null);
+      req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
     }
     req.flash('success', 'Event created as a draft. Review the settings, then publish it when ready.');
     if (problems.length) req.flash('warning', `Not added: ${problems.join(' ')}`);
@@ -577,6 +585,8 @@ async function editionTabs(req, res, next) {
       : 0;
     if (!canSee && (edition.visibility === 'private' || (edition.status === 'draft' && !hasPublic))) return next();
     if (!canRun && RUNNERS_ONLY.includes(tab)) tab = 'overview';
+    // An edition's statistics live on its overview, below the events.
+    if (tab === 'statistics') tab = 'overview';
     if (req.user && res.locals.features.levelChat && !['draft', 'archived'].includes(edition.status) && edition.visibility !== 'private') res.locals.levelChat = `x${edition.id}`;
     const events = await prisma.contest.findMany({
       where: { editionId: edition.id, deletedAt: null, ...(canSee ? {} : { visibility: 'public', status: { not: 'draft' } }) },
@@ -593,8 +603,8 @@ async function editionTabs(req, res, next) {
     const canRunSeriesHere = canRun && (await canRunSeries(req, sr.id));
     // An edition with its one event shows that event's status (an archived edition stays archived).
     const shown = { ...edition, status: edition.status !== 'archived' && events.length === 1 ? events[0].status : edition.status };
-    const wikiRows = tab === 'statistics' ? await stats.byWiki(events.map((ev) => ev.id)) : [];
-    res.locals.topPeople = tab === 'statistics' ? await stats.topPeople(events.map((ev) => ev.id)) : [];
+    const wikiRows = tab === 'overview' ? await stats.byWiki(events.map((ev) => ev.id)) : [];
+    res.locals.topPeople = tab === 'overview' ? await stats.topPeople(events.map((ev) => ev.id)) : [];
     res.locals.fountainCount = canRun ? await prisma.contestWiki.count({ where: { contestId: { in: events.map((ev) => ev.id) }, fountainCode: { not: '' } } }) : 0;
     const seriesType = await require('../services/editionService').seriesType(sr.id);
     // Its neighbours in the series (oldest to newest) and who came back from the one before.
@@ -611,7 +621,7 @@ async function editionTabs(req, res, next) {
     }
     res.locals.nav = nav;
     res.locals.carry = carry;
-    res.render('pages/events/edition', { seriesType, wikiRows, title: `${edition.title} — Zury`, sr, edition: shown, ownStatus: edition.status, events, canRun, canRunSeries: canRunSeriesHere, tab, totals, rows, ...(await levelExtras({ editionId: edition.id }, tab)) });
+    res.render('pages/events/edition', { seriesType, wikiRows, title: `${edition.title} — Zury`, sr, edition: shown, ownStatus: edition.status, events, canRun, canRunSeries: canRunSeriesHere, tab, totals, rows, ...(await levelExtras({ editionId: edition.id }, tab === 'overview' ? 'statistics' : tab)) });
   } catch (err) {
     next(err);
   }

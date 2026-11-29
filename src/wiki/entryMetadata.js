@@ -131,6 +131,8 @@ async function fetchEntryMetadata(ref, { language = 'en', wordCountMethod = 'aut
   if (wiki.endsWith('wiktionary') && page.ns === 0) {
     const text = await currentWikitext(wiki, page.pageid).catch(() => null);
     if (text != null) meta.sections = [...text.matchAll(/^==\s*([^=\n]+?)\s*==\s*$/gm)].map((m) => m[1].replace(/\{\{[^}]*\}\}/g, (x) => x).trim());
+    // Every heading at any level, for the "required sections" rule (ব্যুৎপত্তি, উচ্চারণ …).
+    if (text != null) meta.headings = [...text.matchAll(/^={2,6}\s*([^=\n]+?)\s*={2,6}\s*$/gm)].map((m) => m[1].trim());
   }
   if (wiki === 'wikidatawiki' && WIKIDATA_NS[page.ns]) {
     meta.entity = await fetchEntity(page.title.replace(/^(Property|Lexeme):/, ''), language);

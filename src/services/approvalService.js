@@ -38,4 +38,19 @@ async function decide(req, kind, id, action) {
   return true;
 }
 
-module.exports = { canApproveWiki, pendingFor, decide };
+// A new event waits for approval: its wiki's local admins (with Zury accounts) and Zury's
+// administrators hear of it, with a link to their list of what waits.
+async function notifyApprovers(contest) {
+  const { RIGHTS_MAX_AGE_MS } = require('./permissionService');
+  const [locals, admins] = await Promise.all([
+    prisma.userWikiRole.findMany({ where: { wiki: contest.primaryWiki, rightName: 'sysop', verifiedAt: { gte: new Date(Date.now() - RIGHTS_MAX_AGE_MS) }, user: { status: 'active' } }, select: { userId: true } }),
+    prisma.userGlobalRole.findMany({ where: { role: { in: ['platform-admin', 'superuser'] } }, select: { userId: true } }),
+  ]);
+  const ids = [...new Set([...locals, ...admins].map((r) => r.userId))].filter((id) => id !== contest.createdById);
+  for (const userId of ids.slice(0, 50)) {
+    await notifications.notify(userId, { kind: 'event.awaiting', message: 'A new event waits for approval: {event}.', params: { event: contest.title }, link: '/dashboard#approvals', contestId: contest.id }).catch(() => null);
+  }
+  return ids.length;
+}
+
+module.exports = { canApproveWiki, pendingFor, decide, notifyApprovers };

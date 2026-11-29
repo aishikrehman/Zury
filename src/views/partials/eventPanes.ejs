@@ -3,8 +3,31 @@
   // Choices, drawn by kind: yes/no (or on/off) as a switch; two or three short options as segmented buttons;
   // anything longer as a list. The value sent is the same in every case.
   const selList = (name, options, current, attrs = '') => `<select class="form-select" id="${name}" name="${name}"${attrs}>${options.map(([k, l]) => `<option value="${k}"${String(current) === String(k) ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select>`;
+  // Up to four short choices: clickable cards (radio buttons, same value sent); more: a plain list.
+  // A few well-known ones carry an icon and one line of explanation.
+  const CHOICE_ART = {
+    rankBy: { articles: ['file-check', 'Count of accepted articles'], words: ['align-left', 'Words in accepted articles'], points: ['star', 'The reviewers’ points'], both: ['stack-2', 'Words, then articles'] },
+  };
+  // One look everywhere: yes/no is a switch; two to four short choices one joined button group;
+  // anything else a plain list. "What the results count" alone gets big cards. The value sent is unchanged.
+  const ONS = ['on', 'yes', 'true'];
+  const OFFS = ['off', 'no', 'false', ''];
   const sel = (name, options, current, attrs = '') => {
     if (attrs) return selList(name, options, current, attrs);
+    const art = CHOICE_ART[name];
+    if (art) {
+      return `<div class="z-choices is-rich" role="radiogroup">${options.map(([k, l]) => { const on = String(current) === String(k); const x = art[k] || ['circle', '']; return `<label class="z-choice${on ? ' is-on' : ''}"><input type="radio" name="${name}" value="${k}"${on ? ' checked' : ''}><span class="z-choice-ico"><i class="ti ti-${x[0]}"></i></span><span class="z-choice-txt"><b>${esc(t(l))}</b>${x[1] ? `<small>${esc(t(x[1]))}</small>` : ''}</span><span class="z-choice-dot"></span></label>`; }).join('')}</div>`;
+    }
+    const keys = options.map(([k]) => String(k));
+    if (options.length === 2 && keys.some((k) => ONS.includes(k)) && keys.some((k) => OFFS.includes(k)) && options.every(([, l]) => ['Yes', 'No', 'On', 'Off'].includes(l))) {
+      const onKey = keys.find((k) => ONS.includes(k)); const offKey = keys.find((k) => OFFS.includes(k));
+      const isOn = String(current) === onKey;
+      return `<label class="form-check form-switch z-switch m-0"><input type="hidden" name="${name}" value="${isOn ? onKey : offKey}" data-switch-val><input class="form-check-input" type="checkbox"${isOn ? ' checked' : ''} data-switch data-on="${onKey}" data-off="${offKey}" aria-label="${esc(t(options.find(([k]) => String(k) === onKey)[1]))}"></label>`;
+    }
+    const total = options.reduce((n, [, l]) => n + String(t(l)).length, 0);
+    if (false && options.length <= 4 && total <= 34) {
+      return `<div class="z-seg2" role="radiogroup">${options.map(([k, l]) => { const on = String(current) === String(k); return `<label class="${on ? 'is-on' : ''}"><input type="radio" name="${name}" value="${k}"${on ? ' checked' : ''}><span>${esc(t(l))}</span></label>`; }).join('')}</div>`;
+    }
     return selList(name, options, current);
   };
   const warn = [].concat(v('type_warnOnly') || []);
@@ -60,6 +83,11 @@
               </div>
               <% Object.entries(EVENT_TYPES).filter(([, td]) => td.fields.length).forEach(([key, td]) => { const current = key === type; %>
                 <fieldset class="row g-3 mb-3<%= current ? '' : ' d-none' %>" data-type-fields="<%= key %>"<%= current ? '' : ' disabled' %>>
+                  <% if (key === 'writing') { %><div class="col-12 d-flex flex-wrap gap-2 align-items-center"><span class="text-secondary small"><i class="ti ti-wand me-1"></i><%= t('Presets') %></span>
+                    <button type="button" class="btn btn-sm" data-preset='{"type_languageHeading":"বাংলা","type_requiredSections":"ব্যুৎপত্তি\nউচ্চারণ","type_minWordCount":"0","type_minBytes":"500","type_createdDuringEventOnly":true}'><i class="ti ti-vocabulary me-1"></i><%= t('Wiktionary') %></button>
+                    <button type="button" class="btn btn-sm" data-preset='{"type_languageHeading":"","type_requiredSections":"","type_minWordCount":"300","type_minBytes":"3000","type_createdDuringEventOnly":true}'><i class="ti ti-brand-wikipedia me-1"></i><%= t('Wikipedia article') %></button>
+                    <% if (typeof eventBase !== 'undefined' && eventBase && typeof contest !== 'undefined' && contest && contest.id) { %><a class="btn btn-sm btn-ghost-primary ms-auto" href="<%= eventBase %>/talk-jobs"><i class="ti ti-message-plus me-1"></i><%= t('Talk-page templates') %></a><% } %>
+                  </div><% } %>
                   <% td.fields.forEach((f) => { const name = 'type_' + f.key; const val = current ? form[name] : f.default; const isOn = val === true || val === 'on' || val === 'true'; %>
                     <div class="<%= f.type === 'list' ? 'col-md-6' : 'col-sm-6 col-lg-4' %>">
                       <% if (f.type === 'bool') { %>

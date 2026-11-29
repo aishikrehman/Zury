@@ -124,6 +124,10 @@ contest.post('/overrides', requireEventWide('manageEvent'), contestController.se
 contest.post('/overrides/:overrideId(\\d+)/remove', requireEventWide('manageEvent'), contestController.removeOverride);
 
 contest.get('/statistics', contestController.statistics);
+contest.get('/talk-jobs', entriesOnly, requirePermission('manageEvent'), contestController.talkJobsPage);
+contest.post('/talk-jobs/queue', entriesOnly, requirePermission('manageEvent'), contestController.talkJobsQueue);
+contest.post('/talk-jobs/run', entriesOnly, requirePermission('manageEvent'), contestController.talkJobsRun);
+contest.post('/talk-jobs/retry', entriesOnly, requirePermission('manageEvent'), contestController.talkJobsRetry);
 contest.post('/announce', requirePermission('editEvent'), contestController.announce);
 contest.get('/certificate', requireAuth, contestController.certificate);
 contest.get('/about', (req, res) => res.redirect(301, req.base || '/'));
@@ -134,13 +138,21 @@ contest.post('/tracking/refresh', requirePermission('manageEvent'), trackingCont
 contest.get('/review', entriesOnly, requireAuth, reviewController.window);
 contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, reviewController.previewPage);
 contest.get('/review/quick', entriesOnly, requireAuth, reviewController.quick);
+contest.get('/review/pick', entriesOnly, requireAuth, reviewController.pick);
+contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
 contest.post('/review/bulk', entriesOnly, requireAuth, reviewController.bulkSave);
 contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, reviewController.handOver);
 contest.get('/review/entries', entriesOnly, requireAuth, reviewController.entries);
+contest.get('/review/live.json', entriesOnly, requireAuth, reviewController.liveStatus);
+contest.post('/review/undo', entriesOnly, requireAuth, reviewController.undo);
+contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, reviewController.hold);
 contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, reviewController.save);
 contest.get('/assignments', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignments);
 contest.post('/assignments/distribute', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.distribute);
 contest.post('/assignments/reassign', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.reassignInactive);
+contest.post('/assignments/rebalance', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.rebalance);
+contest.post('/assignments/conflicts', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.addConflict);
+contest.post('/assignments/conflicts/:conflictId(\\d+)/remove', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.removeConflict);
 contest.post('/assignments/add', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.addAssignment);
 contest.post('/assignments/:assignmentId(\\d+)/remove', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.removeAssignment);
 contest.post('/assignments/release/:jurorId(\\d+)', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.releaseJuror);
@@ -177,6 +189,7 @@ function viaFountain(req, res, next) {
   return res.redirect('https://fountain.toolforge.org/editathons/' + encodeURIComponent(fw.fountainCode));
 }
 contest.get('/submit', entriesOnly, notOver, requireAuth, viaFountain, submissionController.submitForm);
+contest.get('/submit/mine.json', entriesOnly, requireAuth, submissionController.mine);
 contest.post('/submit/preview', entriesOnly, notOver, requireAuth, submissionController.preview);
 contest.post('/submit', entriesOnly, notOver, requireAuth, viaFountain, submissionController.submit);
 contest.get('/submissions', entriesOnly, submissionController.index);

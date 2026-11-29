@@ -47,7 +47,7 @@
           <thead><tr>
             <%- th(t('Rank'), 'w-1') %><%- th(t('Participant')) %><%- th(t('Submitted'), 'text-end') %><%- th(t('Accepted'), 'text-end') %>
             <% if (rows.withWordsBy) { %><%- th(t('Accepted words'), 'text-end text-green') %><%- th(t('Pending words'), 'text-end text-yellow') %><%- th(t('Not accepted words'), 'text-end text-red') %><% } %>
-            <%- th(byWords ? t('Words') : t('Points'), 'text-end') %>
+            <%- th(byWords ? (rows.withWordsBy ? t('All words') : t('Words')) : t('Points'), 'text-end') %>
           </tr></thead>
           <tbody>
             <% rows.forEach((r) => { %>
@@ -57,7 +57,7 @@
                 <td class="text-end text-secondary z-lb-stat" data-v="<%= r.submitted ?? r.entries %>" data-label="<%= t('Submitted') %>"><%= formatNumber(r.submitted ?? r.entries) %></td>
                 <td class="text-end z-lb-stat" data-v="<%= r.entries %>" data-label="<%= t('Accepted') %>"><%= formatNumber(r.entries) %></td>
                 <% if (rows.withWordsBy) { %><td class="text-end text-green z-lb-stat" data-v="<%= r.wordsBy.approved %>" data-label="<%= t('Accepted words') %>"><%= formatNumber(r.wordsBy.approved) %></td><td class="text-end text-yellow z-lb-stat" data-v="<%= r.wordsBy.pending %>" data-label="<%= t('Pending words') %>"><%= formatNumber(r.wordsBy.pending) %></td><td class="text-end text-red z-lb-stat" data-v="<%= r.wordsBy.rejected %>" data-label="<%= t('Not accepted words') %>"><%= formatNumber(r.wordsBy.rejected) %></td><% } %>
-                <td class="text-end fw-bold z-lb-score" data-v="<%= byWords ? r.words : r.points %>"><%= formatNumber(byWords ? r.words : r.points) %></td>
+                <% const allW = rows.withWordsBy && r.wordsBy ? (r.wordsBy.approved || 0) + (r.wordsBy.pending || 0) + (r.wordsBy.rejected || 0) : r.words; %><td class="text-end fw-bold z-lb-score" data-v="<%= byWords ? allW : r.points %>"><%= formatNumber(byWords ? allW : r.points) %></td>
               </tr>
             <% }) %>
           </tbody>

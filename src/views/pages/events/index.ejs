@@ -107,34 +107,25 @@
                      const ordered = [...groups.values()].sort((x, y) => (x.sr ? 0 : 1) - (y.sr ? 0 : 1) || (x.sr && y.sr ? x.sr.title.localeCompare(y.sr.title) : 0)); %>
                   <%# One grid: a series is one card holding its events; other events are their own cards beside them. %>
                   <% const srGroups = ordered.filter((g) => g.sr); const loose = ordered.filter((g) => !g.sr); %>
-                  <% [srGroups, loose].forEach((part, pi) => { if (!part.length) return; %>
-                  <% if (pi === 1 && srGroups.length) { %><div class="z-ev-subhead"><i class="ti ti-calendar-event"></i><%= t('Other events') %><span class="z-ev-count"><%= formatNumber(part.reduce((n, g) => n + g.items.length, 0)) %></span></div><% } %>
-                  <div class="row row-cards<%= pi === 0 && loose.length ? ' mb-3' : '' %>">
+                  <% [[...srGroups, ...loose]].forEach((part) => { if (!part.length) return; %>
+                  <div class="row row-cards">
                   <% part.forEach((g) => { g.items.sort((x, y) => String(x.language || x.primaryWiki).localeCompare(String(y.language || y.primaryWiki))); %>
                     <% if (g.sr) { const wide = g.items.length >= 4; const cap = wide ? 24 : 5; if (wide) g.items.sort((x, y) => wikiLocal(x.primaryWiki).localeCompare(wikiLocal(y.primaryWiki), 'bn')); const P0 = eventProject(g.items[0]); const allWp = wide && g.items.every((c) => eventProject(c).key === 'wikipedia'); const eds = [...new Set(g.items.map((c) => c.editionOf && c.editionOf.title).filter(Boolean))];
                          const st0 = g.items.map((c) => c.startDate).filter(Boolean).sort()[0]; const en0 = g.items.map((c) => c.endDate).filter(Boolean).sort().pop(); %>
-                      <div class="<%= wide ? 'col-12' : 'col-sm-6 col-lg-4 col-xxl-3' %>">
-                        <div class="card h-100 z-sr-card<%= wide ? ' is-wide' : '' %>">
-                          <a class="z-sr-card-head" href="/<%= g.sr.slug %><%= g.ed ? '/' + g.ed.slug : '' %>">
-                            <span class="z-sr-card-logo"><% if (g.sr.logoUrl) { %><img src="<%= g.sr.logoUrl %>" alt="" loading="lazy"><% } else { %><i class="ti ti-stack-2" style="color: <%= P0.color %>"></i><% } %></span>
-                            <span class="min-w-0"><span class="z-sr-card-title"><%= g.sr.title %></span><span class="z-sr-card-sub"><%= eds.length === 1 ? (digits(eds[0].replace(g.sr.title, '').trim()) || eds[0]) + ' · ' : '' %><%= tn('{n} event', '{n} events', g.items.length) %></span></span>
-                          </a>
-                          <% if (st0 || en0) { %><div class="z-sr-card-when"><i class="ti ti-calendar"></i><%= st0 ? formatDate(st0) : '' %> – <%= en0 ? formatDate(en0) : '' %></div><% } %>
-                          <div class="z-sr-card-list">
-                            <% g.items.slice(0, cap).forEach((c) => { const P = eventProject(c); %>
-                              <a class="z-sr-item st-<%= c.status %>" href="<%= c.path %>" title="<%= c.title %>">
-                                <i class="ti ti-<%= P.icon %>" style="color: <%= P.color %>"></i>
-                                <span class="z-sr-item-name"><%= allWp ? wikiLocal(c.primaryWiki).replace(/\s*উইকিপিডিয়া$/, '') : wikiLocal(c.primaryWiki) %></span>
-                                <% const dl = c.endDate ? Math.ceil((new Date(c.endDate) - Date.now()) / 86400000) : null; const ds = c.startDate ? Math.ceil((new Date(c.startDate) - Date.now()) / 86400000) : null; %><span class="z-sr-item-date"><%= ds != null && ds > 0 ? tn('Starts in {n} day', 'Starts in {n} days', ds) : dl != null && dl >= 0 ? tn('{n} day left', '{n} days left', dl) : '' %></span>
-                                <i class="z-dot"></i>
-                              </a>
-                            <% }) %>
-                            <% if (g.items.length > cap) { %><a class="z-sr-more" href="/<%= g.sr.slug %><%= g.ed ? '/' + g.ed.slug : '' %>"><%= t('{n} more', { n: formatNumber(g.items.length - cap) }) %> <i class="ti ti-arrow-right"></i></a><% } %>
-                          </div>
-                        </div>
+                      <div class="col-md-6 col-xl-4">
+                        <% const href = '/' + g.sr.slug + (g.ed ? '/' + g.ed.slug : '');
+                             const st = ['active', 'published', 'upcoming', 'completed'].find((k) => g.items.some((c) => c.status === k)) || g.items[0].status;
+                             const S = CONTEST_STATUSES[st] || { label: st, badge: 'secondary' };
+                             const nWikis = new Set(g.items.map((c) => c.primaryWiki)).size;
+                             const desc = (g.ed && g.ed.description) || g.sr.shortDescription || '';
+                             const toStart = st0 ? Math.ceil((new Date(st0) - Date.now()) / 86400000) : null; const toEnd = en0 ? Math.ceil((new Date(en0) - Date.now()) / 86400000) : null;
+                             const sum = g.items.reduce((m, c) => { const n = (typeof entryCounts !== 'undefined' && entryCounts[c.id]) || {}; m.e += n.entries || 0; m.a += n.accepted || 0; return m; }, { e: 0, a: 0 }); %>
+                        <% const localEv = g.items.find((c) => c.primaryWiki === lang.code + 'wiki');
+                           const card = { ...g.items[0], description: desc, title: localEv ? localEv.title : g.sr.title + (eds.length === 1 ? ' ' + (digits(eds[0].replace(g.sr.title, '').trim()) || '') : ''), path: href, logoUrl: g.sr.logoUrl || (g.ed && g.ed.logoUrl) || null, status: st, startDate: st0, endDate: en0, wikis: [], visibility: 'public', _count: null }; %>
+                        <%- include('../../partials/contestCard', { c: card, roles: [], sub: nWikis > 1 ? t('Multi-community campaign') : t('Series event'), stats: { e: sum.e, a: sum.a }, communityCount: nWikis }) %>
                       </div>
                     <% } else { g.items.forEach((c) => { %>
-                      <div class="col-sm-6 col-lg-4 col-xxl-3"><%- include('../../partials/contestCard', { c, roles: [] }) %></div>
+                      <div class="col-md-6 col-xl-4"><%- include('../../partials/contestCard', { c, roles: [] }) %></div>
                     <% }) } %>
                   <% }) %>
                   </div>
@@ -157,7 +148,7 @@
           <% } else { %>
           <div class="row row-cards">
             <% result.items.forEach((c) => { %>
-              <div class="col-sm-6 col-lg-4 col-xxl-3"><%- include('../../partials/contestCard', { c, roles: [] }) %></div>
+              <div class="col-md-6 col-xl-4"><%- include('../../partials/contestCard', { c, roles: [] }) %></div>
             <% }) %>
           </div>
           <% } %>

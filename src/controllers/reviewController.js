@@ -30,6 +30,7 @@ function reviewFilters(req) {
   const src = { ...req.query, ...(req.method === 'POST' ? Object.fromEntries(new URLSearchParams(req.body.filters || '')) : {}) };
   return {
     mode: ['open', 'mine'].includes(src.mode) ? src.mode : '',
+    held: src.held === '1',
     participantId: Number.parseInt(src.participant, 10) || null,
     q: typeof src.q === 'string' ? src.q.trim().slice(0, 100) : '',
     minWords: Math.max(0, Number.parseInt(src.minWords, 10) || 0) || null,
@@ -47,6 +48,7 @@ function reviewFilters(req) {
 function filterQuery(f, extra = {}) {
   const p = new URLSearchParams();
   if (f.mode) p.set('mode', f.mode);
+  if (f.held) p.set('held', '1');
   if (f.participantId) p.set('participant', f.participantId);
   if (f.q) p.set('q', f.q);
   if (f.minWords) p.set('minWords', f.minWords);
@@ -83,9 +85,10 @@ async function entries(req, res, next) {
       ids = all.map((r) => r.id);
     }
     const result = await reviewService.queuePage({ ids, q: typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '', page });
+    const locks = await reviewService.locksAmong(result.items.map((r) => r.id), req.user.id);
     res.json({
       ...result,
-      items: result.items.map((r) => ({ value: String(r.id), text: r.title, position: r.position, participant: r.participant.username, words: r.wordCount, status: r.status })),
+      items: result.items.map((r) => ({ value: String(r.id), text: r.title, position: r.position, participant: r.participant.username, words: r.wordCount, status: r.status, lockedBy: locks.get(r.id) || null })),
       next: result.more ? page + 1 : null,
     });
   } catch (err) {
@@ -115,7 +118,13 @@ async function window(req, res, next) {
       if (!found) req.flash('warning', req.t('No entry matches “{q}”.', { q: go.slice(0, 80) }));
       return res.redirect(`${req.base}/review?${filterQuery(filters, found ? { entry: found.id } : {})}`);
     }
-    const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, after, filters });
+    // Organizers may look at the queue as one reviewer sees it (read-only).
+    const asId = Number(req.query.as) || 0;
+    const canViewAs = req.permissions.has('manageEvent') || req.permissions.has('assignJury');
+    const viewer = asId && canViewAs ? await prisma.user.findUnique({ where: { id: asId }, select: { id: true, username: true } }) : null;
+    res.locals.viewingAs = viewer;
+    res.locals.viewAsChoices = false && canViewAs ? (await prisma.contestMembership.findMany({ where: { contestId: req.contest.id, role: 'jury', status: 'active' }, distinct: ['userId'], select: { user: { select: { id: true, username: true } } } })).map((m) => m.user) : [];
+    const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: viewer ? viewer.id : req.user.id, wikis: viewer ? null : wikis, after, filters });
     const id = Number(req.query.entry) || q.nextId;
     const nextIds = id ? (() => { const at = q.ids.indexOf(id); return at >= 0 ? q.ids.slice(at + 1, at + 3) : q.ids.filter((x) => x !== id).slice(0, 2); })() : [];
     if (id) warmPreviews(req.contest.id, [id, ...nextIds], req.settings);
@@ -164,10 +173,24 @@ async function window(req, res, next) {
       }
       return !!(last && last !== entry.revId);
     })();
+    // The review lock: this entry is held for this reviewer for 15 minutes (unless someone else has it).
+    // The entry dropdown: a plain list of the queue's first 300 (this entry kept in).
+    {
+      const ids = q.ids.slice(0, 300);
+      if (entry && !ids.includes(entry.id)) ids.unshift(entry.id);
+      const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, status: true, metadata: true, participant: { select: { username: true } }, _count: { select: { reviews: true } } } }) : [];
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      res.locals.pickList = ids.map((id) => byId.get(id)).filter(Boolean);
+      // Entries someone else has open now get a lock mark in the list.
+      res.locals.pickLocks = await reviewService.locksAmong(ids, req.user.id).catch(() => new Map());
+      res.locals.pickMore = Math.max(0, q.ids.length - 300);
+    }
+    { const lr = req.session.lastReview; res.locals.undoable = lr && lr.contestId === req.contest.id && Date.now() - lr.at < 30000 ? lr : null; }
+    res.locals.lockedBy = entry && !viewer && ['pending', 'validated', 'under_review'].includes(entry.status) ? await reviewService.takeLock(req.contest.id, entry.id, req.user.id).catch(() => null) : null;
     const [revChanged, handTo, blocked] = await Promise.all([
       revCheck,
       entry ? reviewService.handOverChoices({ contest: req.contest, settings: req.eventSettings, entry, me: req.user.id }).catch(() => []) : [],
-      entry ? reviewService.reviewBlock(req.eventSettings, entry, req.user.id, { contest: req.effective.contest, permissions: req.permissions }) : null,
+      entry ? (viewer ? Promise.resolve('You are looking at another reviewer’s queue (read-only).') : reviewService.reviewBlock(req.eventSettings, entry, req.user.id, { contest: req.effective.contest, permissions: req.permissions })) : null,
     ]);
     res.locals.revMode = revMode;
     res.locals.revChanged = revChanged;
@@ -211,6 +234,9 @@ async function save(req, res, next) {
     if (!entry || !canJudge(req, entry)) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
     const marks = {};
     for (const [key, value] of Object.entries(req.body)) if (key.startsWith('mark:')) marks[key.slice(5)] = value;
+    reviewService.releaseLock(id, req.user.id).catch(() => null);
+    // For "Undo": what this reviewer's review of the entry was before (none, or its fields).
+    const before = entry.reviews.find((r) => r.jurorId === req.user.id) || null;
     const result = await reviewService.saveReview({
       actor: req.user,
       contest: req.contest,
@@ -232,7 +258,7 @@ async function save(req, res, next) {
       const body = req.body.comment ? text + '\n\n' + req.body.comment : text;
       if (who) await require('../services/messageService').send({ actor: req.user, accessToken: req.session.wikimediaToken, contest: req.contest, method: 'talk', subject: entry.title, body, people: [{ ...who, wiki: entry.wiki }], fallbackWiki: entry.wiki }).catch(() => null);
     }
-    req.flash('success', result.decided ? 'Review saved; the entry is decided.' : 'Review saved.');
+    req.session.lastReview = { contestId: req.contest.id, id, title: entry.title, decision: req.body.decision, at: Date.now(), status: entry.status, before: before ? { decision: before.decision, marks: before.marks, points: before.points, comment: before.comment } : null };
     res.redirect(`${req.base}/review?${filterQuery(reviewFilters(req), { after: id })}`);
   } catch (err) {
     if (!(err instanceof ReviewError)) return next(err);
@@ -267,7 +293,7 @@ async function bulkSave(req, res, next) {
     req.flash('danger', req.t('Bulk review is off for this event.'));
     return res.redirect(`${req.base}/submissions`);
   }
-  const ids = [].concat(req.body.ids || []).map(Number).filter(Boolean).slice(0, 200);
+  const ids = [].concat(req.body.ids || []).map(Number).filter(Boolean).slice(0, 500);
   const marks = {};
   for (const [key, value] of Object.entries(req.body)) if (key.startsWith('mark:')) marks[key.slice(5)] = value;
   let saved = 0;
@@ -402,7 +428,40 @@ async function appealsList(req, res, next) {
     // Which tab of the one card: a chat, the patrol list or the appeals (older links with ?show= still land right).
     const juryChat = null;
     const jury = staff && req.settings.juryReviewEnabled ? await Promise.all([reviewService.progress(req.contest.id, { wiki: req.wikiScope?.wiki }), reviewService.juryActivity(req.contest.id, { wiki: req.wikiScope?.wiki })]).then(([progress, activity]) => ({ progress, activity })).catch(() => null) : null;
-    res.render('pages/contest/appeals', { title: `${req.t('Patrol room')} — ${req.contest.title}`, appeals: list, flagged, staff, show, jury, rights, juryChat });
+    // More views (reviewers and organizers): my decisions, the activity log, entries missing required sections.
+    const view = staff && ['decided', 'log', 'sections'].includes(req.query.view) ? req.query.view : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+    let extra = null;
+    if (view === 'decided') {
+      const rows = await prisma.review.findMany({
+        where: { contestId: req.contest.id, jurorId: req.user.id, ...(q && { submission: { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }] } }) },
+        orderBy: { updatedAt: 'desc' }, take: 600,
+        select: { decision: true, comment: true, updatedAt: true, submission: { select: { id: true, title: true, status: true, participant: { select: { username: true } } } } },
+      });
+      extra = { accept: rows.filter((r) => r.decision === 'accept'), reject: rows.filter((r) => r.decision === 'reject'), other: rows.filter((r) => !['accept', 'reject'].includes(r.decision)) };
+    } else if (view === 'log') {
+      const kind = ['submission', 'review', 'appeal', 'assignment'].includes(req.query.kind) ? req.query.kind : '';
+      const rows = await prisma.auditLog.findMany({
+        where: { contestId: req.contest.id, ...(kind ? { action: { startsWith: kind } } : { OR: ['submission', 'review', 'appeal', 'assignment', 'conflict'].map((k) => ({ action: { startsWith: k } })) }), ...(q && { OR: [{ details: { contains: q } }, { actor: { username: { contains: q } } }] }) },
+        orderBy: { createdAt: 'desc' }, take: 300,
+        select: { id: true, action: true, details: true, createdAt: true, entityId: true, entityType: true, actor: { select: { username: true } } },
+      });
+      extra = { rows: rows.map((r) => { let d = {}; try { d = JSON.parse(r.details || '{}') || {}; } catch { d = {}; } return { ...r, d }; }), kind };
+    } else if (view === 'sections') {
+      const tc = require('../events/eventTypes').readTypeConfig(req.contest.type, req.eventSettings.typeConfig);
+      const needed = [].concat(tc.requiredSections || []).map((x) => String(x).trim()).filter(Boolean);
+      let rows = [];
+      if (needed.length) {
+        const waiting = await prisma.submission.findMany({ where: { contestId: req.contest.id, status: { in: ['pending', 'validated', 'under_review'] } }, select: { id: true, title: true, wiki: true, metadata: true, validation: true, participant: { select: { username: true } } }, take: 3000 });
+        rows = waiting.map((s) => {
+          let m = {}; try { m = JSON.parse(s.metadata || '{}') || {}; } catch { m = {}; }
+          const missing = Array.isArray(m.headings) ? needed.filter((h) => !m.headings.some((x) => String(x).includes(h))) : null;
+          return { ...s, missing };
+        }).filter((s) => s.missing === null || s.missing.length);
+      }
+      extra = { needed, rows };
+    }
+    res.render('pages/contest/appeals', { title: `${req.t('Patrol room')} — ${req.contest.title}`, appeals: list, flagged, staff, show, jury, rights, juryChat, view, q, extra });
   } catch (err) {
     next(err);
   }
@@ -516,6 +575,7 @@ async function assignments(req, res, next) {
     res.render('pages/contest/assignments', {
       title: `Assignments — ${req.contest.title}`,
       overview: await reviewService.assignmentOverview({ contestId: req.contest.id, settings: req.eventSettings, wiki: req.wikiScope?.wiki }),
+      conflicts: await reviewService.conflicts(req.contest.id),
       assignedMode: reviewService.assignedMode(req.settings),
     });
   } catch (err) {
@@ -554,6 +614,20 @@ const reassignInactive = assignmentAction(async (req) => {
   const r = await reviewService.reassignInactive({ actor: req.user, contest: req.contest, settings: req.eventSettings, wiki: req.wikiScope?.wiki, days });
   if (!r.reviewers) return req.t('Every reviewer with entries has reviewed in the last {n} days.', { n: days });
   return req.t('{m} entries of {r} inactive reviewers were given to the others.', { m: r.moved, r: r.reviewers }) + (r.unfilled ? ' ' + req.t('{n} still need a reviewer.', { n: r.unfilled }) : '');
+});
+
+// Rebalance: the whole waiting pool shared out again.
+const rebalance = assignmentAction(async (req) => {
+  const r = await reviewService.rebalance({ actor: req.user, contest: req.contest, settings: req.eventSettings, wiki: req.wikiScope?.wiki });
+  return req.t('Shared out again: {m} entries changed hands.', { m: r.moved }) + (r.unfilled ? ' ' + req.t('{n} still need a reviewer.', { n: r.unfilled }) : '');
+});
+const addConflict = assignmentAction(async (req) => {
+  const n = await reviewService.addConflict({ actor: req.user, contest: req.contest, jurorName: req.body.juror, participantName: req.body.participant });
+  return req.t('Conflict of interest saved.') + (n ? ' ' + req.t('{n} assignments between them were taken back.', { n }) : '');
+});
+const removeConflict = assignmentAction(async (req) => {
+  await reviewService.removeConflict({ actor: req.user, contest: req.contest, id: Number(req.params.conflictId) });
+  return req.t('Conflict of interest removed.');
 });
 
 const addAssignment = assignmentAction(async (req) => {
@@ -626,7 +700,7 @@ async function patrolCheck(req, res, next) {
   res.redirect(`${req.base}/patrol`);
 }
 
-module.exports = { quick, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, resolve, myQueue, judgedWikis };
+module.exports = { rebalance, addConflict, removeConflict, quick, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, resolve, myQueue, judgedWikis };
 
 // Higher levels clear an appeal from the log.
 async function deleteAppeal(req, res, next) {
@@ -703,3 +777,106 @@ async function previewPage(req, res, next) {
   }
 }
 module.exports.previewPage = previewPage;
+
+// On hold: a reviewer parks an entry (with a note); it leaves the waiting queue until released.
+async function hold(req, res, next) {
+  try {
+    const id = Number(req.params.submissionId);
+    const entry = await reviewService.entryForReview(req.contest.id, id);
+    if (!entry || !canJudge(req, entry)) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
+    let m = {}; try { m = JSON.parse(entry.metadata || '{}'); } catch { m = {}; }
+    const release = !!m.hold;
+    // At most three entries on hold per reviewer in an event.
+    if (!release) {
+      const mine = await prisma.submission.count({ where: { contestId: req.contest.id, metadata: { contains: '"hold":' + JSON.stringify({ by: req.user.username }).slice(0, -1) } } });
+      if (mine >= 3) { req.flash('warning', req.t('You already have 3 entries on hold. Release one first.')); return res.redirect(`${req.base}/review?entry=${id}`); }
+    }
+    if (release) delete m.hold; else m.hold = { by: req.user.username, at: new Date().toISOString(), note: String(req.body.note || req.body.comment || '').trim().slice(0, 500) };
+    await prisma.submission.update({ where: { id }, data: { metadata: JSON.stringify(m) } });
+    await require('../services/auditService').record({ actorId: req.user.id, contestId: req.contest.id, action: release ? 'submission.released' : 'submission.held', entityType: 'Submission', entityId: id, details: { title: entry.title, note: m.hold ? m.hold.note : undefined } });
+    reviewService.releaseLock(id, req.user.id).catch(() => null);
+    req.flash('success', req.t(release ? 'Released from hold.' : 'Put on hold.'));
+    res.redirect(release ? `${req.base}/review?entry=${id}` : `${req.base}/review?after=${id}`);
+  } catch (err) { next(err); }
+}
+module.exports.hold = hold;
+
+// Undo the last decision (within 30 seconds): the reviewer's earlier review comes back, or none;
+// the entry is decided again from the reviews left. Opens that entry.
+async function undo(req, res, next) {
+  try {
+    const last = req.session.lastReview;
+    if (!last || last.contestId !== req.contest.id || Date.now() - last.at > 30000) {
+      req.flash('warning', req.t('Too late to undo; open the entry and decide again.'));
+      return res.redirect(`${req.base}/review`);
+    }
+    delete req.session.lastReview;
+    const mine = await prisma.review.findFirst({ where: { submissionId: last.id, jurorId: req.user.id } });
+    if (mine) {
+      if (last.before) await prisma.review.update({ where: { id: mine.id }, data: last.before });
+      else await prisma.review.delete({ where: { id: mine.id } });
+    }
+    const s = await prisma.submission.findUnique({ where: { id: last.id } });
+    const left = await prisma.review.findMany({ where: { submissionId: last.id }, orderBy: { createdAt: 'asc' } });
+    // No review left: the entry goes back to exactly how it was (e.g. validated).
+    const nextState = left.length ? reviewService.decide(left, req.eventSettings) : { status: last.status || 'pending', score: null };
+    if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: { status: nextState.status, score: nextState.score } });
+    await require('../services/auditService').record({ actorId: req.user.id, contestId: req.contest.id, action: 'review.undone', entityType: 'Submission', entityId: last.id, details: { title: last.title } });
+    req.flash('success', req.t('Undone.'));
+    res.redirect(`${req.base}/review?entry=${last.id}`);
+  } catch (err) { next(err); }
+}
+module.exports.undo = undo;
+
+// Live: the review window asks every few seconds how things stand (counts, this entry).
+async function liveStatus(req, res, next) {
+  try {
+    const wikis = judgedWikis(req);
+    const filters = reviewFilters(req);
+    const [q, progress] = await Promise.all([
+      reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, filters }),
+      reviewService.progress(req.contest.id, { wiki: req.wikiScope?.wiki }),
+    ]);
+    const total = progress.waiting + progress.decided;
+    const out = { remaining: q.remaining, reviewedByMe: q.reviewedByMe, done: total ? Math.round((progress.decided / total) * 100) : 0 };
+    const id = Number(req.query.entry);
+    if (id) {
+      const s = await prisma.submission.findFirst({ where: { id, contestId: req.contest.id }, select: { status: true, _count: { select: { reviews: true } } } });
+      if (s) {
+        out.entry = { status: s.status, reviews: s._count.reviews, decided: !['pending', 'validated', 'under_review'].includes(s.status) };
+        const locks = await reviewService.locksAmong([id], req.user.id);
+        out.entry.lockedBy = locks.get(id) || null;
+      }
+    }
+    res.set('Cache-Control', 'no-store').json(out);
+  } catch (err) { next(err); }
+}
+module.exports.liveStatus = liveStatus;
+
+// Pick many: the queue (up to 500) as a list to select from like files; one decision and note for all.
+async function pick(req, res, next) {
+  try {
+    const wikis = judgedWikis(req);
+    const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, filters: reviewFilters(req) });
+    const ids = q.ids.slice(0, 500);
+    const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, participant: { select: { username: true } } } }) : [];
+    const order = new Map(ids.map((x, i) => [x, i]));
+    rows.sort((a, b) => order.get(a.id) - order.get(b.id));
+    res.render('pages/contest/reviewPick', { title: `${req.t('Pick many')} — ${req.contest.title}`, rows, remaining: q.remaining });
+  } catch (err) { next(err); }
+}
+// Organizers: what the other reviewers decided lately, read-only (filter by reviewer).
+async function others(req, res, next) {
+  try {
+    const jurorId = Number(req.query.reviewer) || null;
+    const where = { contestId: req.contest.id, ...(req.wikiScope && { submission: { wiki: req.wikiScope.wiki } }), ...(jurorId ? { jurorId } : { jurorId: { not: req.user.id } }) };
+    const [reviews, people] = await Promise.all([
+      prisma.review.findMany({ where, orderBy: { updatedAt: 'desc' }, take: 300, select: { id: true, decision: true, comment: true, points: true, updatedAt: true, juror: { select: { id: true, username: true } }, submission: { select: { id: true, title: true, status: true, participant: { select: { username: true } } } } } }),
+      prisma.review.groupBy({ by: ['jurorId'], where: { contestId: req.contest.id }, _count: { _all: true } }),
+    ]);
+    const names = new Map((await prisma.user.findMany({ where: { id: { in: people.map((p) => p.jurorId) } }, select: { id: true, username: true } })).map((u) => [u.id, u.username]));
+    res.render('pages/contest/reviewOthers', { title: `${req.t('Other reviewers')} — ${req.contest.title}`, reviews, reviewers: people.map((p) => ({ id: p.jurorId, username: names.get(p.jurorId) || '?', n: p._count._all })).sort((a, b) => b.n - a.n), jurorId });
+  } catch (err) { next(err); }
+}
+module.exports.pick = pick;
+module.exports.others = others;

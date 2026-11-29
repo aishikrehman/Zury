@@ -1,3 +1,5 @@
+<%# tiles: false leaves out the surviving-articles card and the number tiles (a sidebar shows them). %>
+<% if (typeof tiles === 'undefined' || tiles) { %>
 <%- include('./survival', { sv: totals.survival }) %>
 <div class="row row-cards mb-3">
   <% [[t('Participants'), totals.participants, 'users'], [t('Entries'), totals.entries, 'files'], [t('Approved'), totals.approved, 'circle-check'], [t('Words accepted'), totals.approvedWords, 'align-justified'], [t('Wikis'), totals.wikis.length, 'world']].forEach(([label, value, icon]) => { %>
@@ -7,6 +9,7 @@
     </div></div></div>
   <% }) %>
 </div>
+<% } %>
 
 <% const chartRows = [...rows].reverse(); %>
 <% if (chartRows.length > 1) { %>

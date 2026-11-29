@@ -30,17 +30,32 @@
   async function swapTo(url, response) {
     const card = document.querySelector('.z-review-card');
     if (!card) { location.href = url; return; }
-    card.classList.add('opacity-50');
+    card.classList.add('z-swapping');
     try {
       const res = response || (await fetch(url, { headers: { 'X-Requested-With': 'fetch' } }));
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
       const fresh = doc.querySelector('.z-review-card');
       if (!fresh) { location.href = res.url || url; return; }
-      card.innerHTML = fresh.innerHTML;
+      // The new entry is built out of sight next to the old one and shown only once its article has
+      // loaded, so the page never flashes white. (It isn't moved afterwards: moving reloads a frame.)
+      const next = document.importNode(fresh, true);
+      next.className = card.className.replace(/\bz-swapping\b/g, '').trim();
+      const hide = { position: 'fixed', left: '-20000px', top: '0', width: card.clientWidth + 'px', height: '100vh', visibility: 'hidden', 'pointer-events': 'none' };
+      Object.entries(hide).forEach(([k, v]) => next.style.setProperty(k, v, 'important'));
+      card.after(next);
+      const frame = next.querySelector('.z-review-frame iframe');
+      if (frame) { await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); setTimeout(ok, 4000); }); growPreview(frame); }
+      Object.keys(hide).forEach((k) => next.style.removeProperty(k));
+      if (!next.getAttribute('style')) next.removeAttribute('style');
+      card.remove();
+      // The Undo toast lives outside the card: bring the new one along.
+      document.querySelectorAll('[data-undo]').forEach((u) => u.remove());
+      const undo = doc.querySelector('[data-undo]');
+      if (undo) document.body.appendChild(undo);
       history.replaceState(null, '', res.url || url);
       document.dispatchEvent(new CustomEvent('zury:review-swapped'));
     } catch { location.href = url; }
-    card.classList.remove('opacity-50');
+    card.classList.remove('z-swapping');
   }
   window.zuryReviewSwap = swapTo;
 
@@ -58,7 +73,8 @@
     e.preventDefault();
     const body = new URLSearchParams(new FormData(form));
     if (e.submitter && e.submitter.name) body.set(e.submitter.name, e.submitter.value);
-    const res = await fetch(form.action, { method: 'POST', body, headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
+    const target = (e.submitter && e.submitter.getAttribute('formaction')) || form.action;
+    const res = await fetch(target, { method: 'POST', body, headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
     if (!res) { form.submit(); return; }
     swapTo(res.url, res);
   });
@@ -83,14 +99,31 @@
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // A held key acts once (a leaned-on A must not accept a dozen entries); only the arrows repeat.
+    if (e.repeat && !e.key.startsWith('Arrow')) { e.preventDefault(); return; }
     const key = e.key.toLowerCase();
     if (key === 'a' || key === 'r') {
       e.preventDefault();
+      try { const id = (form.action.match(/review\/(\d+)/) || [])[1]; if (id) sessionStorage.setItem('zReviewLast', id); } catch { /* private window */ }
       const btn = form.querySelector(`[data-decide="${key === 'a' ? 'accept' : 'reject'}"]`);
       if (btn) btn.click();
-    } else if (key === 's') {
+    } else if (key === 's' || e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
       const skip = document.querySelector('[data-review-skip]');
       if (skip) swapTo(skip.href);
+    } else if (key === 'u' && document.querySelector('[data-undo]')) {
+      e.preventDefault();
+      document.querySelector('[data-undo]').requestSubmit();
+    } else if (key === 'u' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      // Back to the entry decided last (its decision can be changed there).
+      let last = null; try { last = sessionStorage.getItem('zReviewLast'); } catch { last = null; }
+      if (last) { const u = new URL(location.href); u.searchParams.set('entry', last); u.searchParams.delete('after'); swapTo(u.toString()); }
+    } else if (key === 'h') {
+      const hb = form.querySelector('[data-hold]');
+      if (hb) { e.preventDefault(); hb.click(); }
+    } else if (e.key === '?') {
+      toggleKeys();
     } else if (/^[1-9]$/.test(key)) {
       const option = form.querySelectorAll('[data-mark-group="0"] input')[Number(key) - 1];
       if (option) option.checked = true;
@@ -142,7 +175,7 @@ function initReviewPicker() {
       }
     },
     render: {
-      option: (it) => `<div class="d-flex gap-2"><span class="flex-fill min-w-0"><span class="d-block text-truncate">${esc(it.text)}</span><span class="d-block small text-secondary text-truncate">${esc(it.participant || '')}</span></span></div>`,
+      option: (it) => `<div class="d-flex gap-2"><span class="flex-fill min-w-0"><span class="d-block text-truncate">${esc(it.text)}</span><span class="d-block small text-secondary text-truncate">${esc(it.participant || '')}</span></span>${it.lockedBy ? `<span class="text-orange small text-nowrap" title="${esc(it.lockedBy)}"><i class="ti ti-lock"></i></span>` : ''}</div>`,
       item: (it) => `<div class="text-truncate">${esc(it.text)}</div>`,
       loading_more: () => `<div class="loading-more-results py-2 d-flex align-items-center"><div class="spinner-border spinner-border-sm me-2"></div>${esc(zt('Loading…'))}</div>`,
       no_more_results: () => '',
@@ -260,7 +293,15 @@ function growPreview(f) {
     if (!d || !d.body) return;
     // Up to the end of the article itself (the wiki's styles give the page a minimum height).
     const c = d.querySelector('.mw-body-content') || d.body;
-    const h = Math.ceil(c.getBoundingClientRect().bottom + (d.defaultView ? d.defaultView.scrollY : 0) + 24);
+    // Up to the last part that actually shows (hidden or empty trailing blocks left a gap on phones).
+    const out = c.querySelector('.mw-parser-output') || c;
+    let bottom = 0;
+    for (const el of [...out.children].reverse()) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && d.defaultView.getComputedStyle(el).visibility !== 'hidden') { bottom = r.bottom; break; }
+    }
+    if (!bottom) bottom = c.getBoundingClientRect().bottom;
+    const h = Math.ceil(bottom + (d.defaultView ? d.defaultView.scrollY : 0) + 24);
     if (h > 50) { f.style.height = h + 'px'; f.classList.add('is-sized'); }
   } catch { /* other origin: keep the default height */ }
 }
@@ -290,7 +331,7 @@ document.addEventListener('change', (e) => {
   if (!box) return;
   s.classList.remove('is-invalid'); box.classList.remove('is-invalid');
   // A ready reason is added to what's written; the box stays open for more.
-  if (s.value) { const now = box.value.trim(); if (!now.split(/;s*/).includes(s.value)) box.value = now ? `${now}; ${s.value}` : s.value; }
+  if (s.value) { const now = box.value.trim(); if (!now.split(/;\s*/).includes(s.value)) box.value = now ? `${now}; ${s.value}` : s.value; }
   s.value = '';
   box.focus();
 });
@@ -312,7 +353,8 @@ function placeBar() {
   // The filters open right under the article's title bar.
   const head = document.querySelector('.z-entry-head');
   const filters = document.getElementById('review-filters');
-  if (head && filters && filters.previousElementSibling !== head) head.after(filters);
+  const qhead = document.querySelector('.z-qhead');
+  if (qhead && filters) { if (filters.previousElementSibling !== qhead) qhead.after(filters); } else if (head && filters && filters.previousElementSibling !== head) head.after(filters);
   // The entry list stays in the side panel (lower down on phones); it is not moved here.
 }
 placeBar();
@@ -379,3 +421,169 @@ document.addEventListener('zury:review-swapped', () => {
   document.getElementById('review-filters')?.classList.remove('show');
   window.scrollTo(0, 0);
 });
+
+// "?" in the review window: the keys, in a small panel.
+function toggleKeys() {
+  let box = document.getElementById('z-keys');
+  if (box) { box.remove(); return; }
+  const src = document.querySelector('[data-keys-help]');
+  box = document.createElement('div');
+  box.id = 'z-keys'; box.className = 'z-keys card';
+  box.innerHTML = src ? src.innerHTML : '';
+  box.addEventListener('click', (ev) => { if (ev.target.closest('[data-keys-close]')) box.remove(); });
+  document.body.appendChild(box);
+}
+document.addEventListener('submit', (e) => { const m = (e.target.action || '').match(/review\/(\d+)/); if (m) { try { sessionStorage.setItem('zReviewLast', m[1]); } catch { /* */ } } }, true);
+
+// Phones: the ⋯ menu in the bottom bar presses the hidden On hold / Hand over buttons.
+document.addEventListener('click', (e) => {
+  const h = e.target.closest && e.target.closest('[data-more-hold]');
+  const o = e.target.closest && e.target.closest('[data-more-handover]');
+  const cm = e.target.closest && e.target.closest('[data-more-comment]');
+  if (cm) { const b = document.querySelector('.z-decide > [data-open-comment]'); if (b) b.click(); }
+  if (h) { const b = document.querySelector('.z-decide > [data-hold]'); if (b) b.click(); }
+  if (o) { const b = document.querySelector('.z-decide > [data-open-handover]'); if (b) b.click(); }
+});
+
+// The queue list in the side column: loads a page at a time as it scrolls; a click opens the entry in place.
+function initQueueList() {
+  const box = document.querySelector('[data-qlist]');
+  if (!box || box.dataset.ready) return;
+  box.dataset.ready = '1';
+  const cur = box.dataset.current;
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const st = { next: 1, busy: false, q: '' };
+  const row = (it) => '<a class="z-qrow' + (String(it.value) === cur ? ' is-current' : '') + '" href="' + box.dataset.go + (/[?&]$/.test(box.dataset.go) ? '' : '&') + 'entry=' + it.value + '" data-id="' + it.value + '"><span class="z-qrow-t">' + esc(it.text) + '</span><span class="z-qrow-p">' + esc(it.participant || '') + (it.lockedBy ? ' <i class="ti ti-lock text-orange"></i>' : '') + '</span></a>';
+  async function more() {
+    if (st.busy || !st.next) return;
+    st.busy = true;
+    try {
+      const r = await fetch((box.dataset.url + '&search=' + encodeURIComponent(st.q) + '&page=' + st.next).replace('?&', '?'), { headers: { Accept: 'application/json' } });
+      const j = await r.json();
+      if (st.next === 1) box.innerHTML = '';
+      box.insertAdjacentHTML('beforeend', j.items.map(row).join(''));
+      st.next = j.next;
+      const c = box.querySelector('.is-current');
+      if (c && st.next === 2 || (c && !box.dataset.placed)) { box.dataset.placed = '1'; box.scrollTop = c.offsetTop - box.offsetTop; }
+      // Keep loading until this entry is in the list (at most a few pages).
+      if (!st.q && cur && !c && st.next && st.next < 6) { st.busy = false; return more(); }
+      if (st.next === 2 && !j.items.length) box.innerHTML = '<div class="z-qrow text-secondary">' + esc(box.dataset.none || '—') + '</div>';
+    } catch { /* the list stays as it is */ }
+    st.busy = false;
+  }
+  const search = document.querySelector('[data-qsearch]');
+  let timer = null;
+  if (search) search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = search.value.trim(); st.next = 1; box.scrollTop = 0; more(); }, 250); });
+  box.addEventListener('scroll', () => { if (box.scrollTop + box.clientHeight > box.scrollHeight - 60) more(); });
+  box.addEventListener('click', (e) => {
+    const a = e.target.closest('.z-qrow');
+    if (!a || e.ctrlKey || e.metaKey || !window.zuryReviewSwap) return;
+    e.preventDefault();
+    window.zuryReviewSwap(a.href);
+  });
+  more();
+}
+initQueueList();
+document.addEventListener('zury:review-swapped', initQueueList);
+
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-keys-open]') && typeof toggleKeys === 'function') toggleKeys(); });
+
+// The plain entry dropdown: choosing an entry opens it in place.
+document.addEventListener('change', (e) => {
+  const s = e.target.closest && e.target.closest('[data-qselect]');
+  if (!s || !s.value) return;
+  const url = s.dataset.go + (/[?&]$/.test(s.dataset.go) ? '' : '&') + 'entry=' + s.value;
+  if (window.zuryReviewSwap) window.zuryReviewSwap(url); else location.href = url;
+});
+
+// The Undo toast leaves after a few seconds (the server allows 30).
+function armUndo() { const u = document.querySelector('[data-undo]'); if (u && !u.dataset.armed) { u.dataset.armed = '1'; setTimeout(() => u.remove(), 6000); } }
+armUndo();
+document.addEventListener('zury:review-swapped', armUndo);
+
+// Live updates: every 8 seconds (when the tab is in view) the counts refresh, and news about the
+// open entry (decided by someone else, someone else has it open) shows without reloading.
+(function () {
+  let timer = null;
+  const fmt = (n) => { try { return Number(n).toLocaleString(document.documentElement.lang === 'bn' ? 'bn-BD' : undefined); } catch { return String(n); } };
+  async function tick() {
+    const box = document.querySelector('[data-live]');
+    if (!box || document.hidden) return;
+    // The open entry, read afresh (moving to another entry swaps only the card).
+    const form = document.querySelector('[data-review-form]');
+    const id = form && (form.action.match(/review\/(\d+)/) || [])[1];
+    if (form) box.dataset.entryStatus = form.dataset.entryStatus || '';
+    const q = new URLSearchParams(location.search); q.delete('after'); if (id) q.set('entry', id); else q.delete('entry');
+    const url = box.dataset.live.split('?')[0] + '?' + q.toString();
+    let d;
+    try { d = await (await fetch(url, { headers: { Accept: 'application/json' } })).json(); } catch { return; }
+    document.querySelectorAll('[data-live-done]').forEach((el) => { el.textContent = fmt(d.done) + '%'; });
+    document.querySelectorAll('[data-live-bar]').forEach((el) => { el.style.width = d.done + '%'; });
+    const ring = document.querySelectorAll('[data-live-ring]');
+    ring.forEach((r) => { r.style.setProperty('--p', d.done); const b = r.querySelector('b'); if (b) b.textContent = fmt(d.done) + '%'; });
+    const before = Number((box.dataset.remaining || ''));
+    document.querySelectorAll('[data-live-remaining]').forEach((el) => { el.textContent = fmt(d.remaining); });
+    let msg = '';
+    if (d.entry && d.entry.decided && ['pending', 'validated', 'under_review'].includes(box.dataset.entryStatus)) {
+      msg = box.dataset.tDecided + ' <a href="#" data-live-next>' + box.dataset.tNext + ' →</a>';
+    } else if (d.entry && d.entry.lockedBy) {
+      msg = '<i class="ti ti-lock me-1"></i>' + box.dataset.tLocked.replace('{name}', d.entry.lockedBy);
+    } else if (box.dataset.remaining && d.remaining > before) {
+      msg = '<i class="ti ti-bell me-1"></i>' + box.dataset.tNew;
+    }
+    box.dataset.remaining = d.remaining;
+    box.innerHTML = msg;
+    box.hidden = !msg;
+  }
+  function start() { clearInterval(timer); const box = document.querySelector('[data-live]'); if (!box) return; box.dataset.remaining = ''; tick(); timer = setInterval(tick, 8000); }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-live-next]')) return;
+    e.preventDefault();
+    const skip = document.querySelector('[data-review-skip]');
+    if (skip) (window.zuryReviewSwap || ((u) => { location.href = u; }))(skip.href);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  document.addEventListener('zury:review-swapped', start);
+  start();
+})();
+
+// Tabs over the article: "List" shows the queue in its place; a row opens that entry in place.
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest && e.target.closest('[data-qtab]');
+  if (tab) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const list = tab.dataset.qtab === 'list';
+    document.querySelectorAll('[data-qtab]').forEach((t) => t.classList.toggle('is-active', t === tab));
+    const panel = document.querySelector('[data-qpanel]');
+    if (panel) panel.hidden = !list;
+    document.querySelectorAll('.z-review-frame, .z-facts-card, .z-mf-bar').forEach((el) => { el.hidden = list; });
+    if (list) { const c = panel && panel.querySelector('.is-current'); if (c) c.scrollIntoView({ block: 'nearest' }); }
+    return;
+  }
+  const row = e.target.closest && e.target.closest('[data-qrow]');
+  if (row && !e.ctrlKey && !e.metaKey && window.zuryReviewSwap) { e.preventDefault(); e.stopImmediatePropagation(); window.zuryReviewSwap(row.href); }
+}, true);
+
+// Screen readers: after moving to another entry, its title is announced.
+document.addEventListener('zury:review-swapped', () => {
+  const live = document.querySelector('[data-sr-announce]');
+  const title = document.querySelector('.z-entry-title');
+  if (live && title) { live.textContent = ''; setTimeout(() => { live.textContent = (window.zt ? zt('Open: {title}', { title: title.textContent.trim() }) : title.textContent.trim()); }, 50); }
+});
+
+// The list's search: hides rows that don't match the title or participant.
+document.addEventListener('input', (e) => {
+  const f = e.target.closest && e.target.closest('[data-qfind]');
+  if (!f) return;
+  const q = f.value.trim().toLowerCase();
+  document.querySelectorAll('[data-qrow]').forEach((r) => { r.hidden = q !== '' && !r.dataset.find.includes(q); });
+});
+
+// Previous / next in the bar open that entry in place.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[data-review-prev], a[data-review-skip]');
+  if (!a || e.ctrlKey || e.metaKey || !window.zuryReviewSwap) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  window.zuryReviewSwap(a.href);
+}, true);

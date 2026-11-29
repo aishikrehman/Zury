@@ -12,6 +12,43 @@
 %>
 <%# The Patrol room: appeals first; below, the patrol list and reviewer progress as sections that fold. %>
 <% const flagOpen = show !== 'all' && !['appeals', 'mine'].includes(show); %>
+<% if (staff) { const vt = (k, icon, label) => `<a class="${(typeof view !== 'undefined' ? view : '') === k ? 'active' : ''}" href="${base}/patrol${k ? '?view=' + k : ''}" title="${h(label)}"><i class="ti ti-${icon}"></i><span>${h(label)}</span></a>`; %>
+<nav class="z-ptabs" aria-label="<%= t('Patrol room') %>"><%- vt('', 'shield-search', t('Patrol')) %><%- vt('decided', 'checks', t('My decisions')) %><%- vt('log', 'list-details', t('Activity')) %><%- vt('sections', 'section', t('Missing sections')) %></nav>
+<% } %>
+<% if (typeof view !== 'undefined' && view) { %>
+  <% if (view !== 'sections') { %><form method="get" class="z-ptools"><input type="hidden" name="view" value="<%= view %>">
+    <div class="input-icon flex-fill"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input class="form-control form-control-sm" type="search" name="q" value="<%= q %>" placeholder="<%= view === 'decided' ? t('Title or participant') : t('Title or person') %>" aria-label="<%= t('Search') %>"></div>
+    <% if (view === 'log') { %><select class="form-select form-select-sm" name="kind" data-autosubmit aria-label="<%= t('Kind') %>"><option value=""><%= t('Everything') %></option><% [['submission', 'Entries'], ['review', 'Reviews'], ['appeal', 'Appeals'], ['assignment', 'Assignments']].forEach(([k, l]) => { %><option value="<%= k %>"<%= extra.kind === k ? ' selected' : '' %>><%= t(l) %></option><% }) %></select><% } %>
+  </form><% } %>
+  <% if (view === 'decided') { %>
+    <% [['accept', 'check', 'green', t('Accepted')], ['reject', 'x', 'red', t('Not accepted')], ['other', 'circle-dashed', 'secondary', t('Other')]].forEach(([k, icon, color, label]) => { const list = extra[k]; if (!list.length && k === 'other') return; %>
+      <details class="card mb-2 z-pblock" <%= list.length ? 'open' : '' %>>
+        <summary class="card-header"><i class="ti ti-<%= icon %> text-<%= color %> me-2"></i><b><%= label %></b><span class="badge bg-<%= color %>-lt ms-2"><%= formatNumber(list.length) %></span></summary>
+        <div class="list-group list-group-flush"><% list.forEach((r) => { %><a class="list-group-item list-group-item-action z-prow" href="<%= base %>/review?entry=<%= r.submission.id %>"><span class="text-truncate"><%= r.submission.title %></span><span class="text-secondary small text-truncate"><%= r.submission.participant ? r.submission.participant.username : '' %></span><span class="text-secondary small text-nowrap"><%= formatDate(r.updatedAt, contest.timezone) %></span></a><% }) %>
+          <% if (!list.length) { %><div class="list-group-item text-secondary small"><%= t('None.') %></div><% } %></div>
+      </details>
+    <% }) %>
+  <% } else if (view === 'log') { %>
+    <div class="card"><div class="list-group list-group-flush">
+      <% if (!extra.rows.length) { %><div class="list-group-item text-secondary"><%= t('Nothing yet.') %></div><% } %>
+      <% const LOGI = { submission: 'file-text', review: 'checks', appeal: 'scale', assignment: 'arrows-split', conflict: 'user-x' }; extra.rows.forEach((r) => { const kind = r.action.split('.')[0]; const title = r.d.title || ''; %>
+        <div class="list-group-item z-logrow"><i class="ti ti-<%= LOGI[kind] || 'point' %> text-secondary"></i>
+          <span class="min-w-0"><b><%= r.actor ? r.actor.username : t('Zury') %></b> <span class="text-secondary"><%= r.action %></span><% if (title) { %> · <% if (r.entityType === 'Submission' && r.entityId) { %><a href="<%= base %>/review?entry=<%= r.entityId %>"><%= title %></a><% } else { %><%= title %><% } %><% } %><% if (r.d.decision) { %> · <span class="badge bg-<%= r.d.decision === 'accept' ? 'green' : 'red' %>-lt"><%= r.d.decision === 'accept' ? t('Accepted') : t('Not accepted') %></span><% } %><% if (r.d.note || r.d.comment) { %><div class="small text-secondary text-truncate"><%= r.d.note || r.d.comment %></div><% } %></span>
+          <span class="small text-secondary text-nowrap ms-auto"><%= formatDateTime(r.createdAt, contest.timezone) %></span></div>
+      <% }) %>
+    </div></div>
+  <% } else if (view === 'sections') { %>
+    <% if (!extra.needed.length) { %><div class="card"><div class="card-body text-secondary"><%= t('No required sections are set for this event.') %> <a href="<%= base %>/config#submission"><%= t('Settings') %> →</a></div></div>
+    <% } else { %>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="text-secondary small"><%= t('Required') %>:</span><% extra.needed.forEach((h) => { %><span class="badge bg-blue-lt"><%= h %></span><% }) %>
+        <% if (can('manageEvent')) { %><form method="post" action="<%= base %>/submissions/revalidate-all" class="ms-auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit" title="<%= t('Check every waiting entry again') %>"><i class="ti ti-refresh me-1"></i><%= t('Check again') %></button></form><% } %></div>
+      <div class="card"><div class="list-group list-group-flush">
+        <% if (!extra.rows.length) { %><div class="list-group-item text-secondary"><%= t('Every waiting entry has them.') %></div><% } %>
+        <% extra.rows.forEach((s) => { %><a class="list-group-item list-group-item-action z-prow" href="<%= base %>/review?entry=<%= s.id %>"><span class="text-truncate"><%= s.title %></span><span class="small text-secondary text-truncate"><%= s.participant ? s.participant.username : '' %></span><span class="small text-nowrap"><% if (s.missing) { %><% s.missing.forEach((m) => { %><span class="badge bg-red-lt ms-1"><%= m %></span><% }) %><% } else { %><span class="text-secondary"><%= t('Not checked yet') %></span><% } %></span></a><% }) %>
+      </div></div>
+    <% } %>
+  <% } %>
+<% } else { %>
 <div class="row g-3 z-patrol-grid">
   <div class="<%= staff ? 'col-lg-8' : 'col-12' %>">
   <section class="card z-sec">
@@ -21,8 +58,7 @@
     <div class="card-body">
       <% const listA = show === 'mine' ? appeals.filter(onMine) : appeals;
          const openA = listA.filter((a) => a.status === 'open'); const doneA = listA.filter((a) => a.status !== 'open'); %>
-    <div class="z-set-head mt-2"><%= t('Open appeals') %> · <%= formatNumber(openA.length) %></div>
-    <% if (!openA.length) { %><p class="text-secondary"><%= t('No appeals') %></p><% } %>
+    <% if (!openA.length) { %><p class="text-secondary m-0"><%= t('No appeals') %></p><% } %>
     <div class="z-appeals">
       <% openA.forEach((a) => { const r = (typeof rights !== 'undefined' && rights[a.id]) || {}; %>
         <div class="z-appeal">
@@ -125,4 +161,5 @@
     <% } %>
   <% } %>
 </div>
+<% } %>
 </div></div>

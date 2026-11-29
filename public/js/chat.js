@@ -56,16 +56,25 @@ function initChat(box) {
   const text = form.querySelector('textarea');
   const grow = () => { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 160) + 'px'; };
   text.addEventListener('input', grow);
-  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+  // Enter sends, but not while a keyboard (Bangla phonetic, IME) is still composing a word: that Enter picks the word.
+  let composing = false;
+  text.addEventListener('compositionstart', () => { composing = true; });
+  text.addEventListener('compositionend', () => { setTimeout(() => { composing = false; }, 0); });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !composing && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); } });
+  let sending = false;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!text.value.trim()) return;
+    const sent = text.value;
+    if (!sent.trim() || sending) return;
+    sending = true;
     const body = new URLSearchParams(new FormData(form));
-    text.value = ''; grow();
+    // The box empties only once the message is in; anything typed meanwhile stays.
+    const done = () => { if (text.value.startsWith(sent)) text.value = text.value.slice(sent.length).replace(/^\n+/, ''); grow(); };
     fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } })
       .then((r) => r.json())
-      .then((r) => { if (r.error) { text.value = body.get('body'); alert(r.error); } else if (!live) pull(); })
-      .catch(() => { text.value = body.get('body'); });
+      .then((r) => { if (r.error) alert(r.error); else { done(); if (!live) pull(); } })
+      .catch(() => { /* the text stays in the box; Enter tries again */ })
+      .finally(() => { sending = false; text.focus(); });
   });
 }
 window.zuryChat = { init: initChat };

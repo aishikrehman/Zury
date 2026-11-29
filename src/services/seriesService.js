@@ -40,8 +40,8 @@ async function summary(seriesId, { drafts = false } = {}) {
     // The organizers' order when they set one; else the newest first.
     orderBy: [{ sortOrder: 'asc' }, { year: 'desc' }, { slug: 'desc' }],
     select: {
-      id: true, slug: true, title: true, status: true, startDate: true, endDate: true, identifier: true, cycleType: true, year: true, featured: true, visibility: true, sortOrder: true,
-      events: { where: { deletedAt: null, ...shown }, select: { id: true, slug: true, title: true, status: true, path: true, wikis: { where: { status: { not: 'pending' } }, select: { code: true, wiki: true } } } },
+      id: true, slug: true, title: true, status: true, startDate: true, endDate: true, identifier: true, cycleType: true, year: true, featured: true, visibility: true, sortOrder: true, logoUrl: true, description: true,
+      events: { where: { deletedAt: null, ...shown }, select: { id: true, slug: true, title: true, status: true, path: true, type: true, startDate: true, endDate: true, wikis: { where: { status: { not: 'pending' } }, select: { code: true, wiki: true } } } },
     },
   });
   // Each edition's totals, counted without doubles (statsService).

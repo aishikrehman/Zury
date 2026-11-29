@@ -44,11 +44,19 @@
           <div class="z-submit-rules" data-check-rules>
             <span class="z-rule-where"><i class="ti ti-world"></i><%= (eventWikis.length ? eventWikis.map((w) => w.wiki) : [contest.primaryWiki]).map(wikiLocal).join(', ') %></span>
             <% rules.forEach((r) => { %><span class="z-rule" data-rule><i class="ti ti-check"></i><%= r %></span><% }) %>
+            <% if (!bypass && can('manageEvent')) { %><label class="z-rule is-note z-bypass" title="<%= t('For someone else’s entry: submit even if a check fails (e.g. a page the checker cannot read)') %>"><input type="checkbox" name="bypass" class="form-check-input m-0 me-1"<%= typeof bypassOn !== 'undefined' && bypassOn ? ' checked' : '' %>><i class="ti ti-shield-check"></i><%= t('Past the rules') %></label><% } %>
             <% if (bypass) { %><span class="z-rule is-note" title="<%= t('As a superuser you can submit past any rule.') %>"><i class="ti ti-shield-check"></i><%= t('Superuser') %></span><% } %>
           </div>
           <div hidden data-check-steps data-title="<%= t('Checking the requirements…') %>"></div>
         </div>
       </form>
+      <%# My articles: the pages this person created here during the event; one click checks and submits. %>
+      <% if (['writing', 'editathon'].includes(contest.type)) { %>
+      <div class="z-mine-box" data-mine="<%= base %>/submit/mine.json" data-none="<%= t('No new pages of yours from the event’s dates were found.') %>">
+        <button class="btn btn-sm btn-ghost-primary" type="button" data-mine-load><i class="ti ti-file-search me-1"></i><%= t('My articles from the event') %></button><span class="z-mine-submit-label" hidden><%= t('Submit') %></span>
+        <div class="z-mine-list" hidden></div>
+      </div>
+      <% } %>
 
       <div data-check-slot></div>
       <% if (items) { %>
@@ -134,6 +142,7 @@
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="entries" value="<%= items.filter((i) => i.ok).map((i) => i.input).join('\n') %>">
               <input type="hidden" name="participant" value="<%= participant %>">
+              <% if (typeof bypassOn !== 'undefined' && bypassOn) { %><input type="hidden" name="bypass" value="on"><% } %>
               <a class="btn btn-ghost-primary" href="<%= another %>"><i class="ti ti-plus me-1"></i><%= t('Submit another') %></a>
               <button type="button" class="btn btn-ghost-secondary" data-unfold><i class="ti ti-pencil me-1"></i><%= t('Change') %></button>
               <button class="btn btn-success ms-auto" type="submit"><i class="ti ti-check me-1"></i><%= tn('Submit {n} entry', 'Submit {n} entries', okCount) %></button>

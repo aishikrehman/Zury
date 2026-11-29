@@ -24,7 +24,7 @@
     ['participation', t('Participation'), t('Who takes part and how')],
     ['submission', t('Submissions'), t('What can be submitted')],
     ...(judged ? [['judging', t('Review and results'), t('How entries are reviewed and results counted')]] : []),
-    ...(creating ? [] : [['aboutpage', t('About page'), t('Prizes, topics and questions')]]),
+    ...(creating ? [] : [['prizes', t('Prizes'), t('What the winners get')]]),
     ['access', t('Other'), wikiMode ? t('Contact, images and more') : t('Contact, images, visibility, organizers and reviewers')],
     ...(extra ? [['database', t('Database'), t('Where it sits, wikis, downloads and clearing data')]] : []),
     ...(creating ? [['review', t('Review'), t('Check everything before creating')]] : []),
@@ -52,7 +52,7 @@
           <ul class="nav nav-tabs card-header-tabs z-config-tabs" role="tablist">
             <% steps.forEach(([key, label, hint], i) => { %>
               <li class="nav-item step-item<%= i === 0 ? ' active' : '' %>" role="presentation">
-                <a href="#step-<%= key %>" class="nav-link" data-step-link="<%= i %>" title="<%= hint %>"><span class="z-step-num"><i class="ti ti-<%= ({ basics: 'info-circle', participation: 'users', submission: 'upload', judging: 'grid-scan', aboutpage: 'info-circle', access: 'lock', database: 'database' })[key] || 'point' %>"></i></span><span class="z-step-label"><%= label %></span></a>
+                <a href="#step-<%= key %>" class="nav-link" data-step-link="<%= i %>" title="<%= hint %>"><span class="z-step-num"><i class="ti ti-<%= ({ basics: 'info-circle', participation: 'users', submission: 'upload', judging: 'grid-scan', aboutpage: 'info-circle', prizes: 'gift', access: 'lock', database: 'database' })[key] || 'point' %>"></i></span><span class="z-step-label"><%= label %></span></a>
               </li>
             <% }) %>
           </ul>
@@ -209,35 +209,38 @@
           <%- include('./eventPanes', { v, on, inv, err, listVal, esc, dateInput, judged, type, pageMode, form, typeDef }) %>
 
           <% if (!creating) { %>
-          <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-aboutpage" data-step="<%= steps.findIndex(([k]) => k === 'aboutpage') %>">
-            <input type="hidden" name="extras_present" value="1">
-            <div class="row g-3">
-              <div class="col-lg-6">
-                <label class="form-label" for="extras_prizes"><%= t('Prizes') %></label>
-                <textarea class="form-control" id="extras_prizes" name="extras_prizes" rows="5" placeholder="<%= t('1st | A book voucher') %>"><%= form.extras_prizes || '' %></textarea>
-                <div class="form-hint"><%= t('One per line: place | prize') %></div>
-              </div>
-              <div class="col-lg-6">
-                <label class="form-label" for="extras_topicsPage"><%= t('Suggested topics') %></label>
-                <input class="form-control mb-2" id="extras_topicsPage" name="extras_topicsPage" value="<%= form.extras_topicsPage || '' %>" placeholder="<%= t('An on-wiki page with the list (optional)') %>">
-                <textarea class="form-control" id="extras_topics" name="extras_topics" rows="3" placeholder="<%= t('Or a few titles, one per line') %>"><%= form.extras_topics || '' %></textarea>
-              </div>
-              <div class="col-12">
-                <label class="form-label" for="extras_faq"><%= t('Questions and answers') %></label>
-                <textarea class="form-control" id="extras_faq" name="extras_faq" rows="6" placeholder="<%= t('Who can take part?') %>&#10;<%= t('Anyone with a Wikimedia account.') %>"><%= form.extras_faq || '' %></textarea>
-                <div class="form-hint"><%= t('Question, then answer on the next line. Blank line between pairs.') %></div>
-              </div>
+          <%# Prizes: a row per place (place, prize); kept as "place | prize" lines. %>
+          <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-prizes" data-step="<%= steps.findIndex(([k]) => k === 'prizes') %>">
+            <% const prizeRows = String(form.extras_prizes || '').split(/\r?\n/).filter((l) => l.trim()).map((l) => { const i = l.indexOf('|'); return i >= 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : ['', l.trim()]; }); %>
+            <textarea name="extras_prizes" id="extras_prizes" hidden><%= form.extras_prizes || '' %></textarea>
+            <div class="z-prize-rows" data-prize-rows>
+              <% (prizeRows.length ? prizeRows : [['', '']]).forEach(([place, prize], i) => { %>
+                <div class="z-prize-row" data-prize-row>
+                  <span class="z-prize-n"><i class="ti ti-<%= ['trophy', 'medal', 'medal-2'][i] || 'award' %>"></i></span>
+                  <input class="form-control" data-prize-place value="<%= place %>" placeholder="<%= t('Place, e.g. 1st') %>" aria-label="<%= t('Place') %>">
+                  <input class="form-control" data-prize-text value="<%= prize %>" placeholder="<%= t('Prize, e.g. a book voucher') %>" aria-label="<%= t('Prize') %>">
+                  <button type="button" class="btn btn-icon btn-ghost-danger" data-prize-remove aria-label="<%= t('Remove') %>"><i class="ti ti-x"></i></button>
+                </div>
+              <% }) %>
             </div>
-            <div class="z-set-head mt-4"><%= t('Chat') %></div>
+            <button type="button" class="btn btn-sm mt-2" data-prize-add><i class="ti ti-plus me-1"></i><%= t('Add a place') %></button>
+            <div class="form-hint mt-2"><%= t('Shown on the event’s About page, in this order.') %></div>
+          </section>
+          <% } %>
+
+          <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-access" data-step="<%= steps.findIndex(([k]) => k === 'access') %>">
+            <%# Kept from the old About page tab: topics and questions stay as they are; chat settings live here. %>
+            <input type="hidden" name="extras_present" value="1">
+            <input type="hidden" name="extras_topicsPage" value="<%= form.extras_topicsPage || '' %>">
+            <textarea name="extras_topics" hidden><%= form.extras_topics || '' %></textarea>
+            <textarea name="extras_faq" hidden><%= form.extras_faq || '' %></textarea>
+            <div class="z-set-head"><%= t('Chat') %></div>
             <div class="row g-3">
               <% const pick = (name, opts, cur) => `<select class="form-select" id="${name}" name="${name}">${opts.map(([k, l]) => `<option value="${k}"${String(cur) === String(k) ? ' selected' : ''}>${h(t(l))}</option>`).join('')}</select>`; %>
               <div class="col-md-4"><label class="form-label" for="extras_chat"><%= t('Chat for everyone') %></label><%- pick('extras_chat', [['on', 'Yes'], ['off', 'No']], form.extras_chat || 'on') %></div>
               <div class="col-md-4"><label class="form-label" for="extras_juryChat"><%= t('Reviewers’ room') %></label><%- pick('extras_juryChat', [['on', 'Yes'], ['off', 'No']], form.extras_juryChat || 'on') %></div>
             </div>
-          </section>
-          <% } %>
-
-          <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-access" data-step="<%= steps.findIndex(([k]) => k === 'access') %>">
+            <div class="mb-4"></div>
             <div class="z-form-group">
               <h3 class="z-form-group-title"><%= t('More details') %> <span class="text-secondary fw-normal small"><%= t('optional') %></span></h3>
               <div class="row g-3 mt-1">

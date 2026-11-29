@@ -268,7 +268,7 @@ if (window.self !== window.top) document.documentElement.classList.add('z-embed'
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-copy]');
   if (!b) return;
-  navigator.clipboard.writeText(b.dataset.copy).then(() => { const i = b.querySelector('i'); if (i) { i.className = 'ti ti-check me-1'; setTimeout(() => { i.className = 'ti ti-copy me-1'; }, 1500); } });
+  navigator.clipboard.writeText(b.dataset.copy.startsWith('/') ? location.origin + b.dataset.copy : b.dataset.copy).then(() => { const i = b.querySelector('i'); if (i) { i.className = 'ti ti-check me-1'; setTimeout(() => { i.className = 'ti ti-copy me-1'; }, 1500); } });
 });
 
 // Title suggestions while typing (from the event's wikis), in our own list.
@@ -706,3 +706,137 @@ document.addEventListener('change', (e) => {
     nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   });
 })();
+
+// Submit page: "My articles from the event" lists the pages this person created during it; a click checks one.
+document.addEventListener('click', async (e) => {
+  const load = e.target.closest && e.target.closest('[data-mine-load]');
+  const pick = e.target.closest && e.target.closest('[data-mine-pick]');
+  if (pick) {
+    const input = document.getElementById('entries');
+    if (!input) return;
+    input.value = pick.dataset.minePick;
+    input.form.requestSubmit ? input.form.requestSubmit() : input.form.submit();
+    return;
+  }
+  if (!load) return;
+  const box = load.closest('[data-mine]'); const list = box.querySelector('.z-mine-list');
+  load.disabled = true; list.hidden = false; list.textContent = '…';
+  try {
+    const r = await fetch(box.dataset.mine, { headers: { Accept: 'application/json' } });
+    const j = await r.json();
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    list.innerHTML = j.items.length ? j.items.map((x) => '<div class="z-mine-row"><span class="text-truncate">' + esc(x.title) + '</span><small class="text-secondary">' + esc((x.created || '').slice(0, 10)) + '</small><button type="button" class="btn btn-sm btn-primary" data-mine-pick="' + esc(x.title) + '">' + esc((box.querySelector('.z-mine-submit-label') || {}).textContent || 'Submit') + '</button></div>').join('') : '<div class="text-secondary small">' + esc(box.dataset.none || 'Nothing new found.') + '</div>';
+  } catch (err) { list.textContent = 'Could not load.'; }
+  load.disabled = false;
+});
+
+// Event settings: a preset fills a type's rule fields at once (nothing is saved until Save).
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-preset]');
+  if (!b) return;
+  let values; try { values = JSON.parse(b.dataset.preset); } catch { return; }
+  const box = b.closest('fieldset') || document;
+  for (const [name, v] of Object.entries(values)) {
+    const el = box.querySelector('[name="' + name + '"]');
+    if (!el) continue;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+});
+
+// Talk-page templates: Run works through the queue a few at a time until nothing waits.
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-tj-run]');
+  if (!b) return;
+  b.disabled = true;
+  const box = document.querySelector('[data-tj-counts]');
+  for (let i = 0; i < 2000; i++) {
+    const r = await fetch(b.dataset.tjRun, { method: 'POST', headers: { 'x-csrf-token': b.dataset.csrf, Accept: 'application/json' } }).catch(() => null);
+    if (!r || !r.ok) break;
+    const c = await r.json();
+    for (const k of ['waiting', 'done', 'failed']) { const el = box && box.querySelector('[data-c="' + k + '"]'); if (el) el.textContent = c[k]; }
+    if (!c.waiting) break;
+  }
+  location.reload();
+});
+
+// Event settings › Prizes: rows of place and prize, written into the hidden "place | prize" list.
+(function () {
+  const box = document.querySelector('[data-prize-rows]');
+  if (!box) return;
+  const out = document.getElementById('extras_prizes');
+  const sync = () => {
+    out.value = [...box.querySelectorAll('[data-prize-row]')].map((r) => {
+      const p = r.querySelector('[data-prize-place]').value.trim(); const x = r.querySelector('[data-prize-text]').value.trim();
+      return x ? (p ? p + ' | ' + x : x) : '';
+    }).filter(Boolean).join('\n');
+  };
+  box.addEventListener('input', sync);
+  box.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-prize-remove]');
+    if (!rm) return;
+    const rows = box.querySelectorAll('[data-prize-row]');
+    if (rows.length > 1) rm.closest('[data-prize-row]').remove(); else rows[0].querySelectorAll('input').forEach((i) => { i.value = ''; });
+    sync();
+  });
+  const add = document.querySelector('[data-prize-add]');
+  if (add) add.addEventListener('click', () => {
+    const rows = box.querySelectorAll('[data-prize-row]');
+    const copy = rows[rows.length - 1].cloneNode(true);
+    copy.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    const ic = copy.querySelector('.z-prize-n i'); if (ic) ic.className = 'ti ti-award';
+    box.appendChild(copy);
+    copy.querySelector('input').focus();
+  });
+})();
+
+// Pick many (review): click picks one (others cleared), Shift-click a range, Ctrl/⌘-click or Space adds one, Ctrl+A all.
+(function () {
+  const list = document.querySelector('[data-pick-list]');
+  if (!list) return;
+  const rows = [...list.querySelectorAll('[data-pick-row]')];
+  const bar = document.querySelector('[data-pick-bar]');
+  const count = document.querySelector('[data-pick-count]');
+  let anchor = 0; let cursor = 0;
+  const box = (i) => rows[i].querySelector('input');
+  const update = () => { const n = rows.filter((r, i) => box(i).checked).length; rows.forEach((r, i) => { r.classList.toggle('is-picked', box(i).checked); r.setAttribute('aria-selected', box(i).checked ? 'true' : 'false'); }); count.textContent = n; bar.hidden = !n; };
+  const focusRow = (i) => { rows.forEach((r) => r.classList.remove('is-cursor')); if (rows[i]) { rows[i].classList.add('is-cursor'); rows[i].scrollIntoView({ block: 'nearest' }); } cursor = i; };
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-pick-row]');
+    if (!row || e.target.closest('a')) return;
+    e.preventDefault();
+    const i = Number(row.dataset.i);
+    if (e.shiftKey) { const [a, b] = [Math.min(anchor, i), Math.max(anchor, i)]; if (!(e.ctrlKey || e.metaKey)) rows.forEach((r, k) => { box(k).checked = false; }); for (let k = a; k <= b; k++) box(k).checked = true; }
+    else if (e.ctrlKey || e.metaKey || e.target.matches('input')) { box(i).checked = !box(i).checked; anchor = i; }
+    else { const only = box(i).checked && rows.filter((r, k) => box(k).checked).length === 1; rows.forEach((r, k) => { box(k).checked = false; }); box(i).checked = !only; anchor = i; }
+    focusRow(i); update();
+  });
+  list.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); const all = rows.every((r, k) => box(k).checked); rows.forEach((r, k) => { box(k).checked = !all; }); update(); return; }
+    if (e.key === ' ') { e.preventDefault(); box(cursor).checked = !box(cursor).checked; anchor = cursor; update(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = Math.max(0, Math.min(rows.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (e.shiftKey) box(n).checked = true;
+      focusRow(n); update();
+    }
+    if (e.key === 'Escape') { rows.forEach((r, k) => { box(k).checked = false; }); update(); }
+  });
+  const form = document.querySelector('[data-pick-form]');
+  form.addEventListener('submit', (e) => {
+    const rej = e.submitter && e.submitter.value === 'reject';
+    if (rej && !form.comment.value.trim()) { e.preventDefault(); form.comment.focus(); form.comment.classList.add('is-invalid'); return; }
+    if (!confirm((count.textContent || '0') + ' — ' + (e.submitter ? e.submitter.textContent.trim() : ''))) e.preventDefault();
+  });
+  focusRow(0); update();
+})();
+
+// Choice cards: the picked card is marked (works without this too: the radio is inside).
+document.addEventListener('change', (e) => {
+  const sw = e.target.closest && e.target.closest('[data-switch]');
+  if (sw) { const h = sw.parentElement.querySelector('[data-switch-val]'); if (h) { h.value = sw.checked ? sw.dataset.on : sw.dataset.off; h.dispatchEvent(new Event('change', { bubbles: true })); } return; }
+  const r = e.target.closest && e.target.closest('.z-choice input[type=radio], .z-seg2 input[type=radio]');
+  if (!r) return;
+  const box = r.closest('.z-choices, .z-seg2');
+  box.querySelectorAll('label').forEach((c) => c.classList.toggle('is-on', c.querySelector('input').checked));
+});

@@ -1,6 +1,6 @@
 <%
   const base = `/series/${sr.slug}/${edition.slug}`;
-  const tabs = [['overview', 'layout-dashboard', t('Overview')], ['statistics', 'chart-bar', t('Statistics')], ...(canRun ? [['settings', 'settings', t('Settings')]] : [])];
+  const tabs = [['overview', 'layout-dashboard', t('Overview')], ...(canRun ? [['settings', 'settings', t('Settings')]] : [])];
   const CYCLES = { annual: 'Annual', season: 'Season', phase: 'Phase', special: 'Special', other: 'Other' };
   const dates = edition.startDate ? `<span><i class="ti ti-calendar"></i>${formatDate(edition.startDate)}${edition.endDate ? ` – ${formatDate(edition.endDate)}` : ''}</span>` : '';
   const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -10,6 +10,8 @@
   <div class="container-xl">
 
     <% if (tab === 'overview') { %>
+    <div class="row g-3">
+      <div class="col-lg-8 z-ed-main">
       <% if (canRun) { %>
         <div class="d-flex justify-content-end mb-3"><div class="dropdown">
           <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus me-1"></i><%= t('Add event') %></button>
@@ -55,6 +57,12 @@
       <% if (!events.length) { %>
         <div class="card"><%- include('../../partials/emptyArt', { title: t('No events in this edition yet') }) %></div>
       <% } else { %>
+        <div class="d-flex align-items-center mb-2"><span class="text-secondary small me-auto"><%= tn('{n} event', '{n} events', events.length) %></span></div>
+        <% if (true) { %>
+          <div class="row row-cards">
+            <% events.forEach((c, i) => { const rs = rows[i] && rows[i].stats; %><div class="col-md-6"><%- include('../../partials/contestCard', { c, roles: [], stats: rs ? { e: rs.entries || 0, a: rs.approved || 0 } : null }) %></div><% }) %>
+          </div>
+        <% } else { %>
         <%# Events as a table: language (its own name and English), project, dates. %>
         <% const langOf = (db) => { const code = String(db || '').replace(/(wiki|wikisource|wiktionary|wikibooks|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-');
              if (!code || ['commons', 'wikidata', 'meta', 'species'].includes(code)) return null;
@@ -64,22 +72,55 @@
         <div class="card">
           <% if (events.length > 6) { %><div class="card-body py-2 border-bottom"><div class="input-icon"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input type="search" class="form-control form-control-sm" placeholder="<%= t('Language, project or name') %>" data-filter-rows="#ed-events" aria-label="<%= t('Search') %>"></div></div><% } %>
           <div class="table-responsive"><table class="table table-vcenter card-table z-ed-table" id="ed-events" data-sortable>
-          <thead><tr><%- sth(t('Language')) %><%- sth(t('Project')) %><%- sth(t('Event')) %><%- sth(t('Dates')) %><%- sth(t('Status'), 'text-end') %></tr></thead>
+          <thead><tr><%- sth(t('Language')) %><%- sth(t('Project'), 'w-1') %><%- sth(t('Event')) %><%- sth(t('Dates')) %><%- sth(t('Participants'), 'text-end') %><%- sth(t('Entries'), 'text-end') %><%- sth(t('Accepted'), 'text-end') %><%- sth(t('Words'), 'text-end') %><%- sth(t('Status'), 'text-end') %></tr></thead>
           <tbody>
-          <% events.slice().sort((a, b) => String(a.primaryWiki).localeCompare(String(b.primaryWiki))).forEach((c) => { const L = langOf(c.primaryWiki); const P = eventProject(c); const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; %>
+          <% events.slice().sort((a, b) => String(a.primaryWiki).localeCompare(String(b.primaryWiki))).forEach((c) => { const R = (rows[events.indexOf(c)] || {}).stats || {}; const L = langOf(c.primaryWiki); const P = eventProject(c); const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; %>
             <tr class="st-<%= c.status %>" data-filter-text="<%= [L && L.own, L && L.en, L && L.code, P.label, c.title].filter(Boolean).join(' ').toLowerCase() %>">
-              <td><% if (L) { %><b><%= L.own %></b><% if (L.en !== L.own) { %> <span class="text-secondary small"><%= L.en %></span><% } %><% } else { %>—<% } %></td>
-              <td class="text-nowrap"><i class="ti ti-<%= P.icon %> me-1" style="color: <%= P.color %>"></i><%= P.label %></td>
+              <td><% if (L) { %><b><%= L.own %></b><% if (L.en !== L.own) { %><span class="d-block text-secondary small fw-normal"><%= L.en %></span><% } %><% } else { %>—<% } %></td>
+              <td class="text-center" data-v="<%= P.label %>" title="<%= P.label %>"><i class="ti ti-<%= P.icon %> fs-3" style="color: <%= P.color %>"></i></td>
               <td><a href="<%= c.path %>"><%= c.title %></a></td>
-              <td class="text-nowrap text-secondary small" data-v="<%= c.startDate ? new Date(c.startDate).getTime() : 0 %>"><%= c.startDate ? formatDate(c.startDate) : '' %><%= c.endDate ? ' – ' + formatDate(c.endDate) : '' %></td>
+              <td class="text-nowrap text-secondary small" data-v="<%= c.startDate ? new Date(c.startDate).getTime() : 0 %>"><% const sh = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: c.timezone || 'UTC' }); %><%= c.startDate ? sh(c.startDate) : '' %><%= c.endDate ? ' – ' + sh(c.endDate) : '' %></td>
+              <td class="text-end z-ed-n" data-v="<%= R.participants || 0 %>"><%= formatNumber(R.participants || 0) %></td>
+              <td class="text-end z-ed-n" data-v="<%= R.entries || 0 %>"><%= formatNumber(R.entries || 0) %></td>
+              <td class="text-end z-ed-n text-green" data-v="<%= R.approved || 0 %>"><%= formatNumber(R.approved || 0) %></td>
+              <td class="text-end z-ed-n" data-v="<%= R.approvedWords || 0 %>"><%= formatNumber(R.approvedWords || 0) %></td>
               <td class="text-end"><span class="badge bg-<%= st.badge === 'dark' || st.badge === 'light' ? 'secondary' : st.badge %>-lt"><%= t(st.label) %></span></td>
             </tr>
           <% }) %>
           </tbody>
         </table></div></div>
+        <% } %>
       <% } %>
 
-
+      <%# Statistics, below the events. %>
+      <div class="mt-4">
+      <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
+      <% if (events.length) { %><% if (canRun && fountainCount) { %><form method="post" action="/series/<%= sr.slug %>/<%= edition.slug %>/fountain-sync" class="d-flex justify-content-end mb-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-primary" type="submit"><i class="ti ti-refresh me-1"></i><%= t('Update all from Fountain') %> (<%= formatNumber(fountainCount) %>)</button></form><% } %>
+      <%- include('../../partials/levelStats', { totals, rows, wikiRows, rowTitle: t('Event'), chartTitle: t('Entries per event'), tiles: false, table: false }) %><% } else { %><div class="card"><%- include('../../partials/emptyArt', { title: t('No events in this edition yet') }) %></div><% } %>
+      </div>
+      </div>
+      <aside class="col-lg-4">
+        <div class="card mb-3 z-ed-side"><div class="card-body">
+          <% if (edition.startDate) { %><div class="z-ed-side-row"><i class="ti ti-calendar"></i><span><%= formatDate(edition.startDate) %><%= edition.endDate ? ' – ' + formatDate(edition.endDate) : '' %></span></div><% } %>
+          <div class="z-ed-side-row"><i class="ti ti-calendar-event"></i><span><%= tn('{n} event', '{n} events', events.length) %> · <%= tn('{n} wiki', '{n} wikis', new Set(events.map((e) => e.primaryWiki)).size) %></span></div>
+          <% if (totals) { %>
+            <div class="z-ed-side-figs">
+              <div><b><%= formatNumber(totals.participants || 0) %></b><span><%= t('Participants') %></span></div>
+              <div><b><%= formatNumber(totals.entries || 0) %></b><span><%= t('Entries') %></span></div>
+              <div><b class="text-green"><%= formatNumber(totals.approved || 0) %></b><span><%= t('Accepted') %></span></div>
+              <% if (totals.approvedWords) { %><div><b><%= formatNumber(totals.approvedWords) %></b><span><%= t('Words accepted') %></span></div><% } %>
+            </div>
+          <% } %>
+        </div></div>
+        <% if (totals && totals.survival) { %><div class="z-ed-side-sv"><%- include('../../partials/survival', { sv: totals.survival }) %></div><% } %>
+        <div class="card mb-3"><div class="list-group list-group-flush">
+          <a class="list-group-item list-group-item-action" href="/<%= sr.slug %>"><i class="ti ti-stack-2 me-2 text-secondary"></i><%= sr.title %></a>
+          <% if (nav.prev) { %><a class="list-group-item list-group-item-action" href="/<%= sr.slug %>/<%= nav.prev.slug %>"><i class="ti ti-chevron-left me-2 text-secondary"></i><%= t('Previous edition') %>: <%= digits(nav.prev.identifier || nav.prev.slug) %></a><% } %>
+          <% if (nav.next) { %><a class="list-group-item list-group-item-action" href="/<%= sr.slug %>/<%= nav.next.slug %>"><i class="ti ti-chevron-right me-2 text-secondary"></i><%= t('Next edition') %>: <%= digits(nav.next.identifier || nav.next.slug) %></a><% } %>
+          <a class="list-group-item list-group-item-action" href="/api/v1/series/<%= sr.slug %>/<%= edition.slug %>" target="_blank" rel="noopener"><i class="ti ti-braces me-2 text-secondary"></i>API</a>
+        </div></div>
+      </aside>
+    </div>
     <% } else if (tab === 'settings') { %>
       <div class="z-lvl-set">
         <nav class="z-lvl-nav" aria-label="<%= t('Settings') %>">
@@ -153,10 +194,6 @@
         </div>
       </div>
     <% } if (tab === 'settings' && canRun) { %>
-    <% } else if (tab === 'statistics') { %>
-      <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
-      <% if (events.length) { %><% if (canRun && fountainCount) { %><form method="post" action="/series/<%= sr.slug %>/<%= edition.slug %>/fountain-sync" class="d-flex justify-content-end mb-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-primary" type="submit"><i class="ti ti-refresh me-1"></i><%= t('Update all from Fountain') %> (<%= formatNumber(fountainCount) %>)</button></form><% } %>
-      <%- include('../../partials/levelStats', { totals, rows, wikiRows, rowTitle: t('Event'), chartTitle: t('Entries per event') }) %><% } else { %><div class="card"><%- include('../../partials/emptyArt', { title: t('No events in this edition yet') }) %></div><% } %>
     <% } %>
   </div>
 </div>

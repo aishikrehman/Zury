@@ -8,17 +8,8 @@
     document.body.appendChild(s);
   };
   const has = (sel) => document.querySelector(sel);
-  // Pickers, and the review page's entry picker, use Tom Select.
-  if (has('[data-picker], [data-review-picker]')) {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = '/vendor/tom-select/css/tom-select.bootstrap5.min.css';
-    // Before Zury's own stylesheet, so Zury's look of the pickers wins.
-    const ours = document.querySelector('link[rel="stylesheet"]');
-    document.head.insertBefore(css, ours);
-    add('/vendor/tom-select/js/tom-select.complete.min.js');
-    add('/js/pickers.js');
-  }
+  // Pickers: plain dropdowns and typed fields with suggestions (no extra library).
+  if (has('[data-picker]')) add('/js/pickers.js');
   if (has('[data-chart]')) add('/js/charts.js');
   if (has('[data-wizard]')) add('/js/wizard.js');
   if (has('form[data-event-form]')) add('/js/eventForm.js');

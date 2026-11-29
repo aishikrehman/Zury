@@ -78,7 +78,7 @@ async function show(req, res, next, view = 'pages/contest/show') {
       isParticipant: roles.includes('participant'),
       // Reviewers' progress: for those who run or review the event (platform roles have these permissions too).
       latest: EVENT_TYPES[req.contest.type]?.entries !== false ? await require('../services/submissionService').list({ contestId: req.contest.id, user: req.user, can: (p) => req.permissions.has(p), wiki: req.wikiScope?.wiki, page: 1, perPage: 15 }).catch(() => null) : null,
-      jury: EVENT_TYPES[req.contest.type]?.entries !== false && req.settings.juryReviewEnabled && (roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)))
+      jury: EVENT_TYPES[req.contest.type]?.entries !== false && req.settings.juryReviewEnabled && (require('../services/participationService').read(req.settings).rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)))
         ? await (async () => {
           const reviews = require('../services/reviewService');
           const wiki = req.wikiScope?.wiki;
@@ -696,3 +696,39 @@ async function inlineUpdate(req, res, next) {
   }
 }
 module.exports.inlineUpdate = inlineUpdate;
+
+// The talk-page template queue (dry run, queue, run a few at a time, retry failures).
+const talkJobs = require('../services/talkJobService');
+async function talkJobsPage(req, res, next) {
+  try {
+    const dry = req.query.dry ? await talkJobs.plan(req.contest, req.settings) : null;
+    res.render('pages/contest/talkJobs', {
+      title: `Talk-page templates — ${req.contest.title}`,
+      texts: talkJobs.textsOf(req.contest, req.settings),
+      counts: await talkJobs.counts(req.contest.id),
+      failedJobs: await talkJobs.failed(req.contest.id),
+      dry,
+      wikiHost: require('../wiki/wikiUrls').dbnameToHost,
+    });
+  } catch (err) { next(err); }
+}
+async function talkJobsQueue(req, res, next) {
+  try {
+    const n = await talkJobs.queue({ actor: req.user, contest: req.contest, settings: req.settings });
+    req.flash('success', req.t('{n} pages queued.', { n }));
+    res.redirect(`${req.base}/talk-jobs`);
+  } catch (err) { next(err); }
+}
+async function talkJobsRun(req, res, next) {
+  try {
+    const counts = await talkJobs.run({ contest: req.contest, settings: req.settings, token: req.session.wikimediaToken, url: `${req.protocol}://${req.get('host')}${req.base}` });
+    res.json(counts);
+  } catch (err) { next(err); }
+}
+async function talkJobsRetry(req, res, next) {
+  try {
+    await talkJobs.retry(req.contest.id);
+    res.redirect(`${req.base}/talk-jobs`);
+  } catch (err) { next(err); }
+}
+Object.assign(module.exports, { talkJobsPage, talkJobsQueue, talkJobsRun, talkJobsRetry });
