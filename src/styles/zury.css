@@ -4519,3 +4519,6 @@ input[type="datetime-local"].form-control::-webkit-datetime-edit-hour-field:focu
 .z-mf-bar a.z-ext::after { content: none !important; display: none !important; }
 .z-review-layout .z-entry-head.z-mf-head { margin-bottom: 0 !important; }
 .z-review-entry > .z-mf-bar { padding: .35rem 0 !important; margin: 0 !important; }
+/* Review bar: ‹ › ⋯ get a soft grey fill. */
+.z-decide > [data-review-prev], .z-decide > [data-review-skip], .z-decide-more > .btn { background: #eef1f5 !important; border-color: #eef1f5 !important; color: #49566a !important; }
+.z-decide > a[data-review-prev]:hover, .z-decide > [data-review-skip]:hover, .z-decide-more > .btn:hover { background: #e2e7ee !important; border-color: #e2e7ee !important; }
