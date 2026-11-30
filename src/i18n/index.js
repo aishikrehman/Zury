@@ -7,6 +7,10 @@ const path = require('path');
 const LANGUAGES = {
   en: { code: 'en', name: 'English', native: 'English', locale: 'en-GB', dir: 'ltr' },
   bn: { code: 'bn', name: 'Bangla', native: 'বাংলা', locale: 'bn-BD', dir: 'ltr' },
+  hi: { code: 'hi', name: 'Hindi', native: 'हिन्दी', locale: 'hi-IN', dir: 'ltr' },
+  ar: { code: 'ar', name: 'Arabic', native: 'العربية', locale: 'ar', dir: 'rtl' },
+  es: { code: 'es', name: 'Spanish', native: 'Español', locale: 'es', dir: 'ltr' },
+  zh: { code: 'zh', name: 'Chinese', native: '中文', locale: 'zh-CN', dir: 'ltr' },
 };
 const DEFAULT_LANGUAGE = 'en';
 
