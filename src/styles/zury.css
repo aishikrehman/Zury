@@ -4836,3 +4836,12 @@ html.z-bdg-open .z-bdg-dots { background: var(--z-hover); }
   .z-list-head > .z-head-actions:has(.z-show-pick) { position: static !important; order: -1 !important; width: 100%; flex-wrap: wrap; justify-content: flex-end; margin-bottom: .5rem; }
   .z-list-head > .z-head-actions .z-show-pick { flex-wrap: wrap; }
 }
+
+/* Where an entry came from: Feather or Fountain. */
+.z-src { font-size: .95em; margin-inline-end: .3em; vertical-align: -.08em; }
+.z-src-feather { color: #7c3aed; }
+.z-src-fountain { color: #0891b2; }
+
+/* Event card numbers: one line; on a phone the icons say it. */
+.z-camp-stats > span { white-space: nowrap; }
+@media (max-width: 575.98px) { .z-camp-stats .z-camp-lbl { display: none; } }

@@ -159,6 +159,8 @@ app.use(async (req, res, next) => {
       eventProject: require('./utils/projectStyle').eventProject,
       langName: (code) => (code ? names.language(code).name : ''),
       // The name in its own language when there is one ("বাংলা উইকিপিডিয়া").
+      // Where an entry came from, when not from Zury itself: Feather or Fountain (a small mark).
+      srcMark: (x) => { let m = x && x.metadata; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } } const s = m && m.source; if (s === 'feather') return '<i class="ti ti-feather z-src z-src-feather" title="Feather" aria-label="Feather"></i>'; if (s === 'fountain') return '<i class="ti ti-droplet z-src z-src-fountain" title="Fountain" aria-label="Fountain"></i>'; return ''; },
       entryUrl: (x) => { if (x.url) return x.url; const h = x.wiki && require('./wiki/wikiUrls').dbnameToHost(x.wiki); return h ? `https://${h}/wiki/${encodeURIComponent(String(x.title).replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/')}` : '#'; },
       wikiHost: (db) => require('./wiki/wikiUrls').dbnameToHost(db) || '',
       // In the interface language: English names in English, the local name in Bangla.

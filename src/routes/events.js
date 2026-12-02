@@ -143,19 +143,19 @@ contest.get('/tracking', trackingController.show);
 contest.post('/tracking/refresh', requirePermission('manageEvent'), trackingController.refresh);
 
 // Jury review, results and appeals.
-contest.get('/review', entriesOnly, requireAuth, reviewController.window);
+contest.get('/review', entriesOnly, requireAuth, notSynced, reviewController.window);
 contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, reviewController.previewPage);
 contest.get('/review/:submissionId(\\d+)/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
-contest.get('/review/quick', entriesOnly, requireAuth, reviewController.quick);
-contest.get('/review/pick', entriesOnly, requireAuth, reviewController.pick);
+contest.get('/review/quick', entriesOnly, requireAuth, notSynced, reviewController.quick);
+contest.get('/review/pick', entriesOnly, requireAuth, notSynced, reviewController.pick);
 contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
-contest.post('/review/bulk', entriesOnly, requireAuth, reviewController.bulkSave);
-contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, reviewController.handOver);
+contest.post('/review/bulk', entriesOnly, requireAuth, notSynced, reviewController.bulkSave);
+contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, notSynced, reviewController.handOver);
 contest.get('/review/entries', entriesOnly, requireAuth, reviewController.entries);
 contest.get('/review/live.json', entriesOnly, requireAuth, reviewController.liveStatus);
-contest.post('/review/undo', entriesOnly, requireAuth, reviewController.undo);
-contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, reviewController.hold);
-contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, reviewController.save);
+contest.post('/review/undo', entriesOnly, requireAuth, notSynced, reviewController.undo);
+contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, notSynced, reviewController.hold);
+contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, notSynced, reviewController.save);
 contest.get('/assignments', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignments);
 contest.post('/assignments/distribute', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.distribute);
 contest.post('/assignments/reassign', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.reassignInactive);
@@ -192,6 +192,16 @@ contest.post('/sessions/:sessionId(\\d+)/cancel', activityOnly, requireAuth, ses
 contest.post('/sessions/:sessionId(\\d+)/attendance', activityOnly, requirePermission('manageEvent'), sessionController.attendance);
 contest.post('/sessions/:sessionId(\\d+)/update', activityOnly, requirePermission('manageEvent'), sessionController.update);
 
+// While Feather or Fountain keeps the event in step, entries and reviews are made there, not here.
+function notSynced(req, res, next) {
+  if (!req.syncFrom) return next();
+  const name = req.syncFrom === 'feather' ? 'Feather' : 'Fountain';
+  const msg = req.t('This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.', { name });
+  if (req.accepts(['html', 'json']) === 'json' && req.method !== 'GET') return res.status(409).json({ error: msg });
+  req.flash('warning', msg);
+  return res.redirect(`${req.base}/submissions`);
+}
+
 // Submissions made on Fountain: the submit page sends participants there (organizers can still add here).
 function viaFountain(req, res, next) {
   const rules = (JSON.parse((req.settings && req.settings.participation) || '{}').rules) || {};
@@ -201,10 +211,10 @@ function viaFountain(req, res, next) {
   if (fe) return res.redirect(require('../services/featherService').contestUrl(fe.featherCode));
   return res.redirect('https://fountain.toolforge.org/editathons/' + encodeURIComponent(fw.fountainCode));
 }
-contest.get('/submit', entriesOnly, notOver, requireAuth, viaFountain, submissionController.submitForm);
+contest.get('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submitForm);
 contest.get('/submit/mine.json', entriesOnly, requireAuth, submissionController.mine);
-contest.post('/submit/preview', entriesOnly, notOver, requireAuth, submissionController.preview);
-contest.post('/submit', entriesOnly, notOver, requireAuth, viaFountain, submissionController.submit);
+contest.post('/submit/preview', entriesOnly, notOver, requireAuth, notSynced, submissionController.preview);
+contest.post('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submit);
 contest.get('/submissions', entriesOnly, submissionController.index);
 // There is no page of its own for an entry: old links (dashboard, notifications) lead reviewers to the review window, others to the article on its wiki.
 contest.get('/submissions/:submissionId(\\d+)', entriesOnly, submissionController.open);

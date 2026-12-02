@@ -80,7 +80,7 @@
           <div class="z-mtop"><div class="z-mtop-bar"><i style="width:<%= done %>%"></i></div><span><%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %> · <%= formatNumber(done) %>%</span></div>
           <a class="z-mback" href="<%= base %>/submissions" title="<%= t('Back') %>" aria-label="<%= t('Back') %>"><i class="ti ti-arrow-left"></i></a>
           <button class="z-full-lead" type="button" data-review-full aria-pressed="false" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i></button>
-          <h2 class="z-entry-title" title="<%= entry.title %>"><%= entry.title %></h2><% { const wN = entry.wordCount != null ? entry.wordCount : meta.wordCount; const isCreator = meta.creator && entry.participant && meta.creator === entry.participant.username; const wikiB = entry.url.split('/wiki/')[0]; const startsAt = contest.startDate ? new Date(contest.startDate) : null; const createdAt = meta.createdAt ? new Date(meta.createdAt) : null; const expansion = startsAt && createdAt && createdAt < startsAt; %>
+          <h2 class="z-entry-title" title="<%= entry.title %>"><%- srcMark(entry) %><%= entry.title %></h2><% { const wN = entry.wordCount != null ? entry.wordCount : meta.wordCount; const isCreator = meta.creator && entry.participant && meta.creator === entry.participant.username; const wikiB = entry.url.split('/wiki/')[0]; const startsAt = contest.startDate ? new Date(contest.startDate) : null; const createdAt = meta.createdAt ? new Date(meta.createdAt) : null; const expansion = startsAt && createdAt && createdAt < startsAt; %>
           <%# Everything about the entry on one line under its title: who, how big, which revision, when, what kind. %>
           <span class="z-entry-sub">
             <% if (entry.participant) { %><a class="z-bdg z-bdg-who" href="<%= base %>/user/<%= nameInPath(entry.participant.username) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= entry.participant.username %><% if (isCreator) { %><i class="ti ti-rosette-discount-check z-sub-ok" title="<%= t('Creator') %>"></i><% } %></a><% } %>
@@ -210,7 +210,7 @@
   <div class="z-qside-list" data-qside-list>
     <% qsl.forEach((s) => { const lk = typeof pickLocks !== 'undefined' && pickLocks.get(s.id); %>
       <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-find="<%= (s.title + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>"<%- s.id === entry.id ? ' aria-current="true"' : '' %>>
-        <span class="z-qsrow-t"><%= s.title %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
+        <span class="z-qsrow-t"><%- srcMark(s) %><%= s.title %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
       </a>
     <% }) %>
     <% if (!qsl.length) { %><div class="z-qfoot"><%= t('Nothing is waiting for you.') %></div><% } %>

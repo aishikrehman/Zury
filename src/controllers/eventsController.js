@@ -375,7 +375,18 @@ async function editionFountain(req, res, next) {
     for (const line of lines) {
       const [link, cat] = line.split('|').map((x) => x.trim());
       try {
-        if (/campwiz/i.test(link) || cat) {
+        if (/feather/i.test(link)) {
+          // Feather: a contest becomes an event here, an umbrella brings all its contests; or only tracked.
+          if (track) await trackers.add({ level: 'edition', levelId: edition.id, kind: 'feather', code: link, actorId: req.user.id });
+          else {
+            const since = new Date();
+            const r = await require('../services/featherService').importEvent({ actorId: req.user.id, input: link, type, trackOnly: false, series: { slug: sr.slug, edition: edition.slug, title: sr.title }, kind: '' });
+            const approvals = require('../services/approvalService');
+            const fresh = r.contest ? (r.existed ? [] : [r.contest.id]) : (await prisma.contest.findMany({ where: { createdById: req.user.id, createdAt: { gte: since }, deletedAt: null }, select: { id: true } })).map((x) => x.id);
+            let held = 0; for (const id of fresh) if (await approvals.hold(req, id)) held += 1;
+            if (held) req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
+          }
+        } else if (/campwiz/i.test(link) || cat) {
           await trackers.add({ level: 'edition', levelId: edition.id, kind: 'campwiz', code: link, category: cat || '', actorId: req.user.id });
         } else if (track) {
           await trackers.add({ level: 'edition', levelId: edition.id, kind: 'fountain', code: link, actorId: req.user.id });
@@ -542,7 +553,8 @@ async function seriesPage(req, res, next) {
     // The whole series at once: a person or an entry in several editions counts once.
     const totals = await stats.rollup([...summary.flatMap((e) => e.events.map((ev) => ev.id)), ...directEvents.map((ev) => ev.id)]);
     const rows = summary.map((e) => ({ label: e.slug, sub: e.title, href: `/${found.slug}/${e.slug}`, status: e.status, stats: e }));
-    for (const c of directEvents) rows.push({ label: c.title, sub: req.t('Event of the series'), href: eventPath(c), status: c.status, stats: await stats.rollup([c.id]) });
+    const each = await stats.rollupEach(directEvents.map((ev) => ev.id));
+    for (const c of directEvents) rows.push({ label: c.title, sub: req.t('Event of the series'), href: eventPath(c), status: c.status, stats: each.get(c.id) });
     const levelIds = [...summary.flatMap((e) => e.events.map((ev) => ev.id)), ...directEvents.map((ev) => ev.id)];
     const wikiRows = tab === 'statistics' ? await stats.byWiki(levelIds) : [];
     // The all-time leaderboard (insights) takes the place of the plain participant table here.
@@ -598,7 +610,8 @@ async function editionTabs(req, res, next) {
     let rows = [];
     if (tab === 'overview' || tab === 'statistics') {
       totals = await stats.rollup(events.map((ev) => ev.id));
-      rows = await Promise.all(events.map(async (c) => ({ label: c.title, href: eventPath(c), status: c.status, stats: await stats.rollup([c.id]) })));
+      const each = await stats.rollupEach(events.map((ev) => ev.id));
+      rows = events.map((c) => ({ label: c.title, href: eventPath(c), status: c.status, stats: each.get(c.id) }));
     }
     const canRunSeriesHere = canRun && (await canRunSeries(req, sr.id));
     // An edition with its one event shows that event's status (an archived edition stays archived).

@@ -2736,5 +2736,7 @@
   "event address": "इवेंट का पता",
   "{n} not checked yet": "{n} की जाँच अभी नहीं हुई",
   "No new requests. Every event has been approved.": "कोई नया अनुरोध नहीं। सभी इवेंट स्वीकृत हैं।",
-  "Not approved": "स्वीकृत नहीं"
+  "Not approved": "स्वीकृत नहीं",
+  "Links, one per line (Feather, Fountain or CampWiz)": "लिंक, प्रति पंक्ति एक (Feather, Fountain या CampWiz)",
+  "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "यह इवेंट {name} के साथ अपने आप मेल खाता है: जमा और समीक्षा वहीं करें। यहाँ करने के लिए सिंक बंद करें।"
 }

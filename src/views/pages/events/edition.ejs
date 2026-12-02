@@ -25,7 +25,7 @@
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="card-header"><h3 class="card-title"><i class="ti ti-download me-2"></i><%= t('Import or track') %></h3></div>
             <div class="card-body"><div class="row g-2 align-items-end">
-              <div class="col-12"><label class="form-label" for="af-code"><%= t('Links, one per line (Fountain or CampWiz)') %></label><textarea class="form-control" id="af-code" name="code" rows="3" required placeholder="https://fountain.toolforge.org/editathons/wam2026-bn&#10;https://fountain.toolforge.org/editathons/wam2026-as&#10;https://campwiz.toolforge.org/campaign/… | Images from …"></textarea><div class="form-hint"><%= t('CampWiz: add its Commons category after a | on the same line.') %></div></div>
+              <div class="col-12"><label class="form-label" for="af-code"><%= t('Links, one per line (Feather, Fountain or CampWiz)') %></label><textarea class="form-control" id="af-code" name="code" rows="3" required placeholder="https://feather.toolforge.org/contests/…&#10;https://fountain.toolforge.org/editathons/wam2026-bn&#10;https://campwiz.toolforge.org/campaign/… | Images from …"></textarea><div class="form-hint"><%= t('CampWiz: add its Commons category after a | on the same line.') %></div></div>
               <div class="col-6 col-md-3"><label class="form-label" for="af-mode"><%= t('How') %></label><select class="form-select" id="af-mode" name="mode"><option value="track"><%= t('Track only') %></option><option value="import"><%= t('Import as events') %></option></select></div>
               <% if (seriesType) { %><input type="hidden" name="type" value="<%= seriesType %>"><% } else { %><div class="col-6 col-md-3"><label class="form-label" for="af-type"><%= t('Type') %></label><select class="form-select" id="af-type" name="type"><option value="writing"><%= t('Writing contest') %></option><option value="editathon"><%= t('Edit-a-thon') %></option></select></div><% } %>
               <div class="col-6 col-md-3"><button class="btn btn-primary w-100" type="submit"><%= t('Continue') %></button></div>
@@ -111,7 +111,7 @@
       <div class="mt-4">
       <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
       <% if (events.length) { %><% if (canRun && fountainCount) { %><form method="post" action="/series/<%= sr.slug %>/<%= edition.slug %>/fountain-sync" class="d-flex justify-content-end mb-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-primary" type="submit"><i class="ti ti-refresh me-1"></i><%= t('Update all from Fountain') %> (<%= formatNumber(fountainCount) %>)</button></form><% } %>
-      <%- include('../../partials/levelStats', { totals, rows, wikiRows, rowTitle: t('Event'), chartTitle: t('Entries per event'), tiles: false, table: false }) %><% } else { %><div class="card"><%- include('../../partials/emptyArt', { title: t('No events in this edition yet') }) %></div><% } %>
+      <%- include('../../partials/levelStats', { totals, rows, wikiRows, rowTitle: t('Event'), chartTitle: t('Entries per event'), tiles: false, table: false }) %><% } %>
       </div>
       </div>
       <aside class="col-lg-4">

@@ -2736,5 +2736,7 @@
   "event address": "活动地址",
   "{n} not checked yet": "{n} 篇尚未检查",
   "No new requests. Every event has been approved.": "没有新的申请。所有活动均已批准。",
-  "Not approved": "未批准"
+  "Not approved": "未批准",
+  "Links, one per line (Feather, Fountain or CampWiz)": "链接，每行一个（Feather、Fountain 或 CampWiz）",
+  "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "此活动与 {name} 自动同步：请在那里提交和评审。关闭同步后可在此处进行。"
 }

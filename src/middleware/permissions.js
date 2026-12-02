@@ -63,6 +63,9 @@ async function setupEvent(req, res, next, contest, code) {
   req.series = series;
   req.edition = edition;
   req.eventWikis = participating;
+  // Kept in step with Feather or Fountain by itself: entries and reviews come from there only.
+  req.syncFrom = participating.some((w) => w.featherCode && w.featherAuto && !w.featherTrackOnly) ? 'feather'
+    : participating.some((w) => w.fountainCode && w.fountainAuto && !w.fountainTrackOnly) ? 'fountain' : null;
   req.allWikis = wikis;
   req.wikiScope = wikiScope;
   req.contextWiki = contextWiki;
@@ -75,6 +78,7 @@ async function setupEvent(req, res, next, contest, code) {
   } catch { /* settings without rules */ }
   // Views show the effective values for the wiki in context; eventContest is the event as stored.
   Object.assign(res.locals, {
+    syncFrom: req.syncFrom,
     contest: eff.contest,
     eventContest: rest,
     settings: eff.settings,

@@ -139,14 +139,19 @@
           <% } %>
         <% } %>
         <% const fountainWiki = allWikis.find((w) => w.fountainCode); %>
+        <% const syncName = syncFrom === 'feather' ? 'Feather' : syncFrom === 'fountain' ? 'Fountain' : '';
+           const syncTip = syncName ? t('This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.', { name: syncName }) : ''; %>
         <% if (canReview) { %>
-          <a href="<%= base %>/review" class="btn btn-outline-primary"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a>
+          <% if (syncFrom) { %><span class="d-inline-block" tabindex="0" title="<%= syncTip %>"><button type="button" class="btn btn-outline-primary" disabled><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></button></span>
+          <% } else { %><a href="<%= base %>/review" class="btn btn-outline-primary"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a><% } %>
         <% } %>
         <% const eventOver = ['completed', 'archived', 'cancelled'].includes(contest.status) || (contest.endDate && new Date(contest.endDate) < new Date()); %>
         <% const viaFountain = ((JSON.parse(settings.participation || '{}').rules) || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
            const viaFeather = ((JSON.parse(settings.participation || '{}').rules) || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);
            const organizerSubmit = !eventOver && currentUser && can('manageEvent') && typeDef.entries !== false && active !== 'submit'; %>
-        <% if (organizerSubmit) { %>
+        <% if (syncFrom && !eventOver && typeDef.entries !== false && active !== 'submit' && (organizerSubmit || canSubmit || viaFeather || viaFountain)) { %>
+          <span class="d-inline-block" tabindex="0" title="<%= syncTip %>"><button type="button" class="btn btn-primary" disabled><i class="ti ti-<%= syncFrom === 'feather' ? 'feather' : 'droplet' %> me-1"></i><%= t('Submit entries') %></button></span>
+        <% } else if (organizerSubmit) { %>
           <%# Organizers: Submit, with Import beside it in a small menu (works after the event too). %>
           <a href="<%= base %>/submit" class="btn btn-primary"><i class="ti ti-upload me-1"></i><%= t("Submit entries") %></a>
         <% } else if (!eventOver && viaFeather) { %>

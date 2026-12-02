@@ -2,6 +2,16 @@ const prisma = require('../config/prisma');
 const contestService = require('../services/contestService');
 const statsService = require('../services/statsService');
 
+// The site-wide numbers on the home page are counted at most every few minutes (they are heavy and change slowly).
+const kept = new Map();
+function every(key, ms, fn) {
+  const k = kept.get(key);
+  if (k && Date.now() - k.at < ms) return k.p;
+  const p = fn().catch((e) => { kept.delete(key); throw e; });
+  kept.set(key, { at: Date.now(), p });
+  return p;
+}
+
 async function index(req, res, next) {
   // Like GitHub: the home page is for visitors; people who are logged in start on their dashboard.
   if (req.user && req.query.home !== '1') return res.redirect('/dashboard');
@@ -10,8 +20,8 @@ async function index(req, res, next) {
     const [active, eventCount, platform, home] = await Promise.all([
       contestService.listByGroup('active', 200),
       prisma.contest.count({ where: { deletedAt: null, visibility: 'public', status: { not: 'draft' } } }),
-      statsService.platformStats(),
-      require('../services/homeService').overview(),
+      every('platform', 5 * 60000, () => statsService.platformStats()),
+      every('overview', 2 * 60000, () => require('../services/homeService').overview()),
     ]);
     const calendar = await require('../services/calendarService').month(req.query.month, { visibility: 'public' });
     // Running now: the same series and edition side by side; ten at most (the rest under "See all").

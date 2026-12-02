@@ -271,6 +271,34 @@ async function rollup(contestIds) {
   };
 }
 
+// The same numbers for each event on its own, in three queries for all of them (not four per event):
+// a Map of contestId → { entries, words, approved, approvedWords, participants, wikis }.
+async function rollupEach(contestIds) {
+  const ids = [...new Set(contestIds)].map(Number).filter(Number.isInteger);
+  const out = new Map(ids.map((id) => [id, { entries: 0, words: 0, approved: 0, approvedWords: 0, participants: 0, wikis: [] }]));
+  if (!ids.length) return out;
+  const { Prisma } = require('@prisma/client');
+  const inIds = Prisma.join(ids);
+  const [totals, people, wikis] = await Promise.all([
+    prisma.$queryRaw`
+      SELECT c, COUNT(*) AS entries, COALESCE(SUM(w), 0) AS words, COALESCE(SUM(a), 0) AS approved, COALESCE(SUM(CASE WHEN a = 1 THEN w ELSE 0 END), 0) AS approvedWords
+      FROM (SELECT contestId AS c, MAX(COALESCE(wordCount, 0)) AS w, MAX(status = 'approved') AS a FROM Submission
+            WHERE contestId IN (${inIds}) AND status <> 'withdrawn' GROUP BY contestId, pageKey) AS pages
+      GROUP BY c`,
+    prisma.$queryRaw`
+      SELECT c, COUNT(*) AS n FROM (
+        SELECT contestId AS c, participantId AS u FROM Submission WHERE contestId IN (${inIds}) AND status <> 'withdrawn'
+        UNION SELECT contestId, userId FROM ContestMembership WHERE contestId IN (${inIds}) AND role = 'participant' AND status = 'active') AS people
+      GROUP BY c`,
+    prisma.contestWiki.findMany({ where: { contestId: { in: ids }, status: { not: 'pending' } }, select: { contestId: true, wiki: true, code: true } }),
+  ]);
+  const num = (v) => Number(v || 0);
+  totals.forEach((r) => Object.assign(out.get(Number(r.c)) || {}, { entries: num(r.entries), words: num(r.words), approved: num(r.approved), approvedWords: num(r.approvedWords) }));
+  people.forEach((r) => { const o = out.get(Number(r.c)); if (o) o.participants = num(r.n); });
+  wikis.forEach((w) => { const o = out.get(w.contestId); if (o && !o.wikis.some((x) => x.wiki === w.wiki)) o.wikis.push({ wiki: w.wiki, code: w.code }); });
+  return out;
+}
+
 // Of the accepted articles, how many still stand on their wikis (as last checked by the article watch).
 async function survival(contestIds, wiki = null) {
   const ids = [...new Set(contestIds)].map(Number).filter(Number.isInteger);
@@ -291,4 +319,4 @@ async function survival(contestIds, wiki = null) {
 module.exports = {
   survival,
   topPeople,
-  byWiki, eventStats, userStats, platformStats, dailySeries, rollup };
+  byWiki, eventStats, userStats, platformStats, dailySeries, rollup, rollupEach };
