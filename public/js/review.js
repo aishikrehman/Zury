@@ -27,13 +27,18 @@
   });
 
   // Swap in another entry (after saving, skipping or picking one) without a page change.
+  // Only the latest move counts: a quicker click drops the one still on its way (never two entries at once).
+  let swapSeq = 0;
   async function swapTo(url, response) {
-    const card = document.querySelector('.z-review-card');
+    const my = ++swapSeq;
+    document.querySelectorAll('.z-review-card[data-swap-next]').forEach((n) => n.remove());
+    const card = document.querySelector('.z-review-card:not([data-swap-next])');
     if (!card) { location.href = url; return; }
     card.classList.add('z-swapping');
     try {
       const res = response || (await fetch(url, { headers: { 'X-Requested-With': 'fetch' } }));
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      if (my !== swapSeq) return;
       const fresh = doc.querySelector('.z-review-card');
       if (!fresh) { location.href = res.url || url; return; }
       // The new entry is built out of sight next to the old one and shown only once its article has
@@ -42,12 +47,42 @@
       next.className = card.className.replace(/\bz-swapping\b/g, '').trim();
       const hide = { position: 'fixed', left: '-20000px', top: '0', width: card.clientWidth + 'px', height: '100vh', visibility: 'hidden', 'pointer-events': 'none' };
       Object.entries(hide).forEach(([k, v]) => next.style.setProperty(k, v, 'important'));
+      next.setAttribute('data-swap-next', '');
       card.after(next);
       const frame = next.querySelector('.z-review-frame iframe');
-      if (frame) { await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); setTimeout(ok, 4000); }); growPreview(frame); }
+      // Shown as soon as the article's text is there (not after every picture has loaded).
+      if (frame) {
+        await new Promise((ok) => {
+          let done = false; const end = () => { if (!done) { done = true; ok(); } };
+          frame.addEventListener('load', end, { once: true });
+          const t0 = Date.now();
+          (function poll() {
+            let d = null; try { d = frame.contentDocument; } catch (e) { d = null; }
+            if (d && d.URL !== 'about:blank' && d.readyState !== 'loading' && d.body && d.body.childElementCount && [...d.querySelectorAll('link[rel=stylesheet]')].every((l) => l.sheet)) return end();
+            if (Date.now() - t0 > 2500) return end();
+            setTimeout(poll, 25);
+          })();
+        });
+        if (my !== swapSeq) { next.remove(); return; }
+        growPreview(frame);
+        frame.addEventListener('load', () => growPreview(frame), { once: true });
+      }
+      if (my !== swapSeq || !next.isConnected) { next.remove(); return; }
+      next.removeAttribute('data-swap-next');
       Object.keys(hide).forEach((k) => next.style.removeProperty(k));
       if (!next.getAttribute('style')) next.removeAttribute('style');
+      // The queue list: the new one, at the same scroll, with the search kept.
+      const oldList = card.querySelector('[data-qside-list]');
+      const top = oldList ? oldList.scrollTop : 0;
+      const oldFind = card.querySelector('[data-qfind]');
+      const q = oldFind ? oldFind.value : '';
       card.remove();
+      const list = next.querySelector('[data-qside-list]');
+      if (list) list.scrollTop = top;
+      const f2 = next.querySelector('[data-qfind]');
+      if (f2 && q) { f2.value = q; f2.dispatchEvent(new Event('input', { bubbles: true })); }
+      const cur = list && list.querySelector('.is-current');
+      if (cur && list) { const r = cur.offsetTop - list.offsetTop; if (r < list.scrollTop || r > list.scrollTop + list.clientHeight - cur.offsetHeight) list.scrollTop = r - list.clientHeight / 3; }
       // The Undo toast lives outside the card: bring the new one along.
       document.querySelectorAll('[data-undo]').forEach((u) => u.remove());
       const undo = doc.querySelector('[data-undo]');
@@ -61,11 +96,15 @@
 
   document.addEventListener('submit', async (e) => {
     const form = e.target;
+    if (form.id === 'review-filters') { e.preventDefault(); window.zuryFilterList && window.zuryFilterList(); return; }
     if (form.method.toLowerCase() === 'get' && form.closest('.z-review-card')) {
       e.preventDefault();
       // Only the filters actually set go in the address; on phones the filters page closes once applied.
       const q = new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== ''));
       if (form.id === 'review-filters' && window.innerWidth < 768) document.documentElement.classList.add('z-filters-applied');
+      // The entry open stays; only the list follows the filters (even when nothing matches).
+      const here = form.closest('.z-review-card').dataset.entry;
+      if (form.id === 'review-filters' && here) q.set('entry', here);
       swapTo(location.pathname + (q.toString() ? '?' + q : ''));
       return;
     }
@@ -220,7 +259,7 @@ document.addEventListener('zury:review-swapped', initReviewPicker);
   const set = (on) => {
     root.classList.toggle('z-review-full', on);
     const b2 = document.querySelector('[data-review-full]');
-    if (b2) { b2.setAttribute('aria-pressed', String(on)); b2.title = b2.ariaLabel = zt(on ? 'Leave full screen' : 'Full screen'); b2.querySelector('i').className = 'ti ' + (on ? 'ti-minimize' : 'ti-maximize'); }
+    if (b2) { b2.setAttribute('aria-pressed', String(on)); b2.title = b2.ariaLabel = zt(on ? 'Leave full screen' : 'Full screen'); b2.querySelector('i').className = 'ti ' + (on ? 'ti-arrow-left' : 'ti-arrows-maximize'); }
     try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
   };
   let start = false;
@@ -354,7 +393,10 @@ function placeBar() {
   const head = document.querySelector('.z-entry-head');
   const filters = document.getElementById('review-filters');
   const qhead = document.querySelector('.z-qhead');
-  if (qhead && filters) { if (filters.previousElementSibling !== qhead) qhead.after(filters); } else if (head && filters && filters.previousElementSibling !== head) head.after(filters);
+  // Beside the queue list (under its search) when that is on screen; else the old queue panel or the title bar.
+  const qtools = document.querySelector('.z-qside-tools');
+  const anchor = qtools && qtools.offsetParent ? qtools : qhead || head;
+  if (anchor && filters && filters.previousElementSibling !== anchor) anchor.after(filters);
   // The entry list stays in the side panel (lower down on phones); it is not moved here.
 }
 placeBar();
@@ -364,7 +406,7 @@ document.addEventListener('zury:review-swapped', placeBar);
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full]')) setTimeout(placeBar, 50); });
 
 // Phones: the pop-up closes with ×, and by itself once a ready reason is picked.
-const closeSheet = () => document.documentElement.classList.remove('z-side-open');
+var closeSheet = () => document.documentElement.classList.remove('z-side-open');
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-side-close]')) closeSheet(); });
 document.addEventListener('change', (e) => {
   const s = e.target.closest && e.target.closest('[data-reason-select]');
@@ -554,9 +596,11 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
     const list = tab.dataset.qtab === 'list';
-    document.querySelectorAll('[data-qtab]').forEach((t) => t.classList.toggle('is-active', t === tab));
+    document.querySelectorAll('[data-qtab]').forEach((t) => t.classList.toggle('is-active', t.dataset.qtab === tab.dataset.qtab));
+    window.scrollTo(0, 0);
     const panel = document.querySelector('[data-qpanel]');
     if (panel) panel.hidden = !list;
+    document.documentElement.classList.toggle('z-qlist-on', list);
     document.querySelectorAll('.z-review-frame, .z-facts-card, .z-mf-bar').forEach((el) => { el.hidden = list; });
     if (list) { const c = panel && panel.querySelector('.is-current'); if (c) c.scrollIntoView({ block: 'nearest' }); }
     return;
@@ -564,6 +608,9 @@ document.addEventListener('click', (e) => {
   const row = e.target.closest && e.target.closest('[data-qrow]');
   if (row && !e.ctrlKey && !e.metaKey && window.zuryReviewSwap) { e.preventDefault(); e.stopImmediatePropagation(); window.zuryReviewSwap(row.href); }
 }, true);
+
+// Opening an entry from the list goes back to the entry view.
+document.addEventListener('zury:review-swapped', () => document.documentElement.classList.remove('z-qlist-on'));
 
 // Screen readers: after moving to another entry, its title is announced.
 document.addEventListener('zury:review-swapped', () => {
@@ -587,3 +634,149 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); e.stopImmediatePropagation();
   window.zuryReviewSwap(a.href);
 }, true);
+
+// Wide screens: the queue list on the left can be hidden (remembered on this device); details likewise.
+(function () {
+  const root = document.documentElement;
+  const flag = (key, cls) => { try { if (localStorage.getItem(key)) root.classList.add(cls); } catch { /* none */ } };
+  flag('zury.qsideOff', 'z-qside-off');
+  flag('zury.factsOff', 'z-facts-off');
+  const flip = (key, cls) => { const on = root.classList.toggle(cls); try { localStorage.setItem(key, on ? '1' : ''); } catch { /* not remembered */ } };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest) return;
+    if (e.target.closest('[data-qside-toggle]')) { flip('zury.qsideOff', 'z-qside-off'); regrowPreview(); }
+    else if (e.target.closest('[data-facts-toggle]')) flip('zury.factsOff', 'z-facts-off');
+    const w = e.target.closest('[data-wikitext]');
+    if (w) {
+      // The article frame shows the wikitext instead, and back again.
+      const frame = document.querySelector('.z-review-frame iframe');
+      if (!frame) return;
+      if (!frame.dataset.page) frame.dataset.page = frame.getAttribute('src');
+      const raw = frame.getAttribute('src') !== w.dataset.src;
+      frame.setAttribute('src', raw ? w.dataset.src : frame.dataset.page);
+      w.classList.toggle('active', raw);
+      frame.addEventListener('load', regrowPreview, { once: true });
+    }
+  });
+  const list = document.querySelector('[data-qside-list]');
+  const cur = list && list.querySelector('.is-current');
+  if (cur) list.scrollTop = cur.offsetTop - list.offsetTop - list.clientHeight / 3;
+})();
+
+// The list's tabs (queue / my reviews) switch in place; the choice stays while moving between entries.
+(function () {
+  let tab = 'queue';
+  const apply = () => {
+    document.querySelectorAll('[data-qside-tab]').forEach((a) => a.classList.toggle('is-active', a.dataset.qsideTab === tab));
+    document.querySelectorAll('[data-qside-mine]').forEach((l) => { l.hidden = tab !== 'mine'; });
+    document.querySelectorAll('[data-qside-appeals]').forEach((l) => { l.hidden = tab !== 'appeals'; });
+    document.querySelectorAll('[data-qside-list]').forEach((l) => { l.hidden = tab !== 'queue'; });
+    // An appeals tab that is gone (all settled): back to the queue.
+    if (tab === 'appeals' && !document.querySelector('[data-qside-tab="appeals"]')) { tab = 'queue'; apply(); }
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('[data-qside-tab]');
+    if (!a || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    tab = a.dataset.qsideTab; apply();
+  }, true);
+  document.addEventListener('zury:review-swapped', apply);
+})();
+
+// Discussion: a conversation with the entry's participant in a panel at the side (their direct
+// messages; the first message starts with the entry's title and link).
+(function () {
+  let panel = null;
+  const close = () => { if (!panel) return; panel.classList.remove('is-open'); const b = panel.querySelector('[data-chat]'); if (b && b._es) { try { b._es.close(); } catch (e) { /* gone */ } } if (b && b._sweep) clearInterval(b._sweep); };
+  const withChat = (done) => { if (window.zuryChat) return done(); const s = document.createElement('script'); s.src = '/js/chat.js'; s.onload = done; document.body.appendChild(s); };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('[data-dm-open]');
+    if (btn) {
+      e.preventDefault();
+      if (!panel || !panel.isConnected) { panel = document.createElement('aside'); panel.className = 'z-dm-panel'; document.body.appendChild(panel); }
+      panel.innerHTML = '<div class="z-dm-wait"><span class="spinner-border spinner-border-sm"></span></div>';
+      panel.classList.add('is-open');
+      fetch(btn.dataset.dmOpen, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((html) => {
+        panel.innerHTML = html;
+        withChat(() => {
+          const box = panel.querySelector('[data-chat]');
+          if (box && window.zuryChat) window.zuryChat.init(box);
+          const ta = panel.querySelector('textarea');
+          // A new conversation (or one about another entry): the entry is named at the start.
+          if (ta && !ta.value && !panel.querySelector('.z-chat-msg')) { let about = btn.dataset.dmAbout; try { about = decodeURI(about); } catch (err) { /* as it is */ } ta.value = about; }
+          if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+        });
+      }).catch(() => { panel.innerHTML = '<div class="z-dm-wait text-secondary">' + (window.zt ? zt('Could not open the conversation.') : 'Could not open the conversation.') + '</div>'; });
+      return;
+    }
+    if (panel && e.target.closest && e.target.closest('.z-dm-panel [data-bs-dismiss]')) { e.preventDefault(); close(); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.classList.contains('is-open')) close(); });
+  document.addEventListener('zury:review-swapped', close);
+})();
+
+// The entry's less needed badges (size, revision, dates…) stay behind ⋯; the choice is remembered.
+(function () {
+  const root = document.documentElement;
+  try { if (localStorage.getItem('zury.bdgOpen')) root.classList.add('z-bdg-open'); } catch { /* none */ }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-bdg-more]')) return;
+    const on = root.classList.toggle('z-bdg-open');
+    try { localStorage.setItem('zury.bdgOpen', on ? '1' : ''); } catch { /* not remembered */ }
+  });
+})();
+
+// Filters apply on their own, each as it is chosen: only the queue list (and its count) follows;
+// the entry open stays as it is, with no page change.
+(function () {
+  let seq = 0; let timer = null;
+  async function run() {
+    const form = document.getElementById('review-filters');
+    const card = form && form.closest('.z-review-card');
+    if (!form || !card) return;
+    const my = ++seq;
+    const q = new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== ''));
+    const set = q.toString();
+    if (card.dataset.entry) q.set('entry', card.dataset.entry);
+    const url = location.pathname + '?' + q;
+    const list = card.querySelector('[data-qside-list]');
+    if (list) list.classList.add('z-swapping');
+    try {
+      const res = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      if (my !== seq) return;
+      const fresh = doc.querySelector('[data-qside-list]');
+      if (list && fresh) { list.innerHTML = fresh.innerHTML; list.scrollTop = 0; }
+      const n = doc.querySelector('[data-live-remaining]');
+      if (n) document.querySelectorAll('[data-live-remaining]').forEach((el) => { el.textContent = n.textContent; });
+      const fIn = doc.querySelector('[data-review-form] input[name="filters"]');
+      const fNow = document.querySelector('[data-review-form] input[name="filters"]');
+      if (fIn && fNow) fNow.value = fIn.value;
+      // The filter button shows that something is set; the clear button only then.
+      document.querySelectorAll('.z-qside-filter').forEach((b) => {
+        b.classList.toggle('is-on', !!set);
+        let dot = b.querySelector('b');
+        if (set && !dot) { dot = document.createElement('b'); b.appendChild(dot); } else if (!set && dot) dot.remove();
+      });
+      form.querySelectorAll('[data-rf-clear]').forEach((b) => { b.hidden = !set; });
+      const find = card.querySelector('[data-qfind]');
+      if (find && find.value) find.dispatchEvent(new Event('input', { bubbles: true }));
+      history.replaceState(null, '', url);
+    } catch { /* the list stays as it was */ }
+    if (list) list.classList.remove('z-swapping');
+  }
+  window.zuryFilterList = run;
+  document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('#review-filters')) { clearTimeout(timer); run(); } });
+  document.addEventListener('input', (e) => {
+    if (e.target.matches && e.target.matches('#review-filters input[type="number"]')) { clearTimeout(timer); timer = setTimeout(run, 500); }
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-rf-clear]')) return;
+    const form = document.getElementById('review-filters');
+    if (!form) return;
+    form.querySelectorAll('input[type="checkbox"]').forEach((i) => { i.checked = false; });
+    form.querySelectorAll('input[type="number"]').forEach((i) => { i.value = ''; });
+    form.querySelectorAll('select').forEach((s) => { s.selectedIndex = 0; });
+    run();
+  });
+})();

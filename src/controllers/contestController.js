@@ -34,6 +34,8 @@ const { EVENT_TYPES, readTypeConfig } = require('../events/eventTypes');
 const { PERMISSIONS, EVENT_ROLES, OVERRIDABLE_PERMISSIONS, ROLE_MANAGEMENT_PERMISSION } = require('../permissions/registry');
 
 const back = (req, suffix = "") => `${req.base}${suffix}`;
+// After a change to someone's roles: back to the page it was made on (the overview or the participants), else the participants.
+const peopleBack = (req) => { try { const u = new URL(req.get('Referer') || '', 'http://x'); if (u.pathname === req.base || u.pathname.startsWith(req.base + '/')) return u.pathname + u.search; } catch (e) { /* none */ } return `${req.base}/participants`; };
 
 // Expected, user-facing failures become a flash message; anything else is a real error.
 function handled(err) {
@@ -64,6 +66,8 @@ async function show(req, res, next, view = 'pages/contest/show') {
     });
     const mine = req.user && members.find((m) => m.user.id === req.user.id && m.role === 'participant');
     res.render(view, {
+      // The team's table (roles, blocks, overrides) on the overview, for those who may change roles.
+      teamPeople: ['pages/contest/show', 'pages/contest/about'].includes(view) && Object.keys(EVENT_ROLES).some((r) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[r])) ? await peopleData(req) : null,
       joinWikis: req.eventWikis.length > 1 && !req.wikiScope ? req.eventWikis.filter((w) => w.status === 'active') : [],
       defaultJoinWiki: defaultWikiFor(req),
       myWiki: mine?.wiki || '',
@@ -78,7 +82,7 @@ async function show(req, res, next, view = 'pages/contest/show') {
       isParticipant: roles.includes('participant'),
       // Reviewers' progress: for those who run or review the event (platform roles have these permissions too).
       latest: EVENT_TYPES[req.contest.type]?.entries !== false ? await require('../services/submissionService').list({ contestId: req.contest.id, user: req.user, can: (p) => req.permissions.has(p), wiki: req.wikiScope?.wiki, page: 1, perPage: 15 }).catch(() => null) : null,
-      jury: EVENT_TYPES[req.contest.type]?.entries !== false && req.settings.juryReviewEnabled && (require('../services/participationService').read(req.settings).rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)))
+      jury: EVENT_TYPES[req.contest.type]?.entries !== false && (req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0) && (require('../services/participationService').read(req.settings).rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)))
         ? await (async () => {
           const reviews = require('../services/reviewService');
           const wiki = req.wikiScope?.wiki;
@@ -305,40 +309,94 @@ async function destroy(req, res, next) {
   }
 }
 
+// The jury hub's table as a CSV file.
+async function juryCsv(req, res, next) {
+  try {
+    const reviews = require('../services/reviewService');
+    const pp = require('../services/participationService').read(req.settings);
+    const mine = req.user ? await membershipService.activeRoles(req.contest.id, req.user.id) : [];
+    const hasReviews = req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0;
+    const allowed = hasReviews && (pp.rules.stats === 'anyone' || mine.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)));
+    if (!allowed) return res.status(403).send('Forbidden');
+    const rows = await reviews.juryActivity(req.contest.id, { wiki: req.wikiScope?.wiki });
+    const esc = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [['reviewer', 'assigned', 'remaining', 'reviews', 'accepted', 'not_accepted', 'agreement_percent', 'last_review'].join(',')]
+      .concat(rows.map((j) => [j.username, j.assigned ?? '', j.remaining ?? '', j.reviews, j.accepted, j.rejected, j.agreement ?? '', j.lastAt ? new Date(j.lastAt).toISOString() : ''].map(esc).join(',')));
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="${req.contest.slug}-reviewers.csv"`);
+    res.send('﻿' + lines.join('\n'));
+  } catch (err) { next(err); }
+}
+
+// The people of an event, for the people table (participants on their tab, the team on the overview).
+async function peopleData(req) {
+  const [members, overrides] = await Promise.all([contestService.members(req.contest.id), contestService.overrides(req.contest.id)]);
+  const wiki = req.wikiScope?.wiki;
+  // Everyone may see who runs, reviews and takes part; blocks and (in anonymous events) participants only for those who manage people.
+  const staff = ['manageParticipants', 'manageJury', 'manageEvent'].some((p) => req.permissions.has(p));
+  const blocks = staff ? await membershipService.activeBlocks(req.contest.id) : [];
+  const pp = require('../services/participationService').read(req.settings);
+  // On the all-wikis page: the wikis each person submitted from.
+  const fromWikis = {};
+  if (!wiki && req.eventWikis.length > 1) {
+    const g = await prisma.submission.groupBy({ by: ['participantId', 'wiki'], where: { contestId: req.contest.id, status: { not: 'withdrawn' } } });
+    for (const r of g) (fromWikis[r.participantId] = fromWikis[r.participantId] || []).push(r.wiki);
+  }
+  // Each person's progress (shown to everyone instead of status and dates).
+  const pg = await prisma.submission.groupBy({ by: ['participantId', 'status'], where: { contestId: req.contest.id, status: { not: 'withdrawn' }, ...(wiki ? { wiki } : {}) }, _count: { _all: true } });
+  const progress = {};
+  for (const g of pg) { const r = (progress[g.participantId] ||= { entries: 0, accepted: 0 }); r.entries += g._count._all; if (g.status === 'approved') r.accepted += g._count._all; }
+  return {
+    progress,
+    fromWikis,
+    importable: (pp.mode === 'onwiki' && !!pp.page) || pp.mode === 'list',
+    blocks,
+    canBlock: (req.wikiScope || req.eventWikis.length > 1 ? req.scope.global : req.permissions).has('manageParticipants'),
+    members: (wiki ? members.filter((m) => !m.wiki || m.wiki === wiki) : members).filter((m) => staff || !(req.settings.anonymousParticipants && m.role === 'participant')),
+    memberWikis: !req.wikiScope && req.eventWikis.length > 1 ? req.eventWikis : [],
+    overrides,
+    roleOptions: Object.entries(EVENT_ROLES).filter(([role]) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[role])),
+    ROLE_MANAGEMENT_PERMISSION,
+    overridable: OVERRIDABLE_PERMISSIONS,
+    permissionLabels: PERMISSIONS,
+    query: { show: typeof req.query.show === 'string' ? req.query.show : '', q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '', page: Number.parseInt(req.query.page, 10) || 1 },
+  };
+}
+
+// Reviewers' statistics (the patrol room): who may see them as on the overview; reviews kept here or brought in.
+async function juryHubData(req) {
+  const pp = require('../services/participationService').read(req.settings);
+  const members = await contestService.members(req.contest.id);
+  const roles = req.user ? members.filter((m) => m.user && m.user.id === req.user.id).map((m) => m.role) : [];
+  const hasReviews = req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0;
+  const seeJury = EVENT_TYPES[req.contest.type]?.entries !== false && hasReviews
+    && (pp.rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)));
+  if (!seeJury) return null;
+  const wiki = req.wikiScope?.wiki;
+  const reviews = require('../services/reviewService');
+  const [jp, activity] = await Promise.all([reviews.progress(req.contest.id, { wiki }), reviews.juryActivity(req.contest.id, { wiki })]);
+  // Reviewers who haven't reviewed anything yet are listed too, with zeros.
+  const seen = new Set(activity.map((x) => x.id));
+  for (const m of members) {
+    if (m.role !== 'jury' || !m.user || seen.has(m.user.id) || (wiki && m.wiki && m.wiki !== wiki)) continue;
+    seen.add(m.user.id);
+    activity.push({ id: m.user.id, username: m.user.username, assigned: null, remaining: null, accepted: 0, rejected: 0, reviews: 0, lastAt: null, agreement: null, share: 0 });
+  }
+  const roleOf = {};
+  for (const m of members) if (m.user) (roleOf[m.user.username] ||= []).push(m.role);
+  const assignedMode = ['assigned', 'equal', 'fixed'].includes(req.settings.reviewAssignment);
+  return {
+    jury: { progress: jp, activity },
+    roleOf,
+    canRebalance: assignedMode && (req.permissions.has('assignJury') || req.permissions.has('manageAssignments')),
+    canReviewHere: req.permissions.has('reviewEvent') && req.contest.status !== 'archived',
+  };
+}
+
+// /participants: everyone taking part (organizers and reviewers are on the overview).
 async function people(req, res, next) {
   try {
-    const [members, overrides] = await Promise.all([contestService.members(req.contest.id), contestService.overrides(req.contest.id)]);
-    const wiki = req.wikiScope?.wiki;
-    // Everyone may see who runs, reviews and takes part; blocks and (in anonymous events) participants only for those who manage people.
-    const staff = ['manageParticipants', 'manageJury', 'manageEvent'].some((p) => req.permissions.has(p));
-    const blocks = staff ? await membershipService.activeBlocks(req.contest.id) : [];
-    const pp = require('../services/participationService').read(req.settings);
-    // On the all-wikis page: the wikis each person submitted from.
-    const fromWikis = {};
-    if (!wiki && req.eventWikis.length > 1) {
-      const g = await prisma.submission.groupBy({ by: ['participantId', 'wiki'], where: { contestId: req.contest.id, status: { not: 'withdrawn' } } });
-      for (const r of g) (fromWikis[r.participantId] = fromWikis[r.participantId] || []).push(r.wiki);
-    }
-    // Each person's progress (shown to everyone instead of status and dates).
-    const pg = await prisma.submission.groupBy({ by: ['participantId', 'status'], where: { contestId: req.contest.id, status: { not: 'withdrawn' }, ...(wiki ? { wiki } : {}) }, _count: { _all: true } });
-    const progress = {};
-    for (const g of pg) { const r = (progress[g.participantId] ||= { entries: 0, accepted: 0 }); r.entries += g._count._all; if (g.status === 'approved') r.accepted += g._count._all; }
-    res.render('pages/contest/participants', {
-      progress,
-      fromWikis,
-      importable: (pp.mode === 'onwiki' && !!pp.page) || pp.mode === 'list',
-      blocks,
-      canBlock: (req.wikiScope || req.eventWikis.length > 1 ? req.scope.global : req.permissions).has('manageParticipants'),
-      title: `People — ${req.contest.title}`,
-      members: (wiki ? members.filter((m) => !m.wiki || m.wiki === wiki) : members).filter((m) => staff || !(req.settings.anonymousParticipants && m.role === 'participant')),
-      memberWikis: !req.wikiScope && req.eventWikis.length > 1 ? req.eventWikis : [],
-      overrides,
-      roleOptions: Object.entries(EVENT_ROLES).filter(([role]) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[role])),
-      ROLE_MANAGEMENT_PERMISSION,
-      overridable: OVERRIDABLE_PERMISSIONS,
-      permissionLabels: PERMISSIONS,
-      query: { show: typeof req.query.show === 'string' ? req.query.show : '', q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '', page: Number.parseInt(req.query.page, 10) || 1 },
-    });
+    res.render('pages/contest/participants', { ...(await peopleData(req)), title: `${res.locals.t('Participants')} — ${req.contest.title}` });
   } catch (err) {
     next(err);
   }
@@ -353,7 +411,7 @@ async function importParticipants(req, res, next) {
   } catch (err) {
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants'));
+  res.redirect(peopleBack(req));
 }
 
 async function resolveUser(req) {
@@ -366,7 +424,7 @@ async function addMember(req, res, next) {
   const { role } = req.body;
   if (!EVENT_ROLES[role] || !req.permissions.has(ROLE_MANAGEMENT_PERMISSION[role])) {
     req.flash('danger', "You can't add people with that role.");
-    return res.redirect(back(req, '/participants'));
+    return res.redirect(peopleBack(req));
   }
   try {
     const user = await resolveUser(req);
@@ -377,7 +435,7 @@ async function addMember(req, res, next) {
     if (!handled(err)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants'));
+  res.redirect(peopleBack(req));
 }
 
 async function removeMember(req, res, next) {
@@ -410,7 +468,7 @@ async function removeMember(req, res, next) {
     if (!handled(err)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants'));
+  res.redirect(peopleBack(req));
 }
 
 async function setOverride(req, res, next) {
@@ -422,7 +480,7 @@ async function setOverride(req, res, next) {
     if (!handled(err)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants'));
+  res.redirect(peopleBack(req));
 }
 
 async function removeOverride(req, res, next) {
@@ -433,7 +491,7 @@ async function removeOverride(req, res, next) {
     if (!handled(err)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants'));
+  res.redirect(peopleBack(req));
 }
 
 // The join form, when the event asks for details or a team; otherwise the event page has the button.
@@ -489,7 +547,7 @@ async function blockUser(req, res, next) {
     if (!handled(err)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants#blocks'));
+  res.redirect(peopleBack(req));
 }
 
 async function unblockUser(req, res, next) {
@@ -500,7 +558,7 @@ async function unblockUser(req, res, next) {
     if (!handled(err)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(back(req, '/participants#blocks'));
+  res.redirect(peopleBack(req));
 }
 
 const canSeeStats = (req) => req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics');
@@ -602,7 +660,10 @@ async function certificate(req, res, next) {
   }
 }
 
-module.exports = { about, announce, certificate, exportData,
+module.exports = {
+  peopleData,
+  juryHubData,
+  juryCsv, about, announce, certificate, exportData,
   show,
   config,
   updateConfig,
@@ -661,6 +722,7 @@ async function structure(req, res, next) {
       return res.redirect(`${moved.path}/config`);
     }
     const copy = await structureService.copyEvent({ actorId: req.user.id, contest: req.contest, target, slug });
+    if (await require('../services/approvalService').hold(req, copy.id)) req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
     req.flash('success', req.t('Copied as a draft at {path}. Check its dates and settings, then publish it.', { path: copy.path }));
     res.redirect(`${copy.path}/config`);
   } catch (err) {

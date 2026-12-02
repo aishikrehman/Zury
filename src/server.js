@@ -56,6 +56,12 @@ const server = app.listen(env.port, () => {
   const fountainNow = () => require('./services/fountainService').syncAll().catch((err) => console.error('Fountain sync failed:', err.message));
   setTimeout(fountainNow, 5 * 60 * 1000).unref();
   setInterval(fountainNow, 60 * 60 * 1000).unref();
+  // Contests followed on Feather: entries and jury reviews, every hour.
+  // Umbrellas first, so contests new under them come in and sync in the same round.
+  const featherNow = () => require('./services/featherService').syncUmbrellas().catch((err) => console.error('Feather umbrella sync failed:', err.message))
+    .then(() => require('./services/featherService').syncAll()).catch((err) => console.error('Feather sync failed:', err.message));
+  setTimeout(featherNow, 7 * 60 * 1000).unref();
+  setInterval(featherNow, 60 * 60 * 1000).unref();
   // Entered articles: words while running, deletions, redirects and moves; the end-time revision once an event ends (every hour).
   const watchNow = () => require('./services/articleWatchService').sweep().then((n) => n && console.log('Article watch: ' + n + ' entries changed.')).catch((err) => console.error('Article watch failed:', err.message));
   setTimeout(watchNow, 10 * 60 * 1000).unref();

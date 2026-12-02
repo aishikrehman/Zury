@@ -186,8 +186,6 @@ const submit = (req, res, next) => handleSubmit(req, res, next, { confirm: true 
 
 async function index(req, res, next) {
   try {
-    // Entries by participant are the leaderboard on Results now.
-    if (req.query.view === 'people') return res.redirect(`${req.base}/results`);
     const filters = {
       status: submissionService.STATUSES.includes(req.query.status) ? req.query.status : '',
       q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
@@ -195,13 +193,23 @@ async function index(req, res, next) {
       sort: Object.keys(submissionService.SORTS).includes(req.query.sort) && (req.query.sort !== 'words' || req.settings.wordCountEnabled) ? req.query.sort : 'submitted',
       dir: req.query.dir === 'asc' ? 'asc' : 'desc',
       participant: Number.parseInt(req.query.participant, 10) || null,
-      view: req.query.view === 'reviewers' ? 'reviewers' : '',
+      view: '',
     };
+    // How the list is shown (plain, by participant, by reviewer): the last choice is remembered on this device.
+    const VIEWS = ['reviewers', 'people'];
+    const savedView = (String(req.headers.cookie || '').match(/(?:^|;\s*)zury_subs_view=(\w+)/) || [])[1];
+    if (typeof req.query.view === 'string') res.cookie('zury_subs_view', VIEWS.includes(req.query.view) ? req.query.view : 'list', { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+    const wantView = typeof req.query.view === 'string' ? req.query.view : savedView;
+    // Nothing chosen yet: by participant, each person folded (their entries open from their row).
+    filters.view = VIEWS.includes(wantView) ? wantView : wantView ? '' : 'people';
+    // <event>/user/<name>: the same page for one person.
+    const personPage = res.locals.personPage || null;
+    if (personPage) { filters.participant = personPage.id; filters.mine = false; if (filters.view === 'people') filters.view = ''; }
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     // Anonymous events don't let visitors pick out one person's entries.
     const showNames = !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions');
-    if (!showNames) filters.participant = null;
-    const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 300 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
+    if (!showNames && !personPage) filters.participant = null;
+    const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, searchNames: showNames, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 3000 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
     const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
     const staffView = req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
     // Reviewers see each other's comments too (unless the event keeps reviews secret until decided).
@@ -216,15 +224,15 @@ async function index(req, res, next) {
     const showSignUp = req.user && pp.page && (pp.mode === 'onwiki' ? !joinedNow : joinedNow);
     if (result.items && result.items.length) submissionService.fillMissingDetails(result.items, req.contest);
     res.render('pages/contest/submissions', {
-      keyStats: (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').eventStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
-      intro: {
+      keyStats: personPage ? null : (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').eventStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
+      intro: personPage ? undefined : {
         myEntries: req.user ? await submissionService.myEntries(req.user.id, req.contest.id) : null,
         signUp: showSignUp ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: pp.mode === 'onwiki' } : null,
       },
       templateLink,
       canWithdraw: (s) => req.user?.id === s.participantId && submissionService.WITHDRAWABLE.includes(s.status) && ['participant', 'both'].includes(require('../services/participationService').read(req.settings).rules.withdraw),
       canAppealRow: (s) => reviewService.canAppeal({ submission: s, contest: req.effective.contest, settings: req.settings, user: req.user }),
-      title: `Submissions — ${req.contest.title}`,
+      title: personPage ? `${personPage.username} — ${req.contest.title}` : `Submissions — ${req.contest.title}`,
       result,
       filters,
       showNames,
@@ -260,6 +268,19 @@ function backTo(req, fallback) {
 async function load(req) {
   const id = Number(req.params.submissionId);
   return submissionService.findVisible({ contestId: req.contest.id, id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki });
+}
+
+async function open(req, res, next) {
+  try {
+    const submission = await load(req);
+    if (!submission) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
+    if (req.permissions.has('reviewEvent') || req.permissions.has('reviewAssignedEntry')) return res.redirect(`${req.base}/review?entry=${submission.id}`);
+    // Others: the article on its wiki (only a Wikimedia address), else the entries list.
+    const wikiUrl = /^https:\/\/[a-z0-9.-]+\.(wikipedia|wikimedia|wikisource|wiktionary|wikiquote|wikibooks|wikinews|wikivoyage|wikiversity|wikidata|mediawiki)\.org\//.test(submission.url || '');
+    res.redirect(wikiUrl ? submission.url : `${req.base}/submissions`);
+  } catch (err) {
+    next(err);
+  }
 }
 
 async function show(req, res, next) {
@@ -329,7 +350,8 @@ const revalidate = action(
 );
 
 
-module.exports = { submitForm, preview, submit, index, show, withdraw, setStatus, revalidate };
+module.exports = {
+  open, submitForm, preview, submit, index, show, withdraw, setStatus, revalidate };
 
 // Superusers: delete one entry for good (its reviews, assignments and history go with it).
 async function destroy(req, res, next) {

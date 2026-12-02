@@ -21,12 +21,30 @@ async function pendingFor(req) {
   return { events, series, editions, total: events.length + series.length + editions.length };
 }
 
+// An event made, imported or copied by someone who may not approve it: it waits, unpublished, and
+// those who may approve it hear of it. Returns true when it was held.
+async function hold(req, contestId) {
+  const c = await prisma.contest.findUnique({ where: { id: contestId }, select: { id: true, title: true, primaryWiki: true, createdById: true, approval: true } });
+  if (!c || (await canApproveWiki(req, c.primaryWiki))) return false;
+  await prisma.contest.update({ where: { id: c.id }, data: { approval: 'pending', status: 'draft', statusMode: 'manual' } });
+  notifyApprovers(c).catch(() => null);
+  return true;
+}
+
 async function decide(req, kind, id, action) {
   const value = action === 'approve' ? 'approved' : 'rejected';
   if (kind === 'event') {
     const c = await prisma.contest.findUnique({ where: { id }, select: { id: true, title: true, primaryWiki: true, createdById: true, path: true } });
     if (!c || !(await canApproveWiki(req, c.primaryWiki))) return false;
     await prisma.contest.update({ where: { id }, data: { approval: value } });
+    // An event brought in from Feather or Fountain runs by its dates once approved.
+    if (value === 'approved') {
+      const ev = await prisma.contest.findUnique({ where: { id }, select: { status: true, startDate: true, endDate: true, submissionDeadline: true, wikis: { select: { featherCode: true, fountainCode: true } } } });
+      if (ev && ev.status === 'draft' && ev.startDate && ev.endDate && ev.wikis.some((w) => w.featherCode || w.fountainCode)) {
+        const status = require('./lifecycleService').computeAutoStatus({ startDate: ev.startDate, endDate: ev.endDate, submissionDeadline: ev.submissionDeadline || ev.endDate }, { juryReviewEnabled: false });
+        await prisma.contest.update({ where: { id }, data: { status, statusMode: 'auto' } });
+      }
+    }
     if (c.createdById) await notifications.notify(c.createdById, { kind: 'event.approval', message: value === 'approved' ? 'Your event {event} was approved.' : 'Your event {event} was not approved.', params: { event: c.title }, link: c.path, contestId: c.id }).catch(() => null);
     await audit.record({ actorId: req.user.id, contestId: id, action: `event.${value}`, entityType: 'Contest', entityId: id, details: { title: c.title } });
     return true;
@@ -53,4 +71,4 @@ async function notifyApprovers(contest) {
   return ids.length;
 }
 
-module.exports = { canApproveWiki, pendingFor, decide, notifyApprovers };
+module.exports = { canApproveWiki, pendingFor, decide, notifyApprovers, hold };

@@ -145,6 +145,11 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
   const banned = (await prisma.eventBlock.findMany({ where: { contestId, liftedAt: null }, select: { userId: true } })).map((b) => b.userId);
   const keepOut = [...new Set([...conflicted, ...banned])];
   if (keepOut.length && mode !== 'mine') where.AND = [...(where.AND || []), { participantId: { notIn: keepOut } }];
+  // Entries from organizers or reviewers of this event.
+  if (filters.by && filters.by.length) {
+    const team = (await prisma.contestMembership.findMany({ where: { contestId, status: 'active', role: { in: filters.by } }, select: { userId: true } })).map((m) => m.userId);
+    where.AND = [...(where.AND || []), { participantId: { in: team } }];
+  }
   // On hold: out of the waiting queue; the "On hold" filter shows only them.
   if (filters.held) where.AND = [...(where.AND || []), { metadata: { contains: '"hold":{' } }];
   else if (mode === 'waiting') where.AND = [...(where.AND || []), { NOT: { metadata: { contains: '"hold":{' } } }];
@@ -219,13 +224,23 @@ async function juryActivity(contestId, { wiki } = {}) {
         AND (SELECT COUNT(*) FROM Review r2 WHERE r2.submissionId = r.submissionId) >= 2
       GROUP BY r.jurorId`,
   ]);
+  // Assigned to each reviewer, and how many of those still wait for their review.
+  const assignedRows = await prisma.$queryRaw`
+    SELECT a.jurorId AS jurorId, COUNT(*) AS assigned,
+           SUM(s.status NOT IN ('approved', 'rejected', 'withdrawn') AND NOT EXISTS (SELECT 1 FROM Review r WHERE r.submissionId = a.submissionId AND r.jurorId = a.jurorId)) AS remaining
+    FROM ReviewAssignment a JOIN Submission s ON s.id = a.submissionId
+    WHERE a.contestId = ${contestId} ${wiki ? Prisma.sql`AND s.wiki = ${wiki}` : Prisma.empty} AND s.status <> 'withdrawn'
+    GROUP BY a.jurorId`;
+  const assigned = new Map(assignedRows.map((a) => [Number(a.jurorId), { n: Number(a.assigned), left: Number(a.remaining || 0) }]));
+  for (const id of assigned.keys()) if (!last.some((r) => r.jurorId === id)) last.push({ jurorId: id, _max: { updatedAt: null } });
   const agreement = new Map(agreeRows.map((a) => [Number(a.jurorId), { n: Number(a.n), pct: Number(a.n) ? Math.round((Number(a.agree) / Number(a.n)) * 100) : null }]));
   const users = await prisma.user.findMany({ where: { id: { in: last.map((r) => r.jurorId) } }, select: { id: true, username: true } });
   const name = Object.fromEntries(users.map((u) => [u.id, u.username]));
   const rows = last.map((r) => {
     const of = (d) => byDecision.find((x) => x.jurorId === r.jurorId && x.decision === d)?._count._all || 0;
     const ag = agreement.get(r.jurorId);
-    return { id: r.jurorId, username: name[r.jurorId], accepted: of('accept'), rejected: of('reject'), reviews: of('accept') + of('reject'), lastAt: r._max.updatedAt, agreement: ag ? ag.pct : null, agreementOf: ag ? ag.n : 0 };
+    const as = assigned.get(r.jurorId);
+    return { id: r.jurorId, username: name[r.jurorId], assigned: as ? as.n : null, remaining: as ? as.left : null, accepted: of('accept'), rejected: of('reject'), reviews: of('accept') + of('reject'), lastAt: r._max.updatedAt, agreement: ag ? ag.pct : null, agreementOf: ag ? ag.n : 0 };
   });
   const most = Math.max(1, ...rows.map((r) => r.reviews));
   return rows.sort((x, y) => y.reviews - x.reviews).map((r) => ({ ...r, share: Math.round((r.reviews / most) * 100) }));

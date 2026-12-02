@@ -23,9 +23,9 @@ const seriesOf = (target) => {
   return m ? { slug: m[2], edition: m[1] === 'e' ? m[3] : null } : null;
 };
 
-function render(req, res, { value = '', type = 'writing', target = '', error = '', status = 200, source = 'fountain', category = '' } = {}) {
+function render(req, res, { value = '', type = 'writing', target = '', error = '', status = 200, source = 'fountain', category = '', kind = 'single' } = {}) {
   return targets().then((series) =>
-    res.status(status).render('pages/events/import', { title: 'Import — Zury', value, type, types: TYPES, target, series, error, source, category }),
+    res.status(status).render('pages/events/import', { title: 'Import — Zury', value, type, types: TYPES, target, series, error, source, category, kind }),
   );
 }
 
@@ -37,13 +37,16 @@ async function importEvent(req, res, next) {
   const value = String(req.body.code || '').trim();
   const type = TYPES.includes(req.body.type) ? req.body.type : 'writing';
   const target = String(req.body.target || '');
-  const source = req.body.source === 'campwiz' ? 'campwiz' : 'fountain';
+  const source = ['campwiz', 'feather'].includes(req.body.source) ? req.body.source : 'fountain';
   const category = String(req.body.category || '').trim();
+  const kind = source === 'feather' && req.body.kind === 'umbrella' ? 'umbrella' : 'single';
+  // An umbrella is always brought in (its contests become events), never only tracked.
+  if (kind === 'umbrella') req.body.mode = 'import';
   const where = seriesOf(target);
   try {
     // Tracking is open to everyone signed in; importing (copying entries) needs the import right,
     // and putting anything into a series or edition needs the right to run it.
-    const importing = source === 'fountain' && !trackOnlyOf(req);
+    const importing = source !== 'campwiz' && !trackOnlyOf(req);
     if (importing && !req.permissions.has('importEvents')) throw new fountain.FountainError('Only organizers with the import right can import; track it instead.');
     if (where && !req.permissions.has('importEvents')) throw new fountain.FountainError('Only those who run the series can add to it.');
     if (where) {
@@ -72,20 +75,34 @@ async function importEvent(req, res, next) {
       if (where) {
         const ed2 = where.edition ? await prisma.edition.findFirst({ where: { slug: where.edition, series: { slug: where.slug }, deletedAt: null } }) : null;
         const sr = await prisma.eventSeries.findFirst({ where: { slug: where.slug } });
-        await trackers.add({ level: ed2 ? 'edition' : 'series', levelId: ed2 ? ed2.id : sr.id, kind: 'fountain', code: value, actorId: req.user.id });
+        await trackers.add({ level: ed2 ? 'edition' : 'series', levelId: ed2 ? ed2.id : sr.id, kind: source, code: value, actorId: req.user.id });
         req.flash('success', req.t('Tracking; nothing is copied.'));
         return res.redirect(ed2 ? `/series/${where.slug}/${where.edition}?tab=statistics` : `/${where.slug}?tab=statistics`);
       }
-      const t = await trackers.add({ level: 'none', levelId: 0, kind: 'fountain', code: value, actorId: req.user.id });
+      const t = await trackers.add({ level: 'none', levelId: 0, kind: source, code: value, actorId: req.user.id });
       req.flash('success', req.t('Tracking; nothing is copied.'));
       return res.redirect('/tools/tracking/' + t.id);
     }
+    if (source === 'feather') {
+      const feather = require('../services/featherService');
+      const since = new Date();
+      const r = await feather.importEvent({ actorId: req.user.id, input: value, type, trackOnly: false, series: where, kind: ['single', 'umbrella'].includes(req.body.kind) ? req.body.kind : '' });
+      // Not everyone's import goes public at once: it waits for approval like a new event.
+      const approvals = require('../services/approvalService');
+      const fresh = r.contest ? (r.existed ? [] : [r.contest.id]) : (await prisma.contest.findMany({ where: { createdById: req.user.id, createdAt: { gte: since }, deletedAt: null }, select: { id: true } })).map((x) => x.id);
+      let held = 0; for (const id of fresh) if (await approvals.hold(req, id)) held += 1;
+      if (held) req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
+      req.flash('success', r.umbrella ? req.t('Imported {n} contests from Feather into the edition; entries are coming in.', { n: r.umbrella }) : req.t(r.existed ? 'This contest is already in Zury.' : 'Imported from Feather; entries are coming in.'));
+      if (r.umbrella && where) return res.redirect(`/series/${where.slug}/${where.edition}`);
+      return res.redirect((await prisma.contest.findUnique({ where: { id: r.contest.id }, select: { path: true } })).path);
+    }
     const { contest, existed } = await fountain.importEvent({ actorId: req.user.id, input: value, type, trackOnly: false, series: where });
+    if (!existed && (await require('../services/approvalService').hold(req, contest.id))) req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
     req.flash('success', req.t(existed ? 'This editathon is already in Zury.' : 'Imported from Fountain.'));
     res.redirect((await prisma.contest.findUnique({ where: { id: contest.id }, select: { path: true } })).path);
   } catch (err) {
-    if (!(err instanceof fountain.FountainError || err instanceof EventWikiError || (err && /TrackerError|EventError|CampwizError/.test(err.constructor && err.constructor.name)))) return next(err);
-    render(req, res, { value, type, target, error: req.t(err.message), status: 400, source, category }).catch(next);
+    if (!(err instanceof fountain.FountainError || err instanceof EventWikiError || (err && /TrackerError|EventError|CampwizError|FeatherError/.test(err.constructor && err.constructor.name)))) return next(err);
+    render(req, res, { value, type, target, error: req.t(err.message), status: 400, source, category, kind }).catch(next);
   }
 }
 

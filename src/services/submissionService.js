@@ -199,7 +199,7 @@ const SORTS = {
   words: (dir) => [{ wordCount: { sort: dir, nulls: 'last' } }],
 };
 
-async function list({ contestId, user, can, status, q, mine, participant, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
+async function list({ contestId, user, can, status, q, searchNames = false, mine, participant, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
   let base = visibilityWhere({ contestId, user, can });
   if (!base) return { items: [], total: 0, page, perPage, counts: {}, words: 0, participants: [] };
   if (wiki) base = { AND: [base, { wiki }] };
@@ -207,7 +207,8 @@ async function list({ contestId, user, can, status, q, mine, participant, wiki, 
   const GROUPS = { pending: ['pending', 'validated', 'invalid', 'under_review', 'appealed'], approved: ['approved'], rejected: ['rejected', 'disqualified'], withdrawn: ['withdrawn'] };
   if (GROUPS[status]) where.AND.push({ status: { in: GROUPS[status] } });
   else where.AND.push({ status: { not: 'withdrawn' } }); // removed or withdrawn: only under their own filter
-  if (q) where.AND.push({ title: { contains: q } });
+  // The search box finds titles, and people by name where names are shown.
+  if (q) where.AND.push(searchNames ? { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }] } : { title: { contains: q } });
   if (mine && user) where.AND.push({ participantId: user.id });
   if (participant) where.AND.push({ participantId: participant });
   const [items, total, grouped, sums, byPerson, personStatus] = await Promise.all([

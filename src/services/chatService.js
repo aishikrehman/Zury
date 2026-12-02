@@ -182,7 +182,7 @@ async function mayWrite(a, b) {
   // Anyone may write to anyone (no shared event needed); only active accounts.
   return (await prisma.user.count({ where: { id: { in: [a, b] }, status: 'active' } })) === 2;
 }
-async function myRooms(userId) {
+async function myRooms(userId, { events = true } = {}) {
   const F = require('./featureService').now();
   if (!F.chat && !F.juryChat && !F.levelChat && !F.directMessages) return [];
   const OLD = F.oldEventDays || OLD_DAYS;
@@ -195,6 +195,7 @@ async function myRooms(userId) {
   for (const m of ms) {
     const c = m.contest; const x = extras.read(c.settings);
     const path = c.path || `/contest/${c.id}`;
+    if (!events) continue;
     if (F.chat && x.chat) rooms.set(`e${c.id}`, { channel: `e${c.id}`, title: c.title, path, room: 'event', logo: c.logoUrl || null });
     if (F.juryChat && x.juryChat && STAFF_ROLES.includes(m.role)) rooms.set(`j${c.id}`, { channel: `j${c.id}`, title: c.title, path, room: 'jury', logo: c.logoUrl || null });
   }

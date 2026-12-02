@@ -14,6 +14,7 @@
     </form>
 
     <div class="z-topbar-end">
+      <button class="z-bell-btn z-theme-btn" type="button" data-theme-toggle data-theme="<%= ui.theme %>" aria-label="<%= t('Theme') %>" title="<%= t('Theme') %>"><i class="ti ti-sun"></i><i class="ti ti-moon"></i></button>
       <div class="dropdown">
         <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<%= t('Language') %>" title="<%= t('Language') %>: <%= lang.native %>"><i class="ti ti-language"></i></button>
         <div class="dropdown-menu dropdown-menu-end">
@@ -53,6 +54,7 @@
           <div class="dropdown-menu dropdown-menu-end">
             <a href="<%= userPath(currentUser.username) %>" class="dropdown-item"><i class="ti ti-user me-2"></i><%= t('Profile') %></a>
             <a href="/dashboard" class="dropdown-item"><i class="ti ti-layout-dashboard me-2"></i><%= t('Dashboard') %></a>
+            <a href="/settings" class="dropdown-item"><i class="ti ti-settings me-2"></i><%= t('Settings') %></a>
             <div class="dropdown-divider"></div>
             <form action="/logout" method="post" class="m-0">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">

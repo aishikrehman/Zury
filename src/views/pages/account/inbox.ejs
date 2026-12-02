@@ -48,12 +48,12 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="input-group"><input class="form-control" name="username" placeholder="<%= t('Username') %>" required><button class="btn btn-primary" type="submit" aria-label="<%= t('Start') %>"><i class="ti ti-arrow-right"></i></button></div>
       </form>
-      <nav class="z-msg-tabs">
-        <a class="<%= f !== 'direct' ? 'is-on' : '' %>" href="/inbox"><%= t('All') %><% if (unreadChats) { %> <b><%= formatNumber(unreadChats) %></b><% } %></a>
-        <a class="<%= f === 'direct' ? 'is-on' : '' %>" href="/inbox?f=direct"><%= t('Direct messages') %></a>
-      </nav>
+      <%# New messages in event rooms (they live on the events' own Chat tabs): one line each. %>
+      <% const evNews = (typeof chatNews !== 'undefined' ? chatNews : []).filter((r) => r.room !== 'direct'); if (evNews.length) { %>
+      <div class="z-msg-evnews"><% evNews.forEach((r) => { %><a href="<%= r.href %>" title="<%= r.preview %>"><i class="ti ti-<%= r.room === 'jury' ? 'gavel' : 'calendar-event' %>"></i><span class="text-truncate"><%= r.title %></span><i class="z-msg-dot"></i></a><% }) %></div>
+      <% } %>
       <div class="z-msg-rows">
-        <% if (!lines.length) { %><div class="z-msg-empty"><i class="ti ti-messages"></i><span><%= f === 'direct' ? t('No conversations yet.') : t('Your events’ chats appear here.') %></span></div><% } %>
+        <% if (!lines.length) { %><div class="z-msg-empty"><i class="ti ti-messages"></i><span><%= t('No conversations yet.') %></span></div><% } %>
         <% lines.forEach((r) => { %>
           <a class="z-msg-row<%= r.unread ? ' is-unread' : '' %><%= isHere(r) ? ' is-here' : '' %>" href="/inbox?c=<%= r.channel %><%= f === 'direct' ? '&f=direct' : '' %>">
             <%- avatarOf(r) %>

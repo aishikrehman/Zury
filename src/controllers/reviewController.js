@@ -40,6 +40,8 @@ function reviewFilters(req) {
     status: ['pending', 'validated', 'under_review', 'approved', 'rejected', 'appealed'].includes(src.status) ? src.status : '',
     reviews: ['none', 'some'].includes(src.reviews) ? src.reviews : '',
     checks: src.checks === 'warnings' ? 'warnings' : '',
+    // Entries from the team: organizers', reviewers' (either or both).
+    by: [].concat(src.by || []).filter((v) => ['organizer', 'jury'].includes(v)).sort(),
     from: /^\d{4}-\d{2}-\d{2}$/.test(src.from || '') ? new Date(`${src.from}T00:00:00Z`) : null,
     to: /^\d{4}-\d{2}-\d{2}$/.test(src.to || '') ? new Date(`${src.to}T23:59:59Z`) : null,
   };
@@ -58,6 +60,7 @@ function filterQuery(f, extra = {}) {
   if (f.status) p.set('status', f.status);
   if (f.reviews) p.set('reviews', f.reviews);
   if (f.checks) p.set('checks', f.checks);
+  for (const b of f.by || []) p.append('by', b);
   if (f.from) p.set('from', f.from.toISOString().slice(0, 10));
   if (f.to) p.set('to', f.to.toISOString().slice(0, 10));
   for (const [k, v] of Object.entries(extra)) p.set(k, v);
@@ -127,7 +130,8 @@ async function window(req, res, next) {
     const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: viewer ? viewer.id : req.user.id, wikis: viewer ? null : wikis, after, filters });
     const id = Number(req.query.entry) || q.nextId;
     const nextIds = id ? (() => { const at = q.ids.indexOf(id); return at >= 0 ? q.ids.slice(at + 1, at + 3) : q.ids.filter((x) => x !== id).slice(0, 2); })() : [];
-    if (id) warmPreviews(req.contest.id, [id, ...nextIds], req.settings);
+    // The articles of this entry and the next few are built ahead, so moving on shows them at once.
+    if (id) { const at = q.ids.indexOf(id); warmPreviews(req.contest.id, [id, ...(at >= 0 ? q.ids.slice(at + 1, at + 6) : q.ids.slice(0, 5)), ...(at > 0 ? [q.ids[at - 1]] : [])], req.settings); }
     res.locals.nextPreviews = nextIds.map((n) => `${req.base}/review/${n}/preview`);
     let entry = id ? await reviewService.entryForReview(req.contest.id, id) : null;
     if (entry && !canJudge(req, entry)) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
@@ -137,11 +141,8 @@ async function window(req, res, next) {
     const fx = req.effective.contest;
     if (entry && entry.entryType === 'article' && watchSvc.running(fx) && !reviewService.resultsFinal(fx, req.settings)) {
       const checked = (JSON.parse(entry.metadata || '{}').watch || {}).checkedAt;
-      // Counted afresh at most every 10 minutes; the page waits under a second, the rest goes on in the background.
-      if (!checked || Date.now() - new Date(checked).getTime() > 600000) {
-        await Promise.race([watchSvc.checkEvent(req.contest, req.eventSettings, { ids: [entry.id] }).catch(() => null), new Promise((ok) => setTimeout(ok, 800))]);
-        entry = await reviewService.entryForReview(req.contest.id, id);
-      }
+      // Counted afresh at most every 10 minutes, in the background: the page never waits for the wiki.
+      if (!checked || Date.now() - new Date(checked).getTime() > 600000) watchSvc.checkEvent(req.contest, req.eventSettings, { ids: [entry.id] }).catch(() => null);
     }
     // Entries brought in with little data (e.g. from Fountain): the page's details are fetched once and kept.
     if (entry && entry.entryType === 'article') {
@@ -159,7 +160,9 @@ async function window(req, res, next) {
     const revMode = 'pinned';
     // Has the page changed on the wiki since its revision? Asked alongside the rest (kept a minute, 2 s at most).
     const revCheck = (async () => {
-      if (!(entry && entry.revId && !reviewService.resultsFinal(req.effective.contest, req.settings))) return false;
+      // Only asked once the event is over (before that the revision follows the article by itself).
+      const over = req.contest.endDate && new Date(req.contest.endDate) < new Date();
+      if (!(over && entry && entry.revId && !reviewService.resultsFinal(req.effective.contest, req.settings))) return false;
       const key = entry.wiki + '|' + entry.title;
       const hit = lastRevs.get(key);
       let last = hit && Date.now() - hit.at < 60000 ? hit.last : null;
@@ -184,6 +187,20 @@ async function window(req, res, next) {
       // Entries someone else has open now get a lock mark in the list.
       res.locals.pickLocks = await reviewService.locksAmong(ids, req.user.id).catch(() => new Map());
       res.locals.pickMore = Math.max(0, q.ids.length - 300);
+      // Open appeals this person can settle: a tab of the list, and a panel on the entry that has one.
+      {
+        const openAp = req.settings.appealsEnabled || (await prisma.appeal.count({ where: { contestId: req.contest.id, status: 'open' } }).catch(() => 0)) ? (await reviewService.appeals(req.contest.id).catch(() => [])).filter((a) => a.status === 'open') : [];
+        const mine = [];
+        for (const a of openAp) {
+          const r = await reviewService.appealRights({ actor: req.user, permissions: req.permissions, appeal: a }).catch(() => ({}));
+          if (r && (r.accept || r.uphold || r.dismiss)) mine.push({ a, r });
+        }
+        res.locals.appealList = mine.map(({ a }) => ({ id: a.id, sid: a.submission.id, title: a.submission.title, by: a.user ? a.user.username : '', reason: a.reason }));
+        const here = entry ? mine.find(({ a }) => a.submission.id === entry.id) : null;
+        res.locals.entryAppeal = here ? { ...here.a, rights: here.r } : null;
+      }
+      // My reviews, newest first, for the list's second tab (opened in this same window).
+      res.locals.myList = await prisma.review.findMany({ where: { contestId: req.contest.id, jurorId: req.user.id }, orderBy: { updatedAt: 'desc' }, take: 300, select: { decision: true, submission: { select: { id: true, title: true, participant: { select: { username: true } } } } } }).catch(() => []);
     }
     { const lr = req.session.lastReview; res.locals.undoable = lr && lr.contestId === req.contest.id && Date.now() - lr.at < 30000 ? lr : null; }
     res.locals.lockedBy = entry && !viewer && ['pending', 'validated', 'under_review'].includes(entry.status) ? await reviewService.takeLock(req.contest.id, entry.id, req.user.id).catch(() => null) : null;
@@ -388,6 +405,18 @@ async function appeal(req, res, next) {
 }
 
 const patrolStaff = (req) => req.permissions.has('reviewAppeal') || req.permissions.has('manageAppeals') || req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
+// Review statistics: a tab of the team's (reviewers, organizers, those who assign).
+async function reviewStats(req, res, next) {
+  try {
+    const team = ['reviewEvent', 'reviewAssignedEntry', 'manageEvent', 'manageJury', 'assignJury'].some((p) => req.permissions.has(p)) || (req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').length > 0);
+    const hub = team ? await require('./contestController').juryHubData(req).catch(() => null) : null;
+    if (!team) return res.status(404).render('pages/404', { title: 'Not Found' });
+    res.render('pages/contest/reviewStats', { title: `${req.t('Review statistics')} — ${req.contest.title}`, jury: hub ? hub.jury : null, roleOf: hub ? hub.roleOf : {}, canRebalance: hub ? hub.canRebalance : false, canReviewHere: hub ? hub.canReviewHere : false });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function appealsList(req, res, next) {
   try {
     const staff = patrolStaff(req);
@@ -427,9 +456,11 @@ async function appealsList(req, res, next) {
     // The chat beside it: the room asked for (the reviewers' room for those who have it), else everyone's.
     // Which tab of the one card: a chat, the patrol list or the appeals (older links with ?show= still land right).
     const juryChat = null;
-    const jury = staff && req.settings.juryReviewEnabled ? await Promise.all([reviewService.progress(req.contest.id, { wiki: req.wikiScope?.wiki }), reviewService.juryActivity(req.contest.id, { wiki: req.wikiScope?.wiki })]).then(([progress, activity]) => ({ progress, activity })).catch(() => null) : null;
+    // Reviewers' statistics: a view of the patrol room (the overview keeps the short progress).
+    const hub = null;
+    const jury = null;
     // More views (reviewers and organizers): my decisions, the activity log, entries missing required sections.
-    const view = staff && ['decided', 'log', 'sections'].includes(req.query.view) ? req.query.view : '';
+    const view = ['decided', 'log', 'sections', 'jury'].includes(req.query.view) && (staff || (req.query.view === 'jury' && hub)) ? req.query.view : '';
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     let extra = null;
     if (view === 'decided') {
@@ -461,7 +492,7 @@ async function appealsList(req, res, next) {
       }
       extra = { needed, rows };
     }
-    res.render('pages/contest/appeals', { title: `${req.t('Patrol room')} — ${req.contest.title}`, appeals: list, flagged, staff, show, jury, rights, juryChat, view, q, extra });
+    res.render('pages/contest/appeals', { title: `${req.t('Patrol room')} — ${req.contest.title}`, appeals: list, flagged, staff, show, jury, rights, juryChat, view, q, extra, ...(hub ? { roleOf: hub.roleOf, canRebalance: hub.canRebalance, canReviewHere: hub.canReviewHere } : {}) });
   } catch (err) {
     next(err);
   }
@@ -475,7 +506,10 @@ async function resolve(req, res, next) {
     if (!(err instanceof ReviewError)) return next(err);
     req.flash('danger', err.message);
   }
-  res.redirect(`${req.base}/patrol?show=appeals`);
+  // Settled from the review window: back to that entry; else the patrol room.
+  let back = `${req.base}/patrol?show=appeals`;
+  try { const u = new URL(req.get('Referer') || '', 'http://x'); if (u.host === req.get('host') && u.pathname === `${req.base}/review`) back = u.pathname + u.search; } catch { /* the patrol room */ }
+  res.redirect(back);
 }
 
 // /review: every event where this person is on the jury, with what's waiting.
@@ -700,7 +734,7 @@ async function patrolCheck(req, res, next) {
   res.redirect(`${req.base}/patrol`);
 }
 
-module.exports = { rebalance, addConflict, removeConflict, quick, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, resolve, myQueue, judgedWikis };
+module.exports = { rebalance, addConflict, removeConflict, quick, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, reviewStats, resolve, myQueue, judgedWikis };
 
 // Higher levels clear an appeal from the log.
 async function deleteAppeal(req, res, next) {
@@ -746,9 +780,11 @@ function previewHtml(entry, settings) {
     const q = new URLSearchParams({ action: 'parse', format: 'json', formatversion: '2', prop: 'text|displaytitle', disableeditsection: '1', disabletoc: '1', redirects: '1', ...(pinned ? { oldid: String(entry.revId) } : { page: entry.title }) });
     const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(20000) });
     const data = await r.json();
-    const html = (data && data.parse ? data.parse.text : '<p>—</p>').replace(/(src|srcset|href)="\/\//g, '$1="https://').replace(/, \/\//g, ', https://');
+    // Pictures past the first few load as they come into view, so the article shows before all of them are in.
+    let n = 0;
+    const html = (data && data.parse ? data.parse.text : '<p>—</p>').replace(/(src|srcset|href)="\/\//g, '$1="https://').replace(/, \/\//g, ', https://').replace(/<img /g, () => (++n > 3 ? '<img loading="lazy" decoding="async" ' : '<img decoding="async" '));
     const styles = `https://${host}/w/load.php?lang=${encodeURIComponent(host.split('.')[0])}&modules=${encodeURIComponent('skins.vector.styles|ext.cite.styles|ext.tmh.player.styles|mediawiki.page.gallery.styles|wikibase.client.init')}&only=styles&skin=vector`;
-    return `<!doctype html><html lang="${host.split('.')[0]}"><head><meta charset="utf-8"><base href="https://${host}/wiki/" target="_blank"><link rel="stylesheet" href="${styles}"><link rel="stylesheet" href="https://${host}/w/load.php?lang=${encodeURIComponent(host.split('.')[0])}&modules=site.styles&only=styles&skin=vector"><style>body{margin:0;padding:12px 16px;font-family:sans-serif;background:#fff}.mw-parser-output{max-width:none}html{overflow-x:hidden}img{max-width:100%;height:auto}.mw-parser-output{overflow-x:auto}@media (max-width:700px){.infobox,.thumb,figure{float:none!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important}.mw-parser-output>table:not(.infobox){float:none!important;margin-left:0!important;margin-right:0!important}}.wikitable{background:#f8f9fa;color:#202122;margin:1em 0;border:1px solid #a2a9b1;border-collapse:collapse}.wikitable>*>tr>th,.wikitable>*>tr>td,.wikitable>tr>th,.wikitable>tr>td{border:1px solid #a2a9b1;padding:.2em .4em}.wikitable>*>tr>th,.wikitable>tr>th{background:#eaecf0;text-align:center;font-weight:bold}.wikitable>caption{font-weight:bold;padding:.2em .4em}h1.z-t{font-size:1.5rem;margin:0 0 .6rem;font-family:Georgia,serif;font-weight:normal;border-bottom:1px solid #eaecf0}</style></head><body class="skin-vector mediawiki"><div class="mw-body-content">${html}</div></body></html>`;
+    return `<!doctype html><html lang="${host.split('.')[0]}"><head><meta charset="utf-8"><base href="https://${host}/wiki/" target="_blank"><link rel="stylesheet" href="${styles}"><link rel="stylesheet" href="https://${host}/w/load.php?lang=${encodeURIComponent(host.split('.')[0])}&modules=site.styles&only=styles&skin=vector"><style>body{margin:0;padding:12px 16px;font-family:sans-serif;background:#fff}.mw-parser-output{max-width:none}html,body{overflow-x:hidden}img{max-width:100%;height:auto}.mw-parser-output{overflow-x:hidden}ul.gallery{width:auto!important;max-width:100%}.mw-parser-output>table:not(.infobox),.mw-parser-output>div>table.wikitable{display:block;max-width:100%;overflow-x:auto}pre{white-space:pre-wrap;word-break:break-word}@media (max-width:700px){.infobox,.thumb,figure{float:none!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important}.mw-parser-output>table:not(.infobox){float:none!important;margin-left:0!important;margin-right:0!important}}.wikitable{background:#f8f9fa;color:#202122;margin:1em 0;border:1px solid #a2a9b1;border-collapse:collapse}.wikitable>*>tr>th,.wikitable>*>tr>td,.wikitable>tr>th,.wikitable>tr>td{border:1px solid #a2a9b1;padding:.2em .4em}.wikitable>*>tr>th,.wikitable>tr>th{background:#eaecf0;text-align:center;font-weight:bold}.wikitable>caption{font-weight:bold;padding:.2em .4em}h1.z-t{font-size:1.5rem;margin:0 0 .6rem;font-family:Georgia,serif;font-weight:normal;border-bottom:1px solid #eaecf0}</style></head><body class="skin-vector mediawiki"><div class="mw-body-content">${html}</div></body></html>`;
   })();
   html.catch(() => previews.delete(key));
   if (previews.size >= PREVIEW_MAX) previews.delete(previews.keys().next().value);
@@ -880,3 +916,25 @@ async function others(req, res, next) {
 }
 module.exports.pick = pick;
 module.exports.others = others;
+
+// The page's wikitext (the review window's "Wikitext" view), as a plain page for the preview frame.
+async function wikitextPage(req, res, next) {
+  try {
+    const entry = await require('../config/prisma').submission.findFirst({ where: { id: Number(req.params.submissionId), contestId: req.contest.id } });
+    if (!entry || !canJudge(req, entry)) return res.status(404).end();
+    const host = dbnameToHost(entry.wiki);
+    if (!host) return res.status(404).end();
+    const { pinned } = previewKey(entry, req.settings);
+    const q = new URLSearchParams({ action: 'raw', ...(pinned ? { oldid: String(entry.revId) } : { title: entry.title }) });
+    const r = await fetch(`https://${host}/w/index.php?${q}`, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(20000) });
+    const text = r.ok ? await r.text() : '';
+    const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'");
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 16px;background:#fff;color:#202122}pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}</style></head><body><pre>${esc}</pre></body></html>`);
+  } catch (err) {
+    next(err);
+  }
+}
+module.exports.wikitextPage = wikitextPage;

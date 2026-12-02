@@ -12,20 +12,24 @@
   // The jury's way in is a button in the header, not a tab.
   const canReview = typeDef.entries !== false && (can('reviewAssignedEntry') || (scope.wikisWith && scope.wikisWith('reviewAssignedEntry').length));
   if (typeDef.entries !== false && (contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', t('Results'), '/results', 'trophy']);
-  if (typeDef.entries !== false && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['statistics', t('Statistics and analysis'), '/statistics', 'chart-bar']);
+  // Participants: everyone who takes part (organizers and reviewers are on the overview).
+  tabs.push(['people', t('Participants'), '/participants', 'users', '']);
+  if (typeDef.entries !== false && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['statistics', t('Statistics'), '/statistics', 'chart-bar']);
   let appealsOpen = true; try { appealsOpen = ((JSON.parse(settings.participation || '{}').rules) || {}).appealsPublic !== 'no'; } catch (e) {}
   // The Patrol room: appeals, and articles that were deleted, redirected, moved or shrank. Staff always; others for appeals.
   const patrolStaff = typeDef.entries !== false && (can('reviewAppeal') || can('manageAppeals') || can('manageEvent') || canReview);
   // The chat: a button at the corner of every page of the event (not once it is archived).
   let chatX = {}; try { chatX = JSON.parse(settings.extras || '{}'); } catch (e) {}
   const chatHere = currentUser && contest.status !== 'archived' && ((features.chat && chatX.chat !== false) || (features.juryChat && patrolStaff && chatX.juryChat !== false));
+  // The event's own chat (everyone; reviewers and organizers have a room of their own).
+  if (chatHere) tabs.push(['chat', t('Chat'), '/chat', 'messages']);
   if (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser))) tabs.push(['appeals', t('Patrol room'), '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
+  // Review statistics: the team's (reviewers, organizers, those who assign), not everyone's.
+  if (typeDef.entries !== false && currentUser && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', t('Review statistics'), '/review-stats', 'chart-dots', 'team']);
   // People and the jury's assignments share one tab.
   const canAssign = typeDef.entries !== false && settings.juryReviewEnabled && (can('assignJury') || can('manageAssignments'));
   // The team's tabs, apart from the rest.
   const team = can('editEvent') || can('manageEvent') || can('manageParticipants');
-  // People: open to everyone (organizer tools on it stay for the team).
-  tabs.push(['people', t('People'), '/participants', 'users', '']);
   if (can('editEvent') || can('manageEvent')) tabs.push(['configuration', t('Configuration'), '/config', 'settings', 'team']);
   const canSubmit = contest.status === 'active' && active !== 'submit' && typeDef.entries !== false;
 %>
@@ -140,10 +144,13 @@
         <% } %>
         <% const eventOver = ['completed', 'archived', 'cancelled'].includes(contest.status) || (contest.endDate && new Date(contest.endDate) < new Date()); %>
         <% const viaFountain = ((JSON.parse(settings.participation || '{}').rules) || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
+           const viaFeather = ((JSON.parse(settings.participation || '{}').rules) || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);
            const organizerSubmit = !eventOver && currentUser && can('manageEvent') && typeDef.entries !== false && active !== 'submit'; %>
         <% if (organizerSubmit) { %>
           <%# Organizers: Submit, with Import beside it in a small menu (works after the event too). %>
           <a href="<%= base %>/submit" class="btn btn-primary"><i class="ti ti-upload me-1"></i><%= t("Submit entries") %></a>
+        <% } else if (!eventOver && viaFeather) { %>
+          <a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(viaFeather.featherCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-feather me-1"></i><%= t('Submit on Feather') %> <i class="ti ti-external-link ms-1"></i></a>
         <% } else if (!eventOver && viaFountain) { %>
           <a href="https://fountain.toolforge.org/editathons/<%= encodeURIComponent(viaFountain.fountainCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-droplet me-1"></i><%= t('Submit on Fountain') %> <i class="ti ti-external-link ms-1"></i></a>
         <% } else if (!eventOver && canSubmit && !(currentUser && !(scope.eventRoles || []).length && joinable)) { %>

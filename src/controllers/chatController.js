@@ -28,11 +28,25 @@ function chatUrls(channel, path) {
   return { send: `/chat/send?c=${channel}`, stream: `/chat/stream?c=${channel}`, hide: (id) => `/chat/${id}/hide?c=${channel}`, clear: `/chat/clear?c=${channel}`, download: `/chat/download?c=${channel}` };
 }
 const hideUrlFor = (req, channel) => chatUrls(channel, req.base).hide;
+// The event roles (organizer, jury) of these people, for the badges beside their names.
+async function rolesOf(contestId, userIds) {
+  const ids = [...new Set(userIds)].filter(Boolean);
+  if (!contestId || !ids.length) return {};
+  const ms = await prisma.contestMembership.findMany({ where: { contestId, userId: { in: ids }, role: { in: ['organizer', 'jury'] }, status: 'active' }, select: { userId: true, role: true } });
+  const out = {};
+  for (const m of ms) { out[m.userId] = out[m.userId] || []; if (!out[m.userId].includes(m.role)) out[m.userId].push(m.role); }
+  for (const k of Object.keys(out)) out[k].sort((a, b) => (a === 'organizer' ? -1 : 1) - (b === 'organizer' ? -1 : 1));
+  return out;
+}
+
 // One message as HTML, for the page or the live stream.
 function renderer(req, res, kind, channel) {
-  return (m) => new Promise((resolve, reject) => {
-    req.app.render('partials/chatMessage', { ...res.locals, m, me: req.user, canHide: moderatorOf(req, kind), hideUrl: hideUrlFor(req, channel, kind)(m.id) }, (err, html) => (err ? reject(err) : resolve(html)));
-  });
+  return async (m) => {
+    const roleOf = /^[ej]\d+$/.test(channel) && req.contest ? await rolesOf(req.contest.id, [m.userId]) : {};
+    return new Promise((resolve, reject) => {
+      req.app.render('partials/chatMessage', { ...res.locals, m, me: req.user, roleOf, canHide: moderatorOf(req, kind), hideUrl: hideUrlFor(req, channel, kind)(m.id) }, (err, html) => (err ? reject(err) : resolve(html)));
+    });
+  };
 }
 
 // A chat's latest messages and addresses, for its box. path: the event's address (event rooms).
@@ -131,7 +145,9 @@ async function levelPanel(req, res, next) {
   try {
     const sel = await levelChannel(req);
     if (!sel) return res.status(404).end();
-    renderPanel(req, res, next, { title: '', tabs: [], room: sel.ch.kind, chatBox: await box(req, res, sel.c, sel.ch.kind, '') });
+    // A conversation between two people: titled with the other person's name.
+    const other = sel.ch.kind === 'direct' ? await prisma.user.findUnique({ where: { id: sel.ch.users.find((id) => id !== req.user.id) }, select: { username: true } }) : null;
+    renderPanel(req, res, next, { title: other ? other.username : '', tabs: [], room: sel.ch.kind, chatBox: await box(req, res, sel.c, sel.ch.kind, '') });
   } catch (err) { next(err); }
 }
 
@@ -169,4 +185,17 @@ async function clearAction(req, res, next, channel) {
 const clearGlobal = async (req, res, next) => { const sel = await levelChannel(req).catch(() => null); return sel || req.body.all === '1' ? clearAction(req, res, next, sel && sel.c) : forbidden(next); };
 const eventClear = (req, res, next) => { const sel = eventRoom(req); return sel ? clearAction(req, res, next, sel.channel) : forbidden(next); };
 
-module.exports = { chatUrls, box, eventPanel, levelPanel, eventDownload, levelDownload, eventRooms, clearGlobal, eventClear, isSuperuser, stream, sendGlobal, hideGlobal, eventStream, eventSend, eventHide };
+// <event>/chat: the event's rooms as a tab of the event (everyone, and its reviewers and organizers).
+async function eventPage(req, res, next) {
+  try {
+    const rooms = eventRooms(req);
+    const room = req.query.room === 'jury' && rooms.jury ? 'jury' : rooms.event ? 'event' : rooms.jury ? 'jury' : null;
+    if (!room) return next();
+    const chatBox = await box(req, res, rooms[room], room);
+    chatBox.roleOf = await rolesOf(req.contest.id, chatBox.messages.map((m) => m.userId));
+    const chatTabs = [...(rooms.event ? [[req.t('Everyone'), `${req.base}/chat`, room === 'event', 'messages']] : []), ...(rooms.jury ? [[req.t('Reviewers and organizers'), `${req.base}/chat?room=jury`, room === 'jury', 'lock']] : [])];
+    res.render('pages/contest/chat', { title: `${req.t('Chat')} — ${req.contest.title}`, chatBox, chatTabs });
+  } catch (err) { next(err); }
+}
+
+module.exports = { eventPage, rolesOf, chatUrls, box, eventPanel, levelPanel, eventDownload, levelDownload, eventRooms, clearGlobal, eventClear, isSuperuser, stream, sendGlobal, hideGlobal, eventStream, eventSend, eventHide };

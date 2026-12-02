@@ -48,12 +48,14 @@
         config.yaxis = [
           { seriesName: spec.series[0].name, min: 0, forceNiceScale: true, labels: { padding: 4, formatter: fmt }, title: { text: spec.series[0].name, style: { fontWeight: 500 } } },
           { seriesName: spec.series[1].name, opposite: true, min: 0, forceNiceScale: true, labels: { padding: 4, formatter: fmt }, title: { text: spec.series[1].name, style: { fontWeight: 500 } } },
+          // Any further series (reviews per day) share the first axis.
+          ...spec.series.slice(2).map(() => ({ seriesName: spec.series[0].name, show: false, min: 0, forceNiceScale: true })),
         ];
         config.legend.show = true;
         config.legend.position = 'top';
         config.legend.horizontalAlign = 'right';
-        config.fill = { opacity: [0.16, 0], type: 'solid' };
-        config.stroke = { width: [2, 2], curve: 'smooth', dashArray: [0, 4] };
+        config.fill = { opacity: spec.series.map((x, i) => (i === 0 ? 0.16 : 0)), type: 'solid' };
+        config.stroke = { width: spec.series.map(() => 2), curve: 'smooth', dashArray: spec.series.map((x, i) => (i === 1 ? 4 : 0)) };
       }
     }
     if (spec.type === 'bar') {

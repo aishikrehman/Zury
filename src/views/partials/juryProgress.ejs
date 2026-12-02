@@ -12,17 +12,17 @@
     <div class="d-flex justify-content-between small text-secondary mb-1"><span><%= t('{a} of {b}', { a: formatNumber(p.decided), b: formatNumber(total) }) %></span><span><%= formatNumber(pct) %>%</span></div>
     <div class="progress progress-sm"><div class="progress-bar bg-green" style="width: <%= pct %>%"></div></div>
   </div>
-  <% if (jury.activity.length) { %>
+  <% if (jury.activity.length) { const hasAssigned = jury.activity.some((j) => j.assigned); %>
     <div class="table-responsive">
       <table class="table table-vcenter card-table table-sm">
-        <thead><tr><th><%= t('Reviewer') %></th><th class="text-end"><%= t('Reviews') %></th><th class="text-end"><%= t('Accepted') %></th><th class="text-end"><%= t('Not accepted') %></th><th class="text-end"><%= t('Agreement') %></th><th><%= t('Last active') %></th></tr></thead>
+        <thead><tr><th><%= t('Reviewer') %></th><th class="text-end"><%= t('Reviews') %></th><th class="text-end"><%= t('Accepted') %></th><th class="text-end"><%= t('Not accepted') %></th><% if (hasAssigned) { %><th class="text-end"><%= t('Assigned') %></th><th class="text-end"><%= t('Remaining') %></th><% } %><th class="text-end"><%= t('Agreement') %></th><th><%= t('Last active') %></th></tr></thead>
         <tbody>
           <% jury.activity.forEach((j) => { %>
             <tr>
               <td class="fw-medium<%= currentUser && j.id === currentUser.id ? ' text-primary' : '' %>"><%= j.username %></td>
               <td class="text-end"><%= formatNumber(j.reviews) %></td>
               <td class="text-end text-green"><%= formatNumber(j.accepted) %></td>
-              <td class="text-end text-red"><%= formatNumber(j.rejected) %></td>
+              <td class="text-end text-red"><%= formatNumber(j.rejected) %></td><% if (hasAssigned) { %><td class="text-end"><%= j.assigned ? formatNumber(j.assigned) : '—' %></td><td class="text-end<%= j.remaining ? ' text-orange' : '' %>"><%= j.assigned ? formatNumber(j.remaining) : '—' %></td><% } %>
               <td class="text-end"><%= j.agreement === null ? '—' : j.agreement + '%' %></td>
               <td class="text-secondary small text-nowrap"><%= j.lastAt ? formatDate(j.lastAt, contest.timezone) : '—' %></td>
             </tr>

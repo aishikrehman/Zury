@@ -1,0 +1,106 @@
+<%# The jury hub: totals, overall progress, per-reviewer charts, and three views:
+    workload, decisions, a wikitable to copy. Locals: jury { progress, activity }, roleOf (username → roles). %>
+<% const p = jury.progress; const total = p.waiting + p.decided; const pct = total ? Math.round((p.decided / total) * 100) : 0;
+   const rate = (n) => (p.decided ? Math.round((n / p.decided) * 100) : 0);
+   const rows = jury.activity; const hasAssigned = rows.some((j) => j.assigned);
+   const canAssignHere = typeof canRebalance !== 'undefined' && canRebalance;
+   const mayReview = typeof canReviewHere !== 'undefined' && canReviewHere; %>
+<div class="z-hub mb-3" id="jury-progress">
+  <div class="z-hub-head">
+    <h3 class="m-0"><i class="ti ti-gavel me-2"></i><%= t("Reviewers' progress") %></h3>
+    <div class="z-hub-acts">
+      <% if (canAssignHere) { %>
+        <form method="post" action="<%= base %>/assignments/rebalance" data-confirm="<%= t('Share out every waiting entry again? Reviews already given stay.') %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-sm" type="submit" title="<%= t('Rebalance') %>" aria-label="<%= t('Rebalance') %>"><i class="ti ti-refresh"></i></button>
+        </form>
+      <% } %>
+      <a class="btn btn-sm" href="<%= base %>/participants/jury.csv" title="<%= t('Download (CSV)') %>" aria-label="<%= t('Download (CSV)') %>"><i class="ti ti-download"></i></a>
+      <% if (mayReview) { %><a class="btn btn-sm btn-dark" href="<%= base %>/review"><i class="ti ti-player-play me-1"></i><%= t('Review') %></a><% } %>
+    </div>
+  </div>
+
+  <div class="z-hub-tiles">
+    <div class="z-hub-tile"><span><i class="ti ti-files"></i><%= t('Entries') %></span><b><%= formatNumber(total) %></b></div>
+    <div class="z-hub-tile is-wait"><span><i class="ti ti-clock"></i><%= t('Waiting') %></span><b><%= formatNumber(p.waiting) %></b><% if (mayReview && p.waiting) { %><a href="<%= base %>/review"><%= t('Review') %> <i class="ti ti-chevron-right"></i></a><% } %></div>
+    <div class="z-hub-tile is-ok"><span><i class="ti ti-circle-check"></i><%= t('Accepted') %></span><b><%= formatNumber(p.approved) %></b><em><%= formatNumber(rate(p.approved)) %>%</em></div>
+    <div class="z-hub-tile is-no"><span><i class="ti ti-circle-x"></i><%= t('Not accepted') %></span><b><%= formatNumber(p.rejected) %></b><em><%= formatNumber(rate(p.rejected)) %>%</em></div>
+  </div>
+
+  <div class="card z-hub-progress">
+    <div class="card-body">
+      <div class="d-flex justify-content-between small mb-2"><span><i class="ti ti-trending-up me-1"></i><%= t('{a} of {b}', { a: formatNumber(p.decided), b: formatNumber(total) }) %></span><span class="text-secondary"><%= formatNumber(pct) %>%</span></div>
+      <div class="progress progress-sm"><div class="progress-bar bg-dark" style="width: <%= pct %>%"></div></div>
+    </div>
+  </div>
+
+  <% if (rows.length) { %>
+    <% const top = rows.slice(0, 12); const names = top.map((j) => j.username); %>
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title"><i class="ti ti-users me-2"></i><%= hasAssigned ? t('Reviewed and remaining') : t('Reviews') %></h3></div><div class="card-body">
+        <%- include('chart', { spec: { type: 'bar', height: 220, stacked: true, legend: hasAssigned, labels: names, series: hasAssigned ? [{ name: t('Reviewed'), data: top.map((j) => j.reviews) }, { name: t('Remaining'), data: top.map((j) => j.remaining || 0) }] : [{ name: t('Reviews'), data: top.map((j) => j.reviews) }], colors: ['azure', 'orange'] }, label: t('Reviews') }) %>
+      </div></div></div>
+      <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title"><i class="ti ti-scale me-2"></i><%= t('Decisions') %></h3></div><div class="card-body">
+        <%- include('chart', { spec: { type: 'bar', height: 220, stacked: true, legend: true, labels: names, series: [{ name: t('Accepted'), data: top.map((j) => j.accepted) }, { name: t('Not accepted'), data: top.map((j) => j.rejected) }], colors: ['green', 'red'] }, label: t('Decisions') }) %>
+      </div></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#hub-load" role="tab"><i class="ti ti-users me-1"></i><%= t('Workload') %></a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#hub-dec" role="tab"><i class="ti ti-scale me-1"></i><%= t('Decisions') %></a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#hub-wiki" role="tab"><i class="ti ti-table me-1"></i><%= t('Wikitable') %></a></li>
+        </ul>
+      </div>
+      <div class="tab-content">
+        <div class="tab-pane active show" id="hub-load" role="tabpanel">
+          <div class="table-responsive"><table class="table table-vcenter card-table z-hub-table">
+            <thead><tr><th><%= t('Reviewer') %></th><% if (hasAssigned) { %><th class="text-end"><%= t('Assigned') %></th><% } %><th class="text-end"><%= t('Reviewed') %></th><% if (hasAssigned) { %><th class="text-end"><%= t('Remaining') %></th><% } %><th class="text-end"><%= t('Accepted') %></th><th class="text-end"><%= t('Not accepted') %></th><th><%= t('Progress') %></th><th></th></tr></thead>
+            <tbody>
+              <% rows.forEach((j) => { const done = j.assigned ? Math.round(((j.assigned - (j.remaining || 0)) / j.assigned) * 100) : (j.reviews ? 100 : 0); const rl = (typeof roleOf !== 'undefined' && roleOf[j.username]) || []; %>
+                <tr>
+                  <td class="text-nowrap"><span class="fw-medium<%= currentUser && j.id === currentUser.id ? ' text-primary' : '' %>"><%= j.username %></span><% rl.filter((r) => r !== 'jury').forEach((r) => { %> <span class="badge bg-<%= r === 'organizer' ? 'purple' : 'secondary' %>-lt"><%= t(EVENT_ROLES[r] ? EVENT_ROLES[r].label : r) %></span><% }) %></td>
+                  <% if (hasAssigned) { %><td class="text-end"><%= j.assigned ? formatNumber(j.assigned) : '—' %></td><% } %>
+                  <td class="text-end"><%= formatNumber(j.reviews) %></td>
+                  <% if (hasAssigned) { %><td class="text-end<%= j.remaining ? ' text-orange' : ' text-secondary' %>"><%= j.assigned ? formatNumber(j.remaining) : '—' %></td><% } %>
+                  <td class="text-end text-green"><%= formatNumber(j.accepted) %></td>
+                  <td class="text-end text-red"><%= formatNumber(j.rejected) %></td>
+                  <td style="min-width: 8rem"><div class="d-flex align-items-center gap-2"><div class="progress progress-sm flex-fill"><div class="progress-bar bg-dark" style="width: <%= done %>%"></div></div><span class="small text-secondary"><%= formatNumber(done) %>%</span></div></td>
+                  <td class="text-end"><a class="btn btn-sm btn-ghost-secondary" href="<%= currentUser && j.id === currentUser.id ? base + '/review' : base + '/patrol?view=log&kind=review&q=' + encodeURIComponent(j.username) %>" title="<%= t('Reviews') %>" aria-label="<%= t('Reviews') %>"><i class="ti ti-chevron-right"></i></a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="tab-pane" id="hub-dec" role="tabpanel">
+          <div class="table-responsive"><table class="table table-vcenter card-table z-hub-table">
+            <thead><tr><th><%= t('Reviewer') %></th><th class="text-end"><%= t('Reviews') %></th><th class="text-end"><%= t('Accepted') %></th><th class="text-end"><%= t('Not accepted') %></th><th class="text-end"><%= t('Acceptance rate') %></th><th class="text-end" title="<%= t('Agreement') %>"><%= t('Agreement') %></th><th><%= t('Last review') %></th></tr></thead>
+            <tbody>
+              <% rows.forEach((j) => { %>
+                <tr>
+                  <td class="fw-medium text-nowrap"><%= j.username %></td>
+                  <td class="text-end"><%= formatNumber(j.reviews) %></td>
+                  <td class="text-end text-green"><%= formatNumber(j.accepted) %></td>
+                  <td class="text-end text-red"><%= formatNumber(j.rejected) %></td>
+                  <td class="text-end"><%= j.reviews ? formatNumber(Math.round((j.accepted / j.reviews) * 100)) + '%' : '—' %></td>
+                  <td class="text-end"><%= j.agreement === null || j.agreement === undefined ? '—' : formatNumber(j.agreement) + '%' %></td>
+                  <td class="text-secondary small text-nowrap"><%= j.lastAt ? formatDate(j.lastAt, contest.timezone) : '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="tab-pane" id="hub-wiki" role="tabpanel">
+          <% const wt = ['{| class="wikitable sortable"', '! ' + [t('Reviewer'), ...(hasAssigned ? [t('Assigned')] : []), t('Reviewed'), t('Accepted'), t('Not accepted')].join(' !! ')]
+               .concat(...rows.map((j) => ['|-', '| [[User:' + j.username + '|' + j.username + ']] || ' + [...(hasAssigned ? [j.assigned || 0] : []), j.reviews, j.accepted, j.rejected].join(' || ')]))
+               .concat(['|-', "! " + t('Total') + ' !! ' + [...(hasAssigned ? [rows.reduce((n, j) => n + (j.assigned || 0), 0)] : []), rows.reduce((n, j) => n + j.reviews, 0), rows.reduce((n, j) => n + j.accepted, 0), rows.reduce((n, j) => n + j.rejected, 0)].join(' !! '), '|}']).join('\n'); %>
+          <div class="card-body">
+            <textarea class="form-control font-monospace small" rows="10" readonly id="hub-wikitext"><%= wt %></textarea>
+            <button class="btn btn-sm mt-2" type="button" data-copy="<%= wt %>"><i class="ti ti-copy me-1"></i><%= t('Copy') %></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% } %>
+</div>

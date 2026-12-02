@@ -11,12 +11,21 @@ async function page(req, res, next) {
   try {
     const mode = req.path.startsWith('/notifications') ? 'notes' : 'chats';
     if (mode === 'chats' && !res.locals.features.inbox) return res.redirect('/notifications');
-    const [rooms, unreadNotes] = await Promise.all([chat.myRooms(req.user.id), notifications.unreadCount(req.user.id)]);
+    // An event's rooms live in the event (its Chat tab): an old inbox link goes there.
+    const ec = chat.parseChannel(String(req.query.c || ''));
+    if (mode === 'chats' && ec && (ec.kind === 'event' || ec.kind === 'jury')) {
+      const ev = await prisma.contest.findFirst({ where: { id: ec.id, deletedAt: null }, select: { path: true } });
+      if (ev && ev.path) return res.redirect(`${ev.path}/chat${ec.kind === 'jury' ? '?room=jury' : ''}`);
+    }
+    const [allRooms, unreadNotes] = await Promise.all([chat.myRooms(req.user.id, { events: false }), notifications.unreadCount(req.user.id)]);
+    // The inbox lists person-to-person conversations only; event, series and edition rooms live on their pages
+    // (their new messages show under the chat icon).
+    const rooms = allRooms.filter((r) => r.room === 'direct');
     let open = null; let chatBox = null; let notes = null;
     let f = mode === 'notes' ? (req.query.f === 'unread' ? 'unread' : 'all') : (['chats', 'direct'].includes(req.query.f) ? req.query.f : 'chats');
     if (mode === 'chats') {
       const c = String(req.query.c || '');
-      open = rooms.find((r) => r.channel === c) || null;
+      open = allRooms.find((r) => r.channel === c) || null;
       // Superusers may open any event's, series' or edition's room to moderate it (never a direct message).
       const su = ((req.subject && req.subject.user && req.subject.user.globalRoles) || []).some((r) => r.role === 'superuser');
       const pc = chat.parseChannel(c);

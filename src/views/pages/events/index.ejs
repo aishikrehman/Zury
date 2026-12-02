@@ -122,7 +122,7 @@
                              const sum = g.items.reduce((m, c) => { const n = (typeof entryCounts !== 'undefined' && entryCounts[c.id]) || {}; m.e += n.entries || 0; m.a += n.accepted || 0; return m; }, { e: 0, a: 0 }); %>
                         <% const localEv = g.items.find((c) => c.primaryWiki === lang.code + 'wiki');
                            const card = { ...g.items[0], description: desc, title: localEv ? localEv.title : g.sr.title + (eds.length === 1 ? ' ' + (digits(eds[0].replace(g.sr.title, '').trim()) || '') : ''), path: href, logoUrl: g.sr.logoUrl || (g.ed && g.ed.logoUrl) || null, status: st, startDate: st0, endDate: en0, wikis: [], visibility: 'public', _count: null }; %>
-                        <%- include('../../partials/contestCard', { c: card, roles: [], sub: nWikis > 1 ? t('Multi-community campaign') : t('Series event'), stats: { e: sum.e, a: sum.a }, communityCount: nWikis }) %>
+                        <%- include('../../partials/contestCard', { c: card, roles: [], sub: nWikis > 1 ? t('Multi-community campaign') : t('Series event'), stats: { e: sum.e, a: sum.a }, communityCount: nWikis, noStats: true }) %>
                       </div>
                     <% } else { g.items.forEach((c) => { %>
                       <div class="col-md-6 col-xl-4"><%- include('../../partials/contestCard', { c, roles: [] }) %></div>

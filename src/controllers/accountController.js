@@ -178,6 +178,8 @@ async function approval(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect('/dashboard');
+  // Back where it was decided (the dashboard, or the admin overview).
+  const back = typeof req.body.back === 'string' && /^\/[a-z]/i.test(req.body.back) ? req.body.back : '/dashboard';
+  res.redirect(back);
 }
 module.exports.approval = approval;

@@ -15,6 +15,11 @@ async function event(req, res, next) {
     const showNotes = req.user?.id === person.id || insider;
     const data = await personService.inEvent({ contest: req.contest, settings: req.eventSettings, person, showNotes });
     if (!data.entries.length && !data.roles.length && !data.reviews.accept && !data.reviews.reject) return notFound(res);
+    // Someone with entries: their page is the entries page for them alone, with every tool on it.
+    if (data.entries.length) {
+      res.locals.personPage = { id: person.id, username: person.username, avatarUrl: person.avatarUrl, lastLoginAt: person.lastLoginAt, homeWiki: person.homeWiki, roles: data.roles, rank: data.rank || null };
+      return require('./submissionController').index(req, res, next);
+    }
     res.render('pages/person/event', { title: `${person.username} — ${req.contest.title}`, person, data, isSelf: req.user?.id === person.id });
   } catch (err) {
     next(err);

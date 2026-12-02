@@ -89,8 +89,8 @@
           <% if (!s.total) { %>
             <%- include('./emptyArt', { title: t('No submissions yet'), text: t('The chart fills in as entries arrive.') }) %>
           <% } else { %>
-            <% const withWords = settings.wordCountEnabled && s.wordSeries && s.wordSeries.values.some((n) => n > 0); %>
-            <%- include('./chart', { spec: withWords ? { type: 'area', height: 280, dualAxis: true, series: [{ name: t('Submissions'), data: s.series.values }, { name: t('Words'), data: s.wordSeries.values }], labels: s.series.labels, colors: ['primary', 'orange'] } : { type: 'area', height: 260, series: [{ name: t('Submissions'), data: s.series.values }], labels: s.series.labels, colors: ['primary'] }, label: t('Submissions per day') }) %>
+            <% const withWords = settings.wordCountEnabled && s.wordSeries && s.wordSeries.values.some((n) => n > 0); const hasRevs = s.reviewSeries && s.reviewSeries.values.some((n) => n > 0); %>
+            <%- include('./chart', { spec: withWords ? { type: 'area', height: 280, dualAxis: true, series: [{ name: t('Submissions'), data: s.series.values }, { name: t('Words'), data: s.wordSeries.values }, ...(hasRevs ? [{ name: t('Reviews'), data: s.reviewSeries.values }] : [])], labels: s.series.labels, colors: ['primary', 'orange', 'green'] } : { type: 'area', height: 260, legend: hasRevs, series: [{ name: t('Submissions'), data: s.series.values }, ...(hasRevs ? [{ name: t('Reviews'), data: s.reviewSeries.values }] : [])], labels: s.series.labels, colors: ['primary', 'green'] }, label: t('Submissions per day') }) %>
             <% const vals = s.series.values || []; const labs = s.series.labels || []; const maxN = Math.max(0, ...vals); const maxAt = vals.indexOf(maxN); const activeDays = vals.filter((n) => n > 0).length; const lastWeek = vals.slice(-14, -7).reduce((a, b) => a + b, 0); const thisWeek = vals.slice(-7).reduce((a, b) => a + b, 0); %>
             <div class="z-insights">
               <div><span><%= t('Busiest day') %></span><b><%= maxN ? formatNumber(maxN) : '—' %></b><small><%= maxN && labs[maxAt] ? formatDate(new Date(labs[maxAt])) : '' %></small></div>
@@ -132,7 +132,7 @@
           <div class="list-group-item small text-secondary py-2"><%= t('Average per article: {n} words', { n: formatNumber(w.average) }) %></div>
           <% if (w.biggest.length) { %>
             <div class="list-group-item py-2"><div class="subheader mb-1"><%= t('Longest articles') %></div>
-              <% w.biggest.slice(0, 5).forEach((x) => { %><div class="d-flex gap-2 small py-1"><a class="flex-fill text-truncate" href="<%= entryUrl(x) %>" target="_blank" rel="noopener"><%= x.title %></a><span class="text-secondary"><%= formatNumber(x.words) %></span></div><% }) %>
+              <% w.biggest.slice(0, 5).forEach((x) => { %><div class="d-flex gap-2 small py-1"><span class="z-st-dot" style="background: var(--tblr-<%= (SUBMISSION_STATUSES[x.status] || {}).color || 'secondary' %>)" title="<%= SUBMISSION_STATUSES[x.status] ? t(SUBMISSION_STATUSES[x.status].label) : x.status %>"></span><span class="flex-fill min-w-0"><a class="d-block text-truncate" href="<%= entryUrl(x) %>" target="_blank" rel="noopener"><%= x.title %></a><span class="text-secondary"><%= x.username %></span></span><span class="text-secondary"><%= formatNumber(x.words) %></span></div><% }) %>
             </div>
           <% } %>
         </div>

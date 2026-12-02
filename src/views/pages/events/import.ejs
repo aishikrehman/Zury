@@ -6,20 +6,24 @@
     <form method="post" action="/events/import" class="card" data-import-form>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="card-body">
-        <div class="z-seg mb-3" role="radiogroup" aria-label="<%= t('From') %>">
-          <% [['fountain', 'droplet', 'Fountain'], ['campwiz', 'photo', 'CampWiz']].forEach(([k, icon, label]) => { %><label class="<%= source === k ? 'active' : '' %>"><input type="radio" name="source" value="<%= k %>" class="visually-hidden"<%= source === k ? ' checked' : '' %>><i class="ti ti-<%= icon %>"></i><%= label %></label><% }) %>
-        </div>
+        <label class="form-label" for="source"><%= t('From') %></label>
+        <select class="form-select mb-3 z-src-pick" id="source" name="source"><% [['fountain', 'Fountain'], ['feather', 'Feather'], ['campwiz', 'CampWiz']].forEach(([k, label]) => { %><option value="<%= k %>"<%= source === k ? ' selected' : '' %>><%= label %></option><% }) %></select>
         <label class="form-label" for="code"><%= t('Link or code') %></label>
-        <input class="form-control<%= error ? ' is-invalid' : '' %>" id="code" name="code" value="<%= value %>" placeholder="fountain.toolforge.org/editathons/… · campwiz…/campaign/…" autofocus>
+        <input class="form-control<%= error ? ' is-invalid' : '' %>" id="code" name="code" value="<%= value %>" placeholder="fountain.toolforge.org/editathons/… · feather.toolforge.org/contests/… · campwiz…/campaign/…" autofocus>
         <% if (error) { %><div class="invalid-feedback"><%= error %></div><% } %>
         <div data-only="campwiz"<%- source === 'campwiz' ? '' : ' hidden' %>>
           <label class="form-label mt-3" for="category"><%= t('Commons category (CampWiz)') %></label>
           <input class="form-control" id="category" name="category" value="<%= category %>" placeholder="Images from Wiki Loves Folklore 2026 in Bangladesh">
           <div class="form-hint"><%= t('Tracked only: CampWiz does not share its entries.') %></div>
         </div>
-        <div data-only="fountain"<%- source === 'fountain' ? '' : ' hidden' %>>
+        <div data-only="fountain feather"<%- source !== 'campwiz' ? '' : ' hidden' %>>
           <label class="form-label mt-3"><%= t('How') %></label>
-          <select class="form-select" name="mode" aria-label="<%= t('How') %>"><option value="track"><%= t('Track only: numbers from Fountain, nothing copied') %></option><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option></select>
+          <select class="form-select" name="mode" aria-label="<%= t('How') %>"><option value="track"><%= t('Track only: numbers only, nothing copied') %></option><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option></select>
+          <div data-only="feather"<%- source === 'feather' ? '' : ' hidden' %>>
+            <label class="form-label mt-3" for="kind"><%= t('Feather contest') %></label>
+            <select class="form-select" id="kind" name="kind"><option value="single"<%= (typeof kind !== 'undefined' && kind) === 'umbrella' ? '' : ' selected' %>><%= t('Single event') %></option><option value="umbrella"<%= (typeof kind !== 'undefined' && kind) === 'umbrella' ? ' selected' : '' %>><%= t('Umbrella event') %></option></select>
+            <div class="form-hint"><%= t('Umbrella: every contest under it becomes an event of the edition chosen below, and new ones come in on each sync. The sync can be turned off on the edition page.') %></div>
+          </div>
           <label class="form-label mt-3" for="type"><%= t("Type") %></label>
           <select class="form-select" id="type" name="type">
             <% types.forEach((k) => { %><option value="<%= k %>"<%= k === type ? ' selected' : '' %>><%= t(CONTEST_TYPES[k]) %></option><% }) %>

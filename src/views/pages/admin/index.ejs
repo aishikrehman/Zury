@@ -1,21 +1,24 @@
-<% const tiles = [
+<% const ap = typeof approvals !== 'undefined' && approvals ? approvals : null;
+   const tiles = [
+  ['hourglass', 'orange', 'Waiting for approval', ap ? ap.total : 0, '#admin-approvals'],
+  ['player-play', 'green', 'Active', stats.active, '/events/active'],
+  ['calendar-event', 'blue', 'Events', stats.contests, '/admin/events'],
+  ['files', 'purple', 'Entries', stats.entries, '/admin/events'],
   ['users', 'primary', 'Users', stats.users, '/admin/users'],
-  ['calendar-event', 'green', 'Events', stats.contests, '/events'],
-  ['shield-lock', 'orange', 'Zury administrators', stats.admins, '/admin/users'],
 ]; %>
 <%- include('../../partials/adminHeader', { tab: 'overview' }) %>
 <div class="page-body">
   <div class="container-xl">
-    <div class="row row-deck row-cards mb-4">
+    <div class="row row-cards row-cols-2 row-cols-md-3 row-cols-xl-5 mb-4">
       <% tiles.forEach(([icon, color, label, value, href]) => { %>
-        <div class="col-sm-6 col-lg-3">
-          <a href="<%= href %>" class="card card-sm card-link">
+        <div class="col">
+          <a href="<%= href %>" class="card card-sm card-link h-100">
             <div class="card-body">
-              <div class="row align-items-center">
-                <div class="col-auto"><span class="bg-<%= color %> text-white avatar"><i class="ti ti-<%= icon %>"></i></span></div>
-                <div class="col">
-                  <div class="h2 mb-0"><%= value %></div>
-                  <div class="text-secondary"><%= t(label) %></div>
+              <div class="d-flex align-items-center gap-3">
+                <span class="bg-<%= color %>-lt avatar"><i class="ti ti-<%= icon %>"></i></span>
+                <div class="min-w-0">
+                  <div class="h2 mb-0"><%= formatNumber(value) %></div>
+                  <div class="text-secondary text-truncate"><%= t(label) %></div>
                 </div>
               </div>
             </div>
@@ -23,11 +26,34 @@
         </div>
       <% }) %>
     </div>
+    <% if (ap) { %>
+      <%# What waits for approval: approve or turn down here (always shown; empty when nothing waits). %>
+      <div class="card mb-4" id="admin-approvals">
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-hourglass me-2"></i><%= t('Waiting for approval') %> <span class="badge bg-orange-lt ms-1"><%= formatNumber(ap.total) %></span></h3><a class="btn btn-sm ms-auto" href="/admin/events"><i class="ti ti-list me-1"></i><%= t('All events') %></a></div>
+        <% if (!ap.total) { %><div class="card-body text-secondary"><i class="ti ti-circle-check text-green me-1"></i><%= t('No new requests. Every event has been approved.') %></div><% } else { %>
+        <div class="table-responsive"><table class="table table-vcenter card-table">
+          <tbody>
+            <% const rowsA = [...ap.events.map((e) => ({ kind: 'event', id: e.id, title: e.title, href: e.path, sub: wikiLocal(e.primaryWiki), by: e.createdBy && e.createdBy.username, at: e.createdAt, icon: 'calendar-event' })), ...ap.series.map((x) => ({ kind: 'series', id: x.id, title: x.title, href: '/series/' + x.slug, sub: t('Series'), at: x.createdAt, icon: 'stack-2' })), ...ap.editions.map((x) => ({ kind: 'edition', id: x.id, title: x.title, href: x.series ? '/series/' + x.series.slug : '#', sub: x.series ? x.series.title : t('Edition'), at: x.createdAt, icon: 'calendar-stats' }))]; %>
+            <% rowsA.forEach((r) => { %>
+              <tr>
+                <td class="w-1"><i class="ti ti-<%= r.icon %> text-secondary"></i></td>
+                <td><a href="<%= r.href %>" class="fw-medium"><%= r.title %></a><div class="small text-secondary"><%= r.sub %><% if (r.by) { %> · <%= r.by %><% } %></div></td>
+                <td class="text-secondary small text-nowrap d-none d-md-table-cell"><%= formatDate(r.at) %></td>
+                <td class="text-end text-nowrap">
+                  <form method="post" action="/approvals/<%= r.kind %>/<%= r.id %>/approve" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="/admin"><button class="btn btn-sm btn-success btn-icon" type="submit" title="<%= t('Approve') %>" aria-label="<%= t('Approve') %>"><i class="ti ti-check"></i></button></form>
+                  <form method="post" action="/approvals/<%= r.kind %>/<%= r.id %>/reject" class="d-inline" data-confirm="<%= t('Turn this down?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="/admin"><button class="btn btn-sm btn-icon" type="submit" title="<%= t('Reject') %>" aria-label="<%= t('Reject') %>"><i class="ti ti-x"></i></button></form>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table></div><% } %>
+      </div>
+    <% } %>
     <%
       const p = platform;
       const typeKeys = Object.keys(p.eventsByType);
       const statusKeys = Object.keys(p.eventsByStatus);
-      const statusColor = (k) => { const b = (CONTEST_STATUSES[k] || {}).badge || 'secondary'; return b === 'dark' ? 'gray-500' : b === 'light' ? 'gray-300' : b; };
+      const statusLabel = (k) => k === 'notApproved' ? t('Not approved') : k === 'deleted' ? t('Deleted') : t((CONTEST_STATUSES[k] || { label: k }).label); const statusColor = (k) => { if (k === 'notApproved') return 'orange'; if (k === 'deleted') return 'red'; const b = (CONTEST_STATUSES[k] || {}).badge || 'secondary'; return b === 'dark' ? 'gray-500' : b === 'light' ? 'gray-300' : b; };
       const wikis = Object.entries(p.submissionsByWiki);
     %>
     <div class="row row-cards mb-4">
@@ -51,7 +77,7 @@
         <div class="card">
           <div class="card-header"><h3 class="card-title"><%= t("Events by status") %></h3></div>
           <div class="card-body">
-            <%- include('../../partials/chart', { spec: { type: 'bar', height: 220, distributed: true, series: [{ name: 'Events', data: statusKeys.map((k) => p.eventsByStatus[k]) }], labels: statusKeys.map((k) => (CONTEST_STATUSES[k] || { label: k }).label), colors: statusKeys.map(statusColor) }, label: t('Events by status') }) %>
+            <%- include('../../partials/chart', { spec: { type: 'bar', height: 220, distributed: true, series: [{ name: 'Events', data: statusKeys.map((k) => p.eventsByStatus[k]) }], labels: statusKeys.map(statusLabel), colors: statusKeys.map(statusColor) }, label: t('Events by status') }) %>
           </div>
         </div>
       </div>
@@ -63,7 +89,7 @@
             <% if (!wikis.length) { %><p class="text-secondary mb-0"><%= t("No submissions yet.") %></p><% } %>
             <% wikis.forEach(([wiki, n]) => { %>
               <div class="mb-3">
-                <div class="d-flex mb-1"><span><%= wiki %></span><span class="ms-auto text-secondary"><%= formatNumber(n) %></span></div>
+                <div class="d-flex mb-1"><span><%= wikiLocal(wiki) %></span><span class="ms-auto text-secondary"><%= formatNumber(n) %><% const ev = (p.eventsByWiki || {})[wiki]; if (ev) { %> · <i class="ti ti-calendar-event"></i> <%= formatNumber(ev) %><% } %></span></div>
                 <div class="progress progress-sm"><div class="progress-bar" style="width: <%= Math.round((n / maxWiki) * 100) %>%"></div></div>
               </div>
             <% }) %>

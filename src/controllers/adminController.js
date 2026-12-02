@@ -9,14 +9,17 @@ const pageParam = (req) => Math.max(1, Number.parseInt(req.query.page, 10) || 1)
 
 async function index(req, res, next) {
   try {
-    const [users, contests, admins, auditEntries, platform] = await Promise.all([
+    const [users, contests, admins, auditEntries, platform, active, entries, approvals] = await Promise.all([
       prisma.user.count(),
       prisma.contest.count({ where: { deletedAt: null } }),
       prisma.userGlobalRole.count({ where: { role: 'platform-admin' } }),
       prisma.auditLog.count(),
       statsService.platformStats(),
+      prisma.contest.count({ where: { deletedAt: null, status: 'active' } }),
+      prisma.submission.count({ where: { contest: { deletedAt: null } } }),
+      require('../services/approvalService').pendingFor(req),
     ]);
-    res.render('pages/admin/index', { title: 'Administration — Zury', stats: { users, contests, admins, auditEntries }, platform });
+    res.render('pages/admin/index', { title: 'Administration — Zury', stats: { users, contests, admins, auditEntries, active, entries }, platform, approvals });
   } catch (err) {
     next(err);
   }

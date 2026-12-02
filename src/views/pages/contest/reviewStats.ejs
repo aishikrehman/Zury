@@ -1,0 +1,6 @@
+<%- include('../../partials/contestHeader', { active: 'reviewstats' }) %>
+<div class="page-body"><div class="container-xl">
+  <% if (canRebalance) { %><div class="d-flex justify-content-end mb-2"><a class="btn btn-sm" href="<%= base %>/assignments"><i class="ti ti-arrows-split me-1"></i><%= t('Assignments') %></a></div><% } %>
+  <% if (jury) { %><%- include('../../partials/juryHub', { jury }) %><% } else { %><div class="empty"><p class="empty-title"><%= t('No reviews yet.') %></p></div><% } %>
+</div>
+</div>

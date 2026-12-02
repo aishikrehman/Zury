@@ -20,7 +20,7 @@
         const next = row.nextElementSibling || row.previousElementSibling;
         row.remove();
         focus(next);
-        if (!rows().length) location.reload();
+        if (!rows().length) (window.zuryReload || (() => location.reload()))();
       })
       .catch(() => row.classList.remove('is-busy'));
   };

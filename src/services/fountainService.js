@@ -410,4 +410,4 @@ async function syncAll() {
 }
 
 module.exports = { pageIds, wordCounts, trackedStats,
-  progressOf, FountainError, parseCode, fetchEditathon, decision, reviewOf, wikiOf, importEvent, link, unlink, sync, syncAll };
+  mergeRepeats, ensureMember, progressOf, FountainError, parseCode, fetchEditathon, decision, reviewOf, wikiOf, importEvent, link, unlink, sync, syncAll };

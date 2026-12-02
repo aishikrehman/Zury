@@ -1000,3 +1000,26 @@ async function wordTool(req, res, next) {
   res.render('pages/tools/words', { title: 'Word count — Zury', form, rows, error });
 }
 module.exports.wordTool = wordTool;
+
+// An edition that follows a Feather umbrella: sync now, or turn the sync off/on (organizers of the edition).
+async function editionFeather(req, res, next) {
+  try {
+    const found = await editionFromParams(req);
+    if (!found) return next();
+    const { sr, edition } = found;
+    if (!(await scopeRoles.canRunEdition(req, edition))) return forbiddenPage(next);
+    const feather = require('../services/featherService');
+    if (!edition.featherCode) return res.redirect(`/${sr.slug}/${edition.slug}`);
+    if (req.params.what === 'sync') {
+      const actorId = req.user.id;
+      setImmediate(() => feather.syncUmbrella(edition.id, { actorId }).catch((err) => console.warn('Feather umbrella: ' + err.message)));
+      req.flash('success', req.t('Looking for new contests under the umbrella; reload in a minute.'));
+    } else {
+      const on = req.body.on === '1';
+      await feather.setUmbrellaAuto({ actorId: req.user.id, editionId: edition.id, on });
+      req.flash('success', req.t(on ? 'Sync with Feather is on.' : 'Sync with Feather is off. Everything brought in stays.'));
+    }
+    res.redirect(`/${sr.slug}/${edition.slug}`);
+  } catch (err) { next(err); }
+}
+module.exports.editionFeather = editionFeather;

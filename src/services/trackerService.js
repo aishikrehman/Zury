@@ -3,7 +3,7 @@
 const prisma = require('../config/prisma');
 
 const LEVELS = ['series', 'edition', 'event', 'none']; // none: on its own (no event page; numbers only)
-const KINDS = ['fountain', 'campwiz'];
+const KINDS = ['fountain', 'campwiz', 'feather'];
 class TrackerError extends Error {}
 
 const list = (level, levelId) => prisma.tracker.findMany({ where: { level, levelId }, orderBy: { id: 'asc' } });
@@ -11,7 +11,11 @@ const list = (level, levelId) => prisma.tracker.findMany({ where: { level, level
 async function add({ level, levelId, kind, code, category, actorId }) {
   if (!LEVELS.includes(level) || !KINDS.includes(kind)) throw new TrackerError('Choose what to track.');
   code = String(code || '').trim().slice(0, 300);
-  if (kind === 'fountain') {
+  if (kind === 'feather') {
+    code = require('./featherService').parseCode(code);
+    if (!code) throw new TrackerError('Give the Feather contest code or link.');
+    category = '';
+  } else if (kind === 'fountain') {
     code = require('./fountainService').parseCode(code);
     if (!code) throw new TrackerError('Give the Fountain editathon code or link.');
     category = '';
@@ -28,6 +32,7 @@ const remove = (id, level, levelId) => prisma.tracker.deleteMany({ where: { id, 
 async function withNumbers(trackers) {
   const read = (t) => (t.kind === 'fountain'
     ? require('./fountainService').trackedStats(t.code)
+    : t.kind === 'feather' ? require('./featherService').trackedStats(t.code)
     : require('./campwizService').tracked({ url: t.code, category: t.category }));
   return Promise.all(trackers.map((t) => Promise.race([
     read(t).then((data) => ({ ...t, data })).catch(() => ({ ...t, failed: true })),

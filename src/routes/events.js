@@ -108,10 +108,18 @@ contest.post('/fountain/:wikiId(\\d+)/:action(sync)', requireEventWide('manageEv
 contest.post('/fountain/unlink-all', requirePermission('importEvents'), fountainController.unlinkAll);
 contest.post('/fountain/:wikiId(\\d+)/:action(unlink)', requirePermission('importEvents'), fountainController.unlink);
 contest.post('/fountain/:wikiId(\\d+)/auto', requirePermission('importEvents'), fountainController.setAuto);
+// Feather: link a wiki to a contest, update now, import a tracked one, unlink, hourly on or off.
+const featherController = require('../controllers/featherController');
+contest.post('/feather', requirePermission('importEvents'), featherController.link);
+contest.post('/feather/:wikiId(\\d+)/sync', requireEventWide('manageEvent'), featherController.sync);
+contest.post('/feather/:wikiId(\\d+)/import', requirePermission('importEvents'), featherController.importTracked);
+contest.post('/feather/:wikiId(\\d+)/unlink', requirePermission('importEvents'), featherController.unlink);
+contest.post('/feather/:wikiId(\\d+)/auto', requirePermission('importEvents'), featherController.setAuto);
 contest.post('/wikis/:wikiId(\\d+)/:action(approve|pause|resume)', requireEventWide('manageEvent'), wikiController.change);
 contest.post('/wikis/:wikiId(\\d+)/:action(remove)', requireEventWide('deleteAnything'), wikiController.change);
 
 // Per-role permission checks happen in the controller/service.
+contest.get('/participants/jury.csv', contestController.juryCsv);
 contest.get('/participants', contestController.people);
 contest.post('/participants/import', requirePermission('manageParticipants'), contestController.importParticipants);
 contest.post('/members', requirePermission('manageParticipants', 'manageJury', 'manageEvent'), contestController.addMember);
@@ -137,6 +145,7 @@ contest.post('/tracking/refresh', requirePermission('manageEvent'), trackingCont
 // Jury review, results and appeals.
 contest.get('/review', entriesOnly, requireAuth, reviewController.window);
 contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, reviewController.previewPage);
+contest.get('/review/:submissionId(\\d+)/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
 contest.get('/review/quick', entriesOnly, requireAuth, reviewController.quick);
 contest.get('/review/pick', entriesOnly, requireAuth, reviewController.pick);
 contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
@@ -159,7 +168,9 @@ contest.post('/assignments/release/:jurorId(\\d+)', entriesOnly, requirePermissi
 contest.get('/results', reviewController.results);
 contest.post('/results/publish', requireEventWide('publishResults'), reviewController.publish);
 contest.post('/submissions/:submissionId(\\d+)/appeal', entriesOnly, requireAuth, reviewController.appeal);
-contest.get('/patrol', reviewController.appealsList);
+contest.get('/patrol', (req, res, next) => (req.query.view === 'jury' ? res.redirect(`${req.base}/review-stats`) : next()), reviewController.appealsList);
+contest.get('/review-stats', requireAuth, entriesOnly, reviewController.reviewStats);
+contest.get('/chat', requireAuth, require('../controllers/chatController').eventPage);
 contest.get('/chat/stream', requireAuth, require('../controllers/chatController').eventStream);
 contest.get('/chat/panel', requireAuth, require('../controllers/chatController').eventPanel);
 contest.get('/chat/download', requireAuth, require('../controllers/chatController').eventDownload);
@@ -185,7 +196,9 @@ contest.post('/sessions/:sessionId(\\d+)/update', activityOnly, requirePermissio
 function viaFountain(req, res, next) {
   const rules = (JSON.parse((req.settings && req.settings.participation) || '{}').rules) || {};
   const fw = rules.submitVia === 'fountain' && (req.eventWikis || []).find((w) => w.fountainCode);
-  if (!fw || (req.permissions && req.permissions.has('manageEvent'))) return next();
+  const fe = rules.submitVia === 'feather' && (req.eventWikis || []).find((w) => w.featherCode);
+  if ((!fw && !fe) || (req.permissions && req.permissions.has('manageEvent'))) return next();
+  if (fe) return res.redirect(require('../services/featherService').contestUrl(fe.featherCode));
   return res.redirect('https://fountain.toolforge.org/editathons/' + encodeURIComponent(fw.fountainCode));
 }
 contest.get('/submit', entriesOnly, notOver, requireAuth, viaFountain, submissionController.submitForm);
@@ -193,6 +206,8 @@ contest.get('/submit/mine.json', entriesOnly, requireAuth, submissionController.
 contest.post('/submit/preview', entriesOnly, notOver, requireAuth, submissionController.preview);
 contest.post('/submit', entriesOnly, notOver, requireAuth, viaFountain, submissionController.submit);
 contest.get('/submissions', entriesOnly, submissionController.index);
+// There is no page of its own for an entry: old links (dashboard, notifications) lead reviewers to the review window, others to the article on its wiki.
+contest.get('/submissions/:submissionId(\\d+)', entriesOnly, submissionController.open);
 contest.post('/submissions/:submissionId(\\d+)/withdraw', requireAuth, submissionController.withdraw);
 // Superusers delete a single entry, or a single review (the entry is then decided again).
 contest.post('/submissions/:submissionId(\\d+)/delete', requireEventWide('deleteAnything'), submissionController.destroy);
@@ -232,6 +247,7 @@ router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track`, requireAuth, eve
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d+)/remove`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d+)/import`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/fountain-sync`, requireAuth, eventsController.syncLevelFountain);
+router.post(`/series/:series(${SLUG})/:edition(${SLUG})/feather/:what(sync|auto)`, requireAuth, eventsController.editionFeather);
 router.post(`/series/:series(${SLUG})/detach`, requireAuth, eventsController.detachEvent);
 router.post(`/series/:series(${SLUG})/order`, requireAuth, eventsController.seriesOrder);
 router.post(`/series/:series(${SLUG})/first-edition`, requireAuth, eventsController.firstEdition);

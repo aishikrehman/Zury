@@ -77,7 +77,7 @@ function parse(body, errors) {
     mass: ruleIn('mass', ['off', 'anyone', 'reviewers']),
     bulk: ruleIn('bulk', ['off', 'reviewers']),
     quickOnEntries: ruleIn('quickOnEntries', ['off', 'on']),
-    submitVia: ruleIn('submitVia', ['zury', 'fountain']),
+    submitVia: ruleIn('submitVia', ['zury', 'fountain', 'feather']),
     stats: ruleIn('stats', ['off', 'anyone', 'reviewers', 'organizers']),
     appeals: ruleIn('appeals', ['off', 'rejected', 'any']),
     maxAppeals: Math.min(Math.max(Number.parseInt(body.rule_maxAppeals, 10) || 1, 1), 10),

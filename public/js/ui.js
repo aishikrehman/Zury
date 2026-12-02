@@ -496,15 +496,23 @@ document.addEventListener('click', (e) => {
 // A dropdown marked data-submit-on-change sends its form as soon as it changes.
 document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('select[data-submit-on-change]')) e.target.form.submit(); });
 
-// By participant: words or articles — the column headings sort by the chosen measure.
-document.addEventListener('change', (e) => {
-  const sel = e.target.closest && e.target.closest('[data-measure]');
-  if (!sel) return;
-  const table = sel.closest('table');
-  let active = null;
-  table.querySelectorAll('.z-psort[data-key]').forEach((b) => { b.dataset.key = sel.value; if (b.hasAttribute('aria-sort')) active = b; });
-  if (active) { const dir = active.getAttribute('aria-sort'); active.setAttribute('aria-sort', dir === 'descending' ? 'ascending' : 'descending'); active.click(); }
-});
+// By participant: show words, articles, or both (remembered on this device); the column headings
+// sort by what is shown.
+(() => {
+  const table = document.querySelector('.z-subs-table[data-show]');
+  const btns = document.querySelectorAll('[data-pshow]');
+  if (!table) return;
+  const set = (v, resort) => {
+    table.dataset.show = v;
+    btns.forEach((b) => { const on = b.dataset.pshow === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    let active = null;
+    table.querySelectorAll('.z-psort[data-key]').forEach((b) => { b.dataset.key = v === 'w' ? 'w' : 'n'; if (b.hasAttribute('aria-sort')) active = b; });
+    if (resort && active) { const dir = active.getAttribute('aria-sort'); active.setAttribute('aria-sort', dir === 'descending' ? 'ascending' : 'descending'); active.click(); }
+  };
+  let saved = null; try { saved = localStorage.getItem('zury.pshow'); } catch (e) { /* none */ }
+  if (btns.length) set(['w', 'n', 'b'].includes(saved) ? saved : table.dataset.show, false);
+  btns.forEach((b) => b.addEventListener('click', () => { set(b.dataset.pshow, true); try { localStorage.setItem('zury.pshow', b.dataset.pshow); } catch (e) { /* fine */ } }));
+})();
 
 // By participant on phones: the order picker sorts like a click on that column's heading (largest first).
 document.addEventListener('change', (e) => {
@@ -681,9 +689,9 @@ document.addEventListener('click', (e) => {
 // Import page: Fountain or CampWiz shows its own fields.
 document.addEventListener('change', (e) => {
   const r = e.target;
-  if (!(r instanceof HTMLInputElement) || r.name !== 'source' || !r.closest('[data-import-form]')) return;
+  if (!(r instanceof HTMLInputElement || r instanceof HTMLSelectElement) || r.name !== 'source' || !r.closest('[data-import-form]')) return;
   const form = r.closest('form');
-  form.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== r.value; });
+  form.querySelectorAll('[data-only]').forEach((el) => { el.hidden = !el.dataset.only.split(' ').includes(r.value); });
   form.querySelectorAll('.z-seg label').forEach((l) => l.classList.toggle('active', l.contains(r)));
 });
 
@@ -757,7 +765,7 @@ document.addEventListener('click', async (e) => {
     for (const k of ['waiting', 'done', 'failed']) { const el = box && box.querySelector('[data-c="' + k + '"]'); if (el) el.textContent = c[k]; }
     if (!c.waiting) break;
   }
-  location.reload();
+  (window.zuryReload || (() => location.reload()))();
 });
 
 // Event settings › Prizes: rows of place and prize, written into the hidden "place | prize" list.
@@ -839,4 +847,18 @@ document.addEventListener('change', (e) => {
   if (!r) return;
   const box = r.closest('.z-choices, .z-seg2');
   box.querySelectorAll('label').forEach((c) => c.classList.toggle('is-on', c.querySelector('input').checked));
+});
+
+// The header's theme button: light ⇄ dark (from "auto" it flips whatever shows now), saved in the background.
+document.addEventListener('click', (e) => {
+  const b = e.target instanceof Element && e.target.closest('[data-theme-toggle]');
+  if (!b) return;
+  const html = document.documentElement;
+  const darkNow = html.classList.contains('z-theme-dark') || (!html.classList.contains('z-theme-light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const next = darkNow ? 'light' : 'dark';
+  html.classList.remove('z-theme-light', 'z-theme-dark');
+  html.classList.add('z-theme-' + next);
+  b.dataset.theme = next;
+  document.querySelectorAll('[data-ui-theme]').forEach((x) => { x.classList.toggle('active', x.dataset.uiTheme === next); x.setAttribute('aria-pressed', String(x.dataset.uiTheme === next)); });
+  fetch('/preferences/display?theme=' + next, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
 });

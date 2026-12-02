@@ -2,6 +2,7 @@
 // translated, to the page; scripts read them with zt().
 const CLIENT_STRINGS = [
   'Step {n} of {total}',
+  'Could not open the conversation.',
   'Edit',
   'Nothing set.',
   'Yes',

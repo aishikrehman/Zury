@@ -94,6 +94,42 @@
     </div>
   <% } %>
 
+  <%# Feather: the wikis that follow a Feather contest, and a form to follow one. %>
+  <% const fes = allWikis.filter((w) => w.featherCode); %>
+  <% if (can('manageEvent') && (fes.length || can('importEvents'))) { %>
+    <div class="card mt-4" id="feather">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-feather me-2"></i>Feather</h3></div>
+      <% if (fes.length) { %>
+        <div class="list-group list-group-flush">
+          <% fes.forEach((w) => { %>
+            <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
+              <span class="fw-medium"><%= wikiLocal(w.wiki) %></span>
+              <a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(w.featherCode) %>" rel="noopener" target="_blank"><%= w.featherCode %> <i class="ti ti-external-link"></i></a>
+              <span class="badge <%= w.featherTrackOnly ? 'bg-azure-lt' : w.featherAuto ? 'bg-green-lt' : 'bg-secondary-lt' %>"><%= w.featherTrackOnly ? t('Tracking only') : w.featherAuto ? t('Syncing every hour') : t('Manual only') %></span>
+              <span class="text-secondary small me-auto"><%= w.featherSyncedAt ? t('Updated {when}', { when: formatDateTime(w.featherSyncedAt, contest.timezone) }) : '' %></span>
+              <% if (!w.featherTrackOnly) { %><form method="post" action="<%= eventBase %>/feather/<%= w.id %>/sync"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary btn-icon" type="submit" title="<%= t('Update now') %>" aria-label="<%= t('Update now') %>"><i class="ti ti-refresh"></i></button></form><% } %>
+              <% if (can('importEvents')) { %>
+                <% if (w.featherTrackOnly) { %><form method="post" action="<%= eventBase %>/feather/<%= w.id %>/import"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-primary" type="submit"><i class="ti ti-download me-1"></i><%= t('Import') %></button></form>
+                <% } else { %><form method="post" action="<%= eventBase %>/feather/<%= w.id %>/auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="auto" value="<%= w.featherAuto ? 'off' : 'on' %>"><button class="btn btn-sm btn-ghost-secondary btn-icon" type="submit" title="<%= w.featherAuto ? t('Update only when asked') : t('Update every hour') %>" aria-label="<%= w.featherAuto ? t('Update only when asked') : t('Update every hour') %>"><i class="ti ti-<%= w.featherAuto ? 'player-pause' : 'clock-play' %>"></i></button></form><% } %>
+                <form method="post" action="<%= eventBase %>/feather/<%= w.id %>/unlink" data-confirm="<%= t('Stop following Feather? Entries already here stay.') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" title="<%= t('Unlink') %>" aria-label="<%= t('Unlink') %>"><i class="ti ti-unlink"></i></button></form>
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+      <% if (can('importEvents')) { %>
+        <div class="card-footer">
+          <form method="post" action="<%= eventBase %>/feather" class="row g-2 align-items-center">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="col-md"><input class="form-control" name="code" placeholder="feather.toolforge.org/contests/…" aria-label="<%= t('Feather contest code or address') %>" required></div>
+            <div class="col-md-auto"><select class="form-select" name="mode" aria-label="<%= t('How') %>"><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option><option value="track"><%= t('Track only: numbers only, nothing copied') %></option></select></div>
+            <div class="col-auto"><button class="btn" type="submit"><i class="ti ti-link me-1"></i><%= t('Follow on Feather') %></button></div>
+          </form>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+
   <% if (can('manageEvent') && !wikiMode) { %><%- include('./trackersManage', { trackers: typeof eventTrackers !== 'undefined' ? eventTrackers : [], trackAction: eventBase + '/track' }) %><% } %>
   <% if (can('manageEvent') && !wikiMode ) { %>
     <div class="card mt-4" id="data">

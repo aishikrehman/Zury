@@ -92,6 +92,21 @@
         <% } %>
       <% } %>
 
+      <%# Followed Feather umbrella: its contests come in as events here; new ones on each sync, until turned off. %>
+      <% if (edition.featherCode) { %>
+      <div class="z-umb mt-3">
+        <i class="ti ti-feather z-umb-ico"></i>
+        <div class="min-w-0">
+          <div class="z-umb-title"><a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(edition.featherCode) %>" target="_blank" rel="noopener">Feather · <%= edition.featherCode %></a>
+            <span class="z-bdg <%= edition.featherAuto ? 'z-kind-new' : '' %>"><i class="ti ti-<%= edition.featherAuto ? 'refresh' : 'player-pause' %>"></i><%= edition.featherAuto ? t('Sync on') : t('Sync off') %></span></div>
+          <% if (edition.featherSyncedAt) { %><div class="small text-secondary" title="<%= t('Last sync') %>"><i class="ti ti-clock me-1"></i><%= formatDateTime(edition.featherSyncedAt) %></div><% } %>
+        </div>
+        <% if (canRun) { %><div class="z-umb-acts">
+          <% if (edition.featherAuto) { %><form method="post" action="/series/<%= sr.slug %>/<%= edition.slug %>/feather/sync"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit" title="<%= t('Sync now') %>"><i class="ti ti-refresh"></i><span class="d-none d-sm-inline ms-1"><%= t('Sync now') %></span></button></form><% } %>
+          <form method="post" action="/series/<%= sr.slug %>/<%= edition.slug %>/feather/auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="on" value="<%= edition.featherAuto ? '' : '1' %>"><button class="btn btn-sm" type="submit" title="<%= edition.featherAuto ? t('Turn sync off') : t('Turn sync on') %>"><i class="ti ti-<%= edition.featherAuto ? 'player-pause' : 'player-play' %>"></i><span class="d-none d-sm-inline ms-1"><%= edition.featherAuto ? t('Turn sync off') : t('Turn sync on') %></span></button></form>
+        </div><% } %>
+      </div>
+      <% } %>
       <%# Statistics, below the events. %>
       <div class="mt-4">
       <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>

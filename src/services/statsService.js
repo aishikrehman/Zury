@@ -26,12 +26,17 @@ function dailySeries(dates, from, to, timeZone = 'UTC') {
   const labels = [];
   const values = [];
   const days = Math.min(400, Math.max(1, Math.ceil((to - from) / DAY_MS) + 1));
+  // Day by day up to the last moment (never a day that hasn't come yet), and that day itself.
   for (let i = 0; i < days; i++) {
-    const key = dayKey(new Date(from.getTime() + i * DAY_MS), timeZone);
+    const at = from.getTime() + i * DAY_MS;
+    if (at > to.getTime()) break;
+    const key = dayKey(new Date(at), timeZone);
     if (labels[labels.length - 1] === key) continue;
     labels.push(key);
     values.push(counts.get(key) || 0);
   }
+  const lastKey = dayKey(new Date(to), timeZone);
+  if (labels[labels.length - 1] !== lastKey && labels.length < 400) { labels.push(lastKey); values.push(counts.get(lastKey) || 0); }
   return { labels, values };
 }
 
@@ -179,19 +184,24 @@ async function userStats(userId, now = new Date(), days = 30) {
 
 async function platformStats(now = new Date(), days = 30) {
   const from = new Date(now - (days - 1) * DAY_MS);
-  const [subs, signups, byType, byStatus, byWiki] = await Promise.all([
+  const [subs, signups, byType, byStatus, nRejected, nDeleted, byWiki, evWiki] = await Promise.all([
     prisma.submission.findMany({ where: { submittedAt: { gte: from } }, select: { submittedAt: true } }),
     prisma.user.findMany({ where: { createdAt: { gte: from } }, select: { createdAt: true } }),
     prisma.contest.groupBy({ by: ['type'], where: { deletedAt: null }, _count: { _all: true } }),
     prisma.contest.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
+    prisma.contest.count({ where: { deletedAt: null, approval: 'rejected' } }),
+    prisma.contest.count({ where: { deletedAt: { not: null } } }),
     prisma.submission.groupBy({ by: ['wiki'], _count: { _all: true }, orderBy: { _count: { wiki: 'desc' } }, take: 6 }),
+    prisma.contest.groupBy({ by: ['primaryWiki'], where: { deletedAt: null }, _count: { _all: true } }),
   ]);
   return {
     submissions: dailySeries(subs.map((s) => s.submittedAt), from, now),
     signups: dailySeries(signups.map((s) => s.createdAt), from, now),
     eventsByType: toMap(byType, 'type'),
-    eventsByStatus: toMap(byStatus, 'status'),
+    // Turned down (not approved) and deleted events are counted beside the statuses.
+    eventsByStatus: { ...toMap(byStatus, 'status'), ...(nRejected ? { notApproved: nRejected } : {}), ...(nDeleted ? { deleted: nDeleted } : {}) },
     submissionsByWiki: toMap(byWiki, 'wiki'),
+    eventsByWiki: toMap(evWiki, 'primaryWiki'),
   };
 }
 

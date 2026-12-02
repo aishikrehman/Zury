@@ -86,6 +86,8 @@
       <% } %>
       <% if (jury) { %><%- include('../../partials/juryProgress', { jury }) %><% } %>
       <% if (myEntries && myEntries.entries.length) { %><%- include('../../partials/myEntries', { my: myEntries }) %><% } %>
+      <%# The team: organizers and reviewers (participants have their own tab). %>
+      <% if (typeof teamPeople !== 'undefined' && teamPeople) { %><div class="mb-3" id="people"><%- include('../../partials/peopleTable', Object.assign({}, teamPeople, { only: 'staff' })) %></div><% } %>
     </div>
     <% if (hasSide) { %><div class="col-lg-4">
       <% if (!series || wikiScope) { %>

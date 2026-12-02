@@ -253,6 +253,10 @@ model Edition {
   startDate   DateTime?
   endDate     DateTime?
   deletedAt   DateTime?
+  // A Feather umbrella contest this edition follows: its contests come in as events, new ones on each sync.
+  featherCode     String    @default("")
+  featherAuto     Boolean   @default(true)
+  featherSyncedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -321,6 +325,11 @@ model ContestWiki {
   fountainAuto     Boolean   @default(true)
   // Only tracked: numbers are read from Fountain when shown; no entries are copied into Zury.
   fountainTrackOnly Boolean  @default(false)
+  // The Feather contest this wiki follows (feather.toolforge.org/contests/<code>), if any.
+  featherCode      String    @default("")
+  featherSyncedAt  DateTime?
+  featherAuto      Boolean   @default(true)
+  featherTrackOnly Boolean   @default(false)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

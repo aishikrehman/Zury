@@ -41,7 +41,7 @@
     </div>
     <div class="z-camp-actions">
       <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
-      <a class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" href="<%= href %>/statistics" title="<%= t('Statistics') %>" aria-label="<%= t('Statistics') %>"><i class="ti ti-chart-bar"></i></a>
+      <% if (!locals.noStats) { %><a class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" href="<%= href %>/statistics" title="<%= t('Statistics') %>" aria-label="<%= t('Statistics') %>"><i class="ti ti-chart-bar"></i></a><% } %>
     </div>
     <% if (typeof roles !== 'undefined' && roles.length) { %>
       <div class="mt-2"><% roles.forEach((r) => { %><span class="badge bg-blue-lt me-1"><%= EVENT_ROLES[r] ? t(EVENT_ROLES[r].label) : r %></span><% }) %></div>

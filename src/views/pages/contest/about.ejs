@@ -203,9 +203,10 @@
           </div>
         </div>
       <% } %>
-      <% if ((organizers || []).length || (reviewers || []).length) { %>
+      <% const teamHere = typeof teamPeople !== 'undefined' && teamPeople; %>
+      <% if ((organizers || []).length || (reviewers || []).length || teamHere) { %>
         <div class="card mb-3">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-users me-2"></i><%= t('People') %></h3><div class="card-actions"><a href="<%= base %>/participants"><%= t('See all') %></a></div></div>
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-users-group me-2"></i><%= t('Organizers and reviewers') %></h3><% if (typeof teamPeople !== 'undefined' && teamPeople) { %><div class="card-actions"><button class="btn btn-sm btn-icon" type="button" data-bs-toggle="collapse" data-bs-target="#people" aria-expanded="false" aria-controls="people" title="<%= t('Manage') %>" aria-label="<%= t('Manage') %>"><i class="ti ti-settings"></i></button></div><% } %></div>
           <div class="card-body">
             <% [['Organizers', organizers || []], ['Reviewers', reviewers || []]].forEach(([label, list]) => { if (!list.length) return; %>
               <div class="mb-2"><div class="subheader mb-1"><%= t(label) %></div><div class="d-flex flex-wrap gap-2"><% list.slice(0, 30).forEach((m) => { const u = m.user || m; %><a class="z-person" href="/users/<%= encodeURIComponent(u.username) %>"><%- include('../../partials/avatar', { u, size: 'xs' }) %><span><%= u.username %></span></a><% }) %></div></div>
@@ -213,6 +214,8 @@
           </div>
         </div>
       <% } %>
+      <%# Organizers: the team's roles, blocks and permissions, opened from the card above. %>
+      <% if (teamHere) { %><div class="collapse mb-3" id="people"><%- include('../../partials/peopleTable', Object.assign({}, teamPeople, { only: 'staff' })) %></div><% } %>
     </div>
     <% if (hasSide) { %><div class="col-lg-4">
       <%- include('../../partials/aboutRules') %>
