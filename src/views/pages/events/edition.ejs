@@ -57,8 +57,14 @@
       <% if (!events.length) { %>
         <div class="card"><%- include('../../partials/emptyArt', { title: t('No events in this edition yet') }) %></div>
       <% } else { %>
-        <div class="d-flex align-items-center mb-2"><span class="text-secondary small me-auto"><%= tn('{n} event', '{n} events', events.length) %></span></div>
-        <% if (true) { %>
+        <% const asTable = query && query.view === 'table'; %>
+        <div class="d-flex align-items-center mb-2"><span class="text-secondary small me-auto"><%= tn('{n} event', '{n} events', events.length) %></span>
+          <div class="btn-group btn-group-sm" role="group" aria-label="<%= t('View') %>">
+            <a class="btn btn-icon<%= asTable ? '' : ' active' %>" href="?view=cards" title="<%= t('Cards') %>" aria-label="<%= t('Cards') %>"<%- asTable ? '' : ' aria-current="true"' %>><i class="ti ti-layout-grid"></i></a>
+            <a class="btn btn-icon<%= asTable ? ' active' : '' %>" href="?view=table" title="<%= t('Table') %>" aria-label="<%= t('Table') %>"<%- asTable ? ' aria-current="true"' : '' %>><i class="ti ti-table"></i></a>
+          </div>
+        </div>
+        <% if (!asTable) { %>
           <div class="row row-cards">
             <% events.forEach((c, i) => { const rs = rows[i] && rows[i].stats; %><div class="col-md-6"><%- include('../../partials/contestCard', { c, roles: [], stats: rs ? { e: rs.entries || 0, a: rs.approved || 0 } : null }) %></div><% }) %>
           </div>
@@ -74,7 +80,7 @@
           <div class="table-responsive"><table class="table table-vcenter card-table z-ed-table" id="ed-events" data-sortable>
           <thead><tr><%- sth(t('Language')) %><%- sth(t('Project'), 'w-1') %><%- sth(t('Event')) %><%- sth(t('Dates')) %><%- sth(t('Participants'), 'text-end') %><%- sth(t('Entries'), 'text-end') %><%- sth(t('Accepted'), 'text-end') %><%- sth(t('Words'), 'text-end') %><%- sth(t('Status'), 'text-end') %></tr></thead>
           <tbody>
-          <% events.slice().sort((a, b) => String(a.primaryWiki).localeCompare(String(b.primaryWiki))).forEach((c) => { const R = (rows[events.indexOf(c)] || {}).stats || {}; const L = langOf(c.primaryWiki); const P = eventProject(c); const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; %>
+          <% events.forEach((c) => { const R = (rows[events.indexOf(c)] || {}).stats || {}; const L = langOf(c.primaryWiki); const P = eventProject(c); const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; %>
             <tr class="st-<%= c.status %>" data-filter-text="<%= [L && L.own, L && L.en, L && L.code, P.label, c.title].filter(Boolean).join(' ').toLowerCase() %>">
               <td><% if (L) { %><b><%= L.own %></b><% if (L.en !== L.own) { %><span class="d-block text-secondary small fw-normal"><%= L.en %></span><% } %><% } else { %>—<% } %></td>
               <td class="text-center" data-v="<%= P.label %>" title="<%= P.label %>"><i class="ti ti-<%= P.icon %> fs-3" style="color: <%= P.color %>"></i></td>

@@ -2738,5 +2738,6 @@
   "No new requests. Every event has been approved.": "কোনো নতুন আবেদন নেই। সব ইভেন্টের অনুমোদন হয়ে গেছে।",
   "Not approved": "অনুমোদিত হয়নি",
   "Links, one per line (Feather, Fountain or CampWiz)": "লিংক, প্রতি লাইনে একটি (ফেদার, ফাউন্টেন বা ক্যাম্পউইজ)",
-  "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "এই ইভেন্ট {name}-এর সঙ্গে স্বয়ংক্রিয়ভাবে মেলানো হয়: জমা ও পর্যালোচনা সেখানেই করুন। এখানে করতে চাইলে সিঙ্ক বন্ধ করুন।"
+  "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "এই ইভেন্ট {name}-এর সঙ্গে স্বয়ংক্রিয়ভাবে মেলানো হয়: জমা ও পর্যালোচনা সেখানেই করুন। এখানে করতে চাইলে সিঙ্ক বন্ধ করুন।",
+  "Table": "টেবিল"
 }

@@ -605,6 +605,9 @@ async function editionTabs(req, res, next) {
       orderBy: { startDate: 'asc' },
       select: contestService.CARD_SELECT,
     });
+    // Running events first, then the rest, finished ones last (each by start date).
+    const rank = (c) => (c.status === 'active' ? 0 : ['completed', 'archived', 'cancelled'].includes(c.status) || (c.endDate && new Date(c.endDate) < new Date()) ? 2 : 1);
+    events.sort((a, b) => rank(a) - rank(b) || (a.startDate ? new Date(a.startDate) : 0) - (b.startDate ? new Date(b.startDate) : 0));
     const stats = require('../services/statsService');
     let totals = null;
     let rows = [];

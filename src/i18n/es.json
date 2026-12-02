@@ -2738,5 +2738,6 @@
   "No new requests. Every event has been approved.": "No hay solicitudes nuevas. Todos los eventos están aprobados.",
   "Not approved": "No aprobado",
   "Links, one per line (Feather, Fountain or CampWiz)": "Enlaces, uno por línea (Feather, Fountain o CampWiz)",
-  "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "Este evento se sincroniza con {name}: envía y revisa allí. Desactiva la sincronización para hacerlo aquí."
+  "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "Este evento se sincroniza con {name}: envía y revisa allí. Desactiva la sincronización para hacerlo aquí.",
+  "Table": "Tabla"
 }
