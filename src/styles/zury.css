@@ -4895,3 +4895,31 @@ h1 .z-evsrc { vertical-align: middle; font-size: .8rem; }
   .z-subs-table.is-people tr[data-group] > td.z-c-tick { padding-left: 1.75rem !important; padding-right: .4rem !important; }
   .z-subs-table.is-people tr[data-group] > td.z-c-tick + td.z-c-title { padding-left: .35rem !important; }
 }
+/* The chat as a modern chat box: pills for rooms and icon tools on top, bubbles on a soft
+   background, a rounded box to write in, and the deletion note quietly under it. */
+.z-chat2 { display: flex; flex-direction: column; border-radius: 16px !important; overflow: hidden; }
+.z-chat2-head { display: flex; align-items: center; gap: .5rem; padding: .55rem .75rem; border-bottom: 1px solid var(--z-border); background: var(--tblr-bg-surface); }
+.z-chat2-rooms { display: flex; gap: .25rem; padding: .2rem; border-radius: 999px; background: var(--z-hover); min-width: 0; overflow-x: auto; }
+.z-chat2-rooms a { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .85rem; border-radius: 999px; font-size: .85rem; color: var(--z-fg-muted); text-decoration: none; white-space: nowrap; }
+.z-chat2-rooms a:hover { color: var(--z-fg); }
+.z-chat2-rooms a.is-on { background: var(--tblr-bg-surface); color: var(--z-fg); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+.z-chat2-tools { margin-inline-start: auto; display: flex; align-items: center; gap: .15rem; flex: none; }
+.z-chat2-tools form { margin: 0; }
+.z-chat2-tools .z-chat-live { margin-inline-end: .4rem; }
+.z-chat2-icon { width: 2rem; height: 2rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--z-fg-muted); font-size: 1.1rem; text-decoration: none; }
+.z-chat2-icon:hover { background: var(--z-hover); color: var(--z-fg); }
+.z-chat2-icon.is-danger:hover { color: #d63939; background: rgba(214,57,57,.08); }
+.z-chat2 .z-chat-list { flex: 1 1 auto; padding: 1rem clamp(.75rem, 3vw, 2rem); background: color-mix(in srgb, var(--tblr-bg-surface) 96%, #64748b); gap: .1rem; }
+.z-chat2 .z-chat-msg { max-width: min(80%, 38rem); }
+.z-chat2 .z-chat-bubble { background: var(--tblr-bg-surface); box-shadow: 0 1px 1px rgba(15,23,42,.06); border: 1px solid color-mix(in srgb, var(--z-border) 70%, transparent); }
+.z-chat2 .z-chat-msg.is-mine .z-chat-bubble { background: var(--z-brand, #3366cc); border-color: transparent; }
+.z-chat2 .z-chat-empty { gap: .6rem; font-size: .9rem; }
+.z-chat2-hi { width: 4rem; height: 4rem; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--z-brand) 10%, transparent); color: var(--z-brand); }
+.z-chat2 .z-chat-empty .z-chat2-hi .ti { font-size: 1.9rem; opacity: 1; }
+.z-chat2-foot { border-top: 1px solid var(--z-border) !important; padding: .6rem .75rem .45rem !important; background: var(--tblr-bg-surface) !important; }
+.z-chat2-note { display: flex; align-items: center; gap: .3rem; margin: .35rem .4rem 0; font-size: .72rem; color: var(--z-fg-muted); }
+.z-chat2-note .ti { font-size: .85rem; }
+.z-chat2 .z-chat-form .input-group { background: var(--z-hover); border-color: transparent; }
+.z-chat2 .z-chat-form .input-group:focus-within { background: var(--tblr-bg-surface); }
+.z-chat2 .z-chat-form .input-group { border-radius: 1.5rem; overflow: hidden; padding-inline-start: .35rem; }
+.z-chat2 .z-chat-form .input-group > * { background: transparent !important; border-color: transparent !important; }
