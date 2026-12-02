@@ -160,7 +160,23 @@ app.use(async (req, res, next) => {
       langName: (code) => (code ? names.language(code).name : ''),
       // The name in its own language when there is one ("বাংলা উইকিপিডিয়া").
       // Where an entry came from, when not from Zury itself: Feather or Fountain (a small mark).
-      srcMark: (x) => { let m = x && x.metadata; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } } const s = m && m.source; if (s === 'feather') return '<i class="ti ti-feather z-src z-src-feather" title="Feather" aria-label="Feather"></i>'; if (s === 'fountain') return '<i class="ti ti-droplet z-src z-src-fountain" title="Fountain" aria-label="Fountain"></i>'; return ''; },
+      srcMark: (x) => { let m = x && x.metadata; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } } const s = m && m.source; if (s === 'feather') return '<sub class="z-esrc z-esrc-feather" title="Feather"><i class="ti ti-feather"></i></sub>'; if (s === 'fountain') return '<sub class="z-esrc z-esrc-fountain" title="Fountain"><svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg></sub>'; return ''; },
+      // An event that came from Feather or Fountain: one mark per source, linked (kept in step, or tracked) or unlinked.
+      evSrcMark: (c) => {
+        const ws = (c && c.wikis) || [];
+        const mark = { feather: '<i class="ti ti-feather"></i>', fountain: '<svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg>' };
+        const one = (key, icon, name) => {
+          const had = ws.filter((w) => w[key + 'Code']);
+          if (!had.length) return '';
+          const on = had.some((w) => w[key + 'Auto'] || w[key + 'TrackOnly']);
+          const tip = name + ' · ' + req.t(on ? 'Linked' : 'Unlinked');
+          // Always the icon with the name. Linked: bold, in the source's colours. Unlinked: the same in grey.
+          return on
+            ? `<span class="z-evsrc z-evsrc-${key}" title="${tip}" aria-label="${tip}"><span class="z-evsrc-i">${mark[key]}</span>${name}</span>`
+            : `<span class="z-evsrc z-evsrc-off z-evsrc-${key}" title="${tip}" aria-label="${tip}"><span class="z-evsrc-i">${mark[key]}</span>${name}</span>`;
+        };
+        return one('feather', 'feather', 'Feather') + one('fountain', 'droplet', 'Fountain');
+      },
       entryUrl: (x) => { if (x.url) return x.url; const h = x.wiki && require('./wiki/wikiUrls').dbnameToHost(x.wiki); return h ? `https://${h}/wiki/${encodeURIComponent(String(x.title).replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/')}` : '#'; },
       wikiHost: (db) => require('./wiki/wikiUrls').dbnameToHost(db) || '',
       // In the interface language: English names in English, the local name in Bangla.

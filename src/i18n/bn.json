@@ -2739,5 +2739,14 @@
   "Not approved": "অনুমোদিত হয়নি",
   "Links, one per line (Feather, Fountain or CampWiz)": "লিংক, প্রতি লাইনে একটি (ফেদার, ফাউন্টেন বা ক্যাম্পউইজ)",
   "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "এই ইভেন্ট {name}-এর সঙ্গে স্বয়ংক্রিয়ভাবে মেলানো হয়: জমা ও পর্যালোচনা সেখানেই করুন। এখানে করতে চাইলে সিঙ্ক বন্ধ করুন।",
-  "Table": "টেবিল"
+  "Table": "টেবিল",
+  "Delete this edition and its {n} events?": "এই সংস্করণ ও এর {n}টি ইভেন্ট মুছবেন?",
+  "Delete this series, its editions and its {n} events?": "এই সিরিজ, এর সংস্করণগুলো ও {n}টি ইভেন্ট মুছবেন?",
+  "Type {slug} to confirm": "নিশ্চিত করতে {slug} লিখুন",
+  "Delete all": "সব মুছুন",
+  "Select many": "একসাথে কয়েকটা",
+  "Linked": "লিংক করা",
+  "With support from {name}": "সহযোগিতায়: {name}",
+  "Wikimedia Bangladesh": "উইকিমিডিয়া বাংলাদেশ",
+  "Wikimedia contests and events": "উইকিমিডিয়ার প্রতিযোগিতা ও ইভেন্ট"
 }

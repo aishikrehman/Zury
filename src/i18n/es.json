@@ -2739,5 +2739,14 @@
   "Not approved": "No aprobado",
   "Links, one per line (Feather, Fountain or CampWiz)": "Enlaces, uno por línea (Feather, Fountain o CampWiz)",
   "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "Este evento se sincroniza con {name}: envía y revisa allí. Desactiva la sincronización para hacerlo aquí.",
-  "Table": "Tabla"
+  "Table": "Tabla",
+  "Delete this edition and its {n} events?": "¿Eliminar esta edición y sus {n} eventos?",
+  "Delete this series, its editions and its {n} events?": "¿Eliminar esta serie, sus ediciones y sus {n} eventos?",
+  "Type {slug} to confirm": "Escriba {slug} para confirmar",
+  "Delete all": "Eliminar todo",
+  "Select many": "Seleccionar varios",
+  "Linked": "Vinculado",
+  "With support from {name}": "Con el apoyo de {name}",
+  "Wikimedia Bangladesh": "Wikimedia Bangladesh",
+  "Wikimedia contests and events": "Concursos y eventos de Wikimedia"
 }

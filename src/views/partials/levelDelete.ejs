@@ -22,6 +22,14 @@
           </div>
         <% }) %>
       </div>
+      <% if (canDelete) { const slug = editionSlug || seriesSlug; const nEv = inside.directEvents.length + inside.editionEvents.length + inside.editions.reduce((n, e) => n + e._count.events, 0); %>
+        <%# Zury administrators: everything inside at once (events are soft-deleted; the address typed to confirm). %>
+        <form method="post" action="/series/<%= seriesSlug %><%= editionSlug ? `/${editionSlug}` : '' %>/delete" class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top" data-confirm="<%= editionSlug ? t('Delete this edition and its {n} events?', { n: nEv }) : t('Delete this series, its editions and its {n} events?', { n: nEv }) %>"><%- csrf %>
+          <input type="hidden" name="all" value="1">
+          <input class="form-control form-control-sm z-fit" name="confirmation" required autocomplete="off" pattern="<%= slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') %>" placeholder="<%= slug %>" aria-label="<%= t('Type {slug} to confirm', { slug }) %>" title="<%= t('Type {slug} to confirm', { slug }) %>">
+          <button class="btn btn-danger btn-sm" type="submit"><i class="ti ti-trash me-1"></i><%= t('Delete all') %> <span class="badge bg-white text-danger ms-1"><%= formatNumber(nEv) %></span></button>
+        </form>
+      <% } %>
     <% } else if (canDelete) { %>
       <p class="text-secondary small"><%= t('Nothing is inside. Deleting removes it for good.') %></p>
       <form method="post" action="/series/<%= seriesSlug %><%= editionSlug ? `/${editionSlug}` : '' %>/delete" data-confirm="<%= editionSlug ? t('Delete this edition?') : t('Delete this series?') %>"><%- csrf %><button class="btn btn-ghost-danger" type="submit"><i class="ti ti-trash me-1"></i><%= editionSlug ? t('Delete edition') : t('Delete series') %></button></form>

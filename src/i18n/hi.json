@@ -2739,5 +2739,14 @@
   "Not approved": "स्वीकृत नहीं",
   "Links, one per line (Feather, Fountain or CampWiz)": "लिंक, प्रति पंक्ति एक (Feather, Fountain या CampWiz)",
   "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "यह इवेंट {name} के साथ अपने आप मेल खाता है: जमा और समीक्षा वहीं करें। यहाँ करने के लिए सिंक बंद करें।",
-  "Table": "तालिका"
+  "Table": "तालिका",
+  "Delete this edition and its {n} events?": "यह संस्करण और इसके {n} इवेंट हटाएँ?",
+  "Delete this series, its editions and its {n} events?": "यह शृंखला, इसके संस्करण और {n} इवेंट हटाएँ?",
+  "Type {slug} to confirm": "पुष्टि के लिए {slug} लिखें",
+  "Delete all": "सब हटाएँ",
+  "Select many": "कई एक साथ",
+  "Linked": "जुड़ा हुआ",
+  "With support from {name}": "{name} के सहयोग से",
+  "Wikimedia Bangladesh": "विकिमीडिया बांग्लादेश",
+  "Wikimedia contests and events": "विकिमीडिया प्रतियोगिताएँ और इवेंट"
 }

@@ -29,8 +29,41 @@
   // Swap in another entry (after saving, skipping or picking one) without a page change.
   // Only the latest move counts: a quicker click drops the one still on its way (never two entries at once).
   let swapSeq = 0;
+  // Fetched early. When the pointer rests on a link to another entry, its article starts loading (no
+  // lock: only the article). When it is pressed, its page too (opening it holds the entry, as a click
+  // would a moment later). Kept 30 seconds; a decision clears them.
+  const early = new Map();
+  const keyOf = (href) => { try { const u = new URL(href, location.href); return u.pathname === location.pathname ? u.pathname + u.search : null; } catch { return null; } };
+  function fetchEarly(href, page) {
+    const key = keyOf(href);
+    if (!key) return;
+    const hit = early.get(key);
+    if (page && !(hit && Date.now() - hit.at < 30000)) {
+    const p = fetch(key, { headers: { 'X-Requested-With': 'fetch' } }).then((r) => r.text().then((t) => ({ url: r.url, text: () => Promise.resolve(t) })));
+    p.catch(() => early.delete(key));
+    early.set(key, { at: Date.now(), p });
+    }
+    // The article too (its own address), into the browser's cache.
+    const id = new URL(key, location.href).searchParams.get('entry');
+    if (id && !document.querySelector(`link[data-early="${id}"]`)) {
+      const l = document.createElement('link');
+      l.rel = 'prefetch'; l.as = 'document'; l.dataset.early = id;
+      l.href = location.pathname.replace(/\/review.*$/, '') + '/review/' + id + '/preview';
+      document.head.appendChild(l);
+    }
+  }
+  window.zuryFetchEarly = fetchEarly;
+  let hoverT = null;
+  document.addEventListener('pointerover', (e) => {
+    const a = e.target.closest && e.target.closest('.z-review-card a[href], [data-qrow]');
+    if (!a) return;
+    clearTimeout(hoverT);
+    hoverT = setTimeout(() => fetchEarly(a.href), 60);
+  });
+  document.addEventListener('pointerdown', (e) => { const a = e.target.closest && e.target.closest('.z-review-card a[href], [data-qrow]'); if (a) fetchEarly(a.href, true); }, true);
   async function swapTo(url, response) {
     const my = ++swapSeq;
+    if (!response) { const k = keyOf(url); const hit = k && early.get(k); if (hit && Date.now() - hit.at < 30000) response = await hit.p.catch(() => null); }
     document.querySelectorAll('.z-review-card[data-swap-next]').forEach((n) => n.remove());
     const card = document.querySelector('.z-review-card:not([data-swap-next])');
     if (!card) { location.href = url; return; }
@@ -59,7 +92,7 @@
           (function poll() {
             let d = null; try { d = frame.contentDocument; } catch (e) { d = null; }
             if (d && d.URL !== 'about:blank' && d.readyState !== 'loading' && d.body && d.body.childElementCount && [...d.querySelectorAll('link[rel=stylesheet]')].every((l) => l.sheet)) return end();
-            if (Date.now() - t0 > 2500) return end();
+            if (Date.now() - t0 > 1200) return end();
             setTimeout(poll, 25);
           })();
         });
@@ -113,6 +146,7 @@
     const body = new URLSearchParams(new FormData(form));
     if (e.submitter && e.submitter.name) body.set(e.submitter.name, e.submitter.value);
     const target = (e.submitter && e.submitter.getAttribute('formaction')) || form.action;
+    early.clear();
     const res = await fetch(target, { method: 'POST', body, headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
     if (!res) { form.submit(); return; }
     swapTo(res.url, res);

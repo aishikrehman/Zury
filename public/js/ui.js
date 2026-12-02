@@ -228,6 +228,23 @@ document.querySelectorAll('form').forEach((form) => {
   const live = document.querySelector('[data-live]');
   if (!live) return;
   let busy = false;
+  // A quiet refresh keeps what the reader set: which groups are open or folded, and the people's order.
+  const keep = () => {
+    const folded = new Map([...live.querySelectorAll('[data-group-toggle]')].map((r) => [r.dataset.groupToggle, r.classList.contains('is-folded')]));
+    const s = live.querySelector('.z-psort[aria-sort]');
+    return { folded, sort: s ? { i: s.dataset.psort, dir: s.getAttribute('aria-sort') } : null };
+  };
+  const restore = ({ folded, sort }) => {
+    live.querySelectorAll('[data-group-toggle]').forEach((r) => {
+      const id = r.dataset.groupToggle;
+      if (!folded.has(id)) return;
+      const f = folded.get(id);
+      r.classList.toggle('is-folded', f);
+      live.querySelectorAll(`tr[data-group="${id}"]`).forEach((x) => { x.hidden = f; });
+    });
+    const b = sort && live.querySelector(`.z-group-head .z-psort[data-psort="${sort.i}"]`);
+    if (b) { b.closest('tr').querySelectorAll('.z-psort').forEach((x) => x.removeAttribute('aria-sort')); b.setAttribute('aria-sort', sort.dir === 'descending' ? 'ascending' : 'descending'); b.click(); }
+  };
   async function load(url, push) {
     if (busy) return;
     busy = true;
@@ -236,9 +253,11 @@ document.querySelectorAll('form').forEach((form) => {
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
       const fresh = doc.querySelector('[data-live]');
       if (fresh) {
+        const was = push ? null : keep();
         live.innerHTML = fresh.innerHTML;
         if (push) history.pushState(null, '', String(url).replace(/\?$/, ''));
         live.dispatchEvent(new CustomEvent('zury:refreshed', { bubbles: true }));
+        if (was) restore(was);
       }
     } catch { /* keep the list as it is */ }
     busy = false;
@@ -498,20 +517,27 @@ document.addEventListener('change', (e) => { if (e.target.matches && e.target.ma
 
 // By participant: show words, articles, or both (remembered on this device); the column headings
 // sort by what is shown.
+// The table and buttons are looked up each time, so this still works after a quiet refresh of the list.
 (() => {
-  const table = document.querySelector('.z-subs-table[data-show]');
-  const btns = document.querySelectorAll('[data-pshow]');
-  if (!table) return;
   const set = (v, resort) => {
+    const table = document.querySelector('.z-subs-table[data-show]');
+    if (!table) return;
     table.dataset.show = v;
-    btns.forEach((b) => { const on = b.dataset.pshow === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    document.querySelectorAll('[data-pshow]').forEach((b) => { const on = b.dataset.pshow === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     let active = null;
     table.querySelectorAll('.z-psort[data-key]').forEach((b) => { b.dataset.key = v === 'w' ? 'w' : 'n'; if (b.hasAttribute('aria-sort')) active = b; });
     if (resort && active) { const dir = active.getAttribute('aria-sort'); active.setAttribute('aria-sort', dir === 'descending' ? 'ascending' : 'descending'); active.click(); }
   };
-  let saved = null; try { saved = localStorage.getItem('zury.pshow'); } catch (e) { /* none */ }
-  if (btns.length) set(['w', 'n', 'b'].includes(saved) ? saved : table.dataset.show, false);
-  btns.forEach((b) => b.addEventListener('click', () => { set(b.dataset.pshow, true); try { localStorage.setItem('zury.pshow', b.dataset.pshow); } catch (e) { /* fine */ } }));
+  const saved = () => { try { const s = localStorage.getItem('zury.pshow'); return ['w', 'n', 'b'].includes(s) ? s : null; } catch (e) { return null; } };
+  const init = () => { const table = document.querySelector('.z-subs-table[data-show]'); if (table && document.querySelector('[data-pshow]')) set(saved() || table.dataset.show, false); };
+  init();
+  document.addEventListener('zury:refreshed', init);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-pshow]');
+    if (!b) return;
+    set(b.dataset.pshow, true);
+    try { localStorage.setItem('zury.pshow', b.dataset.pshow); } catch (err) { /* fine */ }
+  });
 })();
 
 // By participant on phones: the order picker sorts like a click on that column's heading (largest first).

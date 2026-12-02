@@ -204,7 +204,10 @@ async function impact(level) {
 // Deleting is refused while anything is inside (move, detach or delete those first). Then the
 // series or edition is removed for good, with its people and settings. Events deleted earlier keep
 // their entries; they only lose the link to it.
-async function deleteLevel({ actorId, level }) {
+// withEvents (Zury administrators): the events inside are deleted first (soft: each stays in the
+// database with its entries, as a single event delete does), then the level goes.
+async function deleteLevel({ actorId, level, withEvents = false }) {
+  if (withEvents) await deleteEventsInside({ actorId, level });
   const inside = await impact(level);
   if (inside.blocked) {
     throw new StructureError(level.editionId
@@ -231,6 +234,28 @@ async function deleteLevel({ actorId, level }) {
   });
 }
 
+// Every live event in an edition, or in a series (directly or in any of its editions).
+async function eventsInside(level) {
+  if (level.editionId) return prisma.contest.findMany({ where: { editionId: level.editionId, deletedAt: null }, select: { id: true, slug: true, title: true, path: true } });
+  const eds = await prisma.edition.findMany({ where: { seriesId: level.seriesId }, select: { id: true } });
+  return prisma.contest.findMany({ where: { deletedAt: null, OR: [{ seriesId: level.seriesId }, ...(eds.length ? [{ editionId: { in: eds.map((e) => e.id) } }] : [])] }, select: { id: true, slug: true, title: true, path: true } });
+}
+
+async function deleteEventsInside({ actorId, level }) {
+  const list = await eventsInside(level);
+  // In small batches, so a big series does not hold one long transaction.
+  for (let i = 0; i < list.length; i += 20) {
+    await prisma.$transaction(async (tx) => {
+      for (const c of list.slice(i, i + 20)) {
+        await tx.contest.update({ where: { id: c.id }, data: { deletedAt: new Date(), deletedById: actorId, slug: `deleted-${c.id}-${c.slug}`.slice(0, 190) } });
+        await audit.record({ actorId, contestId: c.id, action: 'contest.deleted', entityType: 'Contest', entityId: c.id, details: { title: c.title, slug: c.slug, path: c.path, with: level.editionId ? 'edition' : 'series' } }, tx);
+        await editions.sync(c.id, tx);
+      }
+    }, { timeout: 60000 });
+  }
+  return list.length;
+}
+
 async function removeEdition(tx, id) {
   await tx.contest.updateMany({ where: { editionId: id }, data: { editionId: null } });
   await tx.levelSetting.deleteMany({ where: { editionId: id } });
@@ -253,4 +278,4 @@ async function unarchive({ actorId, level }) {
 module.exports = {
   COPY_PARTS,
   ALL_PARTS,
-  impact, StructureError, parentOf, moveEvent, copyEvent, copyEdition, archive, unarchive, deleteLevel, DATE_KEYS };
+  impact, StructureError, parentOf, moveEvent, copyEvent, copyEdition, archive, unarchive, deleteLevel, eventsInside, DATE_KEYS };

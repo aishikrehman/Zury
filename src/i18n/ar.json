@@ -2739,5 +2739,14 @@
   "Not approved": "غير موافق عليه",
   "Links, one per line (Feather, Fountain or CampWiz)": "روابط، واحد في كل سطر (Feather أو Fountain أو CampWiz)",
   "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "هذه الفعالية تُزامَن تلقائيًا مع {name}: قدّم وراجع هناك. أوقف المزامنة للقيام بذلك هنا.",
-  "Table": "جدول"
+  "Table": "جدول",
+  "Delete this edition and its {n} events?": "حذف هذا الإصدار وفعالياته الـ {n}؟",
+  "Delete this series, its editions and its {n} events?": "حذف هذه السلسلة وإصداراتها وفعالياتها الـ {n}؟",
+  "Type {slug} to confirm": "اكتب {slug} للتأكيد",
+  "Delete all": "حذف الكل",
+  "Select many": "تحديد عدة",
+  "Linked": "مرتبط",
+  "With support from {name}": "بدعم من {name}",
+  "Wikimedia Bangladesh": "ويكيميديا بنغلاديش",
+  "Wikimedia contests and events": "مسابقات وفعاليات ويكيميديا"
 }

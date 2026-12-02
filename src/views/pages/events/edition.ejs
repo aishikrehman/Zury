@@ -84,7 +84,7 @@
             <tr class="st-<%= c.status %>" data-filter-text="<%= [L && L.own, L && L.en, L && L.code, P.label, c.title].filter(Boolean).join(' ').toLowerCase() %>">
               <td><% if (L) { %><b><%= L.own %></b><% if (L.en !== L.own) { %><span class="d-block text-secondary small fw-normal"><%= L.en %></span><% } %><% } else { %>—<% } %></td>
               <td class="text-center" data-v="<%= P.label %>" title="<%= P.label %>"><i class="ti ti-<%= P.icon %> fs-3" style="color: <%= P.color %>"></i></td>
-              <td><a href="<%= c.path %>"><%= c.title %></a></td>
+              <td><a href="<%= c.path %>"><%= c.title %></a> <%- evSrcMark(c) %></td>
               <td class="text-nowrap text-secondary small" data-v="<%= c.startDate ? new Date(c.startDate).getTime() : 0 %>"><% const sh = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: c.timezone || 'UTC' }); %><%= c.startDate ? sh(c.startDate) : '' %><%= c.endDate ? ' – ' + sh(c.endDate) : '' %></td>
               <td class="text-end z-ed-n" data-v="<%= R.participants || 0 %>"><%= formatNumber(R.participants || 0) %></td>
               <td class="text-end z-ed-n" data-v="<%= R.entries || 0 %>"><%= formatNumber(R.entries || 0) %></td>

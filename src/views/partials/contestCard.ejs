@@ -24,6 +24,7 @@
     <div class="z-camp-top">
       <span class="z-ev2-status is-<%= stColor %>"><i></i><%= t(st.label) %></span>
       <span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span>
+      <%- evSrcMark(c) %>
       <% if (c.visibility === 'private') { %><span class="badge bg-yellow-lt"><%= t('Private') %></span><% } %>
       <% if (over && c.endDate) { %><span class="ms-auto small text-secondary text-nowrap"><%= short(c.endDate) %></span><% } %>
     </div>
@@ -47,7 +48,6 @@
       <% if (single) { %>
         <%# A single event: no count of communities; its button sits on this line, and there is no line below. %>
         <span class="ms-auto d-flex align-items-center gap-1">
-          <% if (!locals.noStats) { %><a class="btn btn-sm btn-icon btn-ghost-secondary" href="<%= href %>/statistics" title="<%= t('Statistics') %>" aria-label="<%= t('Statistics') %>"><i class="ti ti-chart-bar"></i></a><% } %>
           <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
         </span>
       <% } else { %>
@@ -57,7 +57,6 @@
     <% if (!single) { %>
     <div class="z-camp-actions">
       <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
-      <% if (!locals.noStats) { %><a class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" href="<%= href %>/statistics" title="<%= t('Statistics') %>" aria-label="<%= t('Statistics') %>"><i class="ti ti-chart-bar"></i></a><% } %>
     </div>
     <% } %>
     <% if (typeof roles !== 'undefined' && roles.length) { %>

@@ -80,7 +80,7 @@
           <div class="z-mtop"><div class="z-mtop-bar"><i style="width:<%= done %>%"></i></div><span><%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %> · <%= formatNumber(done) %>%</span></div>
           <a class="z-mback" href="<%= base %>/submissions" title="<%= t('Back') %>" aria-label="<%= t('Back') %>"><i class="ti ti-arrow-left"></i></a>
           <button class="z-full-lead" type="button" data-review-full aria-pressed="false" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i></button>
-          <h2 class="z-entry-title" title="<%= entry.title %>"><%- srcMark(entry) %><%= entry.title %></h2><% { const wN = entry.wordCount != null ? entry.wordCount : meta.wordCount; const isCreator = meta.creator && entry.participant && meta.creator === entry.participant.username; const wikiB = entry.url.split('/wiki/')[0]; const startsAt = contest.startDate ? new Date(contest.startDate) : null; const createdAt = meta.createdAt ? new Date(meta.createdAt) : null; const expansion = startsAt && createdAt && createdAt < startsAt; %>
+          <h2 class="z-entry-title" title="<%= entry.title %>"><%= entry.title %><%- srcMark(entry) %></h2><% { const wN = entry.wordCount != null ? entry.wordCount : meta.wordCount; const isCreator = meta.creator && entry.participant && meta.creator === entry.participant.username; const wikiB = entry.url.split('/wiki/')[0]; const startsAt = contest.startDate ? new Date(contest.startDate) : null; const createdAt = meta.createdAt ? new Date(meta.createdAt) : null; const expansion = startsAt && createdAt && createdAt < startsAt; %>
           <%# Everything about the entry on one line under its title: who, how big, which revision, when, what kind. %>
           <span class="z-entry-sub">
             <% if (entry.participant) { %><a class="z-bdg z-bdg-who" href="<%= base %>/user/<%= nameInPath(entry.participant.username) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= entry.participant.username %><% if (isCreator) { %><i class="ti ti-rosette-discount-check z-sub-ok" title="<%= t('Creator') %>"></i><% } %></a><% } %>
@@ -98,6 +98,9 @@
             <button type="button" class="z-bdg z-bdg-dots" data-bdg-more title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots"></i></button>
           </span><% } %><% if (meta && meta.hold) { %><span class="badge bg-yellow-lt" title="<%= meta.hold.by %><%= meta.hold.note ? ': ' + meta.hold.note : '' %>"><i class="ti ti-player-pause me-1"></i><%= t('On hold') %></span><% } %><% if (typeof lockedBy !== 'undefined' && lockedBy) { %><span class="badge bg-orange-lt z-lock-badge" title="<%= t('Open in {name}’s review window until {time}', { name: lockedBy.username, time: formatDateTime(lockedBy.until, contest.timezone) }) %>"><i class="ti ti-lock me-1"></i><%= t('{name} is reviewing', { name: lockedBy.username }) %></span><% } %><% { const wst = (meta && meta.watch) || {}; const WB = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'] }[wst.state]; if (WB) { %><span class="badge bg-<%= WB[2] %>-lt ms-1 z-watch-badge" title="<%= wst.movedFrom ? wst.movedFrom + ' →' : '' %>"><i class="ti ti-<%= WB[1] %> me-1"></i><%= t(WB[0]) %></span><% } if (wst.shrunk) { %><span class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i><%= formatNumber(wst.shrunk.from) %> → <%= formatNumber(wst.shrunk.to) %></span><% } } %>
           <% const eBase = entry.url.split('/wiki/')[0]; const eTitle = encodeURIComponent(entry.title.replace(/ /g, '_')); %>
+        </div>
+        <%# Only the title and its badges stay on screen while scrolling; the tabs and the list scroll away. %>
+        <div class="z-mf-nav">
           <%# Like the wiki's own page header: tabs (article, talk), then a bar of actions with words. %>
           <nav class="z-mf-tabs" role="tablist" aria-label="<%= t('Page') %>">
             <a class="is-active" href="#" data-qtab="article"><%= entry.entryType === 'article' ? t('Article') : t('Page') %></a>
@@ -191,7 +194,7 @@
   </div>
   <%# Progress: only where reviews are assigned (each reviewer has a share to finish). %>
   <% if (qAssigned) { %><div class="z-qside-bar"><i style="width: <%= done %>%" data-live-bar></i></div><% } %>
-  <div class="z-qside-tools"><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button></div>
+  <div class="z-qside-tools"><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button><% if (can('manageEvent') && settings.bulkReviewEnabled !== false) { %><a class="z-qside-filter" href="<%= base %>/submissions?status=pending" title="<%= t('Select many') %>" aria-label="<%= t('Select many') %>"><i class="ti ti-checks"></i></a><% } %></div>
   <div class="z-qside-list" data-qside-appeals hidden>
     <% (typeof appealList !== 'undefined' ? appealList : []).forEach((ap) => { %>
       <a class="z-qsrow<%= ap.sid === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= ap.sid %>" data-qrow data-find="<%= (ap.title + ' ' + ap.by).toLowerCase() %>" title="<%= ap.reason %>">
@@ -210,7 +213,7 @@
   <div class="z-qside-list" data-qside-list>
     <% qsl.forEach((s) => { const lk = typeof pickLocks !== 'undefined' && pickLocks.get(s.id); %>
       <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-find="<%= (s.title + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>"<%- s.id === entry.id ? ' aria-current="true"' : '' %>>
-        <span class="z-qsrow-t"><%- srcMark(s) %><%= s.title %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
+        <span class="z-qsrow-t"><%= s.title %><%- srcMark(s) %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
       </a>
     <% }) %>
     <% if (!qsl.length) { %><div class="z-qfoot"><%= t('Nothing is waiting for you.') %></div><% } %>
@@ -317,6 +320,7 @@
                 <button type="button" class="dropdown-item" data-more-comment><i class="ti ti-message me-2"></i><%= t('Comment') %></button>
                 <button type="button" class="dropdown-item" data-more-hold><i class="ti ti-player-pause me-2"></i><%= meta && meta.hold ? t('Release from hold') : t('On hold') %></button>
                 <% if (handTo.length) { %><button type="button" class="dropdown-item" data-more-handover><i class="ti ti-arrows-exchange me-2"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %></button><% } %>
+                <% if (can('manageEvent')) { %><div class="dropdown-divider"></div><button type="submit" form="remove-entry" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i><%= t('Remove from the event') %></button><% } %>
               </div></div>
             </div>
             <% } %>
@@ -332,6 +336,7 @@
           </div>
         </form>
         <% } %>
+        <% if (can('manageEvent')) { %><form method="post" action="<%= base %>/submissions/remove" id="remove-entry" data-confirm="<%= t('Remove this entry from the event? It can be brought back from the entries list.') %>" hidden><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ids" value="<%= entry.id %>"><input type="hidden" name="back" value="<%= base %>/review?after=<%= entry.id %>"></form><% } %>
         <form method="post" action="<%= base %>/review/<%= entry.id %>/handover" id="handover-form" hidden><input type="hidden" name="_csrf" value="<%= csrfToken %>"></form>
 
         <%# The revision follows the article by itself while the event runs; choosing one is only for after it has ended. %>

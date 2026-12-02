@@ -2739,5 +2739,14 @@
   "Not approved": "未批准",
   "Links, one per line (Feather, Fountain or CampWiz)": "链接，每行一个（Feather、Fountain 或 CampWiz）",
   "This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.": "此活动与 {name} 自动同步：请在那里提交和评审。关闭同步后可在此处进行。",
-  "Table": "表格"
+  "Table": "表格",
+  "Delete this edition and its {n} events?": "删除此届及其 {n} 个活动？",
+  "Delete this series, its editions and its {n} events?": "删除此系列、其各届及 {n} 个活动？",
+  "Type {slug} to confirm": "输入 {slug} 以确认",
+  "Delete all": "全部删除",
+  "Select many": "多选",
+  "Linked": "已关联",
+  "With support from {name}": "支持：{name}",
+  "Wikimedia Bangladesh": "维基媒体孟加拉国",
+  "Wikimedia contests and events": "维基媒体竞赛与活动"
 }

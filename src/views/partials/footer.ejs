@@ -1,11 +1,21 @@
-<footer class="gh-footer d-print-none">
+<%# Two quiet rows: the name and links (source, issues, privacy); then who made it, with whose support. %>
+<footer class="gh-footer z-ft d-print-none">
   <div class="container-xl">
-    <a href="/?home=1" class="gh-footer-brand" aria-label="<%= t('Zury') %>"><%= t('Zury') %></a>
-    <span>© <%= formatNumber(new Date().getFullYear()).replace(/,/g, '') %> <%= t('Zury') %></span>
-    <span class="z-credit"><%- th('Made by {name}', { name: '<a href="https://meta.wikimedia.org/wiki/User:Aishik_Rehman" rel="noopener">' + 'Aishik Rehman' + '</a>' }) %></span>
-    <nav aria-label="<%= t('Footer') %>">
-      <a href="https://github.com/aishikrehman/Zury/issues" rel="noopener"><%= t('Report an issue') %></a>
-      <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" rel="noopener"><%= t('Wikimedia privacy policy') %></a>
-    </nav>
+    <div class="z-ft-top">
+      <div class="z-ft-id">
+        <a href="/?home=1" class="z-ft-brand"><%= t('Zury') %></a>
+        <span class="z-ft-tag"><%= t('Wikimedia contests and events') %></span>
+      </div>
+      <nav class="z-ft-links" aria-label="<%= t('Footer') %>">
+        <a href="https://github.com/aishikrehman/Zury" rel="noopener"><i class="ti ti-brand-github"></i><%= t('Source code') %></a>
+        <a href="https://github.com/aishikrehman/Zury/issues" rel="noopener"><i class="ti ti-bug"></i><%= t('Report an issue') %></a>
+        <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" rel="noopener"><i class="ti ti-shield-lock"></i><%= t('Wikimedia privacy policy') %></a>
+      </nav>
+    </div>
+    <div class="z-ft-bottom">
+      <span class="z-credit"><%- th('Made by {name}', { name: '<a href="https://aishik.bd" rel="noopener">ঐশিক রেহমান</a> <a href="https://meta.wikimedia.org/wiki/User:Aishik_Rehman" rel="noopener" lang="en" dir="ltr">[[User:Aishik Rehman]]</a>' }) %></span>
+      <span class="z-ft-support"><%- th('With support from {name}', { name: '<a href="https://wikimedia.org.bd" rel="noopener">' + t('Wikimedia Bangladesh') + '</a>' }) %></span>
+      <span class="z-ft-copy">© <%= formatNumber(new Date().getFullYear()).replace(/,/g, '') %> <%= t('Zury') %> · MIT</span>
+    </div>
   </div>
 </footer>

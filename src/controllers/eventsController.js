@@ -233,9 +233,11 @@ async function seriesAction(req, res, next) {
       return next(err);
     }
     if (req.params.action === 'delete') {
-      // Only an empty series can be deleted (a soft delete; it can be restored).
-      await require('../services/structureService').deleteLevel({ actorId: req.user.id, level: { seriesId: found.id } });
-      req.flash('success', 'Series deleted.');
+      // An empty series; or, with everything inside, once its address is typed to confirm.
+      const all = req.body.all === '1';
+      if (all && String(req.body.confirmation || '').trim() !== found.slug) throw new (require('../services/structureService').StructureError)('Type the address exactly to confirm.');
+      await require('../services/structureService').deleteLevel({ actorId: req.user.id, level: { seriesId: found.id }, withEvents: all });
+      req.flash('success', req.t('Series deleted.'));
     } else {
       const { _csrf, back, ...fields } = req.body;
       await seriesService.update({ actorId: req.user.id, series: found, ...fields });
@@ -427,7 +429,9 @@ async function levelAction(req, res, next) {
     const level = edition ? { editionId: edition.id } : { seriesId: sr.id };
     if (req.params.action === 'delete') {
       if (!req.permissions.has('deleteAnything')) return forbiddenPage(next);
-      await structureService.deleteLevel({ actorId: req.user.id, level });
+      const all = req.body.all === '1';
+      if (all && String(req.body.confirmation || '').trim() !== edition.slug) throw new structureService.StructureError('Type the address exactly to confirm.');
+      await structureService.deleteLevel({ actorId: req.user.id, level, withEvents: all });
       req.flash('success', req.t('Edition deleted.'));
       return res.redirect(`/${sr.slug}?tab=overview`);
     }

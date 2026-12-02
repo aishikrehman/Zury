@@ -35,7 +35,7 @@ const CARD_SELECT = {
   editionId: true,
   series: { select: { slug: true, title: true, logoUrl: true, shortDescription: true } },
   editionOf: { select: { title: true, slug: true, logoUrl: true, description: true, series: { select: { slug: true, title: true, logoUrl: true, shortDescription: true } } } },
-  wikis: { where: { status: { not: 'pending' } }, select: { wiki: true, code: true }, orderBy: { code: 'asc' } },
+  wikis: { where: { status: { not: 'pending' } }, select: { wiki: true, code: true, fountainCode: true, fountainAuto: true, fountainTrackOnly: true, featherCode: true, featherAuto: true, featherTrackOnly: true }, orderBy: { code: 'asc' } },
   _count: { select: { memberships: { where: { role: 'participant', status: 'active' } } } },
 };
 
