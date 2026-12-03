@@ -87,7 +87,7 @@
         <div class="card-header"><h3 class="card-title"><%= t("Submissions per day") %></h3><div class="card-actions text-secondary small"><%= contest.timezone %></div></div>
         <div class="card-body">
           <% if (!s.total) { %>
-            <%- include('./emptyArt', { title: t('No submissions yet'), text: t('The chart fills in as entries arrive.') }) %>
+            <%- include('./emptyArt', { spot: 'chart', title: t('No submissions yet'), text: t('The chart fills in as entries arrive.') }) %>
           <% } else { %>
             <% const withWords = settings.wordCountEnabled && s.wordSeries && s.wordSeries.values.some((n) => n > 0); const hasRevs = s.reviewSeries && s.reviewSeries.values.some((n) => n > 0); %>
             <%- include('./chart', { spec: withWords ? { type: 'area', height: 280, dualAxis: true, series: [{ name: t('Submissions'), data: s.series.values }, { name: t('Words'), data: s.wordSeries.values }, ...(hasRevs ? [{ name: t('Reviews'), data: s.reviewSeries.values }] : [])], labels: s.series.labels, colors: ['primary', 'orange', 'green'] } : { type: 'area', height: 260, legend: hasRevs, series: [{ name: t('Submissions'), data: s.series.values }, ...(hasRevs ? [{ name: t('Reviews'), data: s.reviewSeries.values }] : [])], labels: s.series.labels, colors: ['primary', 'green'] }, label: t('Submissions per day') }) %>

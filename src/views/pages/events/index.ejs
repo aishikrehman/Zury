@@ -59,7 +59,7 @@
         <% if (!result.items.length) { %>
           <div class="card">
             <div class="empty">
-              <div class="empty-icon"><i class="ti ti-calendar-off icon"></i></div>
+              <div class="empty-img"><%- include('../../partials/spot', { kind: 'contest' }) %></div>
               <p class="empty-title"><%= t("No events found") %></p>
               <p class="empty-subtitle text-secondary"><%= t("Try a different search or remove some filters.") %></p>
               <div class="empty-action"><a href="/events" class="btn btn-primary"><%= t("Show all events") %></a></div>
@@ -76,7 +76,7 @@
                       <tr class="z-proj" style="--z-proj: <%= pr.color %>">
                         <td>
                           <div class="d-flex align-items-center">
-                            <span class="avatar avatar-sm z-proj-icon me-2" title="<%= pr.label %>"><i class="ti ti-<%= pr.icon %>"></i></span>
+                            <span class="avatar avatar-sm z-ev-logo me-2" title="<%= pr.label %>"><img src="<%= pr.logo %>" alt="" loading="lazy"></span>
                             <div class="min-w-0"><a href="<%= eventPath(c) %>" class="fw-medium text-reset"><%= c.title %></a><div class="small"><span class="z-proj-name"><%= pr.label %></span> · <%= c.wikis && c.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', c.wikis.length) : (c.primaryWiki === 'metawiki' && c.wikis && !c.wikis.length ? t('No wikis yet') : wikiLocal(c.primaryWiki)) %></div></div>
                           </div>
                         </td>
@@ -134,7 +134,7 @@
                   <div class="z-ev-done">
                     <% list.forEach((c, i) => { const pr = eventProject(c); %>
                       <a class="z-ev-row z-proj<%= i >= 12 ? ' is-more' : '' %>" style="--z-proj: <%= pr.color %>" href="<%= eventPath(c) %>">
-                        <% if (c.logoUrl) { %><span class="avatar avatar-sm z-ev-logo"><img src="<%= c.logoUrl %>" alt="" loading="lazy"></span><% } else { %><span class="avatar avatar-sm z-proj-icon"><i class="ti ti-<%= pr.icon %>"></i></span><% } %>
+                        <% const rowLogo = c.logoUrl || (c.editionOf && (c.editionOf.logoUrl || (c.editionOf.series && c.editionOf.series.logoUrl))) || (c.series && c.series.logoUrl); %><% if (rowLogo) { %><span class="avatar avatar-sm z-ev-logo"><img src="<%= rowLogo %>" alt="" loading="lazy"></span><% } else { %><span class="avatar avatar-sm z-ev-logo"><img src="<%= pr.logo %>" alt="" loading="lazy"></span><% } %>
                         <span class="z-ev-row-main"><span class="z-ev-row-title"><%= c.title %></span><span class="z-ev-row-sub"><%= c.wikis && c.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', c.wikis.length) : wikiLocal(c.primaryWiki) %> · <%= CONTEST_TYPES[c.type] %></span></span>
                         <span class="z-ev-row-date"><%= c.startDate ? formatDate(c.endDate || c.startDate, c.timezone) : '' %></span>
                         <span class="z-ev-row-people" title="<%= t('Participants') %>"><i class="ti ti-users"></i><%= formatNumber(c._count ? c._count.memberships : 0) %></span>

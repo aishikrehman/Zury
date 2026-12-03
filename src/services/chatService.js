@@ -188,7 +188,7 @@ async function myRooms(userId, { events = true } = {}) {
   const OLD = F.oldEventDays || OLD_DAYS;
   const ms = await prisma.contestMembership.findMany({
     where: { userId, status: 'active', contest: { deletedAt: null, status: { notIn: ['draft', 'archived', 'cancelled'] }, OR: [{ endDate: null }, { endDate: { gte: new Date(Date.now() - OLD * 86400000) } }] } },
-    select: { role: true, contest: { select: { id: true, title: true, path: true, logoUrl: true, seriesId: true, editionId: true, settings: { select: { extras: true } }, wikis: { select: require('../utils/linkedSource').LINK_FIELDS } } } },
+    select: { role: true, contest: { select: { id: true, title: true, path: true, logoUrl: true, seriesId: true, editionId: true, series: { select: { logoUrl: true } }, editionOf: { select: { logoUrl: true, series: { select: { logoUrl: true } } } }, settings: { select: { extras: true } }, wikis: { select: require('../utils/linkedSource').LINK_FIELDS } } } },
   });
   const extras = require('./extrasService');
   const rooms = new Map();
@@ -196,10 +196,12 @@ async function myRooms(userId, { events = true } = {}) {
     const c = m.contest; const x = extras.read(c.settings);
     const path = c.path || `/contest/${c.id}`;
     if (!events) continue;
+    // No logo of its own: the edition's, else the series'.
+    const logo = c.logoUrl || c.editionOf?.logoUrl || c.editionOf?.series?.logoUrl || c.series?.logoUrl || null;
     // Linked to Feather or Fountain: no chat (it is run there).
     if (require('../utils/linkedSource').linkedFrom(c.wikis)) continue;
-    if (F.chat && x.chat) rooms.set(`e${c.id}`, { channel: `e${c.id}`, title: c.title, path, room: 'event', logo: c.logoUrl || null });
-    if (F.juryChat && x.juryChat && STAFF_ROLES.includes(m.role)) rooms.set(`j${c.id}`, { channel: `j${c.id}`, title: c.title, path, room: 'jury', logo: c.logoUrl || null });
+    if (F.chat && x.chat) rooms.set(`e${c.id}`, { channel: `e${c.id}`, title: c.title, path, room: 'event', logo });
+    if (F.juryChat && x.juryChat && STAFF_ROLES.includes(m.role)) rooms.set(`j${c.id}`, { channel: `j${c.id}`, title: c.title, path, room: 'jury', logo });
   }
   const written = !F.levelChat ? [] : await prisma.chatMessage.findMany({ where: { userId, OR: [{ channel: { startsWith: 's' } }, { channel: { startsWith: 'x' } }] }, distinct: ['channel'], select: { channel: true }, take: 50 });
   const sIds = [...new Set([...written.filter((w) => w.channel[0] === 's').map((w) => Number(w.channel.slice(1))), ...(F.levelChat ? ms.map((m) => m.contest.seriesId).filter(Boolean) : [])])];

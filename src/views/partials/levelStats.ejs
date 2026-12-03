@@ -15,7 +15,7 @@
 <% if (chartRows.length > 1) { %>
   <div class="card mb-3">
     <div class="card-header"><h3 class="card-title"><%= chartTitle %></h3></div>
-    <div class="card-body"><%- include('./chart', { spec: { type: 'area', height: 240, legend: true, series: [{ name: t('Entries'), data: chartRows.map((r) => r.stats.entries) }, { name: t('Approved'), data: chartRows.map((r) => r.stats.approved) }], labels: chartRows.map((r) => r.label), colors: ['primary', 'green'] }, label: chartTitle }) %></div>
+    <div class="card-body"><%- include('./chart', { spec: { type: 'bar', horizontal: chartRows.length > 6, height: chartRows.length > 6 ? Math.max(240, chartRows.length * 30 + 60) : 260, legend: true, series: [{ name: t('Entries'), data: chartRows.map((r) => r.stats.entries) }, { name: t('Approved'), data: chartRows.map((r) => r.stats.approved) }], labels: chartRows.map((r) => r.label), colors: ['primary', 'green'] }, label: chartTitle }) %></div>
   </div>
 <% } %>
 <% if (typeof wikiRows !== 'undefined' && wikiRows.length > 1) { %>

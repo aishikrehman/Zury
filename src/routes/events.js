@@ -193,8 +193,8 @@ contest.get('/review', entriesOnly, requireAuth, notSynced, reviewController.win
 contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, reviewController.previewPage);
 contest.get('/review/:submissionId(\\d+)/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
 contest.get('/review/:submissionId(\\d+)/checks', entriesOnly, requireAuth, reviewController.entryChecks);
-contest.get('/review/quick', entriesOnly, requireAuth, notSynced, reviewController.quick);
-contest.get('/review/pick', entriesOnly, requireAuth, notSynced, reviewController.pick);
+// Bulk review happens on the entries list now; the old pages lead there.
+contest.get(['/review/quick', '/review/pick'], (req, res) => res.redirect(`${req.base}/submissions?view=list&status=pending`));
 contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
 contest.post('/review/bulk', entriesOnly, requireAuth, notSynced, reviewController.bulkSave);
 contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, notSynced, reviewController.handOver);

@@ -32,6 +32,7 @@ router.get('/preferences/display', async (req, res, next) => {
       if (req.query[key] === '1' || req.query[key] === '0') changes[key] = req.query[key] === '1';
     }
     if (display.THEMES.includes(req.query.theme)) changes.theme = req.query.theme;
+    if (display.PALETTES.includes(req.query.palette)) changes.palette = req.query.palette;
     await save(req, changes);
     // The page's script asks for no redirect: the option is already applied, nothing reloads.
     if (req.get('x-requested-with') === 'zury') return res.status(204).end();

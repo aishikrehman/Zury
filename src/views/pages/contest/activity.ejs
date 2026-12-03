@@ -38,7 +38,7 @@
   <div class="card">
     <div class="card-header"><h3 class="card-title"><%= t("Activity") %></h3><div class="card-actions text-secondary"><%= t('Latest {n}', { n: entries.length }) %> · <%= contest.timezone %></div></div>
     <% if (!entries.length) { %>
-      <div class="empty"><div class="empty-icon"><i class="ti ti-history-off icon"></i></div><p class="empty-title"><%= t("No activity yet") %></p></div>
+      <div class="empty"><div class="empty-img"><%- include('../../partials/spot', { kind: 'list' }) %></div><p class="empty-title"><%= t("No activity yet") %></p></div>
     <% } else { %>
       <div class="card-body">
         <div class="divide-y">

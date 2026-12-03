@@ -128,6 +128,7 @@
       <% if (canRun && fountainCount) { %><form method="post" action="/series/<%= series.slug %>/fountain-sync" class="d-flex justify-content-end mb-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-primary" type="submit"><i class="ti ti-refresh me-1"></i><%= t('Update all from Fountain') %> (<%= formatNumber(fountainCount) %>)</button></form><% } %>
       <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
       <%- include('../../partials/levelStats', { totals, rows, wikiRows, rowTitle: t('Edition'), chartTitle: t('Entries per edition') }) %>
+      <%- include('../../partials/levelAnalysis', { eds: summary }) %>
       <%- include('../../partials/seriesInsights', { insights, show: ['trend', 'leaders'] }) %>
 
     <% } else if (tab === 'settings') { %>

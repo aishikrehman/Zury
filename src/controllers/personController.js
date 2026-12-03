@@ -17,8 +17,8 @@ async function event(req, res, next) {
     if (!data.entries.length && !data.roles.length && !data.reviews.accept && !data.reviews.reject) return notFound(res);
     // Someone with entries: their page is the entries page for them alone, with every tool on it.
     if (data.entries.length) {
-      res.locals.personPage = { id: person.id, username: person.username, avatarUrl: person.avatarUrl, lastLoginAt: person.lastLoginAt, homeWiki: person.homeWiki, roles: data.roles, rank: data.rank || null };
-      return require('./submissionController').index(req, res, next);
+      // Someone with entries: the entries page, filtered to them.
+      return res.redirect(`${req.base}/submissions?view=list&participant=${req.user?.id === person.id ? 'me' : person.id}`);
     }
     res.render('pages/person/event', { title: `${person.username} — ${req.contest.title}`, person, data, isSelf: req.user?.id === person.id });
   } catch (err) {

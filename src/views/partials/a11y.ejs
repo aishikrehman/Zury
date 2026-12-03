@@ -1,14 +1,7 @@
 <% const back = encodeURIComponent(typeof displayNext !== 'undefined' ? displayNext : currentPath); %>
 <div class="card z-a11y-card">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-accessible me-2"></i><%= t("Display and accessibility") %></h3></div>
-      <div class="card-body py-2 border-bottom">
-        <div class="subheader mb-1"><%= t('Theme') %></div>
-        <div class="btn-group w-100" role="group" aria-label="<%= t('Theme') %>">
-          <% [['auto', t('Automatic'), 'device-desktop'], ['light', t('Light'), 'sun'], ['dark', t('Dark'), 'moon']].forEach(([key, label, icon]) => { %>
-            <a href="/preferences/display?theme=<%= key %>&next=<%= back %>" class="btn btn-sm<%= ui.theme === key ? ' active' : '' %>" data-ui-theme="<%= key %>" aria-pressed="<%= ui.theme === key %>"><i class="ti ti-<%= icon %> me-1"></i><%= label %></a>
-          <% }) %>
-        </div>
-      </div>
+      <div class="card-body py-2 border-bottom"><%- include('./displayPick', { displayNext: decodeURIComponent(back) }) %></div>
       <div class="list-group list-group-flush">
         <% Object.entries(DISPLAY_SWITCHES).forEach(([key, o]) => { %>
           <a href="/preferences/display?<%= key %>=<%= ui[key] ? 0 : 1 %>&next=<%= back %>" class="list-group-item list-group-item-action d-flex align-items-center" role="switch" aria-checked="<%= ui[key] %>" data-ui-switch="<%= key %>" data-ui-class="<%= o.cls %>">

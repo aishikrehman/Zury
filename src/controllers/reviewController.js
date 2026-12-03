@@ -297,21 +297,6 @@ async function save(req, res, next) {
 
 // One verdict for many entries, chosen on the submissions table. Each entry is
 // checked as if reviewed alone (the person's wikis, assignments, own entries).
-// Quick review: the next 100 entries waiting for this person, one line each.
-async function quick(req, res, next) {
-  try {
-    if (require('../services/participationService').read(req.settings).rules.bulk === 'off') return res.redirect(`${req.base}/review`);
-    const wikis = judgedWikis(req);
-    const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, filters: {} });
-    const ids = q.ids.slice(0, 100);
-    const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, url: true, wiki: true, metadata: true, validation: true, participant: { select: { username: true } } } }) : [];
-    const order = new Map(ids.map((id, i) => [id, i]));
-    rows.sort((a, b) => order.get(a.id) - order.get(b.id));
-    const parse = (s) => { try { return JSON.parse(s || '{}') || {}; } catch { return {}; } };
-    res.render('pages/contest/quickReview', { title: `${req.t('Quick review')} — ${req.contest.title}`, remaining: q.remaining, rows: rows.map((r) => ({ ...r, meta: parse(r.metadata), check: parse(r.validation) })) });
-  } catch (err) { next(err); }
-}
-
 async function bulkSave(req, res, next) {
   // One line's own button: that entry only.
   if (req.query.one) req.body.ids = [req.query.one];
@@ -750,7 +735,7 @@ async function patrolCheck(req, res, next) {
   res.redirect(`${req.base}/patrol`);
 }
 
-module.exports = { rebalance, addConflict, removeConflict, quick, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, reviewStats, resolve, myQueue, judgedWikis };
+module.exports = { rebalance, addConflict, removeConflict, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, reviewStats, resolve, myQueue, judgedWikis };
 
 // Higher levels clear an appeal from the log.
 async function deleteAppeal(req, res, next) {
@@ -906,17 +891,6 @@ async function liveStatus(req, res, next) {
 module.exports.liveStatus = liveStatus;
 
 // Pick many: the queue (up to 500) as a list to select from like files; one decision and note for all.
-async function pick(req, res, next) {
-  try {
-    const wikis = judgedWikis(req);
-    const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, filters: reviewFilters(req) });
-    const ids = q.ids.slice(0, 500);
-    const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, participant: { select: { username: true } } } }) : [];
-    const order = new Map(ids.map((x, i) => [x, i]));
-    rows.sort((a, b) => order.get(a.id) - order.get(b.id));
-    res.render('pages/contest/reviewPick', { title: `${req.t('Pick many')} — ${req.contest.title}`, rows, remaining: q.remaining });
-  } catch (err) { next(err); }
-}
 // Organizers: what the other reviewers decided lately, read-only (filter by reviewer).
 async function others(req, res, next) {
   try {
@@ -930,7 +904,6 @@ async function others(req, res, next) {
     res.render('pages/contest/reviewOthers', { title: `${req.t('Other reviewers')} — ${req.contest.title}`, reviews, reviewers: people.map((p) => ({ id: p.jurorId, username: names.get(p.jurorId) || '?', n: p._count._all })).sort((a, b) => b.n - a.n), jurorId });
   } catch (err) { next(err); }
 }
-module.exports.pick = pick;
 module.exports.others = others;
 
 // The page's wikitext (the review window's "Wikitext" view), as a plain page for the preview frame.

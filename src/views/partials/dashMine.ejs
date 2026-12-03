@@ -40,7 +40,7 @@
   <% } else if (!mine.total) { %>
     <div class="card">
       <div class="empty">
-        <div class="empty-icon"><i class="ti ti-files-off icon"></i></div>
+        <div class="empty-img"><%- include('./spot', { kind: 'list' }) %></div>
         <p class="empty-title"><%= t("No submissions yet") %></p>
         <p class="empty-subtitle text-secondary"><%= t("Find an active event and submit your first entry.") %></p>
         <div class="empty-action"><a href="/events/active" class="btn btn-primary"><%= t("Active events") %></a></div>

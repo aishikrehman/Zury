@@ -49,10 +49,12 @@
   <% if (contest.bannerUrl) { %><div class="z-evhead-cover" style="background-image: url('<%= contest.bannerUrl %>')"></div><% } %>
   <div class="container-xl">
     <div class="z-evhead-main">
-      <% if (contest.logoUrl) { %>
-        <span class="z-evhead-logo" style="background-image: url('<%= contest.logoUrl %>')"></span>
+      <%# No logo of its own: the edition's, else the series'. %>
+      <% const headLogo = contest.logoUrl || (contest.editionOf && (contest.editionOf.logoUrl || (contest.editionOf.series && contest.editionOf.series.logoUrl))) || (contest.series && contest.series.logoUrl) || (typeof edition !== 'undefined' && edition && edition.logoUrl) || (typeof series !== 'undefined' && series && series.logoUrl) || ''; %>
+      <% if (headLogo) { %>
+        <span class="z-evhead-logo" style="background-image: url('<%= headLogo %>')"></span>
       <% } else { %>
-        <span class="z-evhead-logo is-icon" title="<%= headProj.label %> · <%= CONTEST_TYPES[contest.type] %>"><i class="ti ti-<%= headProj.icon %>"></i></span>
+        <span class="z-evhead-logo is-proj" title="<%= headProj.label %> · <%= CONTEST_TYPES[contest.type] %>" style="background-image: url('<%= headProj.logo %>')"></span>
       <% } %>
       <div class="z-evhead-text">
         <nav class="z-evhead-path" aria-label="<%= t('Breadcrumb') %>">
@@ -115,7 +117,7 @@
           const joinPage = (pj.ask || []).length > 0 || (settings.participationMode && settings.participationMode !== 'individual');
           const joinWikis = !wikiScope && eventWikis.length > 1 ? eventWikis.filter((w) => w.status === 'active') : [];
         %>
-        <% if (currentUser && isParticipant) { %><a class="btn" href="<%= base %>/user/<%= nameInPath(currentUser.username) %>" title="<%= t('My page') %>"><i class="ti ti-user me-1"></i><%= t('My page') %></a><% } %>
+        <% if (currentUser && isParticipant) { %><a class="btn" href="<%= base %>/submissions?view=list&participant=me" title="<%= t('My entries') %>"><i class="ti ti-user me-1"></i><%= t('My page') %></a><% } %>
         <% if (!currentUser && joinable) { %>
           <a href="/login" class="btn btn-primary"><i class="ti ti-login me-1"></i><%= t("Log in to join") %></a>
         <% } else if (currentUser && !(scope.eventRoles || []).length && joinable && !(typeof eligibility !== 'undefined' && !eligibility.eligible)) { %>

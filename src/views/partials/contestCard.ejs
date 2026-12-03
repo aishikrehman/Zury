@@ -20,6 +20,10 @@
    const over = ['completed', 'archived', 'cancelled'].includes(c.status) || (c.endDate && new Date(c.endDate) < new Date());
    const short = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: c.timezone || 'UTC' });
    const span = c.startDate && c.endDate ? new Date(c.endDate) - new Date(c.startDate) : 0;
+   // Shortcuts: an event's details, entries and numbers (their own line); a group's table of events and its numbers (beside View event).
+   const isGroup = typeof communityCount !== 'undefined' && communityCount;
+   const cuts = isGroup ? [[href + '?view=table', 'table', t('Table')], [href.split('/').filter(Boolean).length > 1 ? href + '#ed-stats' : href + '?tab=statistics', 'chart-bar', t('Statistics')]] : [[href, 'info-circle', t('Details')], over ? [href + '/results', 'trophy', t('Results')] : [href + '/submissions', 'files', t('Entries')], [href + '/statistics', 'chart-bar', t('Statistics')]];
+   const cutHtml = cuts.map(([u, ic, lb], ci) => '<a class="btn btn-sm btn-icon z-camp-cut' + (ci === 0 && !isGroup ? ' is-main' : '') + '" href="' + u + '" title="' + h(lb) + '" aria-label="' + h(lb) + '"><i class="ti ti-' + ic + '"></i><span>' + h(lb) + '</span></a>').join('');
    const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(c.startDate)) / span) * 100))) : 0; %>
 <div class="card h-100 z-ev2 z-camp<%= communities > 1 ? ' is-multi' : '' %> is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
   <% if (typeof photo !== 'undefined' && photo) { %><img class="z-ev2-photo" src="<%= photo %>" alt="" loading="lazy" decoding="async"><% } %>
@@ -33,11 +37,11 @@
       <% if (over && c.endDate) { %><span class="ms-auto small text-secondary text-nowrap"><%= short(c.endDate) %></span><% } %>
     </div>
     <div class="z-camp-head">
-      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><% } else { %><i class="ti ti-<%= proj.icon %>" style="color: <%= proj.color %>"></i><% } %></span>
+      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><% } else { %><img class="is-proj" src="<%= proj.logo %>" alt="" loading="lazy"><% } %></span>
       <h3 class="z-camp-title"><a href="<%= href %>" class="text-reset"><%= c.title %></a></h3>
     </div>
     <% if (!over) { %>
-    <% if (desc) { %><p class="z-camp-desc"><%= desc %></p><% } %>
+    <% if (desc) { %><p class="z-camp-desc" title="<%= desc %>"><%= desc %></p><% } %>
     <div class="z-camp-when">
       <% if (toStart != null && toStart > 0) { %><span class="is-soon"><i class="ti ti-clock"></i><%= tn('Starts in {n} day', 'Starts in {n} days', toStart) %></span>
       <% } else if (toEnd != null && toEnd >= 0 && !['completed', 'archived', 'cancelled'].includes(c.status)) { %><span class="<%= toEnd === 0 ? 'is-last' : 'is-live' %>"><i class="ti ti-hourglass-low"></i><%= toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', toEnd) %></span>
@@ -50,17 +54,15 @@
       <span title="<%= t('Entries') %>"><i class="ti ti-file-text"></i><b><%= n ? formatNumber(n.e) : '–' %></b> <span class="z-camp-lbl"><%= t('Submitted') %></span></span>
       <span title="<%= t('Accepted') %>"><i class="ti ti-circle-check"></i><b><%= n ? formatNumber(n.a) : '–' %></b> <span class="z-camp-lbl"><%= t('Accepted') %></span></span>
       <% if (single) { %>
-        <%# A single event: no count of communities; its button sits on this line, and there is no line below. %>
-        <span class="ms-auto d-flex align-items-center gap-1">
-          <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
-        </span>
+        <%# A single event: no count of communities; its links (details, entries, statistics) are the line below. %>
       <% } else { %>
       <span class="ms-auto z-camp-comm" title="<%= tn('{n} community', '{n} communities', communities) %>"><% if (wikiList.length) { %><span class="z-camp-langs"><% wikiList.slice(0, 4).forEach((w) => { %><i title="<%= wikiLocal(w) %>"><%= code(w) %></i><% }) %><% if (communities > 4) { %><i class="is-more">+<%= formatNumber(communities - 4) %></i><% } %></span><% } else { %><i class="ti ti-world"></i><b><%= formatNumber(communities) %></b> <%= t('communities') %><% } %></span>
       <% } %>
     </div>
+    <% if (single && cuts.length) { %><div class="z-camp-cuts"><%- cutHtml %></div><% } %>
     <% if (!single) { %>
     <div class="z-camp-actions">
-      <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
+      <a class="btn btn-primary btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a><%- cutHtml %>
     </div>
     <% } %>
     <% if (typeof roles !== 'undefined' && roles.length) { %>

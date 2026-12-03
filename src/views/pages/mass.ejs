@@ -72,7 +72,7 @@
       <div class="z-mass-plist">
         <% people.forEach((u) => { %><label class="z-mass-person"><input class="form-check-input" type="checkbox" name="drop" value="<%= u.username %>"><span class="text-truncate"><%= u.username %></span><% if (!u.id) { %><span class="badge bg-secondary-lt"><%= t('wiki only') %></span><% } %></label><% }) %>
       </div>
-      <% if (left.length) { %><details class="z-src"><summary><span class="z-src-ico" style="background:#f1f3f5;color:#72777d"><i class="ti ti-user-off"></i></span><span class="z-src-name"><%= t('Left out: automated tools/bots') %></span><b><%= formatNumber(left.length) %></b><i class="ti ti-chevron-down z-src-caret"></i></summary>
+      <% if (left.length) { %><details class="z-src"><summary><span class="z-src-ico" style="background:var(--z-hover);color:var(--z-fg-muted)"><i class="ti ti-user-off"></i></span><span class="z-src-name"><%= t('Left out: automated tools/bots') %></span><b><%= formatNumber(left.length) %></b><i class="ti ti-chevron-down z-src-caret"></i></summary>
         <div class="z-mass-plist"><% left.forEach((u) => { %><div class="z-mass-person"><span class="text-truncate"><%= u.username %></span><span class="badge bg-secondary-lt"><%= t(u.why) %></span></div><% }) %></div></details><% } %>
       <div class="card-footer"><%- nav('who', 'message', t('Write the message'), 'arrow-right') %></div>
 

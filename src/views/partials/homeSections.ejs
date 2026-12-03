@@ -3,7 +3,7 @@
 
 <%# 5. This month's top contributors (side by side), and events that ended lately. %>
 <% if (H.top.length) { %>
-<section class="z-band">
+<section class="z-band is-soft">
   <div class="container-xl">
     <%- include('./homeHead', { icon: 'star', title: t('Top contributors this month'), sub: t('By words and articles accepted.') }) %>
     <div class="z-top z-top-row">
@@ -17,20 +17,11 @@
   </div>
 </section>
 <% } %>
-<% if (typeof recentDone !== 'undefined' && recentDone.length) { %>
-<section class="z-band">
-  <div class="container-xl">
-    <%- include('./homeHead', { icon: 'flag-check', title: t('Recently finished'), more: '/events/completed' }) %>
-    <div class="row row-cards">
-      <% recentDone.forEach((c) => { %><div class="col-sm-6 col-lg-4"><%- include('./contestCard', { c, roles: [] }) %></div><% }) %>
-    </div>
-  </div>
-</section>
-<% } %>
+
 
 <%# 6. Who runs events on Zury. %>
 <% if (H.communities.length) { %>
-<section class="z-band is-soft">
+<section class="z-band">
   <div class="container-xl">
     <%- include('./homeHead', { icon: 'users-group', title: t('Who runs events on Zury'), sub: t('Communities and affiliates organizing public events.') }) %>
     <div class="z-communities">
@@ -41,7 +32,7 @@
 <% } %>
 
 <%# 7. The calendar (bands keep alternating whether or not the communities show). %>
-<% const calSoft = !H.communities.length; %>
+<% const calSoft = !!H.communities.length || !H.top.length; %>
 <section class="z-band<%= calSoft ? ' is-soft' : '' %>">
   <div class="container-xl">
     <%- include('./homeHead', { icon: 'calendar', title: t('Calendar'), sub: t('What runs when, this month.'), more: '/events' }) %>

@@ -11,13 +11,15 @@ const SWITCHES = {
   motion: { cls: 'zury-still', label: 'Reduce motion', icon: 'player-pause' },
 };
 const THEMES = ['auto', 'light', 'dark'];
+// Colours for statuses and figures: full colour, softer colours, or one colour.
+const PALETTES = ['multi', 'soft', 'mono'];
 
 function read(source = {}) {
-  const ui = { theme: THEMES.includes(source.theme) ? source.theme : 'auto' };
+  const ui = { theme: THEMES.includes(source.theme) ? source.theme : 'auto', palette: PALETTES.includes(source.palette) ? source.palette : 'multi' };
   for (const key of Object.keys(SWITCHES)) ui[key] = Boolean(source[key]);
   return ui;
 }
 
-const classes = (ui) => [...Object.entries(SWITCHES).filter(([k]) => ui[k]).map(([, o]) => o.cls), ui.theme !== 'auto' && `z-theme-${ui.theme}`].filter(Boolean).join(' ');
+const classes = (ui) => [...Object.entries(SWITCHES).filter(([k]) => ui[k]).map(([, o]) => o.cls), ui.theme !== 'auto' && `z-theme-${ui.theme}`, ui.palette !== 'multi' && `z-pal-${ui.palette}`, ui.palette === 'mono' && 'z-mono'].filter(Boolean).join(' ');
 
-module.exports = { SWITCHES, THEMES, read, classes };
+module.exports = { SWITCHES, THEMES, PALETTES, read, classes };

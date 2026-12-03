@@ -18,9 +18,8 @@
     <button class="btn<%= filtered ? ' btn-primary' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>" data-filter-btn><i class="ti ti-filter"></i><span class="z-tool-label"><%= t('Filter') %></span></button>
     <span class="z-head-acts">
     <div class="dropdown z-review-more"><button class="btn btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots-vertical"></i><span class="z-tool-label"><%= t('More') %></span></button><div class="dropdown-menu dropdown-menu-end">
-      <% if (((JSON.parse(settings.participation || '{}').rules) || {}).bulk !== 'off') { %><a class="dropdown-item" href="<%= base %>/review/quick"><i class="ti ti-bolt me-2"></i><%= t('Quick review') %></a><% } %>
       <a class="dropdown-item" href="<%= base %>/review-stats"><i class="ti ti-chart-bar me-2"></i><%= t("Reviewers' progress") %></a>
-      <a class="dropdown-item" href="<%= base %>/review/pick"><i class="ti ti-checkbox me-2"></i><%= t('Pick many') %></a>
+      <a class="dropdown-item" href="<%= base %>/submissions?view=list&status=pending"><i class="ti ti-checkbox me-2"></i><%= t('Pick many') %></a>
       <a class="dropdown-item" href="<%= base %>/review?mode=mine"><i class="ti ti-history me-2"></i><%= t('My reviews') %></a>
       <a class="dropdown-item" href="<%= base %>/review?held=1"><i class="ti ti-player-pause me-2"></i><%= t('Entries on hold') %></a>
       <a class="dropdown-item" href="<%= base %>/submissions"><i class="ti ti-list me-2"></i><%= t('All entries') %></a>
@@ -76,7 +75,7 @@
           <span class="z-entry-sub">
             <%# Where the entry came from (Feather or Fountain), first among its badges. %>
             <% const srcM = srcMark(entry); if (srcM) { %><span class="z-bdg z-bdg-src"><%- srcM %><%= /feather/.test(srcM) ? 'Feather' : 'Fountain' %></span><% } %>
-            <% if (entry.participant) { %><a class="z-bdg z-bdg-who" href="<%= base %>/user/<%= nameInPath(entry.participant.username) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= entry.participant.username %><% if (isCreator) { %><i class="ti ti-rosette-discount-check z-sub-ok" title="<%= t('Creator') %>"></i><% } %></a><% } %>
+            <% if (entry.participant) { %><a class="z-bdg z-bdg-who" href="/users/<%= encodeURIComponent(entry.participant.username) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= entry.participant.username %><% if (isCreator) { %><i class="ti ti-rosette-discount-check z-sub-ok" title="<%= t('Creator') %>"></i><% } %></a><% } %>
             <% if (!isCreator && meta.creator) { %><span class="z-bdg z-bdg-x" title="<%= t('Created by') %>"><i class="ti ti-pencil"></i><%= meta.creator %></span><% } %>
             <% if (entry.submittedBy && entry.submittedBy.id !== entry.participantId) { %><span class="z-bdg z-bdg-x" title="<%= t('Submitted by') %>"><i class="ti ti-user-share"></i><%= entry.submittedBy.username %></span><% } %>
             <% const impR = meta.improvement; if (impR) { %><span class="z-bdg z-bdg-strong z-bdg-added" title="<%= t('Words added during the event') %> / <%= t('Words in the article') %>"><i class="ti ti-trending-up"></i>+<%= formatNumber(impR.addedWords) %> <small>/ <%= formatNumber(meta.wordCount || 0) %></small></span><span class="z-bdg" title="<%= t("Participant's share of the added text") %>"><i class="ti ti-user-edit"></i><%= formatNumber(impR.ownShare) %>%</span><a class="z-bdg" href="<%= wikiB %>/w/index.php?diff=<%= entry.revId || meta.revId %>&oldid=<%= impR.baseRevId %>" target="_blank" rel="noopener" title="<%= t('Changes since the event began') %>"><i class="ti ti-arrows-diff"></i><%= t('Diff') %></a>

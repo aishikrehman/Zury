@@ -12,7 +12,7 @@
 
     <% if (!places.length) { %>
       <div class="empty py-5">
-        <div class="empty-icon"><i class="ti ti-certificate-off"></i></div>
+        <div class="empty-img"><%- include('../partials/spot', { kind: 'medal' }) %></div>
         <p class="empty-title"><%= t('Nothing to make designs for') %></p>
         <p class="empty-subtitle text-secondary"><%= t('You can make designs for events, editions and series you organize.') %></p>
       </div>

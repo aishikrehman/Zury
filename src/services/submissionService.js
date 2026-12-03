@@ -207,7 +207,7 @@ const SORTS = {
   words: (dir) => [{ wordCount: { sort: dir, nulls: 'last' } }],
 };
 
-async function list({ contestId, user, can, status, q, searchNames = false, mine, participant, kind, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
+async function list({ contestId, user, can, status, q, searchNames = false, mine, others = false, participant, kind, reviewed, skipOwn = false, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
   let base = visibilityWhere({ contestId, user, can });
   if (!base) return { items: [], total: 0, page, perPage, counts: {}, words: 0, participants: [] };
   if (wiki) base = { AND: [base, { wiki }] };
@@ -218,8 +218,15 @@ async function list({ contestId, user, can, status, q, searchNames = false, mine
   // The search box finds titles, and people by name where names are shown.
   if (q) where.AND.push(searchNames ? { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }] } : { title: { contains: q } });
   if (mine && user) where.AND.push({ participantId: user.id });
+  if (others && user) where.AND.push({ participantId: { not: user.id } });
   if (participant) where.AND.push({ participantId: participant });
   if (kind) where.AND.push({ kind });
+  // Reviewed: not by anyone yet, by me, or not by me yet.
+  if (reviewed === 'none') where.AND.push({ reviews: { none: {} } });
+  else if (reviewed === 'mine' && user) where.AND.push({ reviews: { some: { jurorId: user.id } } });
+  else if (reviewed === 'notmine' && user) where.AND.push({ reviews: { none: { jurorId: user.id } } });
+  // Reviewers may not review their own entries: the to-review lists leave mine out, always.
+  if (skipOwn && user && (reviewed === 'none' || reviewed === 'notmine')) where.AND.push({ participantId: { not: user.id } });
   const [items, total, grouped, sums, byPerson, personStatus] = await Promise.all([
     prisma.submission.findMany({
       where,

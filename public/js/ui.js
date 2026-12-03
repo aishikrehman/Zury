@@ -177,7 +177,7 @@ document.addEventListener('change', (e) => {
 
 // Display options: switch at once (class on <html>), save in the background, keep the panel open.
 document.addEventListener('click', (e) => {
-  const sw = e.target instanceof Element && e.target.closest('[data-ui-switch], [data-ui-theme]');
+  const sw = e.target instanceof Element && e.target.closest('[data-ui-switch], [data-ui-theme], [data-ui-palette]');
   if (!sw) return;
   e.preventDefault();
   const html = document.documentElement;
@@ -185,8 +185,16 @@ document.addEventListener('click', (e) => {
   if (sw.dataset.uiTheme) {
     html.classList.remove('z-theme-light', 'z-theme-dark');
     if (sw.dataset.uiTheme !== 'auto') html.classList.add(`z-theme-${sw.dataset.uiTheme}`);
-    sw.parentElement.querySelectorAll('[data-ui-theme]').forEach((b) => { b.classList.toggle('active', b === sw); b.setAttribute('aria-pressed', String(b === sw)); });
+    document.querySelectorAll('[data-ui-theme]').forEach((b) => { const on = b.dataset.uiTheme === sw.dataset.uiTheme; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     query = `theme=${sw.dataset.uiTheme}`;
+  } else if (sw.dataset.uiPalette) {
+    // Colours: full, soft or one, everywhere at once.
+    const p = sw.dataset.uiPalette;
+    html.classList.remove('z-pal-soft', 'z-pal-mono', 'z-mono');
+    if (p !== 'multi') html.classList.add(`z-pal-${p}`);
+    if (p === 'mono') html.classList.add('z-mono');
+    document.querySelectorAll('[data-ui-palette]').forEach((b) => { const on = b.dataset.uiPalette === p; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    query = `palette=${p}`;
   } else {
     const on = sw.getAttribute('aria-checked') !== 'true';
     html.classList.toggle(sw.dataset.uiClass, on);
@@ -494,6 +502,59 @@ document.addEventListener('submit', (e) => {
   });
 })();
 
+// By participant: open or fold everyone's entries at once.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-pexpand]');
+  if (!b) return;
+  const open = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', String(open));
+  b.querySelector('.ti').className = 'ti ' + (open ? 'ti-chevrons-up' : 'ti-chevrons-down');
+  const lb = b.querySelector('[data-pexpand-label]'); if (lb) lb.textContent = zt(open ? 'Close all' : 'Open all');
+  const body = document.querySelector('.z-subs-table.is-people tbody');
+  if (!body) return;
+  body.querySelectorAll('tr.z-group-row[data-group-toggle]').forEach((row) => {
+    row.classList.toggle('is-folded', !open);
+    body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`).forEach((r) => { r.hidden = !open; });
+  });
+  if (e.isTrusted) { try { localStorage.setItem('zury.popen', open ? '1' : '0'); } catch (err) { /* fine */ } }
+});
+
+// By participant: every other person (and their entries) gets the second shade, and each
+// person's last entry is marked, so where one block ends and the next starts is clear.
+// Runs again after a sort or a quiet refresh, since the order changes.
+function zuryStripe() {
+  document.querySelectorAll('.z-subs-table.is-people tbody').forEach((body) => {
+    let k = 0;
+    body.querySelectorAll('tr.z-group-row[data-group-toggle]').forEach((row) => {
+      const alt = k++ % 2 === 1;
+      row.classList.toggle('is-alt', alt);
+      const rows = body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`);
+      rows.forEach((r, i) => { r.classList.toggle('is-alt', alt); r.classList.toggle('is-last', i === rows.length - 1); });
+    });
+  });
+}
+zuryStripe();
+document.addEventListener('zury:refreshed', zuryStripe);
+window.addEventListener('load', zuryStripe);
+
+
+// By participant: the reader's last choices (everyone open, the order) come back on this device.
+(() => {
+  const apply = () => {
+    const table = document.querySelector('.z-subs-table.is-people');
+    if (!table) return;
+    let open = null, sort = null;
+    try { open = localStorage.getItem('zury.popen'); sort = JSON.parse(localStorage.getItem('zury.psort') || 'null'); } catch (e) { /* fine */ }
+    const ex = document.querySelector('[data-pexpand]');
+    if (ex && open === '1' && ex.getAttribute('aria-pressed') !== 'true') ex.click();
+    const b = sort && table.querySelector(`.z-group-head .z-psort[data-psort="${Number(sort.i)}"]`);
+    if (b && b.getAttribute('aria-sort') !== sort.dir) { b.setAttribute('aria-sort', sort.dir === 'descending' ? 'ascending' : 'descending'); b.click(); }
+  };
+  apply();
+  window.addEventListener('load', apply);
+  document.addEventListener('zury:refreshed', apply);
+})();
+
 // By participant: a click on a person's row folds or unfolds their entries.
 document.addEventListener('click', (e) => {
   const head = e.target.closest && e.target.closest('[data-group-toggle]');
@@ -604,13 +665,18 @@ document.addEventListener('click', (e) => {
   const body = head.parentNode;
   const i = Number(btn.dataset.psort);
   const desc = btn.dataset.kind === 'num' && i !== 1 ? btn.getAttribute('aria-sort') !== 'descending' : btn.getAttribute('aria-sort') === 'ascending';
-  head.querySelectorAll('.z-psort').forEach((b) => b.removeAttribute('aria-sort'));
+  head.querySelectorAll('.z-psort').forEach((b) => { b.removeAttribute('aria-sort'); const ic = b.querySelector('.ti'); if (ic) ic.className = 'ti ti-selector'; });
   btn.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+  const ico = btn.querySelector('.ti'); if (ico) ico.className = 'ti ' + (desc ? 'ti-arrow-down' : 'ti-arrow-up');
+  // The sorted figure stands out in every row (phones show it as a tinted chip).
+  const tbl = btn.closest('table'); if (tbl) tbl.dataset.psorted = String(i);
+  if (e.isTrusted) { try { localStorage.setItem('zury.psort', JSON.stringify({ i, dir: desc ? 'descending' : 'ascending' })); } catch (err) { /* fine */ } }
   const groups = [...body.querySelectorAll('tr.z-group-row')].map((row) => ({ row, rows: [...body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`)] }));
   const key = btn.dataset.key;
   const val = (g) => { const cell = g.row.querySelector('.z-pgrid').children[i]; if (btn.dataset.kind !== 'num') return cell.textContent.trim().toLowerCase(); return Number((key ? cell.dataset[key] : cell.dataset.v) || 0); };
   groups.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'number' ? x - y : x.localeCompare(y); return desc ? -c : c; });
   groups.forEach((g) => { body.appendChild(g.row); g.rows.forEach((r) => body.appendChild(r)); });
+  if (typeof zuryStripe === 'function') zuryStripe();
 });
 
 
@@ -741,7 +807,7 @@ document.addEventListener('click', (e) => {
 // A frame (the article in review) shows a spinner until it has loaded.
 // A frame already loaded (often: articles are built ahead) gets no spinner; one that never reports
 // loading loses it after a few seconds anyway.
-const zFrameSpin = (f) => {
+var zFrameSpin = (f) => {
   const box = f.parentElement;
   if (!box) return;
   const done = () => box.classList.remove('z-frame-loading');
@@ -964,54 +1030,6 @@ document.addEventListener('click', async (e) => {
     box.appendChild(copy);
     copy.querySelector('input').focus();
   });
-})();
-
-// Pick many (review): click picks one (others cleared), Shift-click a range, Ctrl/⌘-click or Space adds one, Ctrl+A all.
-(function () {
-  const list = document.querySelector('[data-pick-list]');
-  if (!list) return;
-  const rows = [...list.querySelectorAll('[data-pick-row]')];
-  const bar = document.querySelector('[data-pick-bar]');
-  const count = document.querySelector('[data-pick-count]');
-  let anchor = 0; let cursor = 0;
-  const box = (i) => rows[i].querySelector('input');
-  const update = () => { const n = rows.filter((r, i) => box(i).checked).length; rows.forEach((r, i) => { r.classList.toggle('is-picked', box(i).checked); r.setAttribute('aria-selected', box(i).checked ? 'true' : 'false'); }); count.textContent = n; bar.hidden = !n; };
-  const focusRow = (i) => { rows.forEach((r) => r.classList.remove('is-cursor')); if (rows[i]) { rows[i].classList.add('is-cursor'); rows[i].scrollIntoView({ block: 'nearest' }); } cursor = i; };
-  list.addEventListener('click', (e) => {
-    const row = e.target.closest('[data-pick-row]');
-    if (!row || e.target.closest('a')) return;
-    e.preventDefault();
-    const i = Number(row.dataset.i);
-    if (e.shiftKey) { const [a, b] = [Math.min(anchor, i), Math.max(anchor, i)]; if (!(e.ctrlKey || e.metaKey)) rows.forEach((r, k) => { box(k).checked = false; }); for (let k = a; k <= b; k++) box(k).checked = true; }
-    else if (e.ctrlKey || e.metaKey || e.target.matches('input')) { box(i).checked = !box(i).checked; anchor = i; }
-    else { const only = box(i).checked && rows.filter((r, k) => box(k).checked).length === 1; rows.forEach((r, k) => { box(k).checked = false; }); box(i).checked = !only; anchor = i; }
-    focusRow(i); update();
-  });
-  list.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); const all = rows.every((r, k) => box(k).checked); rows.forEach((r, k) => { box(k).checked = !all; }); update(); return; }
-    if (e.key === ' ') { e.preventDefault(); box(cursor).checked = !box(cursor).checked; anchor = cursor; update(); return; }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const n = Math.max(0, Math.min(rows.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1)));
-      if (e.shiftKey) box(n).checked = true;
-      focusRow(n); update();
-    }
-    if (e.key === 'Escape') { rows.forEach((r, k) => { box(k).checked = false; }); update(); }
-  });
-  const form = document.querySelector('[data-pick-form]');
-  form.addEventListener('submit', (e) => {
-    const rej = e.submitter && e.submitter.value === 'reject';
-    if (rej && !form.comment.value.trim()) { e.preventDefault(); form.comment.focus(); form.comment.classList.add('is-invalid'); return; }
-    if (form._zAsked) return;
-    e.preventDefault();
-    const by = e.submitter || null;
-    zDialog.confirm((count.textContent || '0') + ' — ' + (by ? by.textContent.trim() : ''), { danger: zDialog.looksDanger(by) }).then((ok) => {
-      if (!ok) return;
-      form._zAsked = true;
-      form.requestSubmit(by || undefined);
-    });
-  });
-  focusRow(0); update();
 })();
 
 // Choice cards: the picked card is marked (works without this too: the radio is inside).
@@ -1332,6 +1350,23 @@ document.addEventListener('click', (e) => {
     const sc = scroller();
     try { sessionStorage.setItem(KEY, JSON.stringify({ url: location.pathname + location.search, y: window.scrollY, inner: sc ? sc.scrollTop : 0 })); } catch { /* no memory */ }
     location.replace(`/preferences/language/${encodeURIComponent(a.dataset.langCode)}?next=${encodeURIComponent(here)}`);
+  });
+  // The top bar's language list: picking one goes there the same way. Arrow keys on the closed
+  // list do nothing (they would change the language at each press); they only move inside it when open.
+  document.addEventListener('keydown', (e) => {
+    const sel = e.target.closest && e.target.closest('[data-lang-select]');
+    if (!sel || !/^(Arrow|Page|Home$|End$)/.test(e.key)) return;
+    let open = false;
+    try { open = sel.matches(':open'); } catch { /* older browsers */ }
+    if (!open) e.preventDefault();
+  }, true);
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest && e.target.closest('[data-lang-select]');
+    if (!sel) return;
+    const here = location.pathname + location.search + location.hash;
+    const sc = scroller();
+    try { sessionStorage.setItem(KEY, JSON.stringify({ url: location.pathname + location.search, y: window.scrollY, inner: sc ? sc.scrollTop : 0 })); } catch { /* no memory */ }
+    location.replace(`/preferences/language/${encodeURIComponent(sel.value)}?next=${encodeURIComponent(here)}`);
   });
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch { /* none */ }

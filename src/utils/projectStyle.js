@@ -1,17 +1,17 @@
-// A colour and icon per Wikimedia project, so events are easy to tell apart at a glance:
+// A colour, icon and logo (from Commons) per Wikimedia project, so events are easy to tell apart at a glance:
 // event cards, the event header and the calendar use them.
 const PROJECTS = {
-  wikipedia: { label: 'Wikipedia', icon: 'brand-wikipedia', color: '#3366cc' },
-  commons: { label: 'Commons', icon: 'photo', color: '#339966' },
-  wikidata: { label: 'Wikidata', icon: 'database', color: '#990000' },
-  wikisource: { label: 'Wikisource', icon: 'books', color: '#2a4b8d' },
-  wiktionary: { label: 'Wiktionary', icon: 'vocabulary', color: '#ac6600' },
-  wikibooks: { label: 'Wikibooks', icon: 'book', color: '#ac6600' },
-  wikiquote: { label: 'Wikiquote', icon: 'quote', color: '#006699' },
-  wikivoyage: { label: 'Wikivoyage', icon: 'map', color: '#339966' },
-  wikinews: { label: 'Wikinews', icon: 'news', color: '#990000' },
-  wikiversity: { label: 'Wikiversity', icon: 'school', color: '#006699' },
-  wikimedia: { label: 'Wikimedia', icon: 'world', color: '#54595d' },
+  wikipedia: { label: 'Wikipedia', icon: 'brand-wikipedia', color: '#3366cc', logo: 'https://upload.wikimedia.org/wikipedia/commons/8/80/Wikipedia-logo-v2.svg' },
+  commons: { label: 'Commons', icon: 'photo', color: '#339966', logo: 'https://upload.wikimedia.org/wikipedia/commons/4/4a/Commons-logo.svg' },
+  wikidata: { label: 'Wikidata', icon: 'database', color: '#990000', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/ff/Wikidata-logo.svg' },
+  wikisource: { label: 'Wikisource', icon: 'books', color: '#2a4b8d', logo: 'https://upload.wikimedia.org/wikipedia/commons/4/4c/Wikisource-logo.svg' },
+  wiktionary: { label: 'Wiktionary', icon: 'vocabulary', color: '#ac6600', logo: 'https://upload.wikimedia.org/wikipedia/commons/e/ec/Wiktionary-logo.svg' },
+  wikibooks: { label: 'Wikibooks', icon: 'book', color: '#ac6600', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Wikibooks-logo.svg' },
+  wikiquote: { label: 'Wikiquote', icon: 'quote', color: '#006699', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Wikiquote-logo.svg' },
+  wikivoyage: { label: 'Wikivoyage', icon: 'map', color: '#339966', logo: 'https://upload.wikimedia.org/wikipedia/commons/d/dd/Wikivoyage-Logo-v3-icon.svg' },
+  wikinews: { label: 'Wikinews', icon: 'news', color: '#990000', logo: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Wikinews-logo.svg' },
+  wikiversity: { label: 'Wikiversity', icon: 'school', color: '#006699', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/0b/Wikiversity_logo_2017.svg' },
+  wikimedia: { label: 'Wikimedia', icon: 'world', color: '#54595d', logo: 'https://upload.wikimedia.org/wikipedia/commons/8/81/Wikimedia-logo.svg' },
 };
 
 function projectKey(dbname = '') {

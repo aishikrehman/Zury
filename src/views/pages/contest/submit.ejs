@@ -28,20 +28,18 @@
 %>
 <%- include('../../partials/contestHeader', { active: 'submit' }) %>
 <div class="page-body"><div class="container-xl">
-  <div class="z-sub2">
-    <%# Where one is: pick, check, submit (follows the page by itself, also after a check comes back). %>
-    <ol class="z-ssteps" aria-hidden="true">
-      <li class="is-pick"><i class="ti ti-list-search"></i><span><%= t('Pick') %></span></li>
-      <li class="is-check"><i class="ti ti-shield-check"></i><span><%= t('Check') %></span></li>
-      <li class="is-send"><i class="ti ti-send"></i><span><%= t('Submit') %></span></li>
-    </ol>
+  <div class="z-sub2 z-sub3">
 
     <%# ── Left: what to submit (found automatically, or written by hand) ── %>
-    <form method="post" action="<%= base %>/submit/preview" class="z-sub2-pick" data-sub2 data-hosts="<%= JSON.stringify(hosts) %>" data-auto="<%= auto ? base + '/submit/mine.json' : '' %>" data-me="<%= currentUser ? currentUser.username : '' %>"<%= locals.autoCheck ? ' data-autocheck' : '' %>>
+    <form method="post" action="<%= base %>/submit/preview" class="z-sub2-pick z-cps" data-sub2 data-hosts="<%= JSON.stringify(hosts) %>" data-auto="<%= auto ? base + '/submit/mine.json' : '' %>" data-me="<%= currentUser ? currentUser.username : '' %>"<%= locals.autoCheck ? ' data-autocheck' : '' %>>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <% if (error) { %><div class="alert alert-danger" role="alert"><i class="ti ti-alert-circle me-1"></i><%= error %></div><% } %>
       <% if (!window.open) { %><div class="alert alert-warning"><i class="ti ti-clock me-1"></i><%= t(window.reason) %><%= canOthers ? ' ' + t('As an organizer you can still submit for participants.') : '' %></div><% } %>
 
+      <div class="z-cps-head">
+        <span class="z-cps-ic"><i class="ti ti-<%= contest.type === 'photo' ? 'photo-up' : 'file-upload' %>"></i></span>
+        <div class="z-cps-t"><b><%= t('Submit') %></b><small><i class="ti ti-calendar"></i><%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></small></div>
+      </div>
       <div class="z-sub2-rules" data-check-rules>
         <span class="z-rule-where" title="<%= t('Wikis') %>"><i class="ti ti-world"></i><%= wikiList.map(wikiLocal).join(', ') %></span>
         <% rules.forEach((r) => { %><span class="z-rule" data-rule><i class="ti ti-check"></i><%= r %></span><% }) %>
@@ -101,11 +99,17 @@
       <div hidden data-check-steps data-title="<%= t('Checking the requirements…') %>"></div>
     </form>
 
-    <%# ── Right: the check's result, then Submit ── %>
+    <%# ── Right: a receipt. Where one is (pick, check, submit) on top, then the check's result and Submit. ── %>
+    <aside class="z-rcpt">
+    <ol class="z-ssteps" aria-hidden="true">
+      <li class="is-pick"><i class="ti ti-list-search"></i><span><%= t('Pick') %></span></li>
+      <li class="is-check"><i class="ti ti-shield-check"></i><span><%= t('Check') %></span></li>
+      <li class="is-send"><i class="ti ti-send"></i><span><%= t('Submit') %></span></li>
+    </ol>
     <section class="z-sub2-result" data-submit-result>
       <% if (!items) { %>
         <div class="z-sub2-idle">
-          <i class="ti ti-list-check"></i>
+          <div class="z-rcpt-ghost" aria-hidden="true"><span></span><span></span><span></span></div>
           <div><%= t('Pick articles or write titles, then check them.') %></div>
           <% if (auto && typeConfig.allowExpansions) { %><div class="z-sub2-kinds"><span class="z-kind is-new"><i class="ti ti-file-plus"></i><%= t('New') %></span><span class="z-kind is-improved"><i class="ti ti-trending-up"></i><%= t('Improved') %></span></div><% } %>
         </div>
@@ -161,6 +165,7 @@
         <% } %>
       <% } %>
     </section>
+    </aside>
   </div>
 </div>
 </div>

@@ -38,7 +38,7 @@
   <% if (!showRanking) { %>
     <div class="alert alert-info"><i class="ti ti-lock"></i><div><%= t('The ranking is published when the reviewers has finished.') %></div></div>
   <% } else if (!rows.length) { %>
-    <div class="card"><%- include('../../partials/emptyArt', { title: t('No results yet'), text: t('The ranking fills in as entries are decided.') }) %></div>
+    <div class="card"><%- include('../../partials/emptyArt', { spot: 'medal', title: t('No results yet'), text: t('The ranking fills in as entries are decided.') }) %></div>
   <% } else { %>
     <div class="card">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-list-numbers me-2"></i><%= t('Leaderboard') %></h3><% if (can('manageEvent') || can('exportData')) { %><div class="card-actions"><%- include('../../partials/exportMenu', { dataset: 'results', btn: '' }) %></div><% } %></div>
@@ -54,7 +54,7 @@
             <% rows.forEach((r) => { %>
               <tr>
                 <td class="z-lb-rank" data-v="<%= r.rank %>"><span class="z-rank<%= medal[r.rank] ? ' z-' + medal[r.rank] : '' %>"><%= formatNumber(r.rank) %></span></td>
-                <td class="z-lb-name" data-v="<%= showNames ? r.username : '' %>"><% if (showNames) { %><a href="<%= `${base}/user/${nameInPath(r.username)}` %>"><%= r.username %></a><% } else { %><span class="text-secondary"><%= t('Participant') %></span><% } %></td>
+                <td class="z-lb-name" data-v="<%= showNames ? r.username : '' %>"><% if (showNames) { %><a href="/users/<%= encodeURIComponent(r.username) %>"><%= r.username %></a><% } else { %><span class="text-secondary"><%= t('Participant') %></span><% } %></td>
                 <td class="text-end text-secondary z-lb-stat" data-v="<%= r.submitted ?? r.entries %>" data-label="<%= t('Submitted') %>"><%= formatNumber(r.submitted ?? r.entries) %></td>
                 <td class="text-end z-lb-stat" data-v="<%= r.entries %>" data-label="<%= t('Accepted') %>"><%= formatNumber(r.entries) %></td>
                 <% if (rows.withWordsBy) { %><td class="text-end text-green z-lb-stat" data-v="<%= r.wordsBy.approved %>" data-label="<%= t('Accepted words') %>"><%= formatNumber(r.wordsBy.approved) %></td><td class="text-end text-yellow z-lb-stat" data-v="<%= r.wordsBy.pending %>" data-label="<%= t('Pending words') %>"><%= formatNumber(r.wordsBy.pending) %></td><td class="text-end text-red z-lb-stat" data-v="<%= r.wordsBy.rejected %>" data-label="<%= t('Not accepted words') %>"><%= formatNumber(r.wordsBy.rejected) %></td><% } %>

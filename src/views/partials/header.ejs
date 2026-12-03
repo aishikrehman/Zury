@@ -15,12 +15,9 @@
     </form>
 
     <div class="z-topbar-end">
-      <button class="z-bell-btn z-theme-btn" type="button" data-theme-toggle data-theme="<%= ui.theme %>" aria-label="<%= t('Theme') %>" title="<%= t('Theme') %>"><i class="ti ti-sun"></i><i class="ti ti-moon"></i></button>
       <div class="dropdown">
-        <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<%= t('Language') %>" title="<%= t('Language') %>: <%= lang.native %>"><i class="ti ti-language"></i></button>
-        <div class="dropdown-menu dropdown-menu-end">
-          <% Object.values(LANGUAGES).forEach((l) => { %><a class="dropdown-item<%= l.code === lang.code ? ' active' : '' %>" href="/preferences/language/<%= l.code %>?next=<%= encodeURIComponent(currentUrl) %>" lang="<%= l.code %>" data-lang-switch data-lang-code="<%= l.code %>"<%- l.code === lang.code ? ' aria-current="true"' : '' %>><%= l.native %></a><% }) %>
-        </div>
+        <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="<%= t('Display') %>" title="<%= t('Display') %> · <%= lang.native %>"><i class="ti ti-adjustments-horizontal"></i></button>
+        <div class="dropdown-menu dropdown-menu-end z-dpick-menu"><%- include('./displayPick', { langItems: true }) %></div>
       </div>
 
       <% if (currentUser) { %>

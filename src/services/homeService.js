@@ -43,7 +43,7 @@ async function overview() {
   const { eventProject } = require('../utils/projectStyle');
   const evs = await prisma.contest.findMany({ where: PUBLIC, select: { status: true, primaryWiki: true, wikis: { select: { wiki: true } } } });
   const projects = {};
-  for (const c of evs) { const p = eventProject(c); const x = (projects[p.key] ||= { key: p.key, label: p.label, icon: p.icon, color: p.color, total: 0, running: 0 }); x.total += 1; if (c.status === 'active') x.running += 1; }
+  for (const c of evs) { const p = eventProject(c); const x = (projects[p.key] ||= { key: p.key, label: p.label, icon: p.icon, color: p.color, logo: p.logo, total: 0, running: 0 }); x.total += 1; if (c.status === 'active') x.running += 1; }
   const reviewService = require('./reviewService');
   const winners = [];
   for (const { settings, ...c } of finished) {

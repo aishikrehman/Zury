@@ -5,7 +5,7 @@
   </div>
 </div></div>
 <div class="page-body"><div class="container-xl">
-  <% if (!list.length) { %><div class="card"><%- include('../../partials/emptyArt', { title: t('No series yet.') }) %></div><% } else { %>
+  <% if (!list.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No series yet.') }) %></div><% } else { %>
     <div class="row row-cards">
       <% list.forEach((sr) => { const latest = sr.editions[0]; %>
         <div class="col-md-6 col-lg-4">

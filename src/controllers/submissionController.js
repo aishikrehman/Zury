@@ -207,10 +207,12 @@ async function index(req, res, next) {
       status: submissionService.STATUSES.includes(req.query.status) ? req.query.status : '',
       q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
       mine: req.query.mine === '1' || req.query.participant === 'me',
+      others: !!req.user && req.query.participant === 'others',
       sort: Object.keys(submissionService.SORTS).includes(req.query.sort) && (req.query.sort !== 'words' || req.settings.wordCountEnabled) ? req.query.sort : 'submitted',
       dir: req.query.dir === 'asc' ? 'asc' : 'desc',
       participant: Number.parseInt(req.query.participant, 10) || null,
       kind: ['new', 'improved'].includes(req.query.kind) ? req.query.kind : '',
+      reviewed: req.user && ['none', 'mine', 'notmine'].includes(req.query.reviewed) ? req.query.reviewed : '',
       view: '',
     };
     // How the list is shown (plain, by participant, by reviewer): the last choice is remembered on this device.
@@ -222,12 +224,12 @@ async function index(req, res, next) {
     filters.view = VIEWS.includes(wantView) ? wantView : wantView ? '' : 'people';
     // <event>/user/<name>: the same page for one person.
     const personPage = res.locals.personPage || null;
-    if (personPage) { filters.participant = personPage.id; filters.mine = false; if (filters.view === 'people') filters.view = ''; }
+    if (personPage) { filters.participant = personPage.id; filters.mine = false; if (filters.view === 'people' || (filters.view === 'reviewers' && req.query.view !== 'reviewers')) filters.view = ''; }
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     // Anonymous events don't let visitors pick out one person's entries.
     const showNames = !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions');
     if (!showNames && !personPage) filters.participant = null;
-    const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, searchNames: showNames, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 3000 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
+    const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, skipOwn: !req.settings.selfReview, searchNames: showNames, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 3000 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
     const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
     const staffView = req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
     // Reviewers see each other's comments too (unless the event keeps reviews secret until decided).

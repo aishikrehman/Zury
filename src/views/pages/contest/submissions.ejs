@@ -5,8 +5,10 @@
     if (filters.status) p.set('status', filters.status);
     if (filters.q) p.set('q', filters.q);
     if (filters.mine) p.set('mine', '1');
+    if (filters.others) p.set('participant', 'others');
     if (filters.participant) p.set('participant', filters.participant);
     if (filters.kind) p.set('kind', filters.kind);
+    if (filters.reviewed) p.set('reviewed', filters.reviewed);
     if (filters.view) p.set('view', filters.view);
     if (filters.sort !== 'submitted' || filters.dir !== 'desc') { p.set('sort', filters.sort); p.set('dir', filters.dir); }
     Object.entries(extra).forEach(([k, v]) => (v === null ? p.delete(k) : p.set(k, v)));
@@ -25,8 +27,9 @@
   const canManage = can('manageEvent');
   const canReview = (s) => reviewWikis === null || (reviewWikis || []).includes(s.wiki);
   const quickHere = ((JSON.parse(settings.participation || '{}').rules) || {}).quickOnEntries === 'on';
-  const reviewable = (s) => juryOn && currentUser && canReview(s) && ['pending', 'validated', 'under_review'].includes(s.status);
-  const bulk = canManage && settings.bulkReviewEnabled !== false && currentUser && reviewWikis !== undefined && (reviewWikis === null || reviewWikis.length > 0) && result.items.some(reviewable);
+  const reviewable = (s) => currentUser && canReview(s) && ['pending', 'validated', 'under_review'].includes(s.status);
+  const bulkOff = ((JSON.parse(settings.participation || '{}').rules) || {}).bulk === 'off';
+  const bulk = settings.bulkReviewEnabled !== false && !bulkOff && currentUser && reviewWikis !== undefined && (reviewWikis === null || reviewWikis.length > 0) && result.items.some(reviewable);
   const hidden = `<input type="hidden" name="_csrf" value="${h(csrfToken)}"><input type="hidden" name="back" value="${h(back)}">`;
 %>
 <%- include('../../partials/contestHeader', { active: 'submissions' }) %>
@@ -85,27 +88,12 @@
           <span class="input-icon-addon"><i class="ti ti-search"></i></span>
           <input class="form-control form-control-sm" type="search" name="q" value="<%= filters.q %>" placeholder="<%= showNames && !onePerson ? t('Search titles or users') : t('Search titles') %>" aria-label="<%= t('Search') %>">
         </div>
-        <% if (currentUser && !onePerson) { %><a class="btn btn-sm z-mine-btn" href="<%= base %>/user/<%= nameInPath(currentUser.username) %>" title="<%= t('My entries') %>"><i class="ti ti-user-check"></i><span><%= t('Only mine') %></span></a><% } %>
-        <% if (filters.view !== 'people') { %><select class="form-select form-select-sm z-fit" name="status" aria-label="<%= t('Status') %>" data-autosubmit>
-          <option value=""><%= t('All') %> (<%= formatNumber(totalAll) %>)</option>
-          <% ['pending', 'approved', 'rejected', 'withdrawn'].filter((s) => result.counts[s] || filters.status === s).forEach((s) => { %>
-            <option value="<%= s %>"<%= filters.status === s ? ' selected' : '' %>><%= SUBMISSION_STATUSES[s].label %> (<%= formatNumber(result.counts[s] || 0) %>)</option>
-          <% }) %>
-        </select><% } %>
-        <% if (allowExpTop) { %><select class="form-select form-select-sm z-fit" name="kind" aria-label="<%= t('Kind') %>" data-autosubmit><option value=""><%= t('New and improved') %></option><option value="new"<%= filters.kind === 'new' ? ' selected' : '' %>><%= t('New') %></option><option value="improved"<%= filters.kind === 'improved' ? ' selected' : '' %>><%= t('Improved') %></option></select><% } %>
       </form>
       <div class="z-head-actions">
-        <span class="z-bulk-slot"></span>
-        <% if ((bulk || canManage) && result.items.length) { %><label class="btn btn-sm btn-icon z-check-all-m" title="<%= t('Select all') %>"><i class="ti ti-checks"></i><input class="visually-hidden" type="checkbox" data-check-all="bulk-ids" aria-label="<%= t('Select all') %>"></label><% } %>
         <% if (!onePerson) { %><div class="btn-group z-seg" role="group" aria-label="<%= t('Show') %>">
           <a class="btn btn-sm<%= filters.view === 'people' ? ' active' : '' %>" href="<%= qs({ view: 'people', page: null, status: null }) %>"<%- filters.view === 'people' ? ' aria-current="true"' : '' %>><i class="ti ti-users"></i><span><%= t('By participant') %></span></a>
           <a class="btn btn-sm<%= filters.view === '' ? ' active' : '' %>" href="<%= qs({ view: 'list', page: null }) %>"<%- filters.view === '' ? ' aria-current="true"' : '' %>><i class="ti ti-list"></i><span><%= t('All entries') %></span></a>
         </div><% } %>
-        <% if (filters.view === 'people' && settings.wordCountEnabled) { %><div class="z-show-pick"><span><%= t('Show') %></span><div class="btn-group z-seg" role="group" aria-label="<%= t('Show') %>">
-          <button type="button" class="btn btn-sm" data-pshow="w"><%= t('Words') %></button>
-          <button type="button" class="btn btn-sm" data-pshow="n"><%= t('Articles') %></button>
-          <button type="button" class="btn btn-sm" data-pshow="b"><%= t('Words and articles') %></button>
-        </div></div><% } %>
         <div class="dropdown">
           <button class="btn btn-sm btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots-vertical"></i></button>
           <div class="dropdown-menu dropdown-menu-end">
@@ -124,15 +112,29 @@
       </div>
     </div>
 
-    <% const picked = !onePerson && filters.participant && result.participants.find((pp) => pp.id === filters.participant); %>
-    <% if (result.total && (picked || settings.wordCountEnabled)) { %>
-      <div class="card-body border-bottom py-2 d-flex flex-wrap gap-3 align-items-center z-sum-row">
-        <% if (picked) { %>
-          <span><i class="ti ti-user me-1"></i><a href="<%= base %>/user/<%= nameInPath(picked.username) %>" class="fw-medium"><%= picked.username %></a></span>
-        <% } %>
-        <% if (picked) { %><a class="ms-auto" href="<%= qs({ participant: null, page: null }) %>"><i class="ti ti-x me-1"></i><%= t('Show everyone') %></a><% } %>
-      </div>
-    <% } %>
+    <div class="z-table-tools">
+      <% if ((bulk || canManage) && result.items.length) { %><label class="z-tt-all" title="<%= t('Select all') %>"><input class="form-check-input m-0" type="checkbox" data-check-all="bulk-ids" aria-label="<%= t('Select all') %>"></label><% } %>
+      <% if (filters.view === 'people' && result.items.length) { %><button type="button" class="z-pexpand" data-pexpand aria-pressed="false"><i class="ti ti-chevrons-down"></i><span data-pexpand-label><%= t('Open all') %></span></button><% } %>
+      <span class="z-tt-filters">
+      <% const ttOpen = (icon, on) => `<label class="z-ttf${on ? ' is-on' : ''}"><i class="ti ti-${icon}"></i>`; const ttBadge = (n) => (n == null ? '' : `<span class="z-ttf-n">${h(formatNumber(n))}</span>`); %>
+      <% if (filters.view !== 'people') { const stN = filters.status ? (result.counts[filters.status] || 0) : totalAll; %><%- ttOpen('filter', !!filters.status) %><select form="subs-filters" class="form-select form-select-sm" name="status" aria-label="<%= t('Status') %>" data-autosubmit>
+        <option value=""><%= t('All') %></option>
+        <% ['pending', 'approved', 'rejected', 'withdrawn'].filter((s) => result.counts[s] || filters.status === s).forEach((s) => { %>
+          <option value="<%= s %>"<%= filters.status === s ? ' selected' : '' %>><%= SUBMISSION_STATUSES[s].label %></option>
+        <% }) %>
+      </select><%- ttBadge(stN) %></label><% } %>
+      <% if (!onePerson && (currentUser || (showNames && result.participants.length))) { const pv = filters.mine ? 'me' : filters.others ? 'others' : String(filters.participant || ''); const pick = pv && pv !== 'me' && pv !== 'others' && result.participants.find((pp) => String(pp.id) === pv); %><%- ttOpen(pv === 'me' ? 'user-check' : pv === 'others' ? 'users-minus' : pv ? 'user' : 'users', !!pv) %><select form="subs-filters" class="form-select form-select-sm" name="participant" aria-label="<%= t('Participant') %>" data-autosubmit><option value=""><%= t('Everyone') %></option><% if (currentUser) { %><option value="me"<%= pv === 'me' ? ' selected' : '' %>><%= t('My entries') %></option><option value="others"<%= pv === 'others' ? ' selected' : '' %>><%= t('Everyone but me') %></option><% } %><% if (showNames && result.participants.length) { %><optgroup label="<%= t('Participants') %>"><% result.participants.forEach((pp) => { if (currentUser && pp.id === currentUser.id) return; %><option value="<%= pp.id %>"<%= pv === String(pp.id) ? ' selected' : '' %>><%= pp.username %></option><% }) %></optgroup><% } %></select><%- ttBadge(pv ? result.total : result.people) %></label><% } %>
+      <% if (allowExpTop) { %><%- ttOpen('sparkles', !!filters.kind) %><select form="subs-filters" class="form-select form-select-sm" name="kind" aria-label="<%= t('Kind') %>" data-autosubmit><option value=""><%= t('New and improved') %></option><option value="new"<%= filters.kind === 'new' ? ' selected' : '' %>><%= t('New') %></option><option value="improved"<%= filters.kind === 'improved' ? ' selected' : '' %>><%= t('Improved') %></option></select></label><% } %>
+      <% if (currentUser && (canManage || juryOn || reviewWikis === null || (reviewWikis || []).length)) { %><%- ttOpen('grid-scan', !!filters.reviewed) %><select form="subs-filters" class="form-select form-select-sm" name="reviewed" aria-label="<%= t('Reviewed') %>" data-autosubmit><option value=""><%= t('Reviewed or not') %></option><option value="none"<%= filters.reviewed === 'none' ? ' selected' : '' %>><%= t('Not reviewed yet') %></option><option value="notmine"<%= filters.reviewed === 'notmine' ? ' selected' : '' %>><%= t('Not reviewed by me') %></option><option value="mine"<%= filters.reviewed === 'mine' ? ' selected' : '' %>><%= t('Reviewed by me') %></option></select><%- filters.reviewed ? ttBadge(result.total) : '' %></label><% } %>
+      <% if (filters.status || filters.participant || filters.mine || filters.others || filters.kind || filters.reviewed || filters.q) { %><a class="z-tt-reset" href="<%= qs({ status: null, participant: null, mine: null, kind: null, reviewed: null, q: null, page: null }) %>" title="<%= t('Reset filters') %>" aria-label="<%= t('Reset filters') %>"><i class="ti ti-filter-off"></i></a><% } %>
+      </span>
+      <span class="z-bulk-slot"></span>
+      <% if (filters.view === 'people' && settings.wordCountEnabled) { %><div class="z-show-pick"><span><%= t('Show') %></span><div class="btn-group z-seg" role="group" aria-label="<%= t('Show') %>">
+        <button type="button" class="btn btn-sm" data-pshow="w"><%= t('Words') %></button>
+        <button type="button" class="btn btn-sm" data-pshow="n"><%= t('Articles') %></button>
+        <button type="button" class="btn btn-sm" data-pshow="b" title="<%= t('Words and articles') %>"><%= t('Both') %></button>
+      </div></div><% } %>
+    </div>
     <% if (!result.items.length) { %>
       <div class="z-empty-line text-secondary small">
         <%= filters.mine ? t('You have no entries here') : (filters.status || filters.q || filters.participant) ? t('No entries') : t('No submissions yet') %>
@@ -160,14 +162,15 @@
         </form>
       <div class="table-responsive">
         <table class="table table-vcenter card-table z-subs-table<%= filters.view === 'people' ? ' is-people' : '' %>"<%- filters.view === 'people' ? ` data-show="${settings.wordCountEnabled ? 'b' : 'n'}"` : '' %>>
-          <thead><tr><% if (bulk || canManage) { %><th class="w-1"></th><% } %><%- sortHead('title', t('Entry')) %><%- sortHead('participant', t('Participant')) %><%- sortHead('status', t('Status')) %><% if (showReviewers) { %><%- sortHead('reviewers', t('Reviewers')) %><% } %><% if (settings.wordCountEnabled) { %><%- sortHead('words', t('Words'), 'text-end') %><% } %><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
+          <thead><tr><% if (bulk || canManage) { %><th class="w-1 z-c-tick"></th><% } %><%- sortHead('title', t('Entry')) %><%- sortHead('participant', t('Participant')) %><%- sortHead('status', t('Status')) %><% if (showReviewers) { %><%- sortHead('reviewers', t('Reviewers')) %><% } %><% if (settings.wordCountEnabled) { %><%- sortHead('words', t('Words'), 'text-end') %><% } %><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
           <tbody>
-            <% let lastPerson = null; const personOf = Object.fromEntries(result.participants.map((pp) => [pp.id, pp])); %>
+            <% let lastPerson = null; let pAlt = false; let pSeen = 0; const personOf = Object.fromEntries(result.participants.map((pp) => [pp.id, pp])); %>
             <% let rows = result.items.map((s) => ({ s, group: null })); %>
             <% if (filters.view === 'reviewers') { const by = new Map(); result.items.forEach((s) => { const names = (s.reviews || []).map((rv) => rv.juror && rv.juror.username).filter(Boolean); (names.length ? [...new Set(names)] : ['']).forEach((n) => { if (!by.has(n)) by.set(n, []); by.get(n).push(s); }); }); rows = [...by.entries()].sort((x, y) => (x[0] === '') - (y[0] === '') || x[0].localeCompare(y[0])).flatMap(([n, list]) => list.map((s, i) => ({ s, group: n, first: i === 0, count: list.length }))); } %>
             <% const wc = settings.wordCountEnabled; const allowExp = (() => { try { return !!JSON.parse(settings.typeConfig || '{}').allowExpansions; } catch (e) { return false; } })(); %>
             <% if (filters.view === 'people' && rows.length) { %>
               <tr class="z-group-head"><td colspan="20"><div class="z-pgrid z-pgrid2<%= wc ? ' has-words' : '' %>">
+                
                 <button type="button" class="z-psort" data-psort="0" data-kind="text"><%= t('Participant') %><i class="ti ti-selector"></i></button>
                 <button type="button" class="z-psort" data-psort="1" data-kind="num"><%= t('Rank') %><i class="ti ti-selector"></i></button>
                 <% [['All', ''], ['Accepted', 'is-ok'], ['Not accepted', 'is-bad'], ['Pending', 'is-wait']].forEach(([label, cls], j) => { %>
@@ -175,22 +178,22 @@
                 <% }) %>
               </div></td></tr>
             <% } %>
-            <% rows.forEach(({ s, group, first, count }) => { const meta = JSON.parse(s.metadata); %>
+            <% rows.forEach(({ s, group, first, count }, ri) => { const meta = JSON.parse(s.metadata); %>
               <% if (filters.view === 'reviewers' && first) { %>
                 <tr class="z-group-row" data-group-toggle="r-<%= group || 'none' %>"><td colspan="20"><i class="ti ti-chevron-down z-group-caret"></i><span class="fw-bold"><%= group || t('Not reviewed yet') %></span><span class="text-secondary small ms-2"><%= tn('{n} entry', '{n} entries', count) %></span></td></tr>
               <% } %>
-              <% if (filters.view === 'people' && s.participantId !== lastPerson) { lastPerson = s.participantId; const pp = personOf[s.participantId] || { entries: 0, words: 0 }; %>
+              <% if (filters.view === 'people' && s.participantId !== lastPerson) { lastPerson = s.participantId; pAlt = pSeen++ % 2 === 1; const pp = personOf[s.participantId] || { entries: 0, words: 0 }; %>
                 <% const cb = pp.countsBy || {}; const wbp = pp.wordsBy || {}; %>
-                <tr class="z-group-row is-folded" data-group-toggle="<%= s.participantId %>"><td colspan="20"><div class="z-pgrid z-pgrid2<%= wc ? ' has-words' : '' %>">
-                  <span class="z-pg-name" data-rank="<%= pp.rank ? formatNumber(pp.rank) : '' %>" data-top="<%= pp.rank && pp.rank <= 3 ? pp.rank : '' %>"><i class="ti ti-chevron-down z-group-caret"></i><% if (showNames || (currentUser && currentUser.id === s.participantId)) { %><a href="<%= base %>/user/<%= nameInPath(s.participant.username) %>" onclick="event.stopPropagation()"><%= s.participant.username %></a><% } else { %><span><%= t('Anonymous') %></span><% } %></span>
+                <tr class="z-group-row is-folded<%= pAlt ? ' is-alt' : '' %>" data-group-toggle="<%= s.participantId %>"><td colspan="20"><div class="z-pgrid z-pgrid2<%= wc ? ' has-words' : '' %>">
+                  <span class="z-pg-name" data-rank="<%= pp.rank ? formatNumber(pp.rank) : '' %>" data-top="<%= pp.rank && pp.rank <= 3 ? pp.rank : '' %>"><i class="ti ti-chevron-down z-group-caret"></i><% if (showNames || (currentUser && currentUser.id === s.participantId)) { %><a href="/users/<%= encodeURIComponent(s.participant.username) %>" onclick="event.stopPropagation()"><%= s.participant.username %></a><% } else { %><span><%= t('Anonymous') %></span><% } %></span>
                   <span class="text-secondary" data-v="<%= pp.rank || 99999 %>"><%= pp.rank ? '#' + formatNumber(pp.rank) : '—' %></span>
                   <% [['', pp.entries || 0, pp.words || 0], ['is-ok', cb.approved || 0, wbp.approved || 0], ['is-bad', cb.rejected || 0, wbp.rejected || 0], ['is-wait', cb.pending || 0, wbp.pending || 0]].forEach(([cls, n, w]) => { %>
-                    <span class="z-pcell <%= cls %>" data-n="<%= n %>" data-w="<%= w %>" data-label="<%= [t('All'), t('Accepted'), t('Not accepted'), t('Pending')][['', 'is-ok', 'is-bad', 'is-wait'].indexOf(cls)] %>"><b><%= formatNumber(n) %></b><% if (wc) { %><small><%= t('{n} words', { n: formatNumber(w) }) %></small><% } %></span>
+                    <span class="z-pcell <%= cls %>" data-n="<%= n %>" data-w="<%= w %>" data-label="<%= [t('All'), t('Accepted'), t('Not accepted'), t('Pending')][['', 'is-ok', 'is-bad', 'is-wait'].indexOf(cls)] %>"><b><% if (n) { %><%= formatNumber(n) %><span class="z-unit-n"> <%= t('Articles') %></span><% } else { %>—<% } %></b><% if (wc) { %><small><% if (w) { %><%= formatNumber(w) %><span class="z-unit"> <%= t('{n} words', { n: '' }).trim() %></span><% } else { %>—<% } %></small><% } %></span>
                   <% }) %>
                 </div></td></tr>
               <% } %>
-              <tr<%- filters.view === 'people' ? ` data-group="${s.participantId}" hidden` : filters.view === 'reviewers' ? ` data-group="r-${group || 'none'}"` : '' %>>
-                <% if (bulk || canManage) { %><td class="z-c-tick"><% if (canManage) { %><input class="form-check-input m-0" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %></td><% } %>
+              <tr<%- filters.view === 'people' ? ` data-group="${s.participantId}" hidden class="${[pAlt && 'is-alt', (!rows[ri + 1] || rows[ri + 1].s.participantId !== s.participantId) && 'is-last'].filter(Boolean).join(' ')}"` : filters.view === 'reviewers' ? ` data-group="r-${group || 'none'}"` : '' %>>
+                <% if (bulk || canManage) { %><td class="z-c-tick"><% if (canManage || (bulk && reviewable(s))) { %><input class="form-check-input m-0" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %></td><% } %>
                 <td class="z-c-title">
                   <div class="d-flex align-items-center">
                     <% if (meta.file && meta.file.thumbUrl) { %>
@@ -210,7 +213,7 @@
                   </div>
                 </td>
                 <td class="z-c-who"><i class="ti ti-user d-md-none me-1" aria-hidden="true"></i>                  <% if (showNames || (currentUser && currentUser.id === s.participantId)) { %>
-                    <a href="<%= base %>/user/<%= nameInPath(s.participant.username) %>" class="z-user-name"><%= s.participant.username %></a>
+                    <a href="/users/<%= encodeURIComponent(s.participant.username) %>" class="z-user-name"><%= s.participant.username %></a>
                   <% } else { %><span class="text-secondary"><%= t('Anonymous') %></span><% } %>
                 </td>
                 <td class="z-c-status"><%- include('../../partials/submissionStatus', { s: s.status }) %></td>

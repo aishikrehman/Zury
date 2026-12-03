@@ -4,10 +4,11 @@ const { buildSubject } = require('../services/permissionService');
 
 async function showProfile(req, res, next) {
   try {
-    const profileUser = await prisma.user.findUnique({
-      where: { username: req.params.username },
-      include: { globalRoles: true, wikiRoles: true },
-    });
+    // Wiki style: "Aishik_Rehman" in an address is the user "Aishik Rehman".
+    const include = { globalRoles: true, wikiRoles: true };
+    const asked = req.params.username;
+    const profileUser = await prisma.user.findUnique({ where: { username: asked }, include })
+      || (asked.includes('_') ? await prisma.user.findUnique({ where: { username: asked.replace(/_/g, ' ') }, include }) : null);
     if (!profileUser || profileUser.status !== 'active') {
       return res.status(404).render('pages/404', { title: 'User Not Found' });
     }

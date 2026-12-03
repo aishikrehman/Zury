@@ -12,7 +12,7 @@
 
   <%# A short line: hello, and the things one does most. %>
   <div class="z-dash-top">
-    <h2 class="m-0"><%= t('Welcome back, {name}', { name: currentUser.username }) %></h2>
+    <div class="z-dash-hi"><%- include('../../partials/spot', { kind: 'welcome', size: 72 }) %><h2 class="m-0"><%= t('Welcome back, {name}', { name: currentUser.username }) %></h2></div>
     <div class="z-dash-actions">
       <% if (waiting.length) { %><a class="btn btn-primary" href="<%= eventPath(waiting[0].contest) %>/review"><i class="ti ti-grid-scan me-1"></i><%= t('Continue reviewing') %> <span class="badge bg-white text-primary ms-1"><%= formatNumber(waiting.reduce((a, w) => a + w.n, 0)) %></span></a><% } %>
       <% if (can('createEvent')) { %><a class="btn" href="/create/event"><i class="ti ti-plus me-1"></i><%= t('New event') %></a><% } %>

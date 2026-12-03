@@ -67,6 +67,8 @@ const CLIENT_STRINGS = [
   'Full screen',
   'Leave full screen',
   'Back',
+  'Open all',
+  'Close all',
   'The edition’s event: its address is the edition’s.',
   'has its event',
   'Locked by the series or edition',

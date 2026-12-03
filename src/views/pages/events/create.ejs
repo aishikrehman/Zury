@@ -10,16 +10,16 @@
       <%
         // One card per kind, each with its own colour; kinds that don't fully work yet come last.
         const CARDS = [
-          { key: 'writing', icon: 'writing', color: '#3366cc', name: 'Writing contest', desc: 'Wikipedia, Wiktionary, Wikibooks or any text wiki; words or entries counted' },
-          { key: 'data', icon: 'database', color: '#990000', name: 'Data/Lexeme event', desc: 'Wikidata items and lexemes, many at a time' },
-          { key: 'photo', icon: 'camera', color: '#339966', name: 'Photo contest', desc: 'Photos on Commons, judged in rounds' },
-          { key: 'audio', icon: 'microphone', color: '#d6336c', name: 'Audio edit-a-thon', desc: 'Recordings on Commons: pronunciations, spoken articles, songs' },
-          { key: 'proofread', project: 'wikisource', icon: 'book', color: '#006699', name: 'Wikisource proofreading', desc: 'Proofread scanned pages for points' },
-          { key: 'workshop', icon: 'presentation', color: '#ac6600', name: 'Sessions', desc: 'Registration and attendance, certificates' },
-          { key: 'editathon', icon: 'edit', color: '#72777d', name: 'Edit-a-thon', desc: 'Edits counted over the dates', soon: true },
-          { key: 'photowalk', icon: 'walk', color: '#72777d', name: 'Photowalk', desc: 'A walk with a meeting point', soon: true },
-          { key: 'glam', icon: 'building-bank', color: '#72777d', name: 'Commons collections', desc: 'GLAM and scanning', soon: true },
-          { key: 'training', icon: 'school', color: '#72777d', name: 'Training course', desc: 'Topics and levels', soon: true },
+          { key: 'writing', icon: 'writing', color: 'var(--z-brand)', name: 'Writing contest', desc: 'Wikipedia, Wiktionary, Wikibooks or any text wiki; words or entries counted' },
+          { key: 'data', icon: 'database', color: 'var(--z-red)', name: 'Data/Lexeme event', desc: 'Wikidata items and lexemes, many at a time' },
+          { key: 'photo', icon: 'camera', color: 'var(--z-green)', name: 'Photo contest', desc: 'Photos on Commons, judged in rounds' },
+          { key: 'audio', icon: 'microphone', color: 'var(--z-pink)', name: 'Audio edit-a-thon', desc: 'Recordings on Commons: pronunciations, spoken articles, songs' },
+          { key: 'proofread', project: 'wikisource', icon: 'book', color: 'var(--z-teal)', name: 'Wikisource proofreading', desc: 'Proofread scanned pages for points' },
+          { key: 'workshop', icon: 'presentation', color: 'var(--z-wait)', name: 'Sessions', desc: 'Registration and attendance, certificates' },
+          { key: 'editathon', icon: 'edit', color: 'var(--z-fg-muted)', name: 'Edit-a-thon', desc: 'Edits counted over the dates', soon: true },
+          { key: 'photowalk', icon: 'walk', color: 'var(--z-fg-muted)', name: 'Photowalk', desc: 'A walk with a meeting point', soon: true },
+          { key: 'glam', icon: 'building-bank', color: 'var(--z-fg-muted)', name: 'Commons collections', desc: 'GLAM and scanning', soon: true },
+          { key: 'training', icon: 'school', color: 'var(--z-fg-muted)', name: 'Training course', desc: 'Topics and levels', soon: true },
         ];
         const link = (c) => { keep.set('type', c.key); if (c.project) keep.set('project', c.project); else keep.delete('project'); return `/create/event?${keep.toString()}`; };
       %>
