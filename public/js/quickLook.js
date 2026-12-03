@@ -22,7 +22,7 @@
     fetch(dlg.dataset.bulk + '?one=' + el.dataset.id, { method: 'POST', body, headers: { Accept: 'application/json' } })
       .then((r) => r.json()).then((d) => {
         dlg.classList.remove('is-busy');
-        if (!d.ok) { if (d.message) alert(d.message); return; }
+        if (!d.ok) { if (d.message) (window.zDialog ? zDialog.alert : alert)(d.message); return; }
         const row = el.closest('[data-qlook-row]') || el;
         row.classList.add('is-done');
         el.removeAttribute('data-qlook-item');

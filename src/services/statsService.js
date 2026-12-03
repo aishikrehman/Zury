@@ -146,7 +146,18 @@ async function eventStats(contest, { wiki, now = new Date() } = {}) {
   let runN = 0;
   const wordGrowth = { labels: wordSeries.labels, values: wordSeries.values.map((v) => (run += v)), accepted: wordSeries.accepted.map((v) => (runAcc += v)), entries: series.values.map((v) => (runN += v)) };
 
+  // New articles and improved ones (created before the event, words counted are those added).
+  const kindRows = await prisma.submission.groupBy({ by: ['kind', 'status'], where: { ...where, status: { notIn: INACTIVE } }, _count: { _all: true }, _sum: { wordCount: true } });
+  const kinds = { new: { count: 0, accepted: 0, words: 0 }, improved: { count: 0, accepted: 0, words: 0 } };
+  for (const r of kindRows) {
+    const k = kinds[r.kind] || kinds.new;
+    k.count += r._count._all;
+    k.words += r._sum.wordCount || 0;
+    if (r.status === 'approved') k.accepted += r._count._all;
+  }
+
   return {
+    kinds,
     survival: await survival([contest.id], wiki),
     wordStats,
     total,

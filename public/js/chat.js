@@ -72,7 +72,7 @@ function initChat(box) {
     const done = () => { if (text.value.startsWith(sent)) text.value = text.value.slice(sent.length).replace(/^\n+/, ''); grow(); };
     fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } })
       .then((r) => r.json())
-      .then((r) => { if (r.error) alert(r.error); else { done(); if (!live) pull(); } })
+      .then((r) => { if (r.error) (window.zDialog ? zDialog.alert : alert)(r.error); else { done(); if (!live) pull(); } })
       .catch(() => { /* the text stays in the box; Enter tries again */ })
       .finally(() => { sending = false; text.focus(); });
   });

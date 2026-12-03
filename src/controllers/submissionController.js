@@ -67,7 +67,19 @@ async function resolveSubmitter(req) {
 }
 
 
-function renderForm(req, res, { text = '', participant = '', items = null, error = null, status = 200 }) {
+// Whose entry it can be: a plain list of the event's participants (no wiki-wide username search).
+async function othersList(req) {
+  if (!req.permissions.has('submitOthersEntry')) return [];
+  try {
+    const rows = await prisma.contestMembership.findMany({ where: { contestId: req.contest.id, role: 'participant', status: 'active', userId: { not: req.user.id } }, select: { user: { select: { username: true } } }, take: 3000 });
+    return [...new Set(rows.map((r) => r.user && r.user.username).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  } catch (e) {
+    return [];
+  }
+}
+
+async function renderForm(req, res, { text = '', participant = '', items = null, error = null, status = 200 }) {
+  const others = await othersList(req);
   res.status(status).render('pages/contest/submit', {
     title: `Submit — ${req.contest.title}`,
     text,
@@ -75,6 +87,7 @@ function renderForm(req, res, { text = '', participant = '', items = null, error
     items,
     error,
     canOthers: req.permissions.has('submitOthersEntry'),
+    others,
     window: eventWindow(req),
     typeDef: EVENT_TYPES[req.contest.type],
     typeConfig: readTypeConfig(req.contest.type, req.settings.typeConfig),
@@ -83,20 +96,22 @@ function renderForm(req, res, { text = '', participant = '', items = null, error
   });
 }
 
-function submitForm(req, res) {
+function submitForm(req, res, next) {
   // "Submit another" keeps the person an organizer was submitting for.
   const participant = typeof req.query.participant === 'string' ? req.query.participant.slice(0, 255) : '';
-  renderForm(req, res, { participant });
+  // From the dashboard's Ready to submit: the title comes filled in and is checked at once.
+  const entry = typeof req.query.entry === 'string' ? req.query.entry.slice(0, 1000) : '';
+  res.locals.autoCheck = !!entry;
+  renderForm(req, res, { participant, text: entry }).catch(next);
 }
 
 async function handleSubmit(req, res, next, { confirm }) {
-  const text = typeof req.body.entries === 'string' ? req.body.entries : '';
+  // Titles written by hand and articles ticked in the list found automatically.
+  const picks = [].concat(req.body.pick || []).filter((p) => typeof p === 'string');
+  const text = [typeof req.body.entries === 'string' ? req.body.entries : '', ...picks].filter((x) => x.trim()).join('\n');
   const participantName = typeof req.body.participant === 'string' ? req.body.participant : '';
   res.locals.bypassOn = req.body.bypass === 'on';
   try {
-    if (submissionService.splitLines(text).length > 1) {
-      throw new SubmissionError('This event accepts one entry at a time.');
-    }
     // Someone who can't take part (a reviewer, say) may still submit another person's article: it goes to its author.
     let who;
     let selfBlocked = null;
@@ -111,6 +126,7 @@ async function handleSubmit(req, res, next, { confirm }) {
       contest: req.contest,
       settings: req.eventSettings,
       participantId: who.participant.id,
+      participantName: who.participant.username,
       text,
       eventWikis: req.eventWikis,
       defaultWiki: req.contextWiki?.wiki,
@@ -119,7 +135,8 @@ async function handleSubmit(req, res, next, { confirm }) {
       bypassRules: req.permissions.has('maintainSite') || (req.body.bypass === 'on' && req.permissions.has('manageEvent') && who.participant.id !== req.user.id),
     });
     const mineName = who.participant.username;
-    const byOther = (i) => i.ok && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== mineName && req.body[`as:${i.input}`] !== 'expansion';
+    // An improvement belongs to the person who improved it; a new article someone else created goes to its creator unless claimed.
+    const byOther = (i) => i.ok && i.meta && i.meta.entryType === 'article' && i.meta.kind !== 'improved' && i.meta.creator && i.meta.creator !== mineName && req.body[`as:${i.input}`] !== 'expansion';
     // Not allowed to take part: only articles written by someone else can go in (credited to them).
     if (selfBlocked) {
       for (const i of items) {
@@ -193,6 +210,7 @@ async function index(req, res, next) {
       sort: Object.keys(submissionService.SORTS).includes(req.query.sort) && (req.query.sort !== 'words' || req.settings.wordCountEnabled) ? req.query.sort : 'submitted',
       dir: req.query.dir === 'asc' ? 'asc' : 'desc',
       participant: Number.parseInt(req.query.participant, 10) || null,
+      kind: ['new', 'improved'].includes(req.query.kind) ? req.query.kind : '',
       view: '',
     };
     // How the list is shown (plain, by participant, by reviewer): the last choice is remembered on this device.
@@ -490,26 +508,57 @@ async function useRevision(req, res, next) {
 }
 module.exports.useRevision = useRevision;
 
-// "My articles": the pages this person created on the event's wikis during the event, not yet
-// entered here, so they can be submitted with one click (each is still checked as usual).
+// "My articles": the pages a person created on the event's wikis during the event and, when the event
+// takes improvements, the existing articles they added to; each with what is already entered here, so the
+// submit page can list them apart. Organizers may ask for someone else (?user=).
 async function mine(req, res, next) {
   try {
-    const prisma = require('../config/prisma');
     const wikiApi = require('../wiki/wikiApi');
     const c = req.effective.contest;
+    const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
+    const takesImproved = req.contest.type === 'editathon' || !!tc.allowExpansions;
+    const asked = typeof req.query.user === 'string' ? req.query.user.trim().slice(0, 255) : '';
+    const staff = req.permissions.has('submitOthersEntry') || req.permissions.has('manageEvent');
+    let person = req.user;
+    if (asked && asked.replace(/_/g, ' ').toLowerCase() !== String(req.user.username).toLowerCase()) {
+      if (!staff) return res.status(403).json({ error: req.t('Only organizers can do this.') });
+      person = await userDirectory.findOrImport(asked).catch(() => null);
+      if (!person) return res.status(404).json({ error: req.t('No Wikimedia user named “{name}” was found.', { name: asked }) });
+    }
     const wikis = req.wikiScope ? [req.wikiScope.wiki] : (req.eventWikis.length ? req.eventWikis.map((w) => w.wiki) : [c.primaryWiki]).slice(0, 5);
     const start = c.startDate ? new Date(c.startDate) : null;
     const end = c.endDate ? new Date(Math.min(new Date(c.endDate).getTime(), Date.now())) : new Date();
-    const have = new Set((await prisma.submission.findMany({ where: { contestId: req.contest.id, participantId: req.user.id }, select: { wiki: true, title: true } })).map((s) => s.wiki + '|' + s.title));
+    const entered = await prisma.submission.findMany({ where: { contestId: req.contest.id, status: { not: 'withdrawn' } }, select: { wiki: true, title: true, participantId: true, status: true } });
+    const have = new Map(entered.map((s) => [s.wiki + '|' + s.title, s]));
     const items = [];
     for (const wiki of wikis) {
-      const d = await wikiApi.get(wiki, { action: 'query', list: 'usercontribs', ucuser: req.user.username, ucshow: 'new', ucnamespace: '0', uclimit: '500', ucprop: 'title|timestamp|sizediff', ucstart: end.toISOString(), ...(start && { ucend: start.toISOString() }) }).catch(() => null);
-      for (const x of (d && d.query && d.query.usercontribs) || []) {
-        if (have.has(wiki + '|' + x.title)) continue;
-        items.push({ wiki, title: x.title, created: x.timestamp, bytes: x.sizediff });
+      const created = new Set();
+      const touched = new Map();
+      let cont = {};
+      for (let round = 0; round < 4; round += 1) {
+        const d = await wikiApi.get(wiki, { action: 'query', list: 'usercontribs', ucuser: person.username, ucnamespace: '0', uclimit: '500', ucprop: 'title|timestamp|sizediff|flags', ucstart: end.toISOString(), ...(start && { ucend: start.toISOString() }), ...(takesImproved ? {} : { ucshow: 'new' }), ...cont }).catch(() => null);
+        for (const x of (d && d.query && d.query.usercontribs) || []) {
+          if (x.new === true || x.new === '') { created.add(x.title); touched.set(x.title, { first: x.timestamp, bytes: (touched.get(x.title) || {}).bytes || 0, edits: 0 }); }
+          const t = touched.get(x.title) || { first: x.timestamp, bytes: 0, edits: 0 };
+          t.bytes += x.sizediff > 0 ? x.sizediff : 0; t.edits += 1;
+          if (x.timestamp < t.first) t.first = x.timestamp;
+          touched.set(x.title, t);
+        }
+        if (!d || !d.continue) break;
+        cont = d.continue;
+      }
+      for (const [title, t] of touched) {
+        const kind = created.has(title) ? 'new' : 'improved';
+        // Improvements of a few bytes are not worth listing.
+        if (kind === 'improved' && t.bytes < 200) continue;
+        const h = have.get(wiki + '|' + title);
+        items.push({ wiki, title, kind, created: t.first, bytes: t.bytes, edits: t.edits, entered: h ? { status: h.status, mine: h.participantId === person.id } : null });
       }
     }
-    res.json({ items: items.slice(0, 500) });
+    items.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    // The dashboard asks without ?all: only what can still be submitted.
+    const out = req.query.all ? items : items.filter((i) => !i.entered);
+    res.json({ user: person.username, takesImproved, from: start, to: end, items: out.slice(0, 500) });
   } catch (err) {
     next(err);
   }

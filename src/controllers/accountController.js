@@ -5,6 +5,132 @@ const statsService = require('../services/statsService');
 const catalogService = require('../wiki/catalogService');
 
 
+// Dashboard extras: articles ready to submit, deadlines with a countdown, one's numbers and ranks,
+// what waits on one's reply (appeals one can still make, review comments) and one's streak of active days.
+async function dashExtras(req, myEvents) {
+  const uid = req.user.id;
+  const now = Date.now();
+  const live = myEvents.filter((e) => ['active', 'submission_closed', 'under_review', 'results_pending'].includes(e.contest.status));
+  // Events where one can still submit articles and Zury can find them (the pages one made or improved).
+  const ready = myEvents
+    .filter((e) => e.roles.includes('participant') && e.contest.status === 'active' && ['writing', 'editathon'].includes(e.contest.type))
+    .slice(0, 4)
+    .map((e) => ({ contest: e.contest, src: `${e.contest.path}/submit/mine.json` }));
+
+  // Deadlines: the next one that concerns each person (submitting, reviewing, appealing), soonest first.
+  const at = (d) => (d ? new Date(d).getTime() : null);
+  const countdowns = [];
+  for (const e of live) {
+    const c = e.contest;
+    const add = (kind, when) => { if (when && when > now) countdowns.push({ contest: c, kind, at: new Date(when).toISOString() }); };
+    if (e.roles.includes('participant')) add('submit', at(c.submissionDeadline) || at(c.endDate));
+    if (e.roles.includes('jury') || e.roles.includes('organizer')) add('review', at(c.reviewDeadline));
+    if (e.roles.includes('participant')) add('appeal', at(c.appealDeadline));
+  }
+  countdowns.sort((a, b) => new Date(a.at) - new Date(b.at));
+
+  // My numbers: acceptance rate overall, and my place in each event I'm in (by accepted words, then entries).
+  const decided = await prisma.submission.groupBy({ by: ['status'], where: { participantId: uid, status: { in: ['approved', 'rejected', 'disqualified'] }, contest: { deletedAt: null } }, _count: { _all: true } });
+  const nOf = (s) => (decided.find((r) => r.status === s) || { _count: { _all: 0 } })._count._all;
+  const acc = nOf('approved'); const rej = nOf('rejected') + nOf('disqualified');
+  const rate = acc + rej ? Math.round((acc / (acc + rej)) * 100) : null;
+  const rankIds = myEvents.filter((e) => e.roles.includes('participant') && e.contest.status !== 'draft').slice(0, 6).map((e) => e.contest.id);
+  const rankRows = rankIds.length ? await prisma.submission.groupBy({ by: ['contestId', 'participantId'], where: { contestId: { in: rankIds }, status: 'approved' }, _sum: { wordCount: true }, _count: { _all: true } }) : [];
+  const ranks = rankIds.map((cid) => {
+    const rows = rankRows.filter((r) => r.contestId === cid)
+      .sort((a, b) => (b._sum.wordCount || 0) - (a._sum.wordCount || 0) || b._count._all - a._count._all);
+    const i = rows.findIndex((r) => r.participantId === uid);
+    if (i < 0) return null;
+    const ev = myEvents.find((e) => e.contest.id === cid);
+    return { contest: ev.contest, place: i + 1, of: rows.length, words: rows[i]._sum.wordCount || 0, accepted: rows[i]._count._all };
+  }).filter(Boolean).sort((a, b) => a.place - b.place).slice(0, 4);
+
+  // Waiting on my reply: rejected entries I can still appeal (appeals on, before the deadline, none made yet).
+  const rejected = await prisma.submission.findMany({
+    where: { participantId: uid, status: { in: ['rejected', 'disqualified'] }, appeals: { none: {} }, contest: { deletedAt: null, status: { notIn: ['archived', 'cancelled', 'draft'] } } },
+    orderBy: { updatedAt: 'desc' }, take: 20,
+    select: { id: true, title: true, contestId: true, contest: { select: { id: true, title: true, path: true, appealDeadline: true } }, reviews: { where: { comment: { not: '' } }, select: { comment: true }, orderBy: { updatedAt: 'desc' }, take: 1 } },
+  });
+  const settingsRows = rejected.length ? await prisma.contestSettings.findMany({ where: { contestId: { in: [...new Set(rejected.map((s) => s.contestId))] } }, select: { contestId: true, appealsEnabled: true } }) : [];
+  const appealsOn = new Set(settingsRows.filter((s) => s.appealsEnabled).map((s) => s.contestId));
+  const appealable = rejected
+    .filter((s) => appealsOn.has(s.contestId) && (!s.contest.appealDeadline || new Date(s.contest.appealDeadline).getTime() > now))
+    .slice(0, 5)
+    .map((s) => ({ id: s.id, title: s.title, contest: s.contest, comment: s.reviews[0] ? s.reviews[0].comment : '', until: s.contest.appealDeadline }));
+
+  // Streak: days with an entry or a review, the last 12 weeks (the user's own time zone is not known here; UTC days).
+  const since = new Date(now - 84 * 86400000);
+  const [subDays, revDays] = await Promise.all([
+    prisma.submission.findMany({ where: { OR: [{ participantId: uid }, { submittedById: uid }], submittedAt: { gte: since } }, select: { submittedAt: true } }),
+    prisma.review.findMany({ where: { jurorId: uid, createdAt: { gte: since } }, select: { createdAt: true } }),
+  ]);
+  const days = new Map();
+  for (const d of [...subDays.map((x) => x.submittedAt), ...revDays.map((x) => x.createdAt)]) {
+    const k = new Date(d).toISOString().slice(0, 10);
+    days.set(k, (days.get(k) || 0) + 1);
+  }
+  const key = (t) => new Date(t).toISOString().slice(0, 10);
+  let current = 0;
+  // Today without activity yet doesn't break the streak.
+  for (let t = days.has(key(now)) ? now : now - 86400000; days.has(key(t)); t -= 86400000) current++;
+  let best = 0; let run = 0;
+  const cells = [];
+  for (let i = 83; i >= 0; i--) {
+    const k = key(now - i * 86400000);
+    const n = days.get(k) || 0;
+    run = n ? run + 1 : 0; best = Math.max(best, run);
+    cells.push({ day: k, n });
+  }
+  const streak = { current, best, active: [...days.keys()].length, cells };
+
+  // Certificates given to me (participant, reviewer, organizer, sessions), newest first.
+  const certificates = (await prisma.certificateIssue.findMany({ where: { userId: uid, contest: { deletedAt: null } }, orderBy: { issuedAt: 'desc' }, take: 60, select: { kind: true, facts: true, issuedAt: true, contest: { select: { id: true, title: true, path: true } } } }))
+    .map((c) => {
+      let f = {};
+      try { f = JSON.parse(c.facts || '{}'); } catch { f = {}; }
+      return { contest: c.contest, kind: c.kind, accepted: f.accepted || 0, reviews: f.reviews || 0, sessions: f.sessions || 0, issuedAt: c.issuedAt };
+    });
+
+  // Reviewers: my target in each running event and my pace (shared with the review page).
+  const juryContests = live.filter((e) => e.roles.includes('jury')).map((e) => e.contest);
+  const reviewing = juryContests.length ? await require('../services/reviewTargetService').forUser(uid, juryContests) : null;
+
+  return { ready, countdowns: countdowns.slice(0, 6), myNumbers: { rate, accepted: acc, rejected: rej, ranks }, appealable, streak, certificates, reviewing, hintsSrc: '/dashboard/hints.json', calendarFeed: require('../services/icsService').feedPath(uid), host: req.get('host') };
+}
+
+// Improvement hints: quick checks on one's latest accepted articles (sources, categories, links, the wiki's
+// own lint errors), worth fixing later. Asked for by the dashboard after the page has loaded.
+async function hints(req, res, next) {
+  try {
+    const wikiApi = require('../wiki/wikiApi');
+    const subs = await prisma.submission.findMany({
+      where: { participantId: req.user.id, status: 'approved', entryType: 'article', contest: { deletedAt: null } },
+      orderBy: { updatedAt: 'desc' }, take: 8,
+      select: { id: true, wiki: true, title: true, url: true, contest: { select: { title: true, path: true } } },
+    });
+    const out = [];
+    for (const s of subs) {
+      const d = await wikiApi.get(s.wiki, { action: 'query', titles: s.title, prop: 'revisions|categories|links|info', rvprop: 'content', rvslots: 'main', cllimit: 'max', clshow: '!hidden', plnamespace: '0', pllimit: '50' }).catch(() => null);
+      const p = d && d.query && d.query.pages && d.query.pages[0];
+      if (!p || p.missing) continue;
+      const text = (p.revisions && p.revisions[0] && p.revisions[0].slots && p.revisions[0].slots.main && p.revisions[0].slots.main.content) || '';
+      const refs = (text.match(/<ref[\s>]/gi) || []).length + (text.match(/\{\{\s*(sfn|harv)/gi) || []).length;
+      const lint = await wikiApi.get(s.wiki, { action: 'query', list: 'linterrors', lnpageid: String(p.pageid), lnlimit: '50' }).catch(() => null);
+      const lints = ((lint && lint.query && lint.query.linterrors) || []).filter((e) => !['obsolete-tag', 'night-mode-unaware-background-color', 'large-tables', 'missing-image-alt-text', 'duplicate-ids'].includes(e.category) && !e.templateInfo).length;
+      const issues = [];
+      if (!refs) issues.push('norefs');
+      if (!(p.categories || []).length) issues.push('nocat');
+      if ((p.links || []).length < 3) issues.push('fewlinks');
+      if (lints) issues.push('lint:' + lints);
+      if (issues.length) out.push({ title: s.title, url: s.url, edit: s.url.replace(/\/wiki\/(.*)$/, (m, t) => '/w/index.php?title=' + t + '&action=edit'), contest: s.contest, issues });
+      if (out.length >= 5) break;
+    }
+    res.json({ items: out });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function dashboard(req, res, next) {
   try {
     const canSeePending = req.permissions.has('manageAnyEvent') || req.permissions.has('importEvents');
@@ -85,7 +211,9 @@ async function dashboard(req, res, next) {
     ]) : [[], [], []];
     const countOf = (rows, id) => (rows.find((r) => r.contestId === id) || { _count: { _all: 0 } })._count._all;
     const running = myEvents.filter((e) => runIds.includes(e.contest.id)).map((e) => ({ contest: e.contest, today: countOf(todayRows, e.contest.id), waiting: countOf(waitRows, e.contest.id), people: countOf(peopleRows, e.contest.id) }));
+    const extra = await dashExtras(req, myEvents);
     res.render('pages/account/dashboard', {
+      ...extra,
       running,
       reviewerPatrol: await (async () => {
         const live = { deletedAt: null, status: { notIn: ['archived', 'cancelled', 'draft'] } };
@@ -124,13 +252,14 @@ async function dashboard(req, res, next) {
 }
 
 const { userPath } = require('../utils/format');
-const prefsUrl = (req, query = '') => `/settings${query}`;
+const prefsUrl = (req, query = '') => `/user/settings${query}`;
 
 // Settings: account, display and accessibility, messages.
 function showSettings(req, res) {
   res.render('pages/account/settings', {
     title: 'Settings — Zury',
     prefs: { values: { preferredLanguage: req.user.preferredLanguage, timezone: req.user.timezone }, errors: {}, saved: req.query.saved === '1', timezones: require('../utils/time').TIMEZONES },
+    calendarUrl: `${req.protocol}://${req.get('host')}${require('../services/icsService').feedPath(req.user.id)}`,
   });
 }
 
@@ -168,7 +297,7 @@ async function updateAvatar(req, res, next) {
   res.redirect(prefsUrl(req));
 }
 
-module.exports = { dashboard, showSettings, updateSettings, updateAvatar };
+module.exports = { dashboard, hints, showSettings, updateSettings, updateAvatar };
 
 async function approval(req, res, next) {
   try {

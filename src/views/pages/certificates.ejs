@@ -1,0 +1,133 @@
+<%# Recognition: certificate and wiki-medal designs for an event, an edition or a series; for an event,
+    also publishing the certificates and posting the medals. %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`;
+   const audIcon = { participant: 'award', winner: 'trophy', reviewer: 'gavel', organizer: 'flag' };
+   const audName = { participant: 'Participants', winner: 'Winners', reviewer: 'Reviewers', organizer: 'Organizers' };
+   const levelName = { event: 'Event', edition: 'Edition', series: 'Series' };
+   const certs = templates.filter((x) => x.type !== 'medal');
+   const medals = templates.filter((x) => x.type === 'medal');
+   const crit = (x) => x.audience === 'winner' ? t('Places 1–{n}', { n: formatNumber(x.maxRank) }) : x.audience === 'reviewer' ? t('{n}+ reviews', { n: formatNumber(x.minReviews) }) : x.audience === 'participant' && x.minAccepted ? t('{n}+ accepted', { n: formatNumber(x.minAccepted) }) : ''; %>
+<div class="page-body">
+  <div class="container-xl z-recog">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <a class="btn btn-icon btn-ghost-secondary" href="<%= sc.back %>" title="<%= t('Back') %>" aria-label="<%= t('Back') %>"><i class="ti ti-arrow-left"></i></a>
+      <div class="min-w-0">
+        <h2 class="m-0"><i class="ti ti-award me-2 text-yellow"></i><%= t('Recognition') %></h2>
+        <div class="text-secondary small text-truncate"><span class="badge bg-secondary-lt me-1"><%= t(levelName[sc.level]) %></span><%= sc.title %></div>
+      </div>
+    </div>
+
+    <% if (status) { const S = status; %>
+    <%# Publishing: nothing goes out before; once out, certificates stay. %>
+    <div class="card mb-3 z-recog-pub<%= S.publishedAt ? ' is-out' : '' %>">
+      <div class="card-body">
+        <div class="z-recog-pub-row">
+          <span class="z-recog-pub-ic"><i class="ti ti-<%= S.publishedAt ? 'rosette-discount-check' : 'lock' %>"></i></span>
+          <div class="min-w-0 flex-fill">
+            <div class="fw-bold"><%= S.publishedAt ? t('Certificates published') : t('Certificates not published yet') %><% if (S.publishedAt) { %> <span class="text-secondary fw-normal small">· <%= formatDate(S.publishedAt) %></span><% } %></div>
+            <div class="z-recog-counts">
+              <span title="<%= t('Participants') %>"><i class="ti ti-award"></i><%= formatNumber(S.given.p) %><% if (!S.publishedAt || S.qualify.p > S.given.p) { %><small>/<%= formatNumber(S.qualify.p) %></small><% } %></span>
+              <span title="<%= t('Reviewers') %>"><i class="ti ti-gavel"></i><%= formatNumber(S.given.j) %><% if (!S.publishedAt || S.qualify.j > S.given.j) { %><small>/<%= formatNumber(S.qualify.j) %></small><% } %></span>
+              <span title="<%= t('Organizers') %>"><i class="ti ti-flag"></i><%= formatNumber(S.given.o) %><% if (!S.publishedAt || S.qualify.o > S.given.o) { %><small>/<%= formatNumber(S.qualify.o) %></small><% } %></span>
+              <% if (S.qualify.s || S.given.s) { %><span title="<%= t('Sessions') %>"><i class="ti ti-school"></i><%= formatNumber(S.given.s) %><small>/<%= formatNumber(S.qualify.s) %></small></span><% } %>
+              <span class="text-secondary" title="<%= t('Accepted entries for a certificate') %>"><i class="ti ti-certificate"></i><%= S.certificateMin ? formatNumber(S.certificateMin) : t('Off') %></span>
+            </div>
+          </div>
+        </div>
+        <% if (!S.publishedAt || S.waiting) { %>
+        <form method="post" action="<%= sc.base %>/publish" class="z-recog-pub-form" data-once data-confirm="<%= S.publishedAt ? t('Give certificates to the {n} who qualify since?', { n: S.waiting }) : t('Publish the certificates? Once out, they stay.') %>">
+          <%- csrf %>
+          <select class="form-select" name="method" aria-label="<%= t('Also tell them') %>" title="<%= t('Also tell them') %>">
+            <option value=""><%= t('Bell only') %></option>
+            <option value="email"><%= t('Bell and email') %></option>
+            <option value="talk"><%= t('Bell and talk page') %></option>
+          </select>
+          <button class="btn btn-success" type="submit"<%= S.waiting ? '' : ' disabled' %>><i class="ti ti-speakerphone me-1"></i><%= S.publishedAt ? t('Give to {n} more', { n: formatNumber(S.waiting) }) : t('Publish to {n}', { n: formatNumber(S.waiting) }) %></button>
+        </form>
+        <div class="form-hint mt-2"><%= t('Each person’s figures are kept as they are when published.') %></div>
+        <% } %>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="row row-cards">
+      <%# Certificate designs %>
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-certificate me-2 text-yellow"></i><%= t('Certificate designs') %></h3><span class="badge bg-yellow-lt ms-auto"><%= formatNumber(certs.length) %></span></div>
+          <div class="list-group list-group-flush">
+            <% if (!certs.length) { %><div class="list-group-item text-secondary small"><i class="ti ti-info-circle me-1"></i><%= above.some((a) => a.count) ? t('None here: the designs above are used.') : t('None: the built-in certificate is used.') %></div><% } %>
+            <% certs.forEach((x) => { %>
+              <div class="list-group-item z-recog-row">
+                <a class="z-recog-thumb" href="<%= sc.base %>/<%= x.id %>/preview" target="_blank" rel="noopener" title="<%= t('Preview') %>"><img src="<%= sc.base %>/<%= x.id %>/preview" alt="" loading="lazy"></a>
+                <div class="min-w-0 flex-fill">
+                  <div class="fw-medium text-truncate"><%= x.name %></div>
+                  <div class="small text-secondary"><i class="ti ti-<%= audIcon[x.audience] %>"></i> <%= t(audName[x.audience]) %><% if (crit(x)) { %> · <%= crit(x) %><% } %></div>
+                </div>
+                <%- include('../partials/recogEdit', { x, csrf, sc, audName }) %>
+              </div>
+            <% }) %>
+          </div>
+          <div class="card-footer"><%- include('../partials/recogEdit', { x: null, type: 'certificate', csrf, sc, audName }) %></div>
+        </div>
+      </div>
+
+      <%# Wiki medal designs %>
+      <div class="col-lg-6" id="medals">
+        <div class="card h-100">
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-medal me-2 text-orange"></i><%= t('Wiki medals') %></h3><span class="badge bg-orange-lt ms-auto"><%= formatNumber(medals.length) %></span></div>
+          <div class="list-group list-group-flush">
+            <% if (!medals.length) { %><div class="list-group-item text-secondary small"><i class="ti ti-info-circle me-1"></i><%= above.some((a) => a.count) ? t('None here: the designs above are used.') : t('A medal is wikitext posted on the talk page, e.g. a barnstar template.') %></div><% } %>
+            <% medals.forEach((x) => { %>
+              <div class="list-group-item z-recog-row">
+                <span class="z-recog-thumb is-medal"><i class="ti ti-medal"></i></span>
+                <div class="min-w-0 flex-fill">
+                  <div class="fw-medium text-truncate"><%= x.name %></div>
+                  <div class="small text-secondary"><i class="ti ti-<%= audIcon[x.audience] %>"></i> <%= t(audName[x.audience]) %><% if (crit(x)) { %> · <%= crit(x) %><% } %> · <a href="<%= sc.base %>/<%= x.id %>/preview" target="_blank" rel="noopener"><%= t('Preview') %></a></div>
+                </div>
+                <%- include('../partials/recogEdit', { x, csrf, sc, audName }) %>
+              </div>
+            <% }) %>
+          </div>
+          <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
+            <%- include('../partials/recogEdit', { x: null, type: 'medal', csrf, sc, audName }) %>
+            <% if (status && status.publishedAt) { %>
+              <form method="post" action="<%= sc.base %>/medals" class="ms-auto" data-once data-confirm="<%= t('Post the medals on talk pages with your account?') %>"><%- csrf %>
+                <button class="btn btn-warning" type="submit"<%= status.canPost && status.given.all > status.medals ? '' : ' disabled' %> title="<%= status.canPost ? '' : t('Log in with your Wikimedia account to send messages.') %>"><i class="ti ti-send me-1"></i><%= t('Post medals') %> <span class="badge bg-white text-warning ms-1"><%= formatNumber(status.medals) %>/<%= formatNumber(status.given.all) %></span></button>
+              </form>
+            <% } %>
+          </div>
+          <% if (status && status.medalFails.length) { %>
+            <div class="card-body border-top small"><div class="text-danger mb-1"><i class="ti ti-alert-triangle me-1"></i><%= t('Not sent') %></div><% status.medalFails.forEach((f) => { %><div class="text-truncate"><span class="fw-medium"><%= f.user.username %></span> <span class="text-secondary">— <%= f.medalError %></span></div><% }) %></div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <%# Where the designs come from, and the placeholders. %>
+    <div class="row row-cards mt-1">
+      <% if (above.length) { %>
+      <div class="col-md-5">
+        <div class="card">
+          <div class="card-body small">
+            <div class="fw-medium mb-2"><i class="ti ti-arrow-down-circle me-1"></i><%= t('Used in this order') %></div>
+            <ol class="z-recog-order mb-0">
+              <li><%= t(levelName[sc.level]) %> <span class="text-secondary">· <%= formatNumber(templates.length) %></span></li>
+              <% above.forEach((a) => { %><li><%= t(levelName[a.level]) %>: <%= a.title %> <span class="text-secondary">· <%= formatNumber(a.count) %></span></li><% }) %>
+              <li class="text-secondary"><%= t('Built-in certificate') %></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <% } %>
+      <div class="col">
+        <div class="card">
+          <div class="card-body small">
+            <div class="fw-medium mb-2"><i class="ti ti-braces me-1"></i><%= t('Placeholders') %> <span class="text-secondary fw-normal"><%= t('In the SVG text or the medal text') %></span></div>
+            <div class="z-recog-ph"><% placeholders.forEach((p) => { %><code data-copy="{{<%= p %>}}" title="<%= t('Copy') %>">{{<%= p %>}}</code><% }) %><code title="<%= t('A rectangle with id="qr" becomes the QR code') %>">id="qr"</code></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

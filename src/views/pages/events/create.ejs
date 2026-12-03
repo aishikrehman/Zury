@@ -29,7 +29,7 @@
             <span class="z-pick-icon"><i class="ti ti-<%= c.icon %>"></i></span>
             <span class="z-pick-name"><%= t(c.name) %></span>
             <span class="z-pick-desc"><%= t(c.desc) %></span>
-            <% if (c.soon) { %><span class="badge bg-secondary-lt z-pick-soon"><%= t('Coming soon') %></span><% } else { %><span class="z-pick-go"><i class="ti ti-arrow-right"></i></span><% } %>
+            <% if (c.soon) { %><span class="z-pick-soon" title="<%= t('Coming soon') %>" aria-label="<%= t('Coming soon') %>"><i class="ti ti-hourglass"></i></span><% } else { %><span class="z-pick-go"><i class="ti ti-arrow-right"></i></span><% } %>
           <% if (c.soon) { %></div><% } else { %></a><% } %>
         <% }) %>
       </div>

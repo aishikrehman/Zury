@@ -22,6 +22,7 @@
   const toolKids = [];
   toolKids.push({ href: '/tools/tracking', icon: 'radar', label: t('Tracking'), active: currentPath.startsWith('/tools/tracking') });
   toolKids.push({ href: '/tools/words', icon: 'abc', label: t('Word count'), active: currentPath === '/tools/words' });
+  if (currentUser && (typeof features === 'undefined' || features.certificateTool !== false)) toolKids.push({ href: '/tools/certificates', icon: 'certificate', label: t('Certificate tool'), active: currentPath.startsWith('/tools/certificates') });
   if (currentUser && can('accessAdmin')) toolKids.push({ href: '/tools/mass', icon: 'speakerphone', label: t('Mass message'), active: isActive('/tools/mass') });
   if (toolKids.length) navItems.push({ icon: 'tools', label: t('Tools'), active: toolKids.some((k) => k.active), children: toolKids });
   if (can('createEvent')) {
@@ -40,6 +41,8 @@
   <meta name="color-scheme" content="light dark">
   <title><%= typeof title !== 'undefined' ? String(title).split(' — ').map((part) => t(part)).join(' — ') : 'Zury' %></title>
 <%- include('partials/seo') %>
+  <link rel="icon" type="image/svg+xml" href="/images/logo.svg?v=2">
+  <link rel="apple-touch-icon" href="/images/logo.svg?v=2">
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/icons/icons.css?v=<%= assetV %>">
 </head>

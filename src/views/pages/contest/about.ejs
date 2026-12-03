@@ -63,7 +63,7 @@
           <div><b class="text-green"><%= formatNumber(myProgress.accepted) %></b><span><%= t('accepted') %></span></div>
           <% if (myProgress.words) { %><div><b><%= formatNumber(myProgress.words) %></b><span><%= t('words accepted') %></span></div><% } %>
           <% if (myProgress.rank) { %><div><b>#<%= formatNumber(myProgress.rank) %></b><span><%= t('your place') %></span></div><% } %>
-          <% if (myProgress.certificate) { %><a class="btn ms-auto" href="<%= base %>/certificate"><i class="ti ti-certificate me-1"></i><%= t('Your certificate') %></a><% } %>
+          <% if (myProgress.certificate) { %><a class="btn ms-auto" href="<%= base %>/certificate"><i class="ti ti-certificate me-1"></i><%= t('Your certificate') %></a><% } else if (myProgress.certNeed > 0 && myProgress.accepted < myProgress.certNeed) { %><span class="ms-auto small text-secondary" title="<%= t('Accepted entries for a certificate') %>"><i class="ti ti-certificate me-1"></i><%= formatNumber(myProgress.accepted) %> / <%= formatNumber(myProgress.certNeed) %></span><% } %>
         </div></div>
       <% } %>
       <%
@@ -116,12 +116,15 @@
         </div>
       <% } %>
 
-      <% if (extras.prizes.length || extras.topics.length || extras.topicsPage) { %>
+      <% const prizeGroups = [
+           ...(series ? [{ label: series.title, icon: 'stack-2', prizes: prizesOf(series.prizes) }] : []),
+           ...(typeof edition !== 'undefined' && edition ? [{ label: edition.identifier || edition.title, icon: 'calendar', prizes: prizesOf(edition.prizes) }] : []),
+           { label: t('This event'), icon: 'calendar-event', prizes: extras.prizes },
+         ];
+         const anyPrize = prizeGroups.some((g) => g.prizes.length); %>
+      <% if (anyPrize || extras.topics.length || extras.topicsPage) { %>
         <div class="row g-3 mb-3">
-          <% if (extras.prizes.length) { %><div class="col-md-6"><div class="card h-100"><div class="card-body">
-            <h3 class="card-title mb-3"><i class="ti ti-gift me-2 text-primary"></i><%= t('Prizes') %></h3>
-            <ul class="z-prizes"><% extras.prizes.forEach((p, i) => { %><li class="is-<%= i + 1 %>"><span class="z-medal"><%= p.place || formatNumber(i + 1) %></span><span><%= p.prize %></span></li><% }) %></ul>
-          </div></div></div><% } %>
+          <% if (anyPrize) { %><div class="col-md-6"><%- include('../../partials/prizeList', { groups: prizeGroups }) %></div><% } %>
           <% if (extras.topics.length || extras.topicsPage) { %><div class="col-md-6"><div class="card h-100"><div class="card-body">
             <h3 class="card-title mb-3"><i class="ti ti-bulb me-2 text-primary"></i><%= t('Suggested topics') %></h3>
             <% if (extras.topics.length) { %><div class="d-flex flex-wrap gap-1 mb-2"><% extras.topics.slice(0, 40).forEach((x) => { %><span class="badge bg-blue-lt"><%= x %></span><% }) %></div><% } %>
@@ -222,7 +225,7 @@
       <%
         // Contact: the event's chat (when it is on) and the talk page of its page on the wiki, besides what organizers wrote.
         let chatC = {}; try { chatC = JSON.parse(settings.extras || '{}') || {}; } catch (e) {}
-        const chatOn = typeof features !== 'undefined' && features.chat && chatC.chat !== false && contest.status !== 'archived';
+        const chatOn = typeof features !== 'undefined' && features.chat && chatC.chat !== false && contest.status !== 'archived' && !(typeof linkedFrom !== 'undefined' && linkedFrom);
         let ciC = {}; try { ciC = JSON.parse(contest.contactInfo || '{}') || {}; } catch (e) { ciC = { page: contest.contactInfo }; } if (!ciC || typeof ciC !== 'object') ciC = { page: contest.contactInfo };
         const evWiki = typeof eventWikiPage !== 'undefined' ? eventWikiPage : null;
         const evTalk = evWiki ? evWiki.talk : null;

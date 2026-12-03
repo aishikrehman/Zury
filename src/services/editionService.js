@@ -13,7 +13,7 @@ const EVENTS_RESERVED = new Set(['active', 'upcoming', 'completed', 'create', 'i
 const EVENT_TABS = new Set([
   'config', 'submissions', 'submit', 'results', 'tracking', 'participants', 'assignments', 'appeals', 'activity',
   'sessions', 'review', 'message', 'export', 'data', 'delete', 'move', 'status', 'join', 'leave', 'wikis', 'fountain',
-  'members', 'overrides', 'blocks', 'statistics', 'certificate',
+  'members', 'overrides', 'blocks', 'statistics', 'certificate', 'certificates',
 ]);
 
 // The address for an event with this slug under this parent ({ seriesId } or { editionId } or neither).

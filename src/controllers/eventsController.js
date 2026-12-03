@@ -451,6 +451,7 @@ async function levelAction(req, res, next) {
         data.year = Number.isInteger(y) && y >= 1900 && y <= 2200 ? y : null;
       }
       if (req.body.logoUrl !== undefined) { const u = String(req.body.logoUrl).trim().slice(0, 1000); data.logoUrl = /^https:\/\//.test(u) ? u : null; }
+      if (req.body.prizes !== undefined) data.prizes = JSON.stringify(require('../services/extrasService').parsePrizes(req.body.prizes));
       if (req.body.visibility !== undefined) data.visibility = ['public', 'unlisted', 'private'].includes(req.body.visibility) ? req.body.visibility : 'public';
       // Archived has its own button.
       if (req.body.status !== undefined && ['draft', 'planned', 'upcoming', 'active', 'completed', 'cancelled'].includes(req.body.status) && edition.status !== 'archived') data.status = req.body.status;

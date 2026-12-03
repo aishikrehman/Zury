@@ -15,6 +15,8 @@ function eventRooms(req) {
   const x = require('../services/extrasService').read(req.eventSettings || req.settings);
   // An archived (or deleted) event has no chat any more.
   if (req.contest.status === 'archived' || req.contest.deletedAt) return { event: null, jury: null };
+  // Nor one linked to Feather or Fountain: it is run there. Unlinked, the chat comes back.
+  if (req.linkedFrom) return { event: null, jury: null };
   const f = require('../services/featureService').now();
   return { event: f.chat && x.chat ? `e${req.contest.id}` : null, jury: f.juryChat && staff && x.juryChat ? `j${req.contest.id}` : null };
 }

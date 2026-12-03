@@ -12,6 +12,7 @@ const SWITCHES = {
   inbox: ['Chat page', 'The chat page (/inbox) and its icon in the header.', true, true],
   toasts: ['Pop-up alerts', 'New notifications and messages pop up at the corner of the page.', true, true],
   massMessages: ['Mass messages', 'Organizers can send a message to many people, or make a MassMessage list on the wiki.', false, true],
+  certificateTool: ['Certificate tool', 'Make certificate and wiki-medal designs for an event, edition or series, with a live preview (Tools menu).', true, true],
   reminders: ['Deadline reminders', 'Participants hear three days and one day before an event ends.', false, true],
 };
 // key: [label, description, default, min, max]

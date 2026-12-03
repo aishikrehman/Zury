@@ -297,6 +297,11 @@ async function syncUmbrella(editionId, { actorId = null, type = null, contest = 
   for (const s of subs) {
     try {
       const r = await importOne(s.code, { actorId, type, series, parent: c });
+      // Brought in on its own before (a standalone event): it belongs to this edition, so it moves in
+      // (and gets the series and edition in its address and breadcrumb).
+      if (r.existed && !r.contest.editionId && !r.contest.seriesId) {
+        try { await require('./structureService').moveEvent({ actorId, contest: r.contest, target: { editionId } }); } catch (err) { console.warn(`Feather umbrella ${edition.featherCode}: could not move ${r.contest.path} in: ${err.message}`); }
+      }
       if (!r.existed) {
         added += 1;
         // While the edition or any of its events waits for approval, a newcomer waits as well.

@@ -24,7 +24,7 @@
     ['participation', t('Participation'), t('Who takes part and how')],
     ['submission', t('Submissions'), t('What can be submitted')],
     ...(judged ? [['judging', t('Review and results'), t('How entries are reviewed and results counted')]] : []),
-    ...(creating ? [] : [['prizes', t('Prizes'), t('What the winners get')]]),
+    ...(creating ? [] : [['prizes', t('Recognition'), t('Prizes, certificates and wiki medals')]]),
     ['access', t('Other'), wikiMode ? t('Contact, images and more') : t('Contact, images, visibility, organizers and reviewers')],
     ...(extra ? [['database', t('Database'), t('Where it sits, wikis, downloads and clearing data')]] : []),
     ...(creating ? [['review', t('Review'), t('Check everything before creating')]] : []),
@@ -52,7 +52,7 @@
           <ul class="nav nav-tabs card-header-tabs z-config-tabs" role="tablist">
             <% steps.forEach(([key, label, hint], i) => { %>
               <li class="nav-item step-item<%= i === 0 ? ' active' : '' %>" role="presentation">
-                <a href="#step-<%= key %>" class="nav-link" data-step-link="<%= i %>" title="<%= hint %>"><span class="z-step-num"><i class="ti ti-<%= ({ basics: 'info-circle', participation: 'users', submission: 'upload', judging: 'grid-scan', aboutpage: 'info-circle', prizes: 'gift', access: 'lock', database: 'database' })[key] || 'point' %>"></i></span><span class="z-step-label"><%= label %></span></a>
+                <a href="#step-<%= key %>" class="nav-link" data-step-link="<%= i %>" title="<%= hint %>"><span class="z-step-num"><i class="ti ti-<%= ({ basics: 'info-circle', participation: 'users', submission: 'upload', judging: 'grid-scan', aboutpage: 'info-circle', prizes: 'award', access: 'lock', database: 'database' })[key] || 'point' %>"></i></span><span class="z-step-label"><%= label %></span></a>
               </li>
             <% }) %>
           </ul>
@@ -225,6 +225,14 @@
             </div>
             <button type="button" class="btn btn-sm mt-2" data-prize-add><i class="ti ti-plus me-1"></i><%= t('Add a place') %></button>
             <div class="form-hint mt-2"><%= t('Shown on the event’s About page, in this order.') %></div>
+            <%# Certificates and wiki medals: the minimum here; designs, publishing and medals on their own page. %>
+            <div class="z-set-head mt-4"><i class="ti ti-certificate me-1 text-yellow"></i><%= t('Certificates') %></div>
+            <div class="z-set-row"><span class="z-set-label"><%= t('Accepted entries for a certificate') %></span><div class="z-set-control"><input type="number" min="0" max="10000" step="1" class="form-control" name="certificateMin" value="<%= form.certificateMin == null || form.certificateMin === '' ? 1 : form.certificateMin %>" title="<%= t('0: no certificate') %>"></div></div>
+            <div class="z-recog-links">
+              <a class="btn" href="<%= base %>/certificates"><i class="ti ti-certificate me-1"></i><%= t('Designs and publishing') %></a>
+              <a class="btn" href="<%= base %>/certificates#medals"><i class="ti ti-medal me-1"></i><%= t('Wiki medals') %></a>
+            </div>
+            <div class="form-hint mt-2"><%= t('Certificates go out only when you publish them; once out, they stay.') %></div>
           </section>
           <% } %>
 

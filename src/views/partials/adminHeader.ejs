@@ -1,5 +1,7 @@
 <%
+  const pendingN = typeof pendingCount === 'number' ? pendingCount : null;
   const adminTabs = [
+    ['approvals', '/admin/approvals', t('Waiting for approval')],
     ['overview', '/admin', t('Overview')],
     ['users', '/admin/users', t('Users')],
     ['permissions', '/admin/permissions', t('Permissions')],
@@ -15,7 +17,7 @@
       <div class="z-evhead-text"><h1 class="z-evhead-title"><%= t('Administration') %></h1></div>
     </div>
     <nav class="z-evhead-tabs" aria-label="<%= t('Administration') %>">
-      <% adminTabs.forEach(([key, href, label]) => { %><a class="<%= key === tab ? 'active' : '' %>" href="<%= href %>"<%- key === tab ? ' aria-current="page"' : '' %>><%= label %></a><% }) %>
+      <% adminTabs.forEach(([key, href, label]) => { %><a class="<%= key === tab ? 'active' : '' %>" href="<%= href %>"<%- key === tab ? ' aria-current="page"' : '' %>><%= label %><% if (key === 'approvals' && pendingN) { %> <span class="badge bg-orange text-white ms-1"><%= formatNumber(pendingN) %></span><% } %></a><% }) %>
     </nav>
   </div>
 </header>

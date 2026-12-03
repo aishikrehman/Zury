@@ -21,27 +21,12 @@
 
 
   <% const leaf = !!contest.editionId; const single = allWikis.length <= 1; const fw = (leaf || single) && allWikis.find((w) => w.fountainCode); %>
-  <% const fws = allWikis.filter((w) => w.fountainCode); %>
-  <% if (fws.length && can('manageEvent')) { %>
-    <div class="card mt-4" id="fountain">
-      <div class="card-header"><h3 class="card-title"><i class="ti ti-droplet me-2"></i>Fountain</h3>
-        <div class="card-actions d-flex gap-2">
-          <a class="btn btn-sm" href="<%= eventBase %>/submissions"><i class="ti ti-list me-1"></i><%= t('Entries') %></a>
-          <% if (can('importEvents') && fws.some((w) => w.fountainAuto || w.fountainTrackOnly)) { %><form method="post" action="<%= eventBase %>/fountain/unlink-all" data-confirm="<%= t('Stop following Fountain on every wiki? Entries already here stay.') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-danger" type="submit"><i class="ti ti-unlink me-1"></i><%= t('Unlink all') %></button></form><% } %>
-        </div>
-      </div>
-      <div class="list-group list-group-flush">
-        <% fws.forEach((w) => { %>
-          <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
-            <span class="fw-medium"><%= wikiLocal(w.wiki) %></span>
-            <a href="https://fountain.toolforge.org/editathons/<%= encodeURIComponent(w.fountainCode) %>" rel="noopener" target="_blank"><%= w.fountainCode %> <i class="ti ti-external-link"></i></a>
-            <span class="badge <%= w.fountainTrackOnly ? 'bg-azure-lt' : w.fountainAuto ? 'bg-green-lt' : 'bg-secondary-lt' %>"><%= w.fountainTrackOnly ? t('Tracking only') : w.fountainAuto ? t('Syncing every hour') : t('Unlinked') %></span>
-            <span class="text-secondary small me-auto"><%= w.fountainSyncedAt ? t('Updated {when}', { when: formatDateTime(w.fountainSyncedAt, contest.timezone) }) : '' %></span>
-            <form method="post" action="<%= eventBase %>/fountain/<%= w.id %>/sync"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary" type="submit" title="<%= t('Update now') %>"><i class="ti ti-refresh"></i></button></form>
-          </div>
-        <% }) %>
-      </div>
-    </div>
+  <%# Links to Feather and Fountain live in the header's Manage popup, with the event's other controls. %>
+  <% if (can('manageEvent') && !wikiMode && (allWikis.some((w) => w.fountainCode || w.featherCode) || can('importEvents'))) { %>
+    <div class="card mt-4" id="sources"><div class="card-body d-flex align-items-center gap-2 py-2">
+      <i class="ti ti-link text-secondary"></i><span class="flex-fill"><%= t('Feather and Fountain') %></span>
+      <button class="btn btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i><%= t('Manage') %></button>
+    </div></div>
   <% } %>
   <% if (!leaf && !single && !wikiMode && (canManageWikis || can('manageEvent'))) { const wikiActions = { pending: [['approve', 'Approve', 'primary']], active: [['pause', 'Pause', 'outline-secondary'], ['remove', 'Remove', 'ghost-danger']], paused: [['resume', 'Resume', 'outline-primary'], ['remove', 'Remove', 'ghost-danger']] }; %>
     <div class="card mt-4" id="wikis">
@@ -62,9 +47,6 @@
                   <% } else { %><span class="text-secondary">—</span><% } %>
                 </td>
                 <td class="text-nowrap">
-                  <% if (w.fountainCode) { %><% [['sync', t('Update now'), 'outline-primary'], ...(can('importEvents') && w.fountainTrackOnly ? [['import', t('Import'), 'ghost-primary'], ['unlink', t('Remove tracking'), 'ghost-secondary']] : can('importEvents') && w.fountainAuto ? [['unlink', t('Unlink'), 'ghost-secondary']] : [])].forEach(([action, label, cls]) => { %>
-                    <form method="post" action="<%= eventBase %>/fountain/<%= w.id %>/<%= action %>" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-<%= cls %>" type="submit"><%= label %></button></form>
-                  <% }) %><% } %>
                   <% (wikiActions[w.status] || []).filter(([action]) => action !== 'remove' || can('deleteAnything')).forEach(([action, label, cls]) => { %>
                     <form method="post" action="<%= eventBase %>/wikis/<%= w.id %>/<%= action %>" class="d-inline">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -83,50 +65,7 @@
           <div class="col"><select class="form-select" name="wiki" data-picker="wiki" placeholder="<%= t("Add a wiki…") %>" required></select></div>
           <div class="col-auto"><button class="btn btn-primary" type="submit"><i class="ti ti-plus me-1"></i><%= t("Add wiki") %></button></div>
         </form>
-        <% if (can('importEvents')) { %><form method="post" action="<%= eventBase %>/fountain" class="row g-2 align-items-center mt-2">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="col-md"><input class="form-control" name="code" placeholder="<%= t('Fountain editathon code or address') %>" aria-label="<%= t('Fountain editathon code or address') %>" required></div>
-          <div class="col-md-auto"><select class="form-select" name="mode" aria-label="<%= t('How') %>"><option value="track"><%= t('Track only: numbers from Fountain, nothing copied') %></option><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option></select></div>
-          <div class="col-auto"><button class="btn" type="submit"><%= t("Follow on Fountain") %></button></div>
-        </form>
-<% } %>
       </div>
-    </div>
-  <% } %>
-
-  <%# Feather: the wikis that follow a Feather contest, and a form to follow one. %>
-  <% const fes = allWikis.filter((w) => w.featherCode); %>
-  <% if (can('manageEvent') && (fes.length || can('importEvents'))) { %>
-    <div class="card mt-4" id="feather">
-      <div class="card-header"><h3 class="card-title"><i class="ti ti-feather me-2"></i>Feather</h3></div>
-      <% if (fes.length) { %>
-        <div class="list-group list-group-flush">
-          <% fes.forEach((w) => { %>
-            <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
-              <span class="fw-medium"><%= wikiLocal(w.wiki) %></span>
-              <a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(w.featherCode) %>" rel="noopener" target="_blank"><%= w.featherCode %> <i class="ti ti-external-link"></i></a>
-              <span class="badge <%= w.featherTrackOnly ? 'bg-azure-lt' : w.featherAuto ? 'bg-green-lt' : 'bg-secondary-lt' %>"><%= w.featherTrackOnly ? t('Tracking only') : w.featherAuto ? t('Syncing every hour') : t('Manual only') %></span>
-              <span class="text-secondary small me-auto"><%= w.featherSyncedAt ? t('Updated {when}', { when: formatDateTime(w.featherSyncedAt, contest.timezone) }) : '' %></span>
-              <% if (!w.featherTrackOnly) { %><form method="post" action="<%= eventBase %>/feather/<%= w.id %>/sync"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary btn-icon" type="submit" title="<%= t('Update now') %>" aria-label="<%= t('Update now') %>"><i class="ti ti-refresh"></i></button></form><% } %>
-              <% if (can('importEvents')) { %>
-                <% if (w.featherTrackOnly) { %><form method="post" action="<%= eventBase %>/feather/<%= w.id %>/import"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-primary" type="submit"><i class="ti ti-download me-1"></i><%= t('Import') %></button></form>
-                <% } else { %><form method="post" action="<%= eventBase %>/feather/<%= w.id %>/auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="auto" value="<%= w.featherAuto ? 'off' : 'on' %>"><button class="btn btn-sm btn-ghost-secondary btn-icon" type="submit" title="<%= w.featherAuto ? t('Update only when asked') : t('Update every hour') %>" aria-label="<%= w.featherAuto ? t('Update only when asked') : t('Update every hour') %>"><i class="ti ti-<%= w.featherAuto ? 'player-pause' : 'clock-play' %>"></i></button></form><% } %>
-                <form method="post" action="<%= eventBase %>/feather/<%= w.id %>/unlink" data-confirm="<%= t('Stop following Feather? Entries already here stay.') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" title="<%= t('Unlink') %>" aria-label="<%= t('Unlink') %>"><i class="ti ti-unlink"></i></button></form>
-              <% } %>
-            </div>
-          <% }) %>
-        </div>
-      <% } %>
-      <% if (can('importEvents')) { %>
-        <div class="card-footer">
-          <form method="post" action="<%= eventBase %>/feather" class="row g-2 align-items-center">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <div class="col-md"><input class="form-control" name="code" placeholder="feather.toolforge.org/contests/…" aria-label="<%= t('Feather contest code or address') %>" required></div>
-            <div class="col-md-auto"><select class="form-select" name="mode" aria-label="<%= t('How') %>"><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option><option value="track"><%= t('Track only: numbers only, nothing copied') %></option></select></div>
-            <div class="col-auto"><button class="btn" type="submit"><i class="ti ti-link me-1"></i><%= t('Follow on Feather') %></button></div>
-          </form>
-        </div>
-      <% } %>
     </div>
   <% } %>
 

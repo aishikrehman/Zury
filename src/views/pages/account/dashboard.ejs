@@ -20,6 +20,8 @@
     </div>
   </div>
 
+  <%# My numbers, streak and review target side by side at the top. %>
+  <div class="z-dash-trio"><%- include('../../partials/dashPlus', { part: 'numbers' }) %><%- include('../../partials/dashPlus', { part: 'streak' }) %><%- include('../../partials/dashPlus', { part: 'target' }) %></div>
   <%# Your entries' figures first. %>
   <%- include('../../partials/dashMine', { part: 'stats' }) %>
   <%# At a glance: my entries waiting and not accepted, and my reviews. %>
@@ -54,6 +56,7 @@
     </div>
   <% } %>
       </div><% } %>
+      <%- include('../../partials/dashPlus', { part: 'ready' }) %>
       <% if (running.length) { %><div class="mb-3">
         <div class="card">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-briefcase me-2 text-primary"></i><%= t('Events you run') %></h3></div>
@@ -75,13 +78,14 @@
 
     <%# Side column: notifications, one's activity, latest reviews, wikis waiting. %>
     <div class="col-lg-4">
-      <% const noteCount = waiting.length + deadlines.length + patrol.length + notable.length; %>
+      <%- include('../../partials/dashPlus', { part: 'countdown' }) %>
+      <%- include('../../partials/dashPlus', { part: 'reply' }) %>
+      <% const noteCount = waiting.length + patrol.length + notable.length; %>
       <% if (noteCount) { %>
         <div class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-pin me-2 text-orange"></i><%= t('Noteworthy') %></h3><span class="badge bg-orange-lt ms-auto"><%= formatNumber(noteCount) %></span></div>
           <div class="list-group list-group-flush z-dash-todo">
             <% waiting.forEach((w) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(w.contest) %>/review"><i class="ti ti-grid-scan text-primary"></i><span class="text-truncate"><%= w.contest.title %></span><span class="badge bg-blue-lt ms-auto"><%= tn('{n} to review', '{n} to review', w.n) %></span></a><% }) %>
-            <% deadlines.forEach((x) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(x.contest) %>"><i class="ti ti-hourglass-low text-orange"></i><span class="text-truncate"><%= x.contest.title %></span><span class="badge bg-<%= x.days <= 3 ? 'red' : 'orange' %>-lt ms-auto"><%= tn('{n} day left', '{n} days left', x.days) %></span></a><% }) %>
             <% patrol.forEach((p) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(p.contest) %>/patrol"><i class="ti ti-shield-search text-red"></i><span class="text-truncate"><%= p.contest.title %></span><span class="badge bg-red-lt ms-auto"><%= tn('{n} to look at', '{n} to look at', p.n) %></span></a><% }) %>
             <% notable.forEach((s) => { %>
               <a class="list-group-item list-group-item-action z-notable" href="<%= eventPath(s.contest) %>/submissions?q=<%= encodeURIComponent(s.title) %>">
@@ -106,13 +110,7 @@
           </div>
         </div>
       <% } %>
-      <% if (activity && activity.series && activity.series.values.some((v) => v)) { const vals = activity.series.values; const mx = Math.max(1, ...vals); %>
-        <div class="card mb-3"><div class="card-body">
-          <div class="subheader mb-2"><i class="ti ti-chart-bar me-1 text-primary"></i><%= t('Your entries, last 30 days') %></div>
-          <div class="z-spark"><% vals.forEach((v) => { %><i style="height:<%= Math.max(4, Math.round((v / mx) * 100)) %>%" title="<%= formatNumber(v) %>"></i><% }) %></div>
-          <div class="small text-secondary mt-1"><%= tn('{n} entry', '{n} entries', vals.reduce((a, b) => a + b, 0)) %></div>
-        </div></div>
-      <% } %>
+      <%- include('../../partials/dashPlus', { part: 'hints' }) %>
       <% if (reviewerPatrol.length) { %>
         <div class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-search me-2 text-primary"></i><%= t('To look at again') %></h3><span class="badge bg-blue-lt ms-auto"><%= formatNumber(reviewerPatrol.length) %></span></div>
@@ -141,4 +139,5 @@
       <% } %>
     </div>
   </div>
+  <%- include('../../partials/dashPlus', { part: 'certs' }) %>
 <%- include('../../partials/accountEnd') %>

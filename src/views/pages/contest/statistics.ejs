@@ -16,8 +16,20 @@
 %>
 <%- include('../../partials/contestHeader', { active: 'statistics' }) %>
 <div class="page-body"><div class="container-xl">
-
-
+  <div class="d-flex justify-content-end gap-2 mb-2">
+    <% if (contest.visibility !== 'private' && contest.status !== 'draft') { const site = (locals.siteOrigin || ''); const abs = site + base; %>
+    <div class="dropdown">
+      <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="<%= t('Show on another site') %>" aria-label="<%= t('Show on another site') %>"><i class="ti ti-code"></i></button>
+      <div class="dropdown-menu dropdown-menu-end z-embed">
+        <div class="z-embed-row"><img src="<%= base %>/badge.svg" alt="" height="20"><button class="btn btn-sm btn-ghost-secondary ms-auto" type="button" data-copy-abs='<img src="{origin}<%= base %>/badge.svg" alt="Zury">' title="<%= t('Copy the badge') %>" aria-label="<%= t('Copy the badge') %>"><i class="ti ti-copy"></i></button></div>
+        <div class="z-embed-row"><span class="text-secondary small"><i class="ti ti-app-window me-1"></i><%= t('Card for an iframe') %></span><a class="btn btn-sm btn-ghost-secondary ms-auto" href="<%= base %>/widget" target="_blank" rel="noopener" title="<%= t('Preview') %>" aria-label="<%= t('Preview') %>"><i class="ti ti-eye"></i></a><button class="btn btn-sm btn-ghost-secondary" type="button" data-copy-abs='<iframe src="{origin}<%= base %>/widget" width="420" height="150" style="border:0" loading="lazy" title="Zury"></iframe>' title="<%= t('Copy the code') %>" aria-label="<%= t('Copy the code') %>"><i class="ti ti-copy"></i></button></div>
+        <div class="z-embed-row"><span class="text-secondary small"><i class="ti ti-braces me-1"></i>JSON</span><a class="btn btn-sm btn-ghost-secondary ms-auto" href="<%= base %>/api.json" target="_blank" rel="noopener" title="API" aria-label="API"><i class="ti ti-external-link"></i></a></div>
+        <div class="z-embed-note small text-secondary"><i class="ti ti-info-circle me-1"></i><%= t('Wiki pages cannot show these; use the report’s wiki page instead.') %></div>
+      </div>
+    </div>
+    <% } %>
+    <a class="btn btn-sm" href="<%= base %>/report" target="_blank" rel="noopener"><i class="ti ti-report-analytics me-1"></i><%= t('Report') %></a>
+  </div>
 
   <%
     // One stop per day: things that happen the same day share it.
@@ -48,6 +60,16 @@
         <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
         <% if (typeof fountainTracked !== 'undefined' && fountainTracked.length) { %><%- include('../../partials/fountainTracked') %><% } %>
         <% if (typeof compare !== 'undefined' && compare) { %><%- include('../../partials/compareEdition', { compare }) %><% } %>
+        <% if (stats.kinds && stats.kinds.improved.count) { const K = stats.kinds; const tot = K.new.count + K.improved.count; %>
+        <div class="card mb-3 z-kinds"><div class="card-body">
+          <div class="z-kinds-bar" aria-hidden="true"><span class="is-new" style="flex: <%= K.new.count %>"></span><span class="is-improved" style="flex: <%= K.improved.count %>"></span></div>
+          <div class="z-kinds-grid">
+            <% [['new', 'New', 'file-plus'], ['improved', 'Improved', 'trending-up']].forEach(([k, label, icon]) => { const x = K[k]; %>
+              <a class="z-kinds-cell" href="<%= base %>/submissions?kind=<%= k %>&view=list"><span class="z-kind is-<%= k %>"><i class="ti ti-<%= icon %>"></i></span><div><div class="fw-bold"><%= formatNumber(x.count) %> <small class="text-secondary fw-normal"><%= t(label) %> · <%= formatNumber(tot ? Math.round((x.count / tot) * 100) : 0) %>%</small></div><div class="small text-secondary"><i class="ti ti-circle-check"></i> <%= formatNumber(x.accepted) %> · <%= t('{n} words', { n: formatNumber(x.words) }) %><%= k === 'improved' ? ' (' + t('added') + ')' : '' %></div></div></a>
+            <% }) %>
+          </div>
+        </div></div>
+        <% } %>
         <%- include('../../partials/survival', { sv: stats.survival }) %>
         <%- include('../../partials/eventStats', { stats }) %>
         <%- include('../../partials/reviewStats', { stats }) %>

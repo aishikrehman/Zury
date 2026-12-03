@@ -5,7 +5,7 @@
 <%- include('../../partials/contestHeader', { active: 'results' }) %>
 <div class="page-body"><div class="container-xl">
 
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3 z-res-head">
     <div>
       <div class="h3 m-0"><%= t('Results') %></div>
       <div class="text-secondary small">
@@ -24,16 +24,17 @@
         <% } %>
       </div>
     </div>
+    <%# The figures on the same line, at the right, when there is room. %>
+    <% if (progress) { %>
+      <div class="z-keystats z-res-ks">
+        <div class="z-ks is-wait"><b><%= formatNumber(progress.waiting) %></b><span><%= t('Waiting for review') %></span></div>
+        <div class="z-ks is-ok"><b><%= formatNumber(progress.approved) %></b><span><%= t('Approved') %></span></div>
+        <div class="z-ks is-bad"><b><%= formatNumber(progress.rejected) %></b><span><%= t('Rejected') %></span></div>
+        <div class="z-ks"><b><%= formatNumber(progress.jurors.length) %></b><span><%= t('Reviewers') %></span></div>
+      </div>
+    <% } %>
   </div>
 
-  <% if (progress) { %>
-    <div class="z-keystats mb-3">
-      <div class="z-ks is-wait"><b><%= formatNumber(progress.waiting) %></b><span><%= t('Waiting for review') %></span></div>
-      <div class="z-ks is-ok"><b><%= formatNumber(progress.approved) %></b><span><%= t('Approved') %></span></div>
-      <div class="z-ks is-bad"><b><%= formatNumber(progress.rejected) %></b><span><%= t('Rejected') %></span></div>
-      <div class="z-ks"><b><%= formatNumber(progress.jurors.length) %></b><span><%= t('Reviewers') %></span></div>
-    </div>
-  <% } %>
   <% if (!showRanking) { %>
     <div class="alert alert-info"><i class="ti ti-lock"></i><div><%= t('The ranking is published when the reviewers has finished.') %></div></div>
   <% } else if (!rows.length) { %>

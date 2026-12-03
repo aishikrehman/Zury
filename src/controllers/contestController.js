@@ -627,7 +627,11 @@ async function myProgress(req) {
     rank = me ? me.rank : null;
   } catch { rank = null; }
   const accepted = ok ? ok._count._all : 0;
-  return { entries, accepted, words: ok ? ok._sum.wordCount || 0 : 0, rank, certificate: accepted > 0 && !!req.contest.resultsPublishedAt };
+  const S = req.settings || req.eventSettings || {};
+  const need = S.certificateMin == null ? 1 : Number(S.certificateMin);
+  // A certificate shows once the organizers have published them and one was given to this person.
+  const issued = await prisma.certificateIssue.findUnique({ where: { contestId_userId_kind: { contestId: req.contest.id, userId: req.user.id, kind: 'p' } }, select: { id: true } });
+  return { entries, accepted, words: ok ? ok._sum.wordCount || 0 : 0, rank, certNeed: need, certificate: !!issued, certificatesOut: !!S.certificatesAt };
 }
 
 // Organizers post a short announcement on the About page; participants get a bell notification.
@@ -649,21 +653,10 @@ async function announce(req, res, next) {
   res.redirect(req.base || '/');
 }
 
-// A certificate for someone with accepted entries, once the results are out.
-async function certificate(req, res, next) {
-  try {
-    const p = await myProgress(req);
-    if (!p || !p.certificate) { req.flash('warning', req.t('The certificate is ready once you have an accepted entry and the results are out.')); return res.redirect(req.base || '/'); }
-    res.render('pages/contest/certificate', { title: `Certificate — ${req.contest.title}`, layout: false, person: req.user, attended: null, progress: p });
-  } catch (err) {
-    next(err);
-  }
-}
-
 module.exports = {
   peopleData,
   juryHubData,
-  juryCsv, about, announce, certificate, exportData,
+  juryCsv, about, announce, exportData,
   show,
   config,
   updateConfig,

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang.code || 'en' : 'en' %>">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
+  <link rel="stylesheet" href="/icons/icons.css?v=<%= assetV %>">
+</head>
+<%# An event's end report: print or save as PDF, copy as wikitext, or (organizers) put it on a wiki page. %>
+<% const c = r.c; const N = r.nums;
+   const logo = c.logoUrl || (c.editionOf && c.editionOf.logoUrl) || (c.series && c.series.logoUrl) || null;
+   const vals = r.series.values || []; const max = Math.max(1, ...vals); const W = 720; const H = 120; const bw = vals.length ? W / vals.length : W;
+   const tiles = [['users', N.participants, t('Participants'), 'blue'], ['files', N.entries, t('Entries'), 'azure'], ['circle-check', N.accepted, t('Accepted'), 'green'], ['letter-case', N.words, t('Accepted words'), 'purple'], ['grid-scan', N.reviews, t('Reviews'), 'orange'], ['gavel', N.reviewers, t('Reviewers'), 'yellow']]; %>
+<body class="z-report-body">
+  <div class="z-report">
+    <div class="z-report-bar d-print-none">
+      <a class="btn btn-ghost-secondary" href="<%= base %>"><i class="ti ti-arrow-left me-1"></i><%= t('Back') %></a>
+      <button class="btn btn-primary ms-auto" type="button" data-print><i class="ti ti-file-type-pdf me-1"></i><%= t('Print or save as PDF') %></button>
+      <button class="btn" type="button" data-copy="<%= wiki %>"><i class="ti ti-brand-wikipedia me-1"></i><%= t('Copy wikitext') %></button>
+    </div>
+    <% if (typeof flash !== 'undefined' && flash) { %><div class="alert alert-<%= flash.type === 'danger' ? 'danger' : 'success' %> d-print-none"><%= t(flash.message) %></div><% } %>
+
+    <header class="z-report-head">
+      <span class="z-report-logo"><% if (logo) { %><img src="<%= logo %>" alt=""><% } else { %><i class="ti ti-report-analytics"></i><% } %></span>
+      <div class="min-w-0">
+        <div class="z-report-kicker"><%= t('Report') %><% if (!r.final) { %> · <%= t('not final') %><% } %></div>
+        <h1><%= c.title %></h1>
+        <div class="z-report-meta"><span><i class="ti ti-calendar"></i><%= c.startDate ? formatDate(c.startDate, c.timezone) : '' %> – <%= c.endDate ? formatDate(c.endDate, c.timezone) : '' %></span><span><i class="ti ti-world"></i><%= wikiLocal(c.primaryWiki) %><%= r.wikis.length > 1 ? ' +' + formatNumber(r.wikis.length - 1) : '' %></span></div>
+      </div>
+    </header>
+
+    <section class="z-report-tiles">
+      <% tiles.forEach(([icon, n, label, color]) => { %><div class="z-report-tile"><i class="ti ti-<%= icon %> text-<%= color %>"></i><b><%= formatNumber(n || 0) %></b><small><%= label %></small></div><% }) %>
+    </section>
+    <% if (N.stand != null || N.withAccepted) { %>
+      <p class="z-report-note"><% if (N.withAccepted) { %><i class="ti ti-user-check"></i><%= t('{n} people had something accepted', { n: formatNumber(N.withAccepted) }) %><% } %><% if (N.stand != null) { %> · <i class="ti ti-shield-check"></i><%= t('{n}% of accepted articles still stand', { n: formatNumber(N.stand) }) %><% } %></p>
+    <% } %>
+
+    <% if (vals.length > 1) { %>
+    <section class="z-report-sec">
+      <h2><%= t('Entries per day') %></h2>
+      <svg class="z-report-chart" viewBox="0 0 <%= W %> <%= H + 18 %>" role="img" aria-label="<%= t('Entries per day') %>">
+        <% vals.forEach((v, i) => { const h = Math.round((v / max) * H); %><rect x="<%= (i * bw + bw * 0.12).toFixed(1) %>" y="<%= H - h %>" width="<%= Math.max(1, bw * 0.76).toFixed(1) %>" height="<%= h %>" rx="2"><title><%= r.series.labels[i] %>: <%= v %></title></rect><% }) %>
+        <line x1="0" y1="<%= H + .5 %>" x2="<%= W %>" y2="<%= H + .5 %>"/>
+        <text x="0" y="<%= H + 14 %>"><%= r.series.labels[0] %></text><text x="<%= W %>" y="<%= H + 14 %>" text-anchor="end"><%= r.series.labels[vals.length - 1] %></text>
+      </svg>
+    </section>
+    <% } %>
+
+    <section class="z-report-sec">
+      <h2><%= t('Results') %></h2>
+      <% if (!r.open) { %><p class="text-secondary"><i class="ti ti-lock me-1"></i><%= t('The results are not open yet.') %></p>
+      <% } else if (!r.winners.length) { %><p class="text-secondary"><%= t('No results yet.') %></p>
+      <% } else { %>
+        <ol class="z-report-podium">
+          <% r.winners.forEach((w) => { %><li class="<%= w.rank <= 3 ? 'is-top is-' + w.rank : '' %>"><span class="z-report-rank"><%= w.rank <= 3 ? ['🥇', '🥈', '🥉'][w.rank - 1] : formatNumber(w.rank) %></span><span class="z-report-name"><%= w.name || '—' %></span><span class="z-report-fig"><i class="ti ti-circle-check"></i><%= formatNumber(w.accepted) %></span><% if (w.words) { %><span class="z-report-fig"><i class="ti ti-letter-case"></i><%= formatNumber(w.words) %></span><% } %></li><% }) %>
+        </ol>
+      <% } %>
+    </section>
+
+    <% if (r.wikis.length) { %>
+    <section class="z-report-sec">
+      <h2><%= t('Wikis') %></h2>
+      <table class="table table-sm z-report-table"><thead><tr><th><%= t('Wiki') %></th><th class="text-end"><%= t('Participants') %></th><th class="text-end"><%= t('Entries') %></th><th class="text-end"><%= t('Accepted') %></th></tr></thead>
+        <tbody><% r.wikis.forEach((w) => { %><tr><td><%= wikiLocal(w.wiki) %></td><td class="text-end"><%= formatNumber(w.participants) %></td><td class="text-end"><%= formatNumber(w.entries) %></td><td class="text-end"><%= formatNumber(w.approved) %></td></tr><% }) %></tbody></table>
+    </section>
+    <% } %>
+
+    <% if (canPost) { %>
+    <section class="z-report-sec d-print-none">
+      <h2><i class="ti ti-upload me-1"></i><%= t('Put it on a wiki page') %></h2>
+      <% if (!hasToken) { %><p class="text-secondary small"><%= t('Log in with your Wikimedia account to send messages.') %></p><% } else { %>
+      <form method="post" action="<%= base %>/report/wiki" class="d-flex gap-2" data-confirm="<%= t('This replaces the whole page with the report. Go on?') %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input class="form-control" name="page" required maxlength="250" placeholder="<%= t('e.g. Wikipedia:Event/2026/Report') %>" aria-label="<%= t('Page') %>">
+        <button class="btn btn-primary" type="submit"><i class="ti ti-send"></i></button>
+      </form>
+      <div class="form-hint"><%= t('Posted with your own account on {wiki}.', { wiki: wikiLocal(c.primaryWiki) }) %></div>
+      <% } %>
+    </section>
+    <% } %>
+
+    <footer class="z-report-foot"><%= t('Made with Zury') %> · <%= formatDate(new Date(), c.timezone) %></footer>
+  </div>
+  <script src="/vendor/tabler/js/tabler.min.js" defer></script>
+  <script src="/js/ui.js?v=<%= assetV %>" defer></script>
+</body>
+</html>

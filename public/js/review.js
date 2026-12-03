@@ -429,7 +429,7 @@ function placeBar() {
   const qhead = document.querySelector('.z-qhead');
   // Beside the queue list (under its search) when that is on screen; else the old queue panel or the title bar.
   const qtools = document.querySelector('.z-qside-tools');
-  const anchor = qtools && qtools.offsetParent ? qtools : qhead || head;
+  const anchor = qtools && qtools.offsetParent ? qtools : qhead || document.querySelector('.z-entry-badges') || head;
   if (anchor && filters && filters.previousElementSibling !== anchor) anchor.after(filters);
   // The entry list stays in the side panel (lower down on phones); it is not moved here.
 }
@@ -697,12 +697,122 @@ document.addEventListener('click', (e) => {
   if (cur) list.scrollTop = cur.offsetTop - list.offsetTop - list.clientHeight / 3;
 })();
 
+// The article and its wikitext together, in two columns (as Feather shows them); stays on from entry to entry.
+(function () {
+  const KEY = 'zury.wikiSplit';
+  let on = false; try { on = !!localStorage.getItem(KEY); } catch { /* not remembered */ }
+  const apply = () => {
+    const box = document.querySelector('.z-review-frame');
+    const btn = document.querySelector('[data-wikitext-split]');
+    const src = (btn || {}).dataset;
+    if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (!box || !box.querySelector('iframe')) return;
+    let side = box.querySelector('iframe[data-wikitext-side]');
+    if (on && src && src.src) {
+      if (!side) { side = document.createElement('iframe'); side.dataset.wikitextSide = ''; side.title = 'Wikitext'; side.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); side.className = 'is-sized'; box.appendChild(side); }
+      if (side.getAttribute('src') !== src.src) side.setAttribute('src', src.src);
+    } else if (side) side.remove();
+    box.classList.toggle('is-split', on && !!side);
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-wikitext-split]')) return;
+    on = !on; try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
+    apply();
+  });
+  document.addEventListener('zury:review-swapped', apply);
+  apply();
+  // How tall the sticky top is, so the wikitext column sits right under it.
+  let ro = null;
+  const watchTop = () => {
+    const top = document.querySelector('.z-entry-top');
+    if (ro) ro.disconnect();
+    if (!top || !window.ResizeObserver) return;
+    ro = new ResizeObserver(() => document.documentElement.style.setProperty('--z-entry-top-h', top.offsetHeight + 'px'));
+    ro.observe(top);
+  };
+  document.addEventListener('zury:review-swapped', watchTop);
+  watchTop();
+
+  // Section by section, on a click: with the wikitext open, clicking anywhere in the article brings the
+  // wikitext to that place (the paragraph or heading clicked, found by its words) and lights it up. The two
+  // scroll on their own otherwise. The wikitext is cleaned of templates, references and link markup to compare.
+  const key = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
+  const cleanWiki = (s) => {
+    let t = String(s || '').replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/<ref[^>]*\/>/gi, '').replace(/<ref[^>]*>[\s\S]*?(<\/ref>|$)/gi, '');
+    for (let i = 0; i < 6; i++) { const n = t.replace(/\{\{[^{}]*\}\}/g, ''); if (n === t) break; t = n; }
+    return t.replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, '$1').replace(/\[https?:\/\/\S+\s*([^\]]*)\]/g, '$1').replace(/<[^>]+>/g, '').replace(/'{2,}/g, '').replace(/^=+|=+\s*$/g, '');
+  };
+  const textOf = (el) => { const c = el.cloneNode(true); c.querySelectorAll('.mw-editsection, .mw-headline-number, .e, sup.reference, .reference').forEach((x) => x.remove()); return c.textContent; };
+  const sideOf = () => {
+    const f = document.querySelector('.z-review-frame.is-split iframe[data-wikitext-side]');
+    try { return f && f.contentDocument && f.contentDocument.body ? f.contentDocument : null; } catch { return null; }
+  };
+  // The words around the click (what was clicked on, more exactly than its whole paragraph).
+  const wordsAt = (doc, x, y) => {
+    try {
+      const r = doc.caretRangeFromPoint ? doc.caretRangeFromPoint(x, y) : null;
+      if (!r || r.startContainer.nodeType !== 3) return '';
+      const s = r.startContainer.textContent; const i = r.startOffset;
+      return key(s.slice(Math.max(0, i - 25), i + 25));
+    } catch { return ''; }
+  };
+  const goTo = (sd, el) => {
+    const se = sd.scrollingElement || sd.documentElement;
+    se.scrollTop = Math.max(0, el.getBoundingClientRect().top + se.scrollTop - 40);
+    sd.querySelectorAll('.on').forEach((x) => x.classList.remove('on'));
+    el.classList.add('on');
+  };
+  const onArticleClick = (e, ad) => {
+    const sd = sideOf();
+    if (!sd || e.button !== 0 || e.target.closest('a, button, input, select, textarea, summary, audio, video')) return;
+    const root = ad.querySelector('.mw-parser-output') || ad.querySelector('.mw-body-content') || ad.body;
+    const block = e.target.closest('h1, h2, h3, h4, h5, h6, p, li, dd, dt, td, th, caption, figcaption, blockquote, pre, div');
+    if (!block || !root.contains(block)) return;
+    const lines = [...sd.querySelectorAll('.h, .l')].map((el) => ({ el, head: el.classList.contains('h'), k: key(cleanWiki(textOf(el))) }));
+    if (!lines.length) return;
+    // The section clicked in: its heading in the article, then the same heading in the wikitext.
+    const heads = [...root.querySelectorAll('h2, h3, h4, h5, h6')].filter((h) => !h.closest('table, .toc, #toc, .navbox'));
+    let mine = null;
+    for (const h of heads) { if (h === block || h.contains(block) || (h.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING)) mine = h; else break; }
+    let from = 0; let to = lines.length;
+    if (mine) {
+      const hk = key(textOf(mine));
+      const at = lines.findIndex((l) => l.head && l.k === hk);
+      if (at >= 0) {
+        if (/^H\d$/.test(block.tagName) || block.querySelector('h2, h3, h4, h5, h6') === mine) return goTo(sd, lines[at].el);
+        from = at; const next = lines.findIndex((l, i) => i > at && l.head); to = next > 0 ? next : lines.length;
+      }
+    }
+    const find = (probe, a, b) => { if (!probe || probe.length < 6) return null; for (let i = a; i < b; i++) if (!lines[i].head && lines[i].k.includes(probe)) return lines[i]; return null; };
+    const near = wordsAt(ad, e.clientX, e.clientY);
+    const whole = key(textOf(block));
+    // The words clicked on, then the start of the paragraph; within the section first, then anywhere.
+    const probes = [near.slice(10, 40), near.slice(0, 24), whole.slice(0, 30), whole.slice(0, 16)];
+    for (const [a, b] of [[from, to], [0, lines.length]]) for (const p of probes) { const hit = find(p, a, b); if (hit) return goTo(sd, hit.el); }
+    if (from > 0) goTo(sd, lines[from].el);
+  };
+  const hook = (f) => {
+    try {
+      const ad = f && f.contentDocument;
+      if (!ad || !ad.body || ad._zClick) return;
+      ad._zClick = true;
+      ad.addEventListener('click', (e) => onArticleClick(e, ad));
+    } catch { /* not ready */ }
+  };
+  document.addEventListener('load', (e) => { const f = e.target; if (f && f.tagName === 'IFRAME' && !f.matches('[data-wikitext-side]')) hook(f); }, true);
+  document.addEventListener('zury:review-swapped', () => hook(document.querySelector('.z-review-frame iframe:not([data-wikitext-side])')));
+  hook(document.querySelector('.z-review-frame iframe:not([data-wikitext-side])'));
+})();
+
 // The list's tabs (queue / my reviews) switch in place; the choice stays while moving between entries.
 (function () {
-  let tab = 'queue';
+  // Entries given to this reviewer by hand (while the event's queue is open to all) come first.
+  let tab = (document.querySelector('[data-qside-start]') || { dataset: {} }).dataset.qsideStart || 'queue';
   const apply = () => {
+    if (tab === 'assigned' && !document.querySelector('[data-qside-tab="assigned"]')) tab = 'queue';
     document.querySelectorAll('[data-qside-tab]').forEach((a) => a.classList.toggle('is-active', a.dataset.qsideTab === tab));
     document.querySelectorAll('[data-qside-mine]').forEach((l) => { l.hidden = tab !== 'mine'; });
+    document.querySelectorAll('[data-qside-assigned]').forEach((l) => { l.hidden = tab !== 'assigned'; });
     document.querySelectorAll('[data-qside-appeals]').forEach((l) => { l.hidden = tab !== 'appeals'; });
     document.querySelectorAll('[data-qside-list]').forEach((l) => { l.hidden = tab !== 'queue'; });
     // An appeals tab that is gone (all settled): back to the queue.
@@ -715,6 +825,7 @@ document.addEventListener('click', (e) => {
     tab = a.dataset.qsideTab; apply();
   }, true);
   document.addEventListener('zury:review-swapped', apply);
+  apply();
 })();
 
 // Discussion: a conversation with the entry's participant in a panel at the side (their direct
@@ -813,4 +924,191 @@ document.addEventListener('click', (e) => {
     form.querySelectorAll('select').forEach((s) => { s.selectedIndex = 0; });
     run();
   });
+})();
+
+// Common problems in the article (a bar under the article on wide screens, above the decision on phones): no sources, paragraphs without one,
+// "citation needed" tags, maintenance notices, red (missing) templates, errors in sources, "work in progress"
+// tags, untranslated paragraphs, links out in the text,
+// empty sections, bare links as sources, no categories, few links to other articles. Clicking one shows
+// the next of them in the article; "+" adds it to the comment.
+(function () {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let found = [];
+  const latin = (s) => { const l = (s.match(/[A-Za-z]/g) || []).length; const all = (s.match(/\p{L}/gu) || []).length; return all ? l / all : 0; };
+  const check = (doc, wikitext, wk) => {
+    wk = wk || {};
+    const root = doc.querySelector('.mw-parser-output') || doc.querySelector('.mw-body-content') || doc.body;
+    const out = [];
+    const add = (id, icon, label, els, tone) => { if (els === true || (els && els.length)) out.push({ id, icon, label: zt(label, { n: Array.isArray(els) ? els.length : '' }), els: Array.isArray(els) ? els : [], tone: tone || 'warn' }); };
+    // Where each block sits: the lead (before the first section) and the closing sections (sources, links out).
+    const heads = [...root.querySelectorAll('h2')].filter((h) => !h.closest('table, .toc, #toc'));
+    const firstH = heads[0] || null;
+    const refList = root.querySelector('.reflist, ol.references, .mw-references-wrap');
+    const tailH = refList ? heads.filter((h) => h.compareDocumentPosition(refList) & Node.DOCUMENT_POSITION_FOLLOWING).pop() || null : null;
+    const before = (el, h) => !!h && !!(el.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const after = (el, h) => !!h && !!(h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const body = (el) => !el.closest('table, .infobox, .navbox, .reflist, .references, .thumb, figure, .toc, .ambox, .mbox-small, .hatnote');
+    const paras = [...root.querySelectorAll('p')].filter((p) => body(p) && p.textContent.trim().length > 0);
+    const refs = root.querySelectorAll('sup.reference, .reference');
+    if (!refs.length) add('norefs', 'book-off', 'No sources', true, 'bad');
+    else add('uncited', 'quote-off', '{n} paragraphs without a source', paras.filter((p) => p.textContent.trim().length > 160 && !p.querySelector('sup.reference, .reference') && !before(p, firstH) && !after(p, tailH)));
+    add('cn', 'help-circle', '{n} “citation needed” tags', [...root.querySelectorAll('.Template-Fact, sup.noprint.Inline-Template')]);
+    add('notice', 'alert-triangle', '{n} maintenance notices', [...root.querySelectorAll('.ambox, .mbox-small, table.metadata.plainlinks')].filter((e) => !e.closest('.navbox')), 'bad');
+    // Paragraphs still in English (on a wiki whose text is mostly in another script).
+    const total = paras.map((p) => p.textContent).join(' ');
+    if (latin(total) < 0.5) add('english', 'language', '{n} paragraphs not translated', paras.filter((p) => p.textContent.trim().length > 60 && latin(p.textContent) > 0.6));
+    // Red templates: a template the wiki doesn't have shows as a red link to its template page.
+    const missing = wk.missingTemplates || [];
+    if (missing.length) {
+      const redLinks = [...root.querySelectorAll('a.new')];
+      const at = missing.map((name) => redLinks.find((x) => (x.getAttribute('title') || '').split(' (')[0].replace(/^[^:]+:/, '') === name)).filter(Boolean);
+      out.push({ id: 'redtpl', icon: 'template-off', label: zt('{n} red templates', { n: missing.length }) + ': ' + missing.slice(0, 3).join(', '), els: at, tone: 'bad' });
+    }
+    // Errors in the sources (broken citation templates, reference errors).
+    add('referr', 'book-2', '{n} errors in sources', [...root.querySelectorAll('.mw-ext-cite-error, .cs1-visible-error, .citation-error, span.error, strong.error, .reference-error')].filter((e) => !e.closest('.navbox')), 'bad');
+    add('ext', 'external-link', '{n} links out in the text', [...root.querySelectorAll('a.external')].filter((a) => body(a) && !a.closest('.reference, cite, .citation') && !after(a, tailH)), 'info');
+    // A heading followed straight away by another of the same level or higher: an empty section.
+    const hs = [...root.querySelectorAll('h2, h3, h4')].filter((h) => !h.closest('table, .toc, #toc'));
+    add('empty', 'section', '{n} empty sections', hs.filter((h) => {
+      const box = h.closest('.mw-heading') || h;
+      let n = box.nextElementSibling;
+      while (n && !n.textContent.trim() && !n.querySelector('img')) n = n.nextElementSibling;
+      const nh = n && (n.matches('h2, h3, h4') ? n : n.matches('.mw-heading') ? n.querySelector('h2, h3, h4') : null);
+      return !n || (!!nh && Number(nh.tagName[1]) <= Number(h.tagName[1]));
+    }));
+    const links = [...root.querySelectorAll('a[href*="/wiki/"]:not(.new):not(.external)')].filter((a) => {
+      if (!body(a)) return false;
+      let t = (a.getAttribute('href') || '').split('/wiki/')[1] || '';
+      try { t = decodeURIComponent(t); } catch { /* as is */ }
+      return !t.includes(':');
+    });
+    if (paras.length && links.length < 3) add('fewlinks', 'unlink', 'Few links to other articles', true, 'info');
+    if (wikitext) {
+      const bare = (wikitext.match(/<ref[^>/]*>\s*\[?\s*https?:\/\/[^\s<\]]+\s*\]?\s*<\/ref>/gi) || []).length;
+      if (bare) out.push({ id: 'bare', icon: 'link', label: zt('{n} bare links as sources', { n: bare }), els: [...root.querySelectorAll('.references a.external')].slice(0, 1), tone: 'warn' });
+    }
+    // From the wiki itself (works in every language).
+    if (wk.wip && wk.wip.length) out.unshift({ id: 'wip', icon: 'barrier-block', label: zt('Marked as work in progress ({name})', { name: wk.wip.join(', ') }), els: [...root.querySelectorAll('.ambox, .mbox-small')].slice(0, 1), tone: 'bad' });
+    if (wk.categories === 0) add('nocat', 'category', 'No categories', true, 'info');
+    (wk.tracked || []).forEach((t) => {
+      if (t.kind === 'cite-tracking-category-cite-error' && out.some((o) => o.id === 'referr')) return;
+      out.push({ id: 'trk-' + t.kind, icon: t.kind.startsWith('broken-file') ? 'photo-off' : 'flag', label: t.name, els: t.kind.startsWith('broken-file') ? [...root.querySelectorAll('a.new[href*="File"], a.new[href*="%3A"], .mw-file-element.mw-broken-media, .mw-broken-media')].slice(0, 5) : [], tone: 'bad' });
+    });
+    (wk.lint || []).forEach((l) => out.push({ id: 'lint-' + l.kind, icon: 'code-dots', label: `${l.label} (${l.n})`, els: [], tone: ['obsolete-tag', 'night-mode-unaware-background-color', 'large-tables', 'missing-image-alt-text', 'duplicate-ids'].includes(l.kind) ? 'info' : 'warn' }));
+    return out;
+  };
+  const flash = (doc, el) => {
+    if (!doc.getElementById('z-flash-css')) { const st = doc.createElement('style'); st.id = 'z-flash-css'; st.textContent = '.z-flash{outline:3px solid #f59f00!important;outline-offset:2px;background:#fff3bf!important;transition:background .4s}'; doc.head.appendChild(st); }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('z-flash');
+    setTimeout(() => el.classList.remove('z-flash'), 2200);
+  };
+  // Wide screens: a bar at the bottom of the article (in the middle); phones: above the decision.
+  const place = (box) => {
+    const entry = document.querySelector('.z-review-entry');
+    const form = document.querySelector('[data-review-form]');
+    if (window.matchMedia('(min-width: 992px)').matches && entry) { if (box.parentElement !== entry) entry.appendChild(box); box.classList.add('is-bar'); }
+    else if (form) { if (box.nextElementSibling !== form) form.before(box); box.classList.remove('is-bar'); }
+  };
+  window.addEventListener('resize', () => { const b = document.querySelector('[data-issues]'); if (b && !b.hidden) place(b); });
+  const render = (box, doc) => {
+    place(box);
+    box.hidden = false;
+    box._doc = doc;
+    if (!found.length) { setTimeout(() => document.dispatchEvent(new Event('zury:issues')), 0); box.innerHTML = `<div class="z-issues-ok"><i class="ti ti-circle-check"></i>${esc(zt('No common problems found'))}</div>`; return; }
+    const addT = esc(zt('Add to the comment'));
+    box.innerHTML = `<div class="z-issues-head"><i class="ti ti-stethoscope"></i><span>${esc(zt('Problems in the article'))}</span><b>${found.length}</b><button type="button" class="z-issues-fold" data-issues-fold aria-label="${esc(zt('Close'))}"><i class="ti ti-chevron-down"></i></button></div><div class="z-issues-list" data-title="${esc(zt('Problems in the article'))}">` +
+      found.map((f, i) => `<div class="z-issue is-${f.tone}"><button type="button" class="z-issue-go" data-issue="${i}"${f.els.length ? '' : ' disabled'}><i class="ti ti-${f.icon}"></i><span>${esc(f.label)}</span></button><button type="button" class="z-issue-add" data-issue-add="${i}" title="${addT}" aria-label="${addT}"><i class="ti ti-plus"></i></button></div>`).join('') + '</div>';
+    try { if (localStorage.getItem('zury.issuesFolded')) box.classList.add('is-folded'); } catch { /* none */ }
+    document.dispatchEvent(new Event('zury:issues'));
+  };
+  const run = async () => {
+    const box = document.querySelector('[data-issues]');
+    const f = document.querySelector('.z-review-frame iframe:not([data-wikitext-side])');
+    if (!box || !f) return;
+    let doc; try { doc = f.contentDocument; } catch { return; }
+    if (!doc || !doc.body || !doc.body.childElementCount) return;
+    const btn = document.querySelector('[data-wikitext-split]');
+    let wikitext = ''; let wk = {};
+    const checksUrl = btn && btn.dataset.src ? btn.dataset.src.replace(/\/wikitext(\?.*)?$/, '/checks') : '';
+    const wkP = checksUrl ? fetch(checksUrl, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})) : Promise.resolve({});
+    if (btn && btn.dataset.src) {
+      try {
+        const html = await fetch(btn.dataset.src, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : ''));
+        wikitext = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+      } catch { wikitext = ''; }
+    }
+    wk = await wkP;
+    if (box !== document.querySelector('[data-issues]')) return;
+    // A check that failed shows nothing (never a false "no problems").
+    try { found = check(doc, wikitext, wk); } catch { box.hidden = true; return; }
+    render(box, doc);
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest) return;
+    const go = e.target.closest('[data-issue]');
+    const plus = e.target.closest('[data-issue-add]');
+    const fold = e.target.closest('[data-issues-fold], .z-issues-head');
+    const box = document.querySelector('[data-issues]');
+    if (go && box && box._doc) {
+      const f = found[Number(go.dataset.issue)];
+      if (!f || !f.els.length) return;
+      f.at = ((f.at == null ? -1 : f.at) + 1) % f.els.length; // each click: the next one
+      flash(box._doc, f.els[f.at]);
+    } else if (plus) {
+      const f = found[Number(plus.dataset.issueAdd)];
+      const c = document.getElementById('comment');
+      if (!f || !c) return;
+      const now = c.value.trim();
+      if (!now.split(/;\s*/).includes(f.label)) c.value = now ? `${now}; ${f.label}` : f.label;
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+      plus.classList.add('is-added');
+    } else if (fold && box && box.classList.contains('is-bar') && document.documentElement.classList.contains('z-dock-on')) {
+      // Wide screens: the 🩺 button opens the list above the bar, and closes it again.
+      box.classList.toggle('is-open');
+    } else if (fold && box) {
+      const on = box.classList.toggle('is-folded');
+      try { localStorage.setItem('zury.issuesFolded', on ? '1' : ''); } catch { /* not remembered */ }
+    }
+  });
+  // The open list closes on a click elsewhere or Esc.
+  document.addEventListener('click', (e) => { const b = document.querySelector('.z-issues.is-open'); if (b && e.target.closest && !e.target.closest('.z-issues')) b.classList.remove('is-open'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const b = document.querySelector('.z-issues.is-open'); if (b) b.classList.remove('is-open'); } });
+  document.addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IFRAME' && !e.target.matches('[data-wikitext-side]')) run(); }, true);
+  document.addEventListener('zury:review-swapped', () => setTimeout(run, 50));
+  run();
+})();
+
+// Wide screens: the comment and the decision buttons sit in one bar at the bottom of the article column
+// (in the middle, as Feather has it), with the problems just above. They stay inside the review form (so
+// saving and the shortcuts work as before); only their place on screen changes. Phones keep their own bar.
+(function () {
+  const WIDE = window.matchMedia('(min-width: 992px)');
+  const root = document.documentElement;
+  const measure = () => {
+    const entry = document.querySelector('.z-review-entry');
+    const on = WIDE.matches && !!entry && !!document.querySelector('.z-review-side .z-decide');
+    root.classList.toggle('z-dock-on', on);
+    if (!on) return;
+    const r = entry.getBoundingClientRect();
+    root.style.setProperty('--z-mid-l', Math.round(r.left) + 'px');
+    root.style.setProperty('--z-mid-w', Math.round(r.width) + 'px');
+    const dec = document.querySelector('.z-review-side .z-decide');
+    const com = document.querySelector('.z-review-side .z-review-comment');
+    root.style.setProperty('--z-decide-w', Math.ceil(dec.getBoundingClientRect().width) + 'px');
+    // The problems sit at the start of the same line: the comment takes what is left between them and the buttons.
+    const iss = document.querySelector('.z-issues.is-bar');
+    root.style.setProperty('--z-issues-w', iss && !iss.hidden ? Math.ceil(iss.getBoundingClientRect().width + 8) + 'px' : '0px');
+    const h = Math.max(dec.offsetHeight, com ? com.offsetHeight : 0);
+    root.style.setProperty('--z-dock-h', Math.ceil(h + 18) + 'px');
+  };
+  let raf = 0;
+  const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure(); }); };
+  window.addEventListener('resize', later);
+  WIDE.addEventListener && WIDE.addEventListener('change', later);
+  document.addEventListener('zury:review-swapped', () => setTimeout(measure, 30));
+  document.addEventListener('zury:issues', () => setTimeout(measure, 0));
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full], [data-qside-toggle], [data-issues-fold], .z-issues-head')) setTimeout(measure, 60); });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(later); const watch = () => { ro.disconnect(); const en = document.querySelector('.z-review-entry'); if (en) ro.observe(en); const d = document.querySelector('.z-review-side .z-decide'); if (d) ro.observe(d); const c = document.querySelector('.z-review-side .z-review-comment'); if (c) ro.observe(c); }; watch(); document.addEventListener('zury:review-swapped', () => setTimeout(watch, 30)); }
+  measure();
 })();

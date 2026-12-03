@@ -3,7 +3,7 @@
   const tabs = [
     ['profile', userPath(me.username), 'user', t('Profile')],
     ['dashboard', '/dashboard', 'layout-dashboard', t('Dashboard')],
-    ['settings', '/settings', 'settings', t('Settings')],
+    ['settings', '/user/settings', 'settings', t('Settings')],
   ];
   const current = tabs.find(([key]) => key === tab);
 %>

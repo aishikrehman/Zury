@@ -5,6 +5,7 @@ const { fetchEntryMetadata } = require('../wiki/entryMetadata');
 const { WikiApiError } = require('../wiki/wikiApi');
 const { checkEntry, pageKeyFor, submissionWindow } = require('./submissionRules');
 const { effectiveFor } = require('../events/effective');
+const improvement = require('../wiki/improvement');
 
 const MAX_BATCH = 50;
 const STATUSES = ['pending', 'validated', 'invalid', 'under_review', 'approved', 'rejected', 'disqualified', 'withdrawn', 'appealed'];
@@ -61,7 +62,7 @@ function activeCount(contestId, participantId, client = prisma) {
  * that wiki's overrides) and that wiki's submission window.
  * eventWikis: the event's active wikis; defaultWiki: used for plain titles.
  */
-async function prepare({ contest, settings, participantId, text, eventWikis, defaultWiki, lateAllowed = false, bypassRules = false }) {
+async function prepare({ contest, settings, participantId, participantName = null, text, eventWikis, defaultWiki, lateAllowed = false, bypassRules = false }) {
   const lines = splitLines(text);
   if (!lines.length) throw new SubmissionError('Enter at least one URL or title.');
   if (lines.length > MAX_BATCH) throw new SubmissionError(`At most ${MAX_BATCH} entries at a time.`);
@@ -69,12 +70,18 @@ async function prepare({ contest, settings, participantId, text, eventWikis, def
   const wikis = eventWikis && eventWikis.length ? eventWikis : [{ wiki: contest.primaryWiki, overrides: '{}', status: 'active' }];
   const byWiki = new Map(wikis.map((w) => [w.wiki, w]));
   const count = await activeCount(contest.id, participantId);
+  // Whose edits count when an existing article is improved.
+  const username = participantName || (participantId ? (await prisma.user.findUnique({ where: { id: participantId }, select: { username: true } }))?.username : null);
 
   const looked = await mapLimit(lines, 4, async (input) => {
     const ref = parseEntry(input, defaultWiki || contest.primaryWiki);
     if (ref.error) return { input, error: ref.error };
     try {
-      return { input, meta: await fetchEntryMetadata(ref, { language: contest.language, wordCountMethod: settings?.wordCountMethod }) };
+      const meta = await fetchEntryMetadata(ref, { language: contest.language, wordCountMethod: settings?.wordCountMethod });
+      // New or improved; for an improvement, what was there when the event began and what was added since.
+      const ew = meta.exists && byWiki.get(meta.wiki);
+      if (ew) await improvement.annotate(meta, { contest: effectiveFor(contest, settings, ew).contest, username });
+      return { input, meta };
     } catch (err) {
       if (err instanceof WikiApiError) return { input, error: `Could not check this entry: ${err.message}` };
       throw err;
@@ -147,7 +154,8 @@ async function saveEntries({ actor, contest, settings, participant, items, ensur
           entryType: item.meta.entryType,
           status: item.status,
           metadata: JSON.stringify(item.meta),
-          wordCount: item.meta?.wordCount ?? null,
+          kind: item.meta?.kind === 'improved' ? 'improved' : 'new',
+          wordCount: improvement.countedWords(item.meta),
           revId: item.meta?.revId ?? null,
           validation: JSON.stringify({ errors: [], warnings: item.warnings }),
           checkedAt: new Date(),
@@ -199,7 +207,7 @@ const SORTS = {
   words: (dir) => [{ wordCount: { sort: dir, nulls: 'last' } }],
 };
 
-async function list({ contestId, user, can, status, q, searchNames = false, mine, participant, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
+async function list({ contestId, user, can, status, q, searchNames = false, mine, participant, kind, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
   let base = visibilityWhere({ contestId, user, can });
   if (!base) return { items: [], total: 0, page, perPage, counts: {}, words: 0, participants: [] };
   if (wiki) base = { AND: [base, { wiki }] };
@@ -211,6 +219,7 @@ async function list({ contestId, user, can, status, q, searchNames = false, mine
   if (q) where.AND.push(searchNames ? { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }] } : { title: { contains: q } });
   if (mine && user) where.AND.push({ participantId: user.id });
   if (participant) where.AND.push({ participantId: participant });
+  if (kind) where.AND.push({ kind });
   const [items, total, grouped, sums, byPerson, personStatus] = await Promise.all([
     prisma.submission.findMany({
       where,
@@ -296,6 +305,8 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
   const meta = await fetchEntryMetadata({ wiki: submission.wiki, title: submission.title }, { language: contest.language, wordCountMethod: settings?.wordCountMethod });
   const eventWiki = eventWikis.find((w) => w.wiki === submission.wiki);
   const eff = effectiveFor(contest, settings, eventWiki);
+  const owner = await prisma.user.findUnique({ where: { id: submission.participantId }, select: { username: true } });
+  await improvement.annotate(meta, { contest: eff.contest, username: owner?.username });
   const others = await activeKeys(contest.id, prisma, [pageKeyFor(meta)]);
   others.delete(submission.pageKey);
   const result = checkEntry({
@@ -316,7 +327,8 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
       where: { id: submission.id },
       data: {
         metadata: JSON.stringify(meta.exists ? { ...meta, currentRevId: meta.revId, revId: submission.revId || meta.revId } : { ...JSON.parse(submission.metadata), exists: false }),
-        ...(meta.exists && (!submission.revId || (require('./articleWatchService').running(contest) && !require('./reviewService').resultsFinal(contest, eff.settings))) && { wordCount: meta.wordCount ?? null, revId: meta.revId ?? null }),
+        ...(meta.exists && (!submission.revId || (require('./articleWatchService').running(contest) && !require('./reviewService').resultsFinal(contest, eff.settings))) && { wordCount: improvement.countedWords(meta), revId: meta.revId ?? null }),
+        ...(meta.exists && meta.kind && { kind: meta.kind }),
         validation: JSON.stringify({ errors, warnings: result.warnings }),
         checkedAt: new Date(),
         status,
@@ -397,10 +409,12 @@ async function myCountsByEvent(userId) {
 
 // Sent for another review: the page as it is now becomes the entry (its revision and word count).
 async function repin(submission) {
-  const contest = await prisma.contest.findUnique({ where: { id: submission.contestId }, select: { language: true } });
+  const contest = await prisma.contest.findUnique({ where: { id: submission.contestId }, select: { language: true, type: true, startDate: true, endDate: true } });
   const meta = await fetchEntryMetadata({ wiki: submission.wiki, title: submission.title }, { language: contest?.language });
   if (!meta.exists) return null;
-  return prisma.submission.update({ where: { id: submission.id }, data: { revId: meta.revId ?? null, wordCount: meta.wordCount ?? null, metadata: JSON.stringify({ ...meta, currentRevId: meta.revId }) } });
+  const owner = await prisma.user.findUnique({ where: { id: submission.participantId }, select: { username: true } });
+  if (contest) await improvement.annotate(meta, { contest, username: owner?.username });
+  return prisma.submission.update({ where: { id: submission.id }, data: { revId: meta.revId ?? null, wordCount: improvement.countedWords(meta), ...(meta.kind && { kind: meta.kind }), metadata: JSON.stringify({ ...meta, currentRevId: meta.revId }) } });
 }
 
 async function pinRevision(submission, revId) {
@@ -418,6 +432,12 @@ async function pinRevision(submission, revId) {
 // are fetched from the wiki once, in the background, a few at a time, and kept.
 const filling = new Set();
 function fillMissingDetails(items, contest) {
+  // Entries from before kinds were kept, or imported: an article created before the event is an improvement.
+  const start = contest.startDate && ['writing', 'editathon'].includes(contest.type) ? new Date(contest.startDate).getTime() : null;
+  if (start) {
+    const late = items.filter((s) => { if (s.kind === 'improved') return false; let m = {}; try { m = JSON.parse(s.metadata || '{}'); } catch { m = {}; } return m.createdAt && new Date(m.createdAt).getTime() < start; }).map((s) => s.id);
+    if (late.length) prisma.submission.updateMany({ where: { id: { in: late } }, data: { kind: 'improved' } }).catch(() => {});
+  }
   const todo = items.filter((s) => {
     if (filling.has(s.id)) return false;
     let m = {}; try { m = JSON.parse(s.metadata || '{}'); } catch { m = {}; }
@@ -433,7 +453,8 @@ function fillMissingDetails(items, contest) {
         const merged = fresh && fresh.exists
           ? { ...fresh, ...m, entryType: m.entryType || fresh.entryType, createdAt: fresh.createdAt, creator: fresh.creator, sizeBytes: m.sizeBytes ?? fresh.sizeBytes, currentRevId: fresh.revId }
           : { ...m, exists: false };
-        await prisma.submission.update({ where: { id: s.id }, data: { metadata: JSON.stringify(merged) } });
+        const improved = start && merged.createdAt && new Date(merged.createdAt).getTime() < start;
+        await prisma.submission.update({ where: { id: s.id }, data: { metadata: JSON.stringify(improved ? { ...merged, kind: 'improved' } : merged), ...(improved && { kind: 'improved' }) } });
       } catch (e) {
         // tried again on a later visit
       } finally {

@@ -83,10 +83,24 @@ function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Se
   }
 
   if (contest.type === 'writing') {
-    if (typeConfig.minBytes > 0 && (meta.sizeBytes ?? 0) < typeConfig.minBytes) rule('size', `Article is ${meta.sizeBytes} bytes; at least ${typeConfig.minBytes} needed.`);
-    if (typeConfig.minWordCount > 0) {
-      if (meta.wordCount == null) warnings.push("Word count couldn't be measured on this wiki; check it manually.");
-      else if (meta.wordCount < typeConfig.minWordCount) rule('words', `Article has ${meta.wordCount} words; at least ${typeConfig.minWordCount} needed.`);
+    // An improved article (created before the event): what was added counts, not the whole article.
+    const imp = meta.kind === 'improved' ? meta.improvement : null;
+    if (meta.kind === 'improved' && typeConfig.allowExpansions) {
+      if (!imp) warnings.push("What was added during the event couldn't be measured; check it by hand.");
+      else {
+        const needWords = typeConfig.minAddedWords > 0 ? typeConfig.minAddedWords : typeConfig.minWordCount;
+        const needBytes = typeConfig.minAddedBytes > 0 ? typeConfig.minAddedBytes : typeConfig.minBytes;
+        if (needWords > 0 && imp.addedWords < needWords) rule('added', `${imp.addedWords} words were added during the event; at least ${needWords} needed.`);
+        if (needBytes > 0 && imp.addedBytes < needBytes) rule('added', `${imp.addedBytes} bytes were added during the event; at least ${needBytes} needed.`);
+        if (typeConfig.minOwnShare > 0 && imp.ownShare < typeConfig.minOwnShare) rule('share', `The participant added ${imp.ownShare}% of the new text; at least ${typeConfig.minOwnShare}% needed.`);
+        if (!imp.ownBytes) warnings.push('The participant made no edit that added text during the event.');
+      }
+    } else {
+      if (typeConfig.minBytes > 0 && (meta.sizeBytes ?? 0) < typeConfig.minBytes) rule('size', `Article is ${meta.sizeBytes} bytes; at least ${typeConfig.minBytes} needed.`);
+      if (typeConfig.minWordCount > 0) {
+        if (meta.wordCount == null) warnings.push("Word count couldn't be measured on this wiki; check it manually.");
+        else if (meta.wordCount < typeConfig.minWordCount) rule('words', `Article has ${meta.wordCount} words; at least ${typeConfig.minWordCount} needed.`);
+      }
     }
     // Wiktionary: the entry's language section.
     const heading = (typeConfig.languageHeading || '').trim();
@@ -101,8 +115,7 @@ function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Se
       }
     }
     if (typeConfig.createdDuringEventOnly && !within(meta.createdAt, contest.startDate, contest.endDate)) {
-      if (typeConfig.allowExpansions) warnings.push('Article was created before the event; check that it was substantially expanded.');
-      else rule('created', 'The article was not created during the event.');
+      if (!typeConfig.allowExpansions) rule('created', 'The article was not created during the event.');
     }
   }
 

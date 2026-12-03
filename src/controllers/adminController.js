@@ -25,6 +25,16 @@ async function index(req, res, next) {
   }
 }
 
+// What waits for approval: its own tab, first in Administration.
+async function approvals(req, res, next) {
+  try {
+    const ap = await require('../services/approvalService').pendingFor(req);
+    res.render('pages/admin/approvals', { title: req.t('Waiting for approval') + ' — Zury', approvals: ap });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function users(req, res, next) {
   try {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 85) : '';
@@ -168,7 +178,8 @@ async function cleanUp(req, res, next) {
   }
 }
 
-module.exports = { setRolePermission, resetRolePermissions, downloadBackup, cleanUp, index, users, grantRole, revokeRole, permissions, logs };
+module.exports = {
+  approvals, setRolePermission, resetRolePermissions, downloadBackup, cleanUp, index, users, grantRole, revokeRole, permissions, logs };
 
 // Superusers: remove an account from Zury, with its entries, reviews and roles (not one's own).
 async function deleteUser(req, res, next) {

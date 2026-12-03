@@ -8,6 +8,8 @@
   if (typeConfig.minWordCount) rules.push(t('At least {n} words', { n: typeConfig.minWordCount }));
   if (typeConfig.minBytes) rules.push(t('At least {n} bytes', { n: typeConfig.minBytes }));
   if (typeConfig.createdDuringEventOnly) rules.push(t(typeConfig.allowExpansions ? 'Created or expanded during the event' : 'Created during the event'));
+  if (typeConfig.allowExpansions && typeConfig.minAddedWords) rules.push(t('Improvements: at least {n} words added', { n: typeConfig.minAddedWords }));
+  if (typeConfig.allowExpansions && typeConfig.minOwnShare) rules.push(t('Improvements: at least {n}% of the added text your own', { n: typeConfig.minOwnShare }));
   if (typeConfig.requiredProperties && typeConfig.requiredProperties.length) rules.push(t('Required properties: {list}', { list: typeConfig.requiredProperties.join(', ') }));
   if (typeConfig.minStatements) rules.push(t('At least {n} statements', { n: typeConfig.minStatements }));
   if (typeConfig.entityTypes && typeConfig.entityTypes.length) rules.push(t('Kinds: {list}', { list: typeConfig.entityTypes.join(', ') }));
@@ -17,144 +19,149 @@
   if (typeConfig.allowedLicenses && typeConfig.allowedLicenses.length) rules.push(t('Licences: {list}', { list: typeConfig.allowedLicenses.map((l) => ({ pd: 'PD', cc0: 'CC0', ccbysa: 'CC BY-SA', ccby: 'CC BY' }[l] || l)).join(', ') }));
   if (typeConfig.fileFormats && typeConfig.fileFormats.length) rules.push(t('Formats: {list}', { list: typeConfig.fileFormats.map((f) => f.toUpperCase()).join(', ') }));
   if (locals.eligibleList) rules.push(t("Only articles on the event's list"));
-  const softRules = typeConfig.warnOnly || [];
   const bypass = can('maintainSite');
+  const wikiList = eventWikis.length ? eventWikis.map((w) => w.wiki) : [contest.primaryWiki];
+  const hosts = Object.fromEntries(wikiList.map((w) => [w, wikiHost(w)]));
+  const auto = ['writing', 'editathon'].includes(contest.type);
+  const fmtWhen = (d) => (d ? formatDate(d, contest.timezone) : '…');
+  const kindOf = (i) => (i.meta && i.meta.kind === 'improved' ? 'improved' : i.meta && i.meta.kind === 'new' ? 'new' : null);
 %>
 <%- include('../../partials/contestHeader', { active: 'submit' }) %>
 <div class="page-body"><div class="container-xl">
+  <div class="z-sub2">
+    <%# Where one is: pick, check, submit (follows the page by itself, also after a check comes back). %>
+    <ol class="z-ssteps" aria-hidden="true">
+      <li class="is-pick"><i class="ti ti-list-search"></i><span><%= t('Pick') %></span></li>
+      <li class="is-check"><i class="ti ti-shield-check"></i><span><%= t('Check') %></span></li>
+      <li class="is-send"><i class="ti ti-send"></i><span><%= t('Submit') %></span></li>
+    </ol>
 
-  <div class="z-submit-wrap">
-      <% const stepNow = items ? 3 : 1; const anyOk = items && items.some((i) => i.ok); %>
-      <ol class="z-steps mb-4" data-steps>
-        <li class="<%= stepNow > 1 ? 'is-done' : 'is-now' %>"><span>১</span><%= t('Title') %></li>
-        <li class="<%= stepNow > 2 ? 'is-done' : '' %>" data-step-check><span>২</span><%= t('Check') %></li>
-        <li class="<%= stepNow === 3 ? (anyOk ? 'is-now' : 'is-bad') : '' %>"><span>৩</span><%= t('Submit') %></li>
-      </ol>
-      <form method="post" action="<%= base %>/submit/preview" class="z-submit-form<%= items ? ' z-form-folded' : '' %>" data-check-anim>
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <% if (items) { %><div class="z-folded-line"><i class="ti ti-file-text"></i><span class="z-folded-sum text-truncate"><%= String(text || '').split(/\r?\n/).filter(Boolean).join(' · ') %></span></div><% } %>
-        <div class="z-submit-main">
-          <% if (error) { %><div class="alert alert-danger" role="alert"><i class="ti ti-alert-circle me-1"></i><%= error %></div><% } %>
-          <% if (!window.open) { %><div class="alert alert-warning"><i class="ti ti-clock me-1"></i><%= t(window.reason) %><%= canOthers ? ' ' + t('As an organizer you can still submit for participants.') : '' %></div><% } %>
-          <div class="z-submit-bar">
-            <i class="ti ti-file-text z-submit-bar-icon" aria-hidden="true"></i>
-            <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries" name="entries" value="<%= text %>" autocomplete="off" spellcheck="false" aria-label="<%= t('Article title') %>" placeholder="<%= t('Article title') %>" data-suggest="<%= (eventWikis.length ? eventWikis : [{ wiki: contest.primaryWiki }]).map((w) => wikiHost(w.wiki)).filter(Boolean).join(',') %>" data-suggest-ns="<%= contest.type === 'writing' ? 0 : contest.type === 'photo' ? 6 : 0 %>"><div class="z-suggest-list list-group" hidden></div></div>
-            <button class="btn btn-primary z-submit-go" type="submit"><i class="ti ti-search me-1"></i><%= t("Check entries") %></button>
-          </div>
-          <div class="z-submit-rules" data-check-rules>
-            <span class="z-rule-where"><i class="ti ti-world"></i><%= (eventWikis.length ? eventWikis.map((w) => w.wiki) : [contest.primaryWiki]).map(wikiLocal).join(', ') %></span>
-            <% rules.forEach((r) => { %><span class="z-rule" data-rule><i class="ti ti-check"></i><%= r %></span><% }) %>
-            <% if (!bypass && can('manageEvent')) { %><label class="z-rule is-note z-bypass" title="<%= t('For someone else’s entry: submit even if a check fails (e.g. a page the checker cannot read)') %>"><input type="checkbox" name="bypass" class="form-check-input m-0 me-1"<%= typeof bypassOn !== 'undefined' && bypassOn ? ' checked' : '' %>><i class="ti ti-shield-check"></i><%= t('Past the rules') %></label><% } %>
-            <% if (bypass) { %><span class="z-rule is-note" title="<%= t('As a superuser you can submit past any rule.') %>"><i class="ti ti-shield-check"></i><%= t('Superuser') %></span><% } %>
-          </div>
-          <div hidden data-check-steps data-title="<%= t('Checking the requirements…') %>"></div>
+    <%# ── Left: what to submit (found automatically, or written by hand) ── %>
+    <form method="post" action="<%= base %>/submit/preview" class="z-sub2-pick" data-sub2 data-hosts="<%= JSON.stringify(hosts) %>" data-auto="<%= auto ? base + '/submit/mine.json' : '' %>" data-me="<%= currentUser ? currentUser.username : '' %>"<%= locals.autoCheck ? ' data-autocheck' : '' %>>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (error) { %><div class="alert alert-danger" role="alert"><i class="ti ti-alert-circle me-1"></i><%= error %></div><% } %>
+      <% if (!window.open) { %><div class="alert alert-warning"><i class="ti ti-clock me-1"></i><%= t(window.reason) %><%= canOthers ? ' ' + t('As an organizer you can still submit for participants.') : '' %></div><% } %>
+
+      <div class="z-sub2-rules" data-check-rules>
+        <span class="z-rule-where" title="<%= t('Wikis') %>"><i class="ti ti-world"></i><%= wikiList.map(wikiLocal).join(', ') %></span>
+        <% rules.forEach((r) => { %><span class="z-rule" data-rule><i class="ti ti-check"></i><%= r %></span><% }) %>
+        <% if (!bypass && can('manageEvent')) { %><label class="z-rule is-note z-bypass" title="<%= t('For someone else’s entry: submit even if a check fails (e.g. a page the checker cannot read)') %>"><input type="checkbox" name="bypass" class="form-check-input m-0 me-1"<%= typeof bypassOn !== 'undefined' && bypassOn ? ' checked' : '' %>><i class="ti ti-shield-check"></i><%= t('Past the rules') %></label><% } %>
+        <% if (bypass) { %><span class="z-rule is-note" title="<%= t('As a superuser you can submit past any rule.') %>"><i class="ti ti-shield-check"></i><%= t('Superuser') %></span><% } %>
+      </div>
+
+      <% if (canOthers) { %>
+      <div class="z-sub2-behalf">
+        <label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" data-behalf-on<%= participant ? ' checked' : '' %>><span class="form-check-label"><i class="ti ti-user-share"></i> <%= t('For someone else') %></span></label>
+        <div class="z-sub2-behalf-in" data-behalf-box<%= participant ? '' : ' hidden' %>>
+          <select class="form-select form-select-sm" name="participant" data-behalf-name<%= participant ? '' : ' disabled' %>><option value=""><%= t('Participant') %>…</option><% const oth = (typeof others !== 'undefined' && others) || []; if (participant && !oth.includes(participant)) { %><option selected><%= participant %></option><% } %><% oth.forEach((u) => { %><option<%= u === participant ? ' selected' : '' %>><%= u %></option><% }) %></select>>
+          <% if (auto) { %><button class="btn btn-sm" type="button" data-auto-reload title="<%= t('Find their articles') %>"><i class="ti ti-refresh"></i></button><% } %>
         </div>
-      </form>
-      <%# My articles: the pages this person created here during the event; one click checks and submits. %>
-      <% if (['writing', 'editathon'].includes(contest.type)) { %>
-      <div class="z-mine-box" data-mine="<%= base %>/submit/mine.json" data-none="<%= t('No new pages of yours from the event’s dates were found.') %>">
-        <button class="btn btn-sm btn-ghost-primary" type="button" data-mine-load><i class="ti ti-file-search me-1"></i><%= t('My articles from the event') %></button><span class="z-mine-submit-label" hidden><%= t('Submit') %></span>
-        <div class="z-mine-list" hidden></div>
       </div>
       <% } %>
 
-      <div data-check-slot></div>
-      <% if (items) { %>
-        <div class="<%= items.length === 1 ? 'z-result-wrap mt-3' : 'card mt-3' %>">
-          <% if (items.length > 1) { %><div class="card-header">
-            <h3 class="card-title"><%= t("Preview") %></h3>
-            <div class="card-actions<%= items.length === 1 ? ' d-none' : '' %>"><span class="badge bg-green-lt"><%= t('{n} ready', { n: okCount }) %></span> <span class="badge bg-red-lt"><%= t('{n} with problems', { n: items.length - okCount }) %></span></div>
-          </div><% } %>
-          <% if (items.length === 1) { const i = items[0]; const state = i.ok ? (i.warnings.length ? 'warn' : 'ok') : 'bad'; %>
-          <div class="card-body z-result is-<%= state %>">
-            <div class="z-result-mark" aria-hidden="true">
-              <% if (state === 'ok') { %><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
-              <% } else if (state === 'warn') { %><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M26 15v14M26 36v.5"/></svg>
-              <% } else { %><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M18 18l16 16M34 18L18 34"/></svg><% } %>
-            </div>
-            <div class="z-result-head"><%= state === 'ok' ? t('Ready to submit') : state === 'warn' ? t('Ready, with warnings') : t('Cannot be submitted') %></div>
-            <div class="z-result-title">
-              <% if (i.meta && i.meta.exists) { %><a href="<%= i.meta.url %>" rel="noopener" target="_blank"><%= i.meta.title %> <i class="ti ti-external-link"></i></a>
-              <% } else { %><span><%= i.input %></span><% } %>
-            </div>
-            <div class="z-result-chips">
-              <% if (i.meta && i.meta.exists && eventWikis.length > 1) { %><span><i class="ti ti-world"></i><%= wikiLocal(i.meta.wiki) %></span><% } %>
-              <% if (i.meta && i.meta.wordCount != null) { %><span><i class="ti ti-align-justified"></i><%= t('{n} words', { n: formatNumber(i.meta.wordCount) }) %></span><% } %>
-              <% if (i.meta && i.meta.sizeBytes != null) { %><span><i class="ti ti-database"></i><%= t('{n} bytes', { n: formatNumber(i.meta.sizeBytes) }) %></span><% } %>
-              <% if (i.meta && i.meta.file) { %><span><i class="ti ti-photo"></i><%= i.meta.file.megapixels %> MP</span><% } %>
-              <% if (i.meta && i.meta.entity) { %><span><i class="ti ti-database"></i><%= t('{n} statements', { n: i.meta.entity.statementCount }) %></span><% } %>
-            </div>
-            <ul class="z-result-checks">
-              <% let row = 0; %>
-              <% i.reasons.forEach((r) => { %><li class="is-bad" style="--d: <%= row++ %>"><i class="ti ti-circle-x"></i><span><%= t(r) %></span></li><% }) %>
-              <% i.warnings.forEach((w) => { %><li class="is-warn" style="--d: <%= row++ %>"><i class="ti ti-alert-triangle"></i><span><%= t(w) %></span></li><% }) %>
-              <% if (i.ok) rules.forEach((r) => { %><li class="is-ok" style="--d: <%= row++ %>"><i class="ti ti-circle-check"></i><span><%= r %></span></li><% }) %>
-              <% if (i.ok && !rules.length && !i.warnings.length) { %><li class="is-ok" style="--d: 0"><i class="ti ti-circle-check"></i><span><%= t('Passed automatic checks') %></span></li><% } %>
-            </ul>
-                      <% if (i.ok && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== (participant || (currentUser && currentUser.username))) { %>
-              <div class="z-author-ask mt-3 text-start">
-                <div class="small mb-1"><i class="ti ti-user-question me-1"></i><%= t('This article was created by {name}. Is it your expansion?', { name: i.meta.creator }) %></div>
-                <div class="btn-group btn-group-sm" role="group">
-                  <input type="radio" class="btn-check" name="as:<%= i.input %>" id="au-<%= i.input %>" value="author" form="confirm-entries" checked><label class="btn" for="au-<%= i.input %>"><%= t('No: credit {name}', { name: i.meta.creator }) %></label>
-                  <input type="radio" class="btn-check" name="as:<%= i.input %>" id="ex-<%= i.input %>" value="expansion" form="confirm-entries"><label class="btn" for="ex-<%= i.input %>"><%= t('Yes, my expansion') %></label>
-                </div>
-              </div>
-            <% } %>
-          </div>
-          <% } else { %>
-          <div class="card-body z-check-list">
-            <% items.forEach((i) => { %>
-              <div class="z-check-item <%= i.ok ? (i.warnings.length ? 'is-warn' : 'is-ok') : 'is-bad' %>">
-                <% if (i.meta && i.meta.file && i.meta.file.thumbUrl) { %><span class="avatar avatar-lg" style="background-image: url('<%= i.meta.file.thumbUrl %>')"></span>
-                <% } else { %><span class="z-check-icon"><i class="ti ti-<%= i.ok ? (i.warnings.length ? 'alert-triangle' : 'circle-check') : 'circle-x' %>"></i></span><% } %>
-                <div class="flex-fill min-w-0">
-                  <div class="fw-bold text-truncate">
-                    <% if (i.meta && i.meta.exists) { %><a href="<%= i.meta.url %>" rel="noopener" target="_blank"><%= i.meta.title %> <i class="ti ti-external-link small"></i></a>
-                    <% } else { %><span class="font-monospace"><%= i.input %></span><% } %>
-                  </div>
-                  <div class="d-flex flex-wrap gap-1 mt-1">
-                    <% if (i.meta && i.meta.exists && eventWikis.length > 1) { %><span class="badge bg-secondary-lt"><%= wikiLocal(i.meta.wiki) %></span><% } %>
-                    <% if (i.meta && i.meta.entryType) { %><span class="badge bg-secondary-lt"><%= i.meta.entryType %></span><% } %>
-                    <% if (i.meta && i.meta.wordCount != null) { %><span class="badge bg-blue-lt"><i class="ti ti-align-justified me-1"></i><%= t('{n} words', { n: formatNumber(i.meta.wordCount) }) %></span><% } %>
-                    <% if (i.meta && i.meta.file) { %><span class="badge bg-blue-lt"><%= i.meta.file.megapixels %> MP</span><% } %>
-                    <% if (i.meta && i.meta.entity) { %><span class="badge bg-blue-lt"><%= i.meta.entity.label || i.meta.entity.id %> · <%= t('{n} statements', { n: i.meta.entity.statementCount }) %></span><% } %>
-                  </div>
-                  <% if (i.ok && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== (participant || (currentUser && currentUser.username))) { %>
-                    <div class="z-author-ask mt-2">
-                      <div class="small mb-1"><i class="ti ti-user-question me-1"></i><%= t('This article was created by {name}. Is it your expansion?', { name: i.meta.creator }) %></div>
-                      <div class="btn-group btn-group-sm" role="group">
-                        <input type="radio" class="btn-check" name="as:<%= i.input %>" id="au-<%= i.input %>" value="author" form="confirm-entries" checked><label class="btn" for="au-<%= i.input %>"><%= t('No: credit {name}', { name: i.meta.creator }) %></label>
-                        <input type="radio" class="btn-check" name="as:<%= i.input %>" id="ex-<%= i.input %>" value="expansion" form="confirm-entries"><label class="btn" for="ex-<%= i.input %>"><%= t('Yes, my expansion') %></label>
-                      </div>
-                    </div>
-                  <% } %>
-                  <% i.reasons.forEach((r) => { %><div class="small text-red mt-1"><i class="ti ti-x me-1"></i><%= t(r) %></div><% }) %>
-                  <% i.warnings.forEach((w) => { %><div class="small text-yellow mt-1"><i class="ti ti-alert-triangle me-1"></i><%= t(w) %></div><% }) %>
-                </div>
-                <span class="badge <%= i.ok ? 'bg-green' : 'bg-red' %> text-white align-self-start"><%= i.ok ? t('Ready') : t('Not accepted') %></span>
-              </div>
-            <% }) %>
-          </div>
-          <% } %>
-          <% const another = `${base}/submit${participant ? `?participant=${encodeURIComponent(participant)}` : ''}`; %>
-          <% if (okCount) { %>
-            <form method="post" action="<%= base %>/submit" class="card-footer d-flex align-items-center gap-2 z-result-actions" id="confirm-entries">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <input type="hidden" name="entries" value="<%= items.filter((i) => i.ok).map((i) => i.input).join('\n') %>">
-              <input type="hidden" name="participant" value="<%= participant %>">
-              <% if (typeof bypassOn !== 'undefined' && bypassOn) { %><input type="hidden" name="bypass" value="on"><% } %>
-              <a class="btn btn-ghost-primary" href="<%= another %>"><i class="ti ti-plus me-1"></i><%= t('Submit another') %></a>
-              <button type="button" class="btn btn-ghost-secondary" data-unfold><i class="ti ti-pencil me-1"></i><%= t('Change') %></button>
-              <button class="btn btn-success ms-auto" type="submit"><i class="ti ti-check me-1"></i><%= tn('Submit {n} entry', 'Submit {n} entries', okCount) %></button>
-            </form>
-          <% } else { %>
-            <div class="card-footer d-flex gap-2 justify-content-center z-result-actions">
-              <button type="button" class="btn btn-ghost-secondary" data-unfold><i class="ti ti-pencil me-1"></i><%= t('Change') %></button>
-              <a class="btn btn-primary" href="<%= another %>"><i class="ti ti-plus me-1"></i><%= t('Submit another') %></a>
-            </div>
-          <% } %>
+      <% if (auto) { %>
+      <div class="z-sub2-tabs" role="tablist">
+        <button type="button" class="z-sub2-tab is-on" role="tab" aria-selected="true" data-sub2-tab="auto"><i class="ti ti-sparkles"></i><%= t('Found') %> <b data-auto-total></b></button>
+        <button type="button" class="z-sub2-tab" role="tab" aria-selected="false" data-sub2-tab="write"><i class="ti ti-pencil"></i><%= t('Write') %> <b data-write-total hidden></b></button>
+      </div>
+
+      <div class="z-sub2-pane" data-sub2-pane="auto">
+        <div class="z-auto-head">
+          <div class="min-w-0"><div class="fw-medium text-truncate" data-auto-who><%= currentUser ? currentUser.username : '' %></div><div class="small text-secondary"><i class="ti ti-calendar"></i> <%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></div></div>
+          <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-auto-reload title="<%= t('Find again') %>"><i class="ti ti-refresh"></i></button>
         </div>
+        <div class="z-auto-tools" data-auto-tools hidden>
+          <div class="z-auto-search"><i class="ti ti-search"></i><input type="search" placeholder="<%= t('Search…') %>" aria-label="<%= t('Search…') %>" data-auto-q></div>
+          <select class="form-select form-select-sm" data-auto-take aria-label="<%= t('Select') %>">
+            <option value=""><%= t('Select') %></option><option value="all"><%= t('All') %></option><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="custom"><%= t('A number…') %></option>
+          </select>
+          <button type="button" class="btn btn-sm btn-ghost-secondary" data-auto-sort title="<%= t('Date') %>"><i class="ti ti-sort-descending"></i></button>
+          <button type="button" class="btn btn-sm btn-ghost-secondary" data-auto-none title="<%= t('Deselect all') %>"><i class="ti ti-square-off"></i></button>
+        </div>
+        <div class="z-auto-body" data-auto-body data-strings="<%= JSON.stringify({ new: t('New'), improved: t('Improved'), entered: t('Already submitted'), none: t('Nothing found in the event’s dates.'), fail: t('Could not load.'), bytes: t('{n} bytes'), edits: t('{n} edits'), mine: t('Yours'), other: t('Someone else’s') }) %>">
+          <div class="z-auto-empty"><span class="spinner-border spinner-border-sm me-2"></span><%= t('Looking for your articles…') %></div>
+        </div>
+      </div>
       <% } %>
+
+      <div class="z-sub2-pane" data-sub2-pane="write"<%= auto ? ' hidden' : '' %>>
+        <div class="z-submit-bar">
+          <i class="ti ti-file-text z-submit-bar-icon" aria-hidden="true"></i>
+          <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Article title') %>" placeholder="<%= t('Title or link, Enter to add') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="<%= contest.type === 'photo' ? 6 : 0 %>" data-write-add><div class="z-suggest-list list-group" hidden></div></div>
+          <button type="button" class="btn btn-sm btn-primary" data-write-plus title="<%= t('Add') %>"><i class="ti ti-plus"></i></button>
+        </div>
+        <textarea class="form-control z-sub2-lines" id="entries" name="entries" rows="5" spellcheck="false" placeholder="<%= t('One title or link per line') %>" data-write-lines><%= text %></textarea>
+        <div class="small text-secondary mt-1"><i class="ti ti-link"></i> <%= t('Links and diff links become titles.') %></div>
+      </div>
+
+      <div class="z-sub2-go">
+        <span class="small text-secondary" data-sub2-sum></span>
+        <button class="btn btn-primary ms-auto" type="submit" data-sub2-check disabled><i class="ti ti-search me-1"></i><span data-sub2-check-label data-one="<%= t('Check {n} entry') %>" data-many="<%= t('Check {n} entries') %>"><%= t('Check entries') %></span></button>
+      </div>
+      <div hidden data-check-steps data-title="<%= t('Checking the requirements…') %>"></div>
+    </form>
+
+    <%# ── Right: the check's result, then Submit ── %>
+    <section class="z-sub2-result" data-submit-result>
+      <% if (!items) { %>
+        <div class="z-sub2-idle">
+          <i class="ti ti-list-check"></i>
+          <div><%= t('Pick articles or write titles, then check them.') %></div>
+          <% if (auto && typeConfig.allowExpansions) { %><div class="z-sub2-kinds"><span class="z-kind is-new"><i class="ti ti-file-plus"></i><%= t('New') %></span><span class="z-kind is-improved"><i class="ti ti-trending-up"></i><%= t('Improved') %></span></div><% } %>
+        </div>
+      <% } else { %>
+        <div class="z-sub2-sumline">
+          <span class="badge bg-green-lt"><i class="ti ti-circle-check me-1"></i><%= t('{n} ready', { n: formatNumber(okCount) }) %></span>
+          <% if (items.length - okCount) { %><span class="badge bg-red-lt"><i class="ti ti-circle-x me-1"></i><%= t('{n} with problems', { n: formatNumber(items.length - okCount) }) %></span><% } %>
+        </div>
+        <div class="z-sub2-items">
+          <% items.forEach((i) => { const k = kindOf(i); const imp = i.meta && i.meta.improvement; const state = i.ok ? (i.warnings.length ? 'warn' : 'ok') : 'bad'; %>
+            <div class="z-sub2-item is-<%= state %>">
+              <span class="z-sub2-mark"><i class="ti ti-<%= state === 'ok' ? 'circle-check' : state === 'warn' ? 'alert-triangle' : 'circle-x' %>"></i></span>
+              <div class="min-w-0 flex-fill">
+                <div class="z-sub2-title">
+                  <% if (k) { %><span class="z-kind is-<%= k %>" title="<%= t(k === 'improved' ? 'Improved' : 'New') %>"><i class="ti ti-<%= k === 'improved' ? 'trending-up' : 'file-plus' %>"></i></span><% } %>
+                  <% if (i.meta && i.meta.exists) { %><a href="<%= i.meta.url %>" rel="noopener" target="_blank" class="text-truncate"><%= i.meta.title %></a><% } else { %><span class="font-monospace text-truncate"><%= i.input %></span><% } %>
+                </div>
+                <div class="z-sub2-chips">
+                  <% if (i.meta && i.meta.exists && wikiList.length > 1) { %><span><i class="ti ti-world"></i><%= wikiLocal(i.meta.wiki) %></span><% } %>
+                  <% if (imp) { %>
+                    <span class="is-green" title="<%= t('Words added during the event') %>"><i class="ti ti-plus"></i><%= t('{n} words', { n: formatNumber(imp.addedWords) }) %></span>
+                    <span title="<%= t('Words in the article') %>"><i class="ti ti-align-justified"></i><%= formatNumber(i.meta.wordCount || 0) %></span>
+                    <span title="<%= t('Your share of the added text') %>"><i class="ti ti-user-edit"></i><%= formatNumber(imp.ownShare) %>%</span>
+                    <a href="https://<%= wikiHost(i.meta.wiki) %>/w/index.php?diff=<%= i.meta.revId %>&oldid=<%= imp.baseRevId %>" rel="noopener" target="_blank" title="<%= t('Changes since the event began') %>"><i class="ti ti-arrows-diff"></i><%= t('Diff') %></a>
+                  <% } else if (i.meta && i.meta.wordCount != null) { %><span><i class="ti ti-align-justified"></i><%= t('{n} words', { n: formatNumber(i.meta.wordCount) }) %></span><% } %>
+                  <% if (i.meta && i.meta.sizeBytes != null && !imp) { %><span><i class="ti ti-database"></i><%= t('{n} bytes', { n: formatNumber(i.meta.sizeBytes) }) %></span><% } %>
+                  <% if (i.meta && i.meta.file) { %><span><i class="ti ti-photo"></i><%= i.meta.file.megapixels %> MP</span><% } %>
+                  <% if (i.meta && i.meta.entity) { %><span><i class="ti ti-database"></i><%= t('{n} statements', { n: i.meta.entity.statementCount }) %></span><% } %>
+                </div>
+                <% i.reasons.forEach((r) => { %><div class="z-sub2-why is-bad"><i class="ti ti-x"></i><%= t(r) %></div><% }) %>
+                <% i.warnings.forEach((w) => { %><div class="z-sub2-why is-warn"><i class="ti ti-alert-triangle"></i><%= t(w) %></div><% }) %>
+                <% if (i.ok && k !== 'improved' && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== (participant || (currentUser && currentUser.username))) { %>
+                  <div class="z-author-ask mt-2">
+                    <div class="small mb-1"><i class="ti ti-user-question me-1"></i><%= t('This article was created by {name}. Is it your expansion?', { name: i.meta.creator }) %></div>
+                    <div class="btn-group btn-group-sm" role="group">
+                      <input type="radio" class="btn-check" name="as:<%= i.input %>" id="au-<%= encodeURIComponent(i.input) %>" value="author" form="confirm-entries" checked><label class="btn" for="au-<%= encodeURIComponent(i.input) %>"><%= t('No: credit {name}', { name: i.meta.creator }) %></label>
+                      <input type="radio" class="btn-check" name="as:<%= i.input %>" id="ex-<%= encodeURIComponent(i.input) %>" value="expansion" form="confirm-entries"><label class="btn" for="ex-<%= encodeURIComponent(i.input) %>"><%= t('Yes, my expansion') %></label>
+                    </div>
+                  </div>
+                <% } %>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+        <% if (okCount) { %>
+          <form method="post" action="<%= base %>/submit" class="z-sub2-confirm" id="confirm-entries" data-once>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="entries" value="<%= items.filter((i) => i.ok).map((i) => i.input).join('\n') %>">
+            <input type="hidden" name="participant" value="<%= participant %>">
+            <% if (typeof bypassOn !== 'undefined' && bypassOn) { %><input type="hidden" name="bypass" value="on"><% } %>
+            <button class="btn btn-success w-100" type="submit"><i class="ti ti-send me-1"></i><%= tn('Submit {n} entry', 'Submit {n} entries', okCount) %></button>
+          </form>
+        <% } %>
+      <% } %>
+    </section>
   </div>
 </div>
 </div>
+<script src="/js/submit.js?v=<%= assetV %>" defer></script>

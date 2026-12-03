@@ -46,7 +46,7 @@ app.use(securityHeaders);
 // One line per request in production (static files excluded), for the host's log.
 if (env.nodeEnv === 'production') {
   app.use((req, res, next) => {
-    if (/^\/(vendor|css|js|images)\//.test(req.path)) return next();
+    if (/^\/(vendor|css|js|images|fonts|icons)\//.test(req.path)) return next();
     const start = process.hrtime.bigint();
     res.on('finish', () => {
       const ms = Number(process.hrtime.bigint() - start) / 1e6;
@@ -93,9 +93,7 @@ const vendor = (pkg) => express.static(path.join(__dirname, '..', 'node_modules'
 app.use('/vendor/tabler', vendor('@tabler/core'));
 app.use('/vendor/apexcharts', vendor('apexcharts'));
 app.use('/vendor/tom-select', vendor('tom-select'));
-// Inter for Latin text.
-app.use('/vendor/inter', express.static(path.join(__dirname, '..', 'node_modules', '@fontsource-variable', 'inter'), { maxAge: '30d' }));
-// Bangla font (Google's Noto Serif Bengali, served here), used only for Bangla letters (system fonts like Segoe UI have none).
+// Noto Serif Bengali, for article titles. The page font, Google Sans, is in public/fonts.
 app.use('/vendor/noto-bengali', express.static(path.join(__dirname, '..', 'node_modules', '@fontsource-variable', 'noto-serif-bengali'), { maxAge: '30d' }));
 
 // Defaults so the layout can always render, even for early errors.
@@ -116,7 +114,10 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.urlencoded({ extended: false, limit: '200kb' }));
+// Certificate designs are whole SVG files (pictures inside them too): those forms may be larger.
+const smallForms = express.urlencoded({ extended: false, limit: '200kb' });
+const designForms = express.urlencoded({ extended: false, limit: '12mb' });
+app.use((req, res, next) => (/\/certificates(\/\d+\/update|\/preview)?$/.test(req.path) ? designForms : smallForms)(req, res, next));
 app.use(express.json({ limit: '100kb' }));
 
 // Per-IP limits: generous for browsing, tighter for changes, login and lookups.
@@ -159,8 +160,8 @@ app.use(async (req, res, next) => {
       eventProject: require('./utils/projectStyle').eventProject,
       langName: (code) => (code ? names.language(code).name : ''),
       // The name in its own language when there is one ("বাংলা উইকিপিডিয়া").
-      // Where an entry came from, when not from Zury itself: Feather or Fountain (a small mark).
-      srcMark: (x) => { let m = x && x.metadata; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } } const s = m && m.source; if (s === 'feather') return '<sub class="z-esrc z-esrc-feather" title="Feather"><i class="ti ti-feather"></i></sub>'; if (s === 'fountain') return '<sub class="z-esrc z-esrc-fountain" title="Fountain"><svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg></sub>'; return ''; },
+      // Where an entry came from, when not from Zury itself: Feather or Fountain (a small mark before its title).
+      srcMark: (x) => { let m = x && x.metadata; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } } const s = m && m.source; if (s === 'feather') return '<span class="z-esrc z-esrc-feather" title="Feather"><i class="ti ti-feather"></i></span>'; if (s === 'fountain') return '<span class="z-esrc z-esrc-fountain" title="Fountain"><svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg></span>'; return ''; },
       // An event that came from Feather or Fountain: one mark per source, linked (kept in step, or tracked) or unlinked.
       evSrcMark: (c) => {
         const ws = (c && c.wikis) || [];
@@ -177,6 +178,9 @@ app.use(async (req, res, next) => {
         };
         return one('feather', 'feather', 'Feather') + one('fountain', 'droplet', 'Fountain');
       },
+      // Prizes of a series or edition (JSON), as a list or as the lines of a form.
+      prizesOf: require('./services/extrasService').prizesOf,
+      prizesText: require('./services/extrasService').prizesText,
       entryUrl: (x) => { if (x.url) return x.url; const h = x.wiki && require('./wiki/wikiUrls').dbnameToHost(x.wiki); return h ? `https://${h}/wiki/${encodeURIComponent(String(x.title).replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/')}` : '#'; },
       wikiHost: (db) => require('./wiki/wikiUrls').dbnameToHost(db) || '',
       // In the interface language: English names in English, the local name in Bangla.

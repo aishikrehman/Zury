@@ -13,7 +13,7 @@ function back(req, res, fn) {
       if (!(err instanceof feather.FeatherError || err instanceof EventWikiError)) throw err;
       req.flash('danger', req.t(err.message));
     })
-    .then(() => res.redirect(`${req.eventBase}/config#feather`));
+    .then(() => res.redirect((req.body && req.body.back === 'manage' ? require('../utils/safePath').localOr(req.body.page, req.eventBase) + '#manage' : `${req.eventBase}/config#feather`)));
 }
 
 const rowOf = (req) => prisma.contestWiki.findFirst({ where: { id: Number(req.params.wikiId), contestId: req.contest.id, featherCode: { not: '' } } });

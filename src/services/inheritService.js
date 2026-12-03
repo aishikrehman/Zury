@@ -28,6 +28,7 @@ const KEYS = {
   requiredReviews: { label: 'Reviews per entry', type: 'int', min: 1, max: 20 },
   decisionRule: { label: 'How reviews decide', type: 'enum', options: ['majority', 'unanimous', 'any', 'veto', 'first', 'score'] },
   passScore: { label: 'Pass mark', type: 'float', min: 0, max: 1000 },
+  certificateMin: { label: 'Accepted entries for a certificate', type: 'int', min: 0, max: 10000 },
   tieBreak: { label: 'A tie', type: 'enum', options: ['reject', 'accept', 'wait'] },
   secretBallot: { label: 'Secret ballot', type: 'bool' },
   reviewAssignment: { label: 'Who reviews which entry', type: 'enum', options: ['open', 'assigned', 'equal', 'fixed'] },

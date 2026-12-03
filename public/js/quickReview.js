@@ -16,7 +16,7 @@
     fetch(form.action + '?one=' + row.dataset.id, { method: 'POST', body, headers: { Accept: 'application/json' } })
       .then((r) => r.json())
       .then((d) => {
-        if (!d.ok) { row.classList.remove('is-busy'); if (d.message) alert(d.message); return; }
+        if (!d.ok) { row.classList.remove('is-busy'); if (d.message) (window.zDialog ? zDialog.alert : alert)(d.message); return; }
         const next = row.nextElementSibling || row.previousElementSibling;
         row.remove();
         focus(next);

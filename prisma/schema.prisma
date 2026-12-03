@@ -64,6 +64,7 @@ model User {
   assignments         ReviewAssignment[]  @relation("AssignedJuror")
   appeals             Appeal[]            @relation("Appellant")
   appealsResolved     Appeal[]            @relation("AppealResolver")
+  certificatesIssued  CertificateIssue[]  @relation("CertificatesIssued")
 }
 
 // Zury-assigned platform roles (e.g. platform-admin). Never derived from Wikimedia.
@@ -178,6 +179,7 @@ model Contest {
   assignments         ReviewAssignment[]
   reviewConflicts     ReviewConflict[]
   talkJobs            TalkJob[]
+  certificatesIssued  CertificateIssue[]
   sessions            EventSession[]
   contributions       Contribution[]
 
@@ -204,6 +206,8 @@ model EventSeries {
   // Communities taking part, one per line.
   communities String    @default("") @db.Text
   // JSON [{ label, url }].
+  // Prizes for every event in the series: [{ place, prize }].
+  prizes      String    @default("[]") @db.Text
   externalLinks String  @default("[]") @db.Text
   // public | unlisted (open from its link, not listed) | private (only those with a role)
   visibility  String    @default("public")
@@ -238,6 +242,8 @@ model Edition {
   // annual | season | phase | special | other (optional)
   cycleType   String?
   description String    @default("") @db.Text
+  // Prizes for every event in the edition: [{ place, prize }].
+  prizes      String    @default("[]") @db.Text
   logoUrl     String?   @db.VarChar(1000)
   // draft | planned | upcoming | active | completed | archived | cancelled
   status      String    @default("draft")
@@ -390,6 +396,10 @@ model ContestSettings {
   decisionRule                String    @default("majority")
   // With decisionRule score: the average points an entry needs to pass.
   passScore                   Float     @default(0)
+  // Accepted entries one needs for the certificate (0: no certificate).
+  certificateMin              Int       @default(1)
+  // When the organizers published the certificates (and medals); once out, they stay.
+  certificatesAt              DateTime?
   // A majority tie: reject | accept | wait (for one more review).
   tieBreak                    String    @default("reject")
   // Reviewers do not see each other's reviews until the entry is decided.
@@ -478,6 +488,8 @@ model Submission {
   pageKey       String
   // article | file | item | property | lexeme | page
   entryType     String
+  // new | improved (an article created before the event and expanded during it; its words are those added)
+  kind          String    @default("new") @db.VarChar(10)
   // pending | validated | invalid | under_review | approved | rejected | disqualified | withdrawn | appealed
   status        String
   // JSON: normalized metadata from the wiki at the last check.
@@ -515,6 +527,7 @@ model Submission {
   @@index([contestId, participantId])
   @@index([contestId, submittedAt])
   @@index([contestId, wordCount])
+  @@index([contestId, kind])
   @@index([participantId])
 }
 
@@ -931,4 +944,55 @@ model TalkJob {
 
   @@unique([contestId, submissionId])
   @@index([contestId, status])
+}
+
+// A recognition design for an event, an edition or a series: a certificate (SVG with {{PLACEHOLDERS}})
+// or a wiki medal (wikitext with the same placeholders, posted on talk pages). An event uses its own
+// designs first, then its edition's, then its series'; within a level, the first whose audience and
+// criteria fit the person.
+model CertificateTemplate {
+  id          Int      @id @default(autoincrement())
+  // certificate | medal
+  type        String   @default("certificate") @db.VarChar(12)
+  // event | edition | series, and that thing's id.
+  level       String   @db.VarChar(10)
+  levelId     Int
+  name        String   @db.VarChar(200)
+  // participant | winner | reviewer | organizer
+  audience    String   @default("participant") @db.VarChar(12)
+  // Participants: accepted entries at least (0: the event's own minimum). Winners: places 1..maxRank.
+  minAccepted Int      @default(0)
+  maxRank     Int      @default(0)
+  // Reviewers: reviews at least.
+  minReviews  Int      @default(1)
+  // The SVG, or the wikitext.
+  body        String   @db.MediumText
+  sort        Int      @default(0)
+  createdById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([level, levelId])
+}
+
+// A certificate given out: written when the organizers publish an event's certificates, with the
+// figures of that moment, and kept from then on (publishing again only adds people who qualify since).
+// kind: p participant, j reviewer, o organizer, s sessions. The wiki medal is posted from here too.
+model CertificateIssue {
+  id         Int       @id @default(autoincrement())
+  contestId  Int
+  userId     Int
+  kind       String    @db.VarChar(1)
+  // { accepted, words, entries, improved, rank, reviews, sessions, legalName, nameEn }
+  facts      String    @db.Text
+  issuedAt   DateTime  @default(now())
+  issuedById Int?
+  medalAt    DateTime?
+  medalError String    @default("") @db.VarChar(500)
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user    User    @relation("CertificatesIssued", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId, kind])
+  @@index([userId])
 }

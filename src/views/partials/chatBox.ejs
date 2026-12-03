@@ -4,6 +4,8 @@
 <% const hasTabs = typeof tabs !== 'undefined' && tabs.length; %>
 <div class="<%= typeof bare !== 'undefined' && bare ? '' : 'card ' %>z-chat z-chat2" data-chat data-live="<%= box.live === false ? 0 : 1 %>" data-stream="<%= box.streamUrl %>" data-last="<%= box.lastId %>"<% if (typeof height !== 'undefined') { %> style="--z-chat-h: <%= height %>"<% } %>>
   <div class="z-chat2-head">
+    <%# In the inbox: who or what this chat is (back, picture, name), before the rooms. %>
+    <% if (typeof lead !== 'undefined' && lead) { %><span class="z-chat2-lead"><%- lead %></span><% } %>
     <% if (hasTabs) { %><nav class="z-chat2-rooms" aria-label="<%= t('Chat') %>"><% tabs.forEach(([label, href, on, icon]) => { %><a class="<%= on ? 'is-on' : '' %>" href="<%= href %>"<%- on ? ' aria-current="page"' : '' %>><i class="ti ti-<%= icon %>"></i><span><%= label %></span></a><% }) %></nav><% } %>
     <span class="z-chat2-tools">
       <% if (box.live !== false) { %><span class="z-chat-live" title="<%= t('Live') %>"></span><% } %>
@@ -27,6 +29,6 @@
         </div>
       </form>
     <% } %>
-    <div class="z-chat2-note"><i class="ti ti-info-circle"></i><%= t('This chat is deleted when the event is archived (its results final).') %></div>
+    <% if (!['direct', 'series', 'edition'].includes(box.kind)) { %><div class="z-chat2-note"><i class="ti ti-info-circle"></i><%= t('This chat is deleted when the event is archived (its results final).') %></div><% } %>
   </div>
 </div>

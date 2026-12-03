@@ -10,6 +10,9 @@
    const communities = typeof communityCount !== 'undefined' && communityCount ? communityCount : nWikis;
    // One event on one wiki (not an edition or a group of events).
    const single = !(typeof communityCount !== 'undefined' && communityCount) && nWikis === 1;
+   // A group across several wikis: up to four language bubbles, then +N.
+   const wikiList = !single ? [...new Set((typeof langs !== 'undefined' && langs ? langs : (c.wikis || []).map((w) => (w && w.wiki) || w)).filter(Boolean))] : [];
+   const code = (w) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiquote|wikisource|wikinews|wikivoyage|wikiversity)$/, '').replace(/_/g, '-').slice(0, 5) || 'w';
    const desc = String(c.description || (c.editionOf && c.editionOf.description) || (parentSeries && parentSeries.shortDescription) || '').replace(/\s+/g, ' ').slice(0, 220);
    const day = 86400000; const toStart = c.startDate ? Math.ceil((new Date(c.startDate) - Date.now()) / day) : null; const toEnd = c.endDate ? Math.ceil((new Date(c.endDate) - Date.now()) / day) : null;
    const href = eventPath(c);
@@ -18,11 +21,12 @@
    const short = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: c.timezone || 'UTC' });
    const span = c.startDate && c.endDate ? new Date(c.endDate) - new Date(c.startDate) : 0;
    const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(c.startDate)) / span) * 100))) : 0; %>
-<div class="card h-100 z-ev2 z-camp is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
+<div class="card h-100 z-ev2 z-camp<%= communities > 1 ? ' is-multi' : '' %> is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
   <% if (typeof photo !== 'undefined' && photo) { %><img class="z-ev2-photo" src="<%= photo %>" alt="" loading="lazy" decoding="async"><% } %>
   <div class="card-body">
     <div class="z-camp-top">
       <span class="z-ev2-status is-<%= stColor %>"><i></i><%= t(st.label) %></span>
+      <% if (communities > 1) { %><span class="z-camp-multi" title="<%= t('Many communities, one campaign') %>"><i class="ti ti-world"></i><%= formatNumber(communities) %></span><% } %>
       <span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span>
       <%- evSrcMark(c) %>
       <% if (c.visibility === 'private') { %><span class="badge bg-yellow-lt"><%= t('Private') %></span><% } %>
@@ -51,7 +55,7 @@
           <a class="btn btn-dark btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a>
         </span>
       <% } else { %>
-      <span class="ms-auto z-camp-comm"><i class="ti ti-world"></i><b><%= formatNumber(communities) %></b> <%= t('communities') %></span>
+      <span class="ms-auto z-camp-comm" title="<%= tn('{n} community', '{n} communities', communities) %>"><% if (wikiList.length) { %><span class="z-camp-langs"><% wikiList.slice(0, 4).forEach((w) => { %><i title="<%= wikiLocal(w) %>"><%= code(w) %></i><% }) %><% if (communities > 4) { %><i class="is-more">+<%= formatNumber(communities - 4) %></i><% } %></span><% } else { %><i class="ti ti-world"></i><b><%= formatNumber(communities) %></b> <%= t('communities') %><% } %></span>
       <% } %>
     </div>
     <% if (!single) { %>

@@ -6,23 +6,28 @@ const notifications = require('../services/notificationService');
 const chatController = require('./chatController');
 
 const PER_PAGE = 25;
+// Pinned at the top of everyone's chat list.
+const PINNED = 'Aishik Rehman';
 
 async function page(req, res, next) {
   try {
     const mode = req.path.startsWith('/notifications') ? 'notes' : 'chats';
     if (mode === 'chats' && !res.locals.features.inbox) return res.redirect('/notifications');
-    // An event's rooms live in the event (its Chat tab): an old inbox link goes there.
-    const ec = chat.parseChannel(String(req.query.c || ''));
-    if (mode === 'chats' && ec && (ec.kind === 'event' || ec.kind === 'jury')) {
-      const ev = await prisma.contest.findFirst({ where: { id: ec.id, deletedAt: null }, select: { path: true } });
-      if (ev && ev.path) return res.redirect(`${ev.path}/chat${ec.kind === 'jury' ? '?room=jury' : ''}`);
+    // Every chat in one list, like a messenger: people, and the rooms of one's events, series and editions.
+    const [allRooms, unreadNotes] = await Promise.all([chat.myRooms(req.user.id), notifications.unreadCount(req.user.id)]);
+    const rooms = allRooms;
+    // Zury's maker is always at the top of the list, for anyone to write to (their conversation, or a new one).
+    if (mode === 'chats' && res.locals.features.directMessages) {
+      const pin = await prisma.user.findFirst({ where: { username: PINNED, status: 'active' }, select: { id: true, username: true, avatarUrl: true, lastLoginAt: true } });
+      if (pin && pin.id !== req.user.id) {
+        const channel = `d${Math.min(pin.id, req.user.id)}.${Math.max(pin.id, req.user.id)}`;
+        const had = rooms.find((r) => r.channel === channel);
+        if (had) had.pinned = true;
+        else rooms.push({ channel, room: 'direct', title: pin.username, path: `/users/${encodeURIComponent(pin.username)}`, person: pin, preview: '', lastAt: null, pinned: true });
+      }
     }
-    const [allRooms, unreadNotes] = await Promise.all([chat.myRooms(req.user.id, { events: false }), notifications.unreadCount(req.user.id)]);
-    // The inbox lists person-to-person conversations only; event, series and edition rooms live on their pages
-    // (their new messages show under the chat icon).
-    const rooms = allRooms.filter((r) => r.room === 'direct');
     let open = null; let chatBox = null; let notes = null;
-    let f = mode === 'notes' ? (req.query.f === 'unread' ? 'unread' : 'all') : (['chats', 'direct'].includes(req.query.f) ? req.query.f : 'chats');
+    let f = mode === 'notes' ? (req.query.f === 'unread' ? 'unread' : 'all') : (['chats', 'direct', 'events'].includes(req.query.f) ? req.query.f : 'chats');
     if (mode === 'chats') {
       const c = String(req.query.c || '');
       open = allRooms.find((r) => r.channel === c) || null;
@@ -39,7 +44,7 @@ async function page(req, res, next) {
         const o = await prisma.user.findUnique({ where: { id: dm.users.find((id) => id !== req.user.id) }, select: { id: true, username: true, avatarUrl: true, lastLoginAt: true } });
         if (o && await chat.mayWrite(req.user.id, o.id)) open = { channel: c, title: o.username, path: `/users/${encodeURIComponent(o.username)}`, room: 'direct', person: o };
       }
-      if (open) { chatBox = await chatController.box(req, res, open.channel, open.room, open.path); open.unread = false; if (open.room === 'direct') f = 'direct'; }
+      if (open) { chatBox = await chatController.box(req, res, open.channel, open.room, open.path); open.unread = false; }
       // An event's room: the event's own talk page on the wiki, too.
       if (open && /^[ej]\d+$/.test(open.channel)) {
         const ev = await prisma.contest.findUnique({ where: { id: Number(open.channel.slice(1)) }, include: { settings: true } }).catch(() => null);

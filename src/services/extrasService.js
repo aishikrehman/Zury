@@ -10,6 +10,11 @@ function read(settings) {
   return { prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], faq: x.faq || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false };
 }
 
+// Prizes typed one per line ("1st | A book"), and back. Also for series and editions.
+const parsePrizes = (text) => String(text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
+const prizesText = (json) => { let a = []; try { a = typeof json === 'string' ? JSON.parse(json || '[]') : json || []; } catch { a = []; } return (Array.isArray(a) ? a : []).map((p) => (p.place ? p.place + ' | ' + p.prize : p.prize)).join('\n'); };
+const prizesOf = (json) => { try { const a = JSON.parse(json || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+
 const lines = (v) => String(v || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 
 function parse(body, previous) {
@@ -31,4 +36,4 @@ function toForm(settings) {
   };
 }
 
-module.exports = { read, parse, toForm };
+module.exports = { parsePrizes, prizesText, prizesOf, read, parse, toForm };

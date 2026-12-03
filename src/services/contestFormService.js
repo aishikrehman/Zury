@@ -132,6 +132,7 @@ function applyRule3(raw) {
     if (state === 'off') {
       if (key === 'size') body.type_minBytes = '0';
       if (key === 'words') body.type_minWordCount = '0';
+      if (key === 'share') body.type_minOwnShare = '0';
       if (key === 'eligible') body.eligible_source = 'none';
       if (key === 'namespace') body.eligibleNamespaces = '';
     }
@@ -300,6 +301,7 @@ function parse(rawBody, { type, wikiAllowed, catalog = PERMISSIVE }) {
   settings.decisionRule = ['stars', 'number'].includes(settings.reviewMethod) ? 'score' : ['majority', 'unanimous', 'any', 'veto', 'first', 'last', 'score'].includes(body.decisionRule) ? body.decisionRule : 'majority';
   settings.tieBreak = ['accept', 'wait'].includes(body.tieBreak) ? body.tieBreak : 'reject';
   settings.passScore = Math.max(0, Math.min(1000, Number(body.passScore) || 0));
+  if (body.certificateMin !== undefined) settings.certificateMin = intField(body.certificateMin, { min: 0, max: 10000 }, errors, 'certificateMin') ?? 1;
   settings.secretBallot = body.secretBallot === 'on' || body.secretBallot === '1';
   settings.trackHashtags = JSON.stringify([...new Set(hashtags)]);
   settings.trackCategories = JSON.stringify([...new Set(categories)]);
@@ -381,6 +383,7 @@ function toForm(contest, settings) {
     decisionRule: s.decisionRule || 'majority',
     tieBreak: s.tieBreak || 'reject',
     passScore: String(s.passScore ?? 0),
+    certificateMin: String(s.certificateMin ?? 1),
     secretBallot: Boolean(s.secretBallot),
     reviewAssignment: s.reviewAssignment || 'open',
     assignPerJuror: String(s.assignPerJuror || ''),
@@ -434,6 +437,7 @@ function defaultSettings(type) {
     decisionRule: 'majority',
     tieBreak: 'reject',
     passScore: 0,
+    certificateMin: 1,
     secretBallot: false,
     reviewAssignment: 'open',
     assignPerJuror: 0,

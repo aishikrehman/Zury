@@ -5,10 +5,11 @@ const { requireAuth } = require('../middleware/auth');
 const router = express.Router();
 
 router.get('/dashboard', requireAuth, accountController.dashboard);
+router.get('/dashboard/hints.json', requireAuth, accountController.hints);
 router.post('/approvals/:kind(event|series|edition)/:id(\\d+)/:action(approve|reject)', requireAuth, accountController.approval);
-router.get('/settings', requireAuth, accountController.showSettings);
-router.post('/settings', requireAuth, accountController.updateSettings);
-router.post('/settings/avatar', requireAuth, accountController.updateAvatar);
+router.get('/user/settings', requireAuth, accountController.showSettings);
+router.post('/user/settings', requireAuth, accountController.updateSettings);
+router.post('/user/settings/avatar', requireAuth, accountController.updateAvatar);
 
 module.exports = router;
 
@@ -21,6 +22,6 @@ router.post('/account/mass-messages', require('../middleware/auth').requireAuth,
     p.noMass = req.body.noMass === 'on';
     await prisma.user.update({ where: { id: req.user.id }, data: { uiPrefs: JSON.stringify(p) } });
     req.flash('success', p.noMass ? 'You will not get mass messages.' : 'You will get mass messages again.');
-    res.redirect('/settings#messages');
+    res.redirect('/user/settings#messages');
   } catch (err) { next(err); }
 });

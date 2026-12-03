@@ -33,6 +33,14 @@ async function showProfile(req, res, next) {
     for (const r of perEvent) { const m = mine[r.contestId] || (mine[r.contestId] = { entries: 0, accepted: 0, reviews: 0 }); m.entries += r._count._all; if (r.status === 'approved') m.accepted += r._count._all; }
     for (const r of perEventRev) { const m = mine[r.contestId] || (mine[r.contestId] = { entries: 0, accepted: 0, reviews: 0 }); m.reviews = r._count._all; }
     res.locals.numbers = { entries: subs, accepted: acc, words: words._sum.wordCount || 0, reviews };
+    // Badges and level across all events (counts every event, not only the public ones listed below).
+    const [joined, organizedN] = await Promise.all([
+      prisma.contestMembership.groupBy({ by: ['contestId'], where: { userId: uid, role: 'participant', contest: { deletedAt: null } } }).then((r) => r.length),
+      prisma.contestMembership.groupBy({ by: ['contestId'], where: { userId: uid, role: 'organizer', contest: { deletedAt: null } } }).then((r) => r.length),
+    ]);
+    const badges = require('../services/badgeService');
+    res.locals.badgeInfo = badges.of({ accepted: acc, words: words._sum.wordCount || 0, reviews, events: joined, organized: organizedN });
+    res.locals.badgeWiki = (b) => badges.wikitext(b, { username: profileUser.username, t: req.t, fmt: res.locals.formatNumber || String });
     res.locals.mine = mine;
     res.locals.show = ['organized', 'reviewer', 'participated'].includes(req.query.show) ? req.query.show : null;
     res.locals.when = ['running', 'done'].includes(req.query.when) ? req.query.when : 'all';

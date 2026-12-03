@@ -113,7 +113,7 @@ function back(req, res, fn) {
       if (!(err instanceof fountain.FountainError || err instanceof EventWikiError)) throw err;
       req.flash('danger', req.t(err.message));
     })
-    .then(() => res.redirect(`${req.eventBase}/config#wikis`));
+    .then(() => res.redirect((req.body && req.body.back === 'manage' ? require('../utils/safePath').localOr(req.body.page, req.eventBase) + '#manage' : `${req.eventBase}/config#wikis`)));
 }
 
 function link(req, res, next) {
@@ -165,6 +165,6 @@ async function setAuto(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect(req.get('referer') || req.base + '/config');
+  res.redirect((req.body && req.body.back === 'manage' ? require('../utils/safePath').localOr(req.body.page, req.eventBase) + '#manage' : req.get('referer') || req.base + '/config'));
 }
 module.exports.setAuto = setAuto;

@@ -107,18 +107,5 @@ const update = action(async (req, session) => {
   return 'Session updated.';
 });
 
-async function certificate(req, res, next) {
-  try {
-    const min = certificateAfter(req);
-    const row = (await sessionService.attendanceSummary(req.contest.id, min)).find((s) => s.userId === req.user.id);
-    if (!row?.certified) {
-      req.flash('danger', min ? `Attend ${min} session${min === 1 ? '' : 's'} to earn the certificate.` : 'This event has no certificate.');
-      return res.redirect(`${req.base}/sessions`);
-    }
-    res.render('pages/contest/certificate', { title: `Certificate — ${req.contest.title}`, layout: false, person: req.user, attended: row.attended });
-  } catch (err) {
-    next(err);
-  }
-}
-
-module.exports = { index: (req, res, next) => index(req, res, next), create, show, register, cancel, attendance, update, certificate };
+// The sessions certificate itself is in certificateController (given out when the organizers publish).
+module.exports = { index: (req, res, next) => index(req, res, next), create, show, register, cancel, attendance, update };

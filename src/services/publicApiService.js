@@ -155,4 +155,4 @@ async function events({ status, wiki, type, page = 1, perPage = 100 }) {
   return { total: count, page, perPage, pages: Math.max(1, Math.ceil(count / perPage)), events: rows.map((e) => ({ ...eventSummary(e), api: `${SITE}${e.path}/api.json` })) };
 }
 
-module.exports = { event, entries, results, level, events };
+module.exports = { event, entries, results, level, events, totals };

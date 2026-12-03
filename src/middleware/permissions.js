@@ -16,7 +16,7 @@ function forbidden() {
 const RESERVED = new Set([
   'events', 'contest', 'admin', 'api', 'users', 'dashboard', 'settings', 'submissions', 'login', 'logout',
   'auth', 'layout', 'preferences', 'review', 'vendor', 'css', 'js', 'images', 'about', 'favicon.ico', 'series', 'robots.txt', 'sitemap.xml', 'icons',
-  'notifications', 'tools', 'links', 'inbox', 'create', 'chat', 'mass', 'tracking',
+  'notifications', 'tools', 'links', 'inbox', 'create', 'chat', 'mass', 'tracking', 'verify', 'calendar', 'user',
   // Event types: kept free, so a series can't be named like one.
   ...Object.keys(require('../events/eventTypes').EVENT_TYPES),
 ]);
@@ -66,6 +66,8 @@ async function setupEvent(req, res, next, contest, code) {
   // Kept in step with Feather or Fountain by itself: entries and reviews come from there only.
   req.syncFrom = participating.some((w) => w.featherCode && w.featherAuto && !w.featherTrackOnly) ? 'feather'
     : participating.some((w) => w.fountainCode && w.fountainAuto && !w.fountainTrackOnly) ? 'fountain' : null;
+  // Linked to Feather or Fountain (kept in step, or tracked): the event lives there, so no chat here.
+  req.linkedFrom = require('../utils/linkedSource').linkedFrom(participating);
   req.allWikis = wikis;
   req.wikiScope = wikiScope;
   req.contextWiki = contextWiki;
@@ -79,6 +81,8 @@ async function setupEvent(req, res, next, contest, code) {
   // Views show the effective values for the wiki in context; eventContest is the event as stored.
   Object.assign(res.locals, {
     syncFrom: req.syncFrom,
+    linkedFrom: req.linkedFrom,
+    syncSourceUrl: req.syncFrom ? require('../utils/linkedSource').sourceUrl(participating, req.syncFrom) : null,
     contest: eff.contest,
     eventContest: rest,
     settings: eff.settings,

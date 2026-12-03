@@ -1,10 +1,12 @@
 <%
+  const allowExpTop = (() => { try { return !!JSON.parse(settings.typeConfig || '{}').allowExpansions; } catch (e) { return false; } })() || contest.type === 'editathon';
   const qs = (extra) => {
     const p = new URLSearchParams();
     if (filters.status) p.set('status', filters.status);
     if (filters.q) p.set('q', filters.q);
     if (filters.mine) p.set('mine', '1');
     if (filters.participant) p.set('participant', filters.participant);
+    if (filters.kind) p.set('kind', filters.kind);
     if (filters.view) p.set('view', filters.view);
     if (filters.sort !== 'submitted' || filters.dir !== 'desc') { p.set('sort', filters.sort); p.set('dir', filters.dir); }
     Object.entries(extra).forEach(([k, v]) => (v === null ? p.delete(k) : p.set(k, v)));
@@ -90,6 +92,7 @@
             <option value="<%= s %>"<%= filters.status === s ? ' selected' : '' %>><%= SUBMISSION_STATUSES[s].label %> (<%= formatNumber(result.counts[s] || 0) %>)</option>
           <% }) %>
         </select><% } %>
+        <% if (allowExpTop) { %><select class="form-select form-select-sm z-fit" name="kind" aria-label="<%= t('Kind') %>" data-autosubmit><option value=""><%= t('New and improved') %></option><option value="new"<%= filters.kind === 'new' ? ' selected' : '' %>><%= t('New') %></option><option value="improved"<%= filters.kind === 'improved' ? ' selected' : '' %>><%= t('Improved') %></option></select><% } %>
       </form>
       <div class="z-head-actions">
         <span class="z-bulk-slot"></span>
@@ -180,7 +183,7 @@
               <% if (filters.view === 'people' && s.participantId !== lastPerson) { lastPerson = s.participantId; const pp = personOf[s.participantId] || { entries: 0, words: 0 }; %>
                 <% const cb = pp.countsBy || {}; const wbp = pp.wordsBy || {}; %>
                 <tr class="z-group-row is-folded" data-group-toggle="<%= s.participantId %>"><td colspan="20"><div class="z-pgrid z-pgrid2<%= wc ? ' has-words' : '' %>">
-                  <span class="z-pg-name" data-rank="<%= pp.rank ? formatNumber(pp.rank) : '' %>"><i class="ti ti-chevron-down z-group-caret"></i><% if (showNames || (currentUser && currentUser.id === s.participantId)) { %><a href="<%= base %>/user/<%= nameInPath(s.participant.username) %>" onclick="event.stopPropagation()"><%= s.participant.username %></a><% } else { %><span><%= t('Anonymous') %></span><% } %></span>
+                  <span class="z-pg-name" data-rank="<%= pp.rank ? formatNumber(pp.rank) : '' %>" data-top="<%= pp.rank && pp.rank <= 3 ? pp.rank : '' %>"><i class="ti ti-chevron-down z-group-caret"></i><% if (showNames || (currentUser && currentUser.id === s.participantId)) { %><a href="<%= base %>/user/<%= nameInPath(s.participant.username) %>" onclick="event.stopPropagation()"><%= s.participant.username %></a><% } else { %><span><%= t('Anonymous') %></span><% } %></span>
                   <span class="text-secondary" data-v="<%= pp.rank || 99999 %>"><%= pp.rank ? '#' + formatNumber(pp.rank) : '—' %></span>
                   <% const barTot = wc ? (pp.words || 0) : (pp.entries || 0); const barPart = (n, w) => (barTot ? Math.round(((wc ? w : n) / barTot) * 100) : 0); %>
                   <span class="z-pbar" aria-hidden="true"><i class="is-ok" style="width:<%= barPart(cb.approved || 0, wbp.approved || 0) %>%"></i><i class="is-bad" style="width:<%= barPart(cb.rejected || 0, wbp.rejected || 0) %>%"></i><i class="is-wait" style="width:<%= barPart(cb.pending || 0, wbp.pending || 0) %>%"></i></span>
@@ -197,11 +200,11 @@
                       <span class="avatar avatar-sm me-2" style="background-image: url('<%= meta.file.thumbUrl %>')"></span>
                     <% } %>
                     <div>
-                      <a href="<%= entryUrl(s) %>" target="_blank" rel="noopener"><%= s.title %></a><%- srcMark(s) %><% { const wst = (meta && meta.watch) || {}; const WB = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'] }[wst.state]; if (WB) { %><span class="badge bg-<%= WB[2] %>-lt ms-1 z-watch-badge" title="<%= wst.movedFrom ? wst.movedFrom + ' →' : '' %>"><i class="ti ti-<%= WB[1] %> me-1"></i><%= t(WB[0]) %></span><% } if (wst.shrunk) { %><span class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i><%= formatNumber(wst.shrunk.from) %> → <%= formatNumber(wst.shrunk.to) %></span><% } } %>
+                      <%- srcMark(s) %><a href="<%= entryUrl(s) %>" target="_blank" rel="noopener"><%= s.title %></a><% { const wst = (meta && meta.watch) || {}; const WB = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'] }[wst.state]; if (WB) { %><span class="badge bg-<%= WB[2] %>-lt ms-1 z-watch-badge" title="<%= wst.movedFrom ? wst.movedFrom + ' →' : '' %>"><i class="ti ti-<%= WB[1] %> me-1"></i><%= t(WB[0]) %></span><% } if (wst.shrunk) { %><span class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i><%= formatNumber(wst.shrunk.from) %> → <%= formatNumber(wst.shrunk.to) %></span><% } } %>
                       <% if (showWiki) { %><div class="text-secondary small z-entry-wiki"><%= wikiLocal(s.wiki) %></div><% } %>
-                      <% if (meta && (!meta.entryType || meta.entryType === 'article') && (meta.createdAt || meta.creator)) { const expanded = meta.creator && s.participant && meta.creator !== s.participant.username; %>
+                      <% if (meta && (!meta.entryType || meta.entryType === 'article') && (meta.createdAt || meta.creator)) { const expanded = s.kind === 'improved' || (meta.creator && s.participant && meta.creator !== s.participant.username); %>
                         <div class="z-entry-facts">
-                          <% if (allowExp) { %><span class="<%= expanded ? 'is-exp' : '' %>"><%= expanded ? t('Expansion') : t('New article') %></span><% } %>
+                          <% if (allowExp || s.kind === 'improved') { %><span class="<%= expanded ? 'is-exp' : '' %>"><i class="ti ti-<%= expanded ? 'trending-up' : 'file-plus' %>"></i><%= expanded ? t('Expansion') : t('New article') %></span><% } %><% if (meta.improvement) { %><span class="is-exp" title="<%= t('Words added during the event') %>">+<%= formatNumber(meta.improvement.addedWords) %> / <%= formatNumber(meta.wordCount || 0) %></span><% } %>
                           <% if (meta.createdAt) { %><span title="<%= t('Created') %>"><i class="ti ti-calendar-plus"></i><%= formatDate(meta.createdAt, contest.timezone) %></span><% } %>
                           <% if (expanded) { %><span title="<%= t('Created by') %>"><i class="ti ti-user-edit"></i><%= meta.creator %></span><% } %>
                         </div>

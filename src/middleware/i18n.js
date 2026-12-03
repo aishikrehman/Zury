@@ -72,14 +72,26 @@ function translatedFor(code) {
   return map;
 }
 const swaps = {};
+// The viewer's time zone, as their browser reported it (a cookie); only a zone Intl knows.
+const zoneOk = new Map();
+function viewerZone(req) {
+  const tz = decodeURIComponent((String(req.headers.cookie || '').match(/(?:^|;\s*)zury_tz=([^;]*)/) || [])[1] || '').trim();
+  if (!tz || tz.length > 64) return null;
+  if (!zoneOk.has(tz)) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); zoneOk.set(tz, true); } catch { zoneOk.set(tz, false); } }
+  return zoneOk.get(tz) ? tz : null;
+}
 
 function i18n(req, res, next) {
   const code = languageFor(req);
   const lang = LANGUAGES[code];
   const t = translator(code);
+  // Times are shown in the viewer's own time zone (sent by their browser), wherever they are; the event's
+  // zone (passed in) is used only until the browser has told us theirs. Dates alone keep the zone passed.
+  const own = viewerZone(req);
   const dateFormat = (options) => (date, timeZone = 'UTC') => {
     if (!date) return '';
     try {
+      if (own && options.timeStyle) timeZone = own;
       return new Intl.DateTimeFormat(lang.locale, { ...options, timeZone }).format(new Date(date));
     } catch {
       return new Date(date).toISOString().slice(0, 16).replace('T', ' ');

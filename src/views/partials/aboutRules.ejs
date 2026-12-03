@@ -19,6 +19,9 @@
   if (tc.minBytes) what.push(['ruler', t('At least {n} bytes', { n: n(tc.minBytes) })]);
   if (tc.createdDuringEventOnly) what.push(['calendar-plus', t('Created during the event')]);
   if ('allowExpansions' in tc) what.push([tc.allowExpansions ? 'arrow-up-right' : 'file-plus', tc.allowExpansions ? t('New articles and expansions both count') : t('New articles only')]);
+  if (tc.allowExpansions && tc.minAddedWords) what.push(['trending-up', t('Improvements: at least {n} words added', { n: formatNumber(tc.minAddedWords) })]);
+  if (tc.allowExpansions && tc.minOwnShare) what.push(['user-edit', t('Improvements: at least {n}% of the added text your own', { n: formatNumber(tc.minOwnShare) })]);
+  if (tc.allowExpansions) what.push(['align-justified', t('For an improved article, only the words added during the event count')]);
   if (tc.maxEntriesPerParticipant) what.push(['photo', t('Up to {n} entries each', { n: n(tc.maxEntriesPerParticipant) })]);
   if (tc.minResolutionMegapixels) what.push(['dimensions', t('At least {n} megapixels', { n: n(tc.minResolutionMegapixels) })]);
   if (tc.uploadedDuringEventOnly) what.push(['upload', t('Uploaded during the event')]);

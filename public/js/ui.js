@@ -29,13 +29,111 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// One popup for every question and warning, instead of the browser's own alert, confirm and prompt boxes:
+// zDialog.confirm(text) and zDialog.prompt(text, { min }) give a Promise; zDialog.alert(text) shows a note.
+window.zDialog = (() => {
+  const tr = (s) => (window.zt ? window.zt(s) : s);
+  let dlg = null;
+  const build = () => {
+    dlg = document.createElement('dialog');
+    dlg.className = 'z-dlg';
+    dlg.innerHTML = '<form method="dialog"><div class="z-dlg-body"><span class="z-dlg-ico"><i class="ti"></i></span><div class="z-dlg-text"></div></div><textarea class="form-control z-dlg-input" rows="3"></textarea><div class="z-dlg-foot"><button type="button" class="btn z-dlg-no"></button><button type="submit" class="btn z-dlg-yes"></button></div></form>';
+    document.body.appendChild(dlg);
+  };
+  // kind: 'confirm' | 'prompt' | 'alert'. Resolves with true/false, the text typed (or null), or nothing.
+  const open = (kind, text, o = {}) => new Promise((resolve) => {
+    if (!dlg) build();
+    const danger = !!o.danger;
+    dlg.classList.toggle('is-danger', danger);
+    dlg.querySelector('.z-dlg-ico .ti').className = 'ti ti-' + (kind === 'prompt' ? 'pencil' : kind === 'alert' ? 'info-circle' : danger ? 'alert-triangle' : 'help-circle');
+    dlg.querySelector('.z-dlg-text').textContent = text || '';
+    const input = dlg.querySelector('.z-dlg-input');
+    input.hidden = kind !== 'prompt'; input.value = ''; input.minLength = o.min || 0; input.required = kind === 'prompt';
+    const yes = dlg.querySelector('.z-dlg-yes'); const no = dlg.querySelector('.z-dlg-no');
+    yes.textContent = kind === 'alert' ? tr('Close') : tr('Continue');
+    yes.className = 'btn z-dlg-yes ' + (danger ? 'btn-danger' : 'btn-primary');
+    no.textContent = tr('Cancel'); no.hidden = kind === 'alert';
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; dlg.close(); resolve(v); };
+    no.onclick = () => finish(kind === 'prompt' ? null : false);
+    dlg.onsubmit = (e) => { e.preventDefault(); if (kind === 'prompt' && input.value.trim().length < (o.min || 1)) { input.classList.add('is-invalid'); input.focus(); return; } finish(kind === 'prompt' ? input.value.trim() : true); };
+    dlg.oncancel = (e) => { e.preventDefault(); finish(kind === 'prompt' ? null : kind === 'alert' ? undefined : false); };
+    dlg.onclick = (e) => { if (e.target === dlg) finish(kind === 'prompt' ? null : kind === 'alert' ? undefined : false); };
+    input.oninput = () => input.classList.remove('is-invalid');
+    dlg.showModal();
+    (kind === 'prompt' ? input : yes).focus();
+  });
+  // A form or button that removes or deletes something gets a red button.
+  const looksDanger = (el) => !!(el && (el.matches('.btn-danger, .btn-ghost-danger, .is-danger, .text-danger') || el.querySelector('.ti-trash, .ti-x')));
+  return { confirm: (t, o) => open('confirm', t, o), prompt: (t, o) => open('prompt', t, o), alert: (t, o) => open('alert', t, o), looksDanger };
+})();
+
 // Forms that undo or remove something ask first: <form data-confirm="Remove this entry?">.
+// The question is held back (nothing else hears the submit) until the popup is answered; then it is sent again.
 document.addEventListener('submit', (e) => {
   const form = e.target;
   // The button pressed may ask its own question (a Delete button inside an edit form).
   const ask = (e.submitter && e.submitter.dataset.confirm) || (form instanceof HTMLFormElement && form.dataset.confirm);
-  if (ask && !window.confirm(ask)) e.preventDefault();
+  if (!ask || form._zAsked) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const by = e.submitter || null;
+  zDialog.confirm(ask, { danger: zDialog.looksDanger(by) || zDialog.looksDanger(form) }).then((ok) => {
+    if (!ok) return;
+    form._zAsked = true;
+    form.requestSubmit(by && by.form === form ? by : undefined);
+  });
+}, true);
+
+// Once a submit has been heard (sent, or handled by a script), the next one asks again.
+document.addEventListener('submit', (e) => { if (e.target) e.target._zAsked = false; });
+
+// Links that leave for another site ask first: <a data-confirm="Open it on Fountain?">.
+document.addEventListener('click', (e) => {
+  const a = e.target instanceof Element && e.target.closest('a[data-confirm]');
+  if (!a) return;
+  e.preventDefault();
+  zDialog.confirm(a.dataset.confirm).then((ok) => {
+    if (!ok) return;
+    if (a.target === '_blank') window.open(a.href, '_blank', 'noopener'); else window.location.href = a.href;
+  });
 });
+
+// The Manage popup: a Feather address is linked through Feather, anything else through Fountain;
+// coming back from one of its buttons (#manage) opens it again.
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  if (!(f instanceof HTMLFormElement) || !f.classList.contains('z-mg-link')) return;
+  const v = (f.querySelector('[name="code"]') || {}).value || '';
+  f.action = f.action.replace(/\/(fountain|feather)$/, /feather/i.test(v) ? '/feather' : '/fountain');
+}, true);
+if (window.location.hash === '#manage') {
+  window.addEventListener('load', () => {
+    const btn = document.querySelector('[data-bs-target="#event-controls"]');
+    if (btn) btn.click();
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  });
+}
+
+// The chat list's box: filters the conversations as one types, and suggests usernames to start a new one.
+(function () {
+  const box = document.querySelector('[data-msg-search]');
+  if (!box) return;
+  const list = document.getElementById(box.getAttribute('list'));
+  let timer = null;
+  box.addEventListener('input', () => {
+    const q = box.value.trim().toLowerCase();
+    document.querySelectorAll('.z-msg-row[data-name]').forEach((row) => { row.hidden = q !== '' && !row.dataset.name.includes(q); });
+    clearTimeout(timer);
+    if (!list || q.length < 2) return;
+    timer = setTimeout(() => {
+      fetch('/api/users?q=' + encodeURIComponent(box.value.trim()), { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : [])).catch(() => [])
+        .then((items) => { list.innerHTML = ''; items.slice(0, 10).forEach((it) => { const o = document.createElement('option'); o.value = it.value; list.appendChild(o); }); });
+    }, 250);
+  });
+  // Enter with nothing typed does nothing.
+  box.form.addEventListener('submit', (e) => { if (!box.value.trim()) e.preventDefault(); });
+}());
 
 // A search box that hides table rows not matching it: <input data-filter-rows="#table">.
 // Rows carry their text in data-filter-text; a detail row right after a row follows it.
@@ -335,9 +433,13 @@ document.addEventListener('submit', (e) => {
   if (!src.dataset || !src.dataset.ask) return;
   const field = f.querySelector(`[name="${src.dataset.ask}"]`);
   if (field && !field.value) {
-    const v = prompt(src.dataset.askText || '');
-    if (!v || v.trim().length < (src.dataset.ask === 'reason' ? 10 : 1)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    field.value = v.trim();
+    e.preventDefault(); e.stopImmediatePropagation();
+    const by = e.submitter || null;
+    zDialog.prompt(src.dataset.askText || '', { min: src.dataset.ask === 'reason' ? 10 : 1 }).then((v) => {
+      if (!v) return;
+      field.value = v;
+      f.requestSubmit(by && by.form === f ? by : undefined);
+    });
   }
 }, true);
 
@@ -623,8 +725,10 @@ document.addEventListener('click', (e) => {
 // First visit: the site's language from where the visitor is (their time zone), unless they chose one.
 (() => {
   try {
-    if (document.cookie.includes('zury_tz=')) return;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const had = (document.cookie.match(/(?:^|;\s*)zury_tz=([^;]*)/) || [])[1];
+    // Kept up to date (travel, a changed clock): times on the site are shown in this zone.
+    if (had !== undefined) { if (tz && decodeURIComponent(had) !== tz) document.cookie = 'zury_tz=' + encodeURIComponent(tz) + '; path=/; max-age=31536000; samesite=lax'; return; }
     document.cookie = 'zury_tz=' + encodeURIComponent(tz) + '; path=/; max-age=31536000; samesite=lax';
     const want = tz === 'Asia/Dhaka' ? 'bn' : null;
     if (want && document.documentElement.lang !== want && !document.documentElement.dataset.langChosen) location.reload();
@@ -677,11 +781,20 @@ document.addEventListener('click', (e) => {
 })();
 
 // A frame (the article in review) shows a spinner until it has loaded.
-document.querySelectorAll('iframe[data-loading]').forEach((f) => {
+// A frame already loaded (often: articles are built ahead) gets no spinner; one that never reports
+// loading loses it after a few seconds anyway.
+const zFrameSpin = (f) => {
   const box = f.parentElement;
+  if (!box) return;
+  const done = () => box.classList.remove('z-frame-loading');
+  let ready = false;
+  try { const d = f.contentDocument; ready = !!(d && d.readyState === 'complete' && d.URL !== 'about:blank' && d.body && d.body.childElementCount); } catch { ready = true; }
+  if (ready) return done();
   box.classList.add('z-frame-loading');
-  f.addEventListener('load', () => box.classList.remove('z-frame-loading'), { once: true });
-});
+  f.addEventListener('load', done, { once: true });
+  setTimeout(done, 8000);
+};
+document.querySelectorAll('iframe[data-loading]').forEach(zFrameSpin);
 
 // A select whose options are addresses: choosing one goes there.
 document.addEventListener('change', (e) => {
@@ -860,7 +973,14 @@ document.addEventListener('click', async (e) => {
   form.addEventListener('submit', (e) => {
     const rej = e.submitter && e.submitter.value === 'reject';
     if (rej && !form.comment.value.trim()) { e.preventDefault(); form.comment.focus(); form.comment.classList.add('is-invalid'); return; }
-    if (!confirm((count.textContent || '0') + ' — ' + (e.submitter ? e.submitter.textContent.trim() : ''))) e.preventDefault();
+    if (form._zAsked) return;
+    e.preventDefault();
+    const by = e.submitter || null;
+    zDialog.confirm((count.textContent || '0') + ' — ' + (by ? by.textContent.trim() : ''), { danger: zDialog.looksDanger(by) }).then((ok) => {
+      if (!ok) return;
+      form._zAsked = true;
+      form.requestSubmit(by || undefined);
+    });
   });
   focusRow(0); update();
 })();
@@ -887,4 +1007,217 @@ document.addEventListener('click', (e) => {
   b.dataset.theme = next;
   document.querySelectorAll('[data-ui-theme]').forEach((x) => { x.classList.toggle('active', x.dataset.uiTheme === next); x.setAttribute('aria-pressed', String(x.dataset.uiTheme === next)); });
   fetch('/preferences/display?theme=' + next, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
+});
+
+// "Since last time": the came back / did not come back chips open their list of names (one at a time).
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-cmpx-tab]');
+  if (!tab || tab.disabled) return;
+  const box = tab.closest('.z-cmpx-people');
+  const open = tab.getAttribute('aria-selected') !== 'true';
+  box.querySelectorAll('[data-cmpx-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === tab && open)));
+  box.querySelectorAll('[data-cmpx-list]').forEach((l) => { l.hidden = !(open && l.dataset.cmpxList === tab.dataset.cmpxTab); });
+});
+
+// Dashboard: deadlines count down (each minute); under a day turns red.
+(function () {
+  const rows = document.querySelectorAll('[data-countdown]');
+  if (!rows.length) return;
+  const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
+  const put = (tpl, n) => tpl.replace('{n}', nf.format(n));
+  const tick = () => rows.forEach((el) => {
+    const ms = new Date(el.dataset.countdown).getTime() - Date.now();
+    if (ms <= 0) { el.textContent = '—'; return; }
+    const d = Math.floor(ms / 86400000); const h = Math.floor((ms % 86400000) / 3600000); const m = Math.floor((ms % 3600000) / 60000);
+    el.textContent = d ? put(el.dataset.d, d) + ' ' + put(el.dataset.h, h) : h ? put(el.dataset.h, h) + ' ' + put(el.dataset.m, m) : put(el.dataset.m, m);
+    el.classList.toggle('is-soon', ms < 86400000);
+  });
+  tick(); setInterval(tick, 60000);
+})();
+
+// Dashboard: "Ready to submit" asks each running event for one's articles not yet submitted there.
+(function () {
+  const box = document.querySelector('[data-ready]');
+  if (!box) return;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
+  let total = 0; let left = 0;
+  box.querySelectorAll('[data-ready-src]').forEach((ev) => {
+    left++;
+    fetch(ev.dataset.readySrc, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .catch(() => ({ items: [] }))
+      .then((j) => {
+        const items = j.items || [];
+        total += items.length;
+        ev.querySelector('[data-ready-n]').textContent = items.length ? nf.format(items.length) : box.dataset.none;
+        ev.querySelector('[data-ready-list]').innerHTML = items.slice(0, 5).map((x) => '<div class="z-ready-row"><i class="ti ti-' + (x.kind === 'improved' ? 'trending-up text-green' : 'file-plus text-primary') + '"></i><span>' + esc(x.title) + '</span><small>' + esc((x.created || '').slice(0, 10)) + '</small><a class="btn btn-sm btn-primary" href="' + esc(ev.dataset.readyPath) + '/submit?entry=' + encodeURIComponent(x.title) + '">' + esc(box.dataset.submit) + '</a></div>').join('')
+          + (items.length > 5 ? '<a class="z-ready-more" href="' + esc(ev.dataset.readyPath) + '/submit">+' + nf.format(items.length - 5) + '</a>' : '');
+        if (--left === 0 && total) { const c = box.querySelector('[data-ready-count]'); c.textContent = nf.format(total); c.hidden = false; }
+      });
+  });
+})();
+
+
+// Dashboard: "Worth improving" asks for quick checks on one's accepted articles (shown only if something is found).
+(function () {
+  const box = document.querySelector('[data-hints]');
+  if (!box) return;
+  const L = JSON.parse(box.dataset.labels || '{}');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
+  fetch(box.dataset.hints, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => {
+    if (!j.items || !j.items.length) return;
+    box.querySelector('[data-hints-list]').innerHTML = j.items.map((x) => '<div class="list-group-item z-hint-row"><span class="min-w-0 flex-fill"><a class="d-block text-truncate fw-medium" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a><span class="z-hint-tags">'
+      + x.issues.map((i) => '<span>' + esc(i.startsWith('lint:') ? L.lint.replace('{n}', nf.format(Number(i.slice(5)))) : L[i]) + '</span>').join('') + '</span></span>'
+      + '<a class="btn btn-sm btn-ghost-primary" href="' + esc(x.edit) + '" target="_blank" rel="noopener" title="' + esc(L.edit) + '"><i class="ti ti-pencil"></i></a></div>').join('');
+    box.hidden = false;
+  }).catch(() => {});
+})();
+
+// Recognition designs: the chosen SVG file goes into the form as text; only the criteria that fit
+// the audience show; placeholders copy on click.
+(function () {
+  const sync = (form) => {
+    const aud = form.querySelector('[data-recog-aud]');
+    if (!aud) return;
+    form.querySelectorAll('[data-recog-when]').forEach((el) => { el.hidden = !el.dataset.recogWhen.split(',').includes(aud.value); });
+  };
+  document.querySelectorAll('[data-recog-form]').forEach(sync);
+  document.addEventListener('change', (e) => {
+    const form = e.target.closest && e.target.closest('[data-recog-form]');
+    if (!form) return;
+    if (e.target.matches('[data-recog-aud]')) sync(form);
+    if (e.target.matches('[data-recog-file]')) {
+      const file = e.target.files && e.target.files[0];
+      const box = form.querySelector('[data-recog-svg]');
+      if (!file || !box) return;
+      if (file.size > 3 * 1024 * 1024) { e.target.value = ''; alert('3 MB'); return; }
+      file.text().then((txt) => { box.value = txt; });
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest && e.target.closest('[data-copy]');
+    if (!c || !navigator.clipboard) return;
+    navigator.clipboard.writeText(c.dataset.copy).then(() => { c.classList.add('is-copied'); setTimeout(() => c.classList.remove('is-copied'), 900); });
+  });
+})();
+
+// Certificate tool: the form's target decides where it saves; every change redraws the preview.
+(() => {
+  const form = document.querySelector('[data-cert-tool]');
+  if (!form) return;
+  const img = form.ownerDocument.querySelector('[data-ctool-img]');
+  const text = document.querySelector('[data-ctool-text]');
+  const err = document.querySelector('[data-ctool-err]');
+  const busy = document.querySelector('[data-ctool-busy]');
+  const open = form.querySelector('[data-ctool-open]');
+  const svgBox = form.querySelector('[data-recog-svg]');
+  const wiki = form.querySelector('[data-ctool-wiki]');
+  const type = () => (form.querySelector('[data-ctool-type]:checked') || {}).value || 'certificate';
+  let timer = null;
+  let n = 0;
+  const target = () => {
+    const opt = form.querySelector('[data-ctool-for]').selectedOptions[0];
+    if (!opt) return;
+    form.action = opt.dataset.base;
+    open.href = opt.dataset.base;
+  };
+  const mode = () => {
+    const ty = type();
+    form.querySelectorAll('[data-ctool-when]').forEach((el) => { el.hidden = el.dataset.ctoolWhen !== ty; });
+    svgBox.disabled = ty !== 'certificate';
+    wiki.disabled = ty !== 'medal';
+  };
+  const draw = async () => {
+    const id = ++n;
+    const ty = type();
+    const fd = new URLSearchParams();
+    ['_csrf', 'for', 'audience'].forEach((k) => fd.set(k, (form.elements[k] && form.elements[k].value) || ''));
+    fd.set('type', ty);
+    fd.set('body', ty === 'medal' ? wiki.value : svgBox.value);
+    busy.hidden = false;
+    try {
+      const res = await fetch('/tools/certificates/preview', { method: 'POST', body: fd, headers: { 'x-csrf-token': fd.get('_csrf') }, credentials: 'same-origin' });
+      if (id !== n) return;
+      const body = await res.text();
+      err.hidden = res.ok;
+      if (!res.ok) { err.textContent = body.slice(0, 300); return; }
+      img.hidden = ty !== 'certificate';
+      text.hidden = ty !== 'medal';
+      if (ty === 'medal') text.textContent = body;
+      else {
+        // A file that does not parse would only show a broken image: say why instead.
+        const bad = new DOMParser().parseFromString(body, 'image/svg+xml').querySelector('parsererror');
+        if (bad) { err.hidden = false; err.textContent = (err.dataset.broken || 'SVG') + ' — ' + bad.textContent.trim().split(/\n/).slice(0, 2).join(' ').slice(0, 220); img.hidden = true; return; }
+        img.onerror = () => { err.hidden = false; err.textContent = err.dataset.broken || 'SVG'; };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(body);
+      }
+    } catch (e) {
+      if (id === n) { err.hidden = false; err.textContent = String(e.message || e); }
+    } finally {
+      if (id === n) busy.hidden = true;
+    }
+  };
+  const soon = () => { clearTimeout(timer); timer = setTimeout(draw, 350); };
+  form.addEventListener('change', (e) => {
+    if (e.target.matches('[data-ctool-for]')) target();
+    if (e.target.matches('[data-ctool-type]')) mode();
+    if (e.target.matches('[data-recog-file]')) {
+      const file = e.target.files && e.target.files[0];
+      if (file && file.size > 3 * 1024 * 1024) { err.hidden = false; err.textContent = err.dataset.big || '3 MB'; return; }
+      if (file) file.text().then((t) => { svgBox.value = t; draw(); });
+      return;
+    }
+    soon();
+  });
+  form.addEventListener('input', (e) => { if (e.target === wiki) soon(); });
+  // Choosing the same file again still redraws.
+  form.querySelectorAll('[data-recog-file]').forEach((f) => f.addEventListener('click', () => { f.value = ''; }));
+  form.addEventListener('submit', (e) => {
+    if (type() === 'certificate' && !svgBox.value.trim()) { e.preventDefault(); form.querySelector('[data-recog-file]').reportValidity && form.querySelector('[data-recog-file]').focus(); err.hidden = false; err.textContent = err.dataset.need || 'SVG'; }
+  });
+  target();
+  mode();
+  draw();
+})();
+
+// Review target: a personal daily goal, kept in this browser only (click to change).
+(() => {
+  const el = document.querySelector('[data-goal]');
+  if (!el) return;
+  const KEY = 'zury.reviewGoal';
+  const read = () => { try { return parseInt(localStorage.getItem(KEY), 10) || 0; } catch { return 0; } };
+  const show = () => {
+    const g = read();
+    const today = Number(el.dataset.today) || 0;
+    el.querySelector('[data-goal-of]').textContent = g ? g.toLocaleString(document.documentElement.lang || undefined) : '—';
+    el.classList.toggle('is-met', !!g && today >= g);
+  };
+  const ask = () => {
+    const v = window.prompt(el.dataset.ask, read() || 20);
+    if (v === null) return;
+    const n = Math.max(0, Math.min(1000, parseInt(v, 10) || 0));
+    try { localStorage.setItem(KEY, String(n)); } catch { /* private window */ }
+    show();
+  };
+  el.addEventListener('click', ask);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ask(); } });
+  show();
+})();
+
+// Settings: the section menu follows the scroll.
+(() => {
+  const links = [...document.querySelectorAll('[data-set-link]')];
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  const on = (id) => links.forEach((a) => a.classList.toggle('is-on', a.getAttribute('href') === '#' + id));
+  const io = new IntersectionObserver((es) => { es.filter((e) => e.isIntersecting).forEach((e) => on(e.target.id)); }, { rootMargin: '-30% 0px -60% 0px' });
+  links.forEach((a) => { const s = document.querySelector(a.getAttribute('href')); if (s) io.observe(s); });
+})();
+
+// Copy code for other sites: {origin} becomes this site's address.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-copy-abs]');
+  if (!b) return;
+  navigator.clipboard.writeText(b.dataset.copyAbs.split('{origin}').join(location.origin)).then(() => { const i = b.querySelector('i'); if (i) { i.className = 'ti ti-check'; setTimeout(() => { i.className = 'ti ti-copy'; }, 1500); } });
 });

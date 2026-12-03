@@ -1,6 +1,6 @@
 // Builds the one stylesheet, public/css/style.css, and the icon font. Run after changing
 // views, scripts or src/styles/zury.css: npm run build:assets
-//   style.css = fonts (Inter, Noto Serif Bengali) + @tabler/core trimmed to the classes the code
+//   style.css = fonts (Google Sans, Noto Serif Bengali) + @tabler/core trimmed to the classes the code
 //               uses + src/styles/zury.css (its unused rules dropped too)
 //   public/icons/icons.css + tabler-icons.woff2 = only the icons the code names
 const fs = require('fs');
@@ -148,12 +148,12 @@ function build(file, label) {
   return out;
 }
 
-// Self-hosted fonts; their files are served from /vendor/<name>/files.
+// Self-hosted fonts; their files are served from /vendor/<name>/files, Google Sans from /fonts/google-sans.
 function fonts() {
-  return [['inter', 'inter', 'index.css'], ['noto-bengali', 'noto-serif-bengali', 'wght.css']]
+  return [['noto-bengali', 'noto-serif-bengali', 'wght.css']]
     .map(([at, pkg, file]) => squeeze(read(`node_modules/@fontsource-variable/${pkg}/${file}`).replace(/url\(\.\/files\//g, `url(/vendor/${at}/files/`))
       .replace(/\/\* (cyrillic|greek|vietnamese)[^*]*\*\/\s*@font-face\s*\{[^}]*\}/g, ''))
-    .join('');
+    .join('') + squeeze(read('src/styles/google-sans.css'));
 }
 
 // ── Icons: only the ones named in the code, in a small font of their own ──

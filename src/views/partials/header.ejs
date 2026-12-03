@@ -4,6 +4,7 @@
       <i class="ti ti-menu-2"></i>
     </button>
     <a href="<%= currentUser ? '/dashboard' : '/' %>" class="z-brand" aria-label="<%= t('Zury') %>">
+      <svg class="z-logo" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="13"><path d="M12 52 L49 15"/><path d="M42 53 L52 43"/></g><circle cx="15" cy="15" r="8" fill="currentColor"/></svg>
       <span><%= t('Zury') %></span>
     </a>
 
@@ -54,7 +55,7 @@
           <div class="dropdown-menu dropdown-menu-end">
             <a href="<%= userPath(currentUser.username) %>" class="dropdown-item"><i class="ti ti-user me-2"></i><%= t('Profile') %></a>
             <a href="/dashboard" class="dropdown-item"><i class="ti ti-layout-dashboard me-2"></i><%= t('Dashboard') %></a>
-            <a href="/settings" class="dropdown-item"><i class="ti ti-settings me-2"></i><%= t('Settings') %></a>
+            <a href="/user/settings" class="dropdown-item"><i class="ti ti-settings me-2"></i><%= t('Settings') %></a>
             <div class="dropdown-divider"></div>
             <form action="/logout" method="post" class="m-0">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">

@@ -48,7 +48,10 @@ const PATTERN_KEYS = [
   "No Wikimedia user named “{a}” was found.",
   "{a} is not a participant in this event. Add them first.",
   "Missing the required category “{a}”.",
-  "Missing the batch category “{a}”."
+  "Missing the batch category “{a}”.",
+  "{a} words were added during the event; at least {b} needed.",
+  "{a} bytes were added during the event; at least {b} needed.",
+  "The participant added {a}% of the new text; at least {b}% needed."
 ];
 const escapeRe = (s) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 const PATTERNS = PATTERN_KEYS.map((key) => [new RegExp('^' + key.split(/\{[a-d]\}/).map(escapeRe).join('(.+?)') + '$'), key]);

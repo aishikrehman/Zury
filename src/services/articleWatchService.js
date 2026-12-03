@@ -102,12 +102,15 @@ async function checkEvent(contest, settings, { force = false, ids = null } = {})
             if (at) {
               data.revId = at.revid;
               let words = require('../wiki/wordCount').countZtools(at.text, wiki);
+              const totalWords = words;
+              // An improved article counts the words added since the event began.
+              if (m.improvement && m.improvement.baseWords != null) { meta.improvement = { ...m.improvement, addedWords: Math.max(0, words - m.improvement.baseWords), addedBytes: at.size - m.improvement.baseBytes }; words = meta.improvement.addedWords; }
               if (ownWords && contest.startDate) {
                 const own = await ownWordsDuring({ wiki, pageId: pid, contest, participantId: s.participantId }).catch(() => null);
                 if (own != null) { meta.ownWords = own; words = own; }
               }
               data.wordCount = words;
-              meta = { ...meta, sizeBytes: at.size, pinnedAtEnd: at.timestamp, wordCount: words };
+              meta = { ...meta, sizeBytes: at.size, pinnedAtEnd: at.timestamp, wordCount: meta.improvement ? totalWords : words };
             }
           }
           // While running, and by hand (reviewers, organizers) until locked: the latest revision, words and all.
@@ -116,12 +119,13 @@ async function checkEvent(contest, settings, { force = false, ids = null } = {})
             if (fresh && fresh.exists) {
               data.revId = fresh.revId ?? p.lastrevid;
               let words = fresh.wordCount ?? s.wordCount;
+              if (m.improvement && m.improvement.baseWords != null && fresh.wordCount != null) { meta.improvement = { ...m.improvement, addedWords: Math.max(0, fresh.wordCount - m.improvement.baseWords), addedBytes: (fresh.sizeBytes ?? 0) - m.improvement.baseBytes }; words = meta.improvement.addedWords; }
               if (ownWords && contest.startDate) {
                 const own = await ownWordsDuring({ wiki, pageId: pid, contest, participantId: s.participantId }).catch(() => null);
                 if (own != null) { meta.ownWords = own; words = own; }
               }
               data.wordCount = words;
-              meta = { ...meta, ...fresh, ...(meta.ownWords != null && { ownWords: meta.ownWords }), entryType: m.entryType || fresh.entryType, createdAt: m.createdAt || fresh.createdAt, creator: m.creator || fresh.creator, currentRevId: fresh.revId, updatedFromWikiAt: now };
+              meta = { ...meta, ...fresh, ...(meta.ownWords != null && { ownWords: meta.ownWords }), ...(meta.improvement && { improvement: meta.improvement, kind: 'improved' }), entryType: m.entryType || fresh.entryType, createdAt: m.createdAt || fresh.createdAt, creator: m.creator || fresh.creator, currentRevId: fresh.revId, updatedFromWikiAt: now };
             }
           }
         }
@@ -206,7 +210,7 @@ async function sweep() {
 async function markSeen(submission, kind) {
   const m = parse(submission.metadata);
   const watch = { ...(m.watch || {}) };
-  if (kind === 'shrunk') { watch.shrinkSeen = true; delete watch.shrunk; } else if (kind === 'grew') { watch.seen = { ...(watch.seen || {}), grew: new Date().toISOString() }; } else { watch.seen = { ...(watch.seen || {}), [watch.state]: new Date().toISOString() }; }
+  if (kind === 'shrunk') { watch.shrinkSeen = true; delete watch.shrunk; } else if (kind === 'split') { watch.seen = { ...(watch.seen || {}), split: new Date().toISOString() }; } else if (kind === 'grew') { watch.seen = { ...(watch.seen || {}), grew: new Date().toISOString() }; } else { watch.seen = { ...(watch.seen || {}), [watch.state]: new Date().toISOString() }; }
   await prisma.submission.update({ where: { id: submission.id }, data: { metadata: JSON.stringify({ ...m, watch }) } });
 }
 

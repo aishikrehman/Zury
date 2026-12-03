@@ -8,7 +8,7 @@ const router = express.Router();
 // Search engines: what to skip, and every public event and series.
 router.get('/robots.txt', (req, res) => {
   const origin = `${req.protocol}://${req.get('host')}`;
-  res.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /settings', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /*/export/', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n'));
+  res.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /user/settings', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /*/export/', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n'));
 });
 
 router.get('/sitemap.xml', async (req, res, next) => {
@@ -36,6 +36,30 @@ router.get('/sitemap.xml', async (req, res, next) => {
 router.get('/', (req, res, next) => {
   if (req.query.oauth_verifier && req.query.oauth_token) return authController.callback(req, res, next);
   return homeController.index(req, res, next);
+});
+// One's deadlines as a calendar feed (signed address; calendar apps fetch it without a login).
+router.get('/calendar/:token.ics', async (req, res, next) => {
+  try {
+    const ics = require('../services/icsService');
+    const uid = ics.check(req.params.token);
+    if (!uid) return res.status(404).type('text/plain').send('Not found');
+    const user = await require('../config/prisma').user.findUnique({ where: { id: uid }, select: { preferredLanguage: true, status: true } });
+    if (!user || user.status !== 'active') return res.status(404).type('text/plain').send('Not found');
+    const t = require('../i18n').translator(user.preferredLanguage || 'en');
+    res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=900', 'X-Robots-Tag': 'noindex' });
+    res.send(await ics.feed(uid, { site: `${req.protocol}://${req.get('host')}`, t }));
+  } catch (err) {
+    next(err);
+  }
+});
+// Anyone can check a certificate by its ID (the QR code on it leads here).
+router.get('/verify', (req, res) => (req.query.id ? res.redirect('/verify/' + encodeURIComponent(String(req.query.id).trim())) : res.render('pages/verify', { title: req.t('Check a certificate'), result: null })));
+router.get('/verify/:id', async (req, res, next) => {
+  try {
+    const result = await require('../services/certificateService').check(req.params.id);
+    res.set('X-Robots-Tag', 'noindex');
+    res.status(result.reason === 'invalid' ? 404 : 200).render('pages/verify', { title: req.t('Check a certificate'), result });
+  } catch (err) { next(err); }
 });
 // There is no About page any more; old links go home.
 router.get('/about', (req, res) => res.redirect(301, '/'));

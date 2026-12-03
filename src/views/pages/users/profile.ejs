@@ -24,6 +24,25 @@
         <% tiles.forEach(([icon, n, label, color]) => { %><div class="z-prof-tile"><span class="bg-<%= color %>-lt text-<%= color %>"><i class="ti ti-<%= icon %>"></i></span><div><b><%= formatNumber(n) %></b><small><%= label %></small></div></div><% }) %>
       </div>
     </div>
+    <% if (typeof badgeInfo !== 'undefined') { const B = badgeInfo; %>
+    <div class="col-12">
+      <div class="card z-badges">
+        <div class="card-header">
+          <span class="z-level" title="<%= t('{n} of {m} steps', { n: formatNumber(B.steps), m: formatNumber(B.all) }) %>"><i class="ti ti-crown"></i><%= t('Level {n}', { n: formatNumber(B.level) }) %></span>
+          <% if (B.goal) { %><span class="small text-secondary ms-auto text-truncate"><i class="ti ti-target-arrow me-1"></i><%= t('Next: {n} {what}', { n: formatNumber(B.goal.next), what: t(B.goal.label).toLowerCase() }) %></span><% } %>
+        </div>
+        <div class="card-body z-badge-row">
+          <% B.badges.forEach((b) => { %>
+            <div class="z-badge<%= b.step ? '' : ' is-locked' %> text-<%= b.color %>" style="--c: var(--tblr-<%= b.color %>)" title="<%= t(b.label) %>: <%= formatNumber(b.n) %><%= b.next ? ' → ' + formatNumber(b.next) : '' %>">
+              <span class="z-badge-ring" style="--p: <%= b.pct %>"><i class="ti ti-<%= b.icon %>"></i><% if (b.step) { %><b><%= formatNumber(b.step) %></b><% } %></span>
+              <small><%= t(b.label) %></small>
+              <% if (b.step && isOwnProfile) { %><button type="button" class="z-badge-wiki" data-copy="<%= badgeWiki(b) %>" title="<%= t('Copy as a wiki medal for your user page') %>" aria-label="<%= t('Copy as a wiki medal for your user page') %>"><i class="ti ti-medal"></i></button><% } %>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+    <% } %>
     <div class="col-12">
       <div class="z-prof-filter" role="group" aria-label="<%= t('Events') %>">
         <% groups.forEach((g) => { %><a class="z-chip<%= g.key === pick.key ? ' is-on' : '' %>" href="<%= q({ show: g.key, when }) %>"><%= g.heading %> <b><%= formatNumber(g.items.length) %></b></a><% }) %>

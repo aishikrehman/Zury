@@ -1,12 +1,12 @@
 <% const ap = typeof approvals !== 'undefined' && approvals ? approvals : null;
    const tiles = [
-  ['hourglass', 'orange', 'Waiting for approval', ap ? ap.total : 0, '#admin-approvals'],
+  ['hourglass', 'orange', 'Waiting for approval', ap ? ap.total : 0, '/admin/approvals'],
   ['player-play', 'green', 'Active', stats.active, '/events/active'],
   ['calendar-event', 'blue', 'Events', stats.contests, '/admin/events'],
   ['files', 'purple', 'Entries', stats.entries, '/admin/events'],
   ['users', 'primary', 'Users', stats.users, '/admin/users'],
 ]; %>
-<%- include('../../partials/adminHeader', { tab: 'overview' }) %>
+<%- include('../../partials/adminHeader', { tab: 'overview', pendingCount: ap ? ap.total : null }) %>
 <div class="page-body">
   <div class="container-xl">
     <div class="row row-cards row-cols-2 row-cols-md-3 row-cols-xl-5 mb-4">
@@ -26,29 +26,6 @@
         </div>
       <% }) %>
     </div>
-    <% if (ap) { %>
-      <%# What waits for approval: approve or turn down here (always shown; empty when nothing waits). %>
-      <div class="card mb-4" id="admin-approvals">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-hourglass me-2"></i><%= t('Waiting for approval') %> <span class="badge bg-orange-lt ms-1"><%= formatNumber(ap.total) %></span></h3><a class="btn btn-sm ms-auto" href="/admin/events"><i class="ti ti-list me-1"></i><%= t('All events') %></a></div>
-        <% if (!ap.total) { %><div class="card-body text-secondary"><i class="ti ti-circle-check text-green me-1"></i><%= t('No new requests. Every event has been approved.') %></div><% } else { %>
-        <div class="table-responsive"><table class="table table-vcenter card-table">
-          <tbody>
-            <% const rowsA = [...ap.events.map((e) => ({ kind: 'event', id: e.id, title: e.title, href: e.path, sub: wikiLocal(e.primaryWiki), by: e.createdBy && e.createdBy.username, at: e.createdAt, icon: 'calendar-event' })), ...ap.series.map((x) => ({ kind: 'series', id: x.id, title: x.title, href: '/series/' + x.slug, sub: t('Series'), at: x.createdAt, icon: 'stack-2' })), ...ap.editions.map((x) => ({ kind: 'edition', id: x.id, title: x.title, href: x.series ? '/series/' + x.series.slug : '#', sub: x.series ? x.series.title : t('Edition'), at: x.createdAt, icon: 'calendar-stats' }))]; %>
-            <% rowsA.forEach((r) => { %>
-              <tr>
-                <td class="w-1"><i class="ti ti-<%= r.icon %> text-secondary"></i></td>
-                <td><a href="<%= r.href %>" class="fw-medium"><%= r.title %></a><div class="small text-secondary"><%= r.sub %><% if (r.by) { %> · <%= r.by %><% } %></div></td>
-                <td class="text-secondary small text-nowrap d-none d-md-table-cell"><%= formatDate(r.at) %></td>
-                <td class="text-end text-nowrap">
-                  <form method="post" action="/approvals/<%= r.kind %>/<%= r.id %>/approve" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="/admin"><button class="btn btn-sm btn-success btn-icon" type="submit" title="<%= t('Approve') %>" aria-label="<%= t('Approve') %>"><i class="ti ti-check"></i></button></form>
-                  <form method="post" action="/approvals/<%= r.kind %>/<%= r.id %>/reject" class="d-inline" data-confirm="<%= t('Turn this down?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="/admin"><button class="btn btn-sm btn-icon" type="submit" title="<%= t('Reject') %>" aria-label="<%= t('Reject') %>"><i class="ti ti-x"></i></button></form>
-                </td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table></div><% } %>
-      </div>
-    <% } %>
     <%
       const p = platform;
       const typeKeys = Object.keys(p.eventsByType);

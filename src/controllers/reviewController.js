@@ -201,6 +201,17 @@ async function window(req, res, next) {
       }
       // My reviews, newest first, for the list's second tab (opened in this same window).
       res.locals.myList = await prisma.review.findMany({ where: { contestId: req.contest.id, jurorId: req.user.id }, orderBy: { updatedAt: 'desc' }, take: 300, select: { decision: true, submission: { select: { id: true, title: true, participant: { select: { username: true } } } } } }).catch(() => []);
+      // Entries given to this reviewer (by automatic assignment or by hand), still waiting for their review.
+      const meId = viewer ? viewer.id : req.user.id;
+      const [asg, myDec] = await Promise.all([
+        prisma.reviewAssignment.findMany({ where: { contestId: req.contest.id, jurorId: meId, submission: { status: { notIn: ['withdrawn'] } } }, orderBy: { createdAt: 'asc' }, take: 500, select: { submission: { select: { id: true, title: true, status: true, wiki: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { jurorId: meId }, select: { decision: true } } } } } }).catch(() => []),
+        prisma.review.groupBy({ by: ['decision'], where: { contestId: req.contest.id, jurorId: meId }, _count: { _all: true } }).catch(() => []),
+      ]);
+      const asgLeft = asg.map((a) => a.submission).filter((s) => !s.reviews.length && ['pending', 'validated', 'under_review'].includes(s.status));
+      res.locals.assignedList = asgLeft;
+      res.locals.assignedIds = new Set(asgLeft.map((s) => s.id));
+      const nDec = (d) => (myDec.find((x) => x.decision === d) || { _count: { _all: 0 } })._count._all;
+      res.locals.myStats = { accepted: nDec('accept'), rejected: nDec('reject'), assigned: asg.length, assignedLeft: asgLeft.length };
     }
     { const lr = req.session.lastReview; res.locals.undoable = lr && lr.contestId === req.contest.id && Date.now() - lr.at < 30000 ? lr : null; }
     res.locals.lockedBy = entry && !viewer && ['pending', 'validated', 'under_review'].includes(entry.status) ? await reviewService.takeLock(req.contest.id, entry.id, req.user.id).catch(() => null) : null;
@@ -439,14 +450,18 @@ async function appealsList(req, res, next) {
       });
       flagged = rows.map((r) => ({ ...r, flags: watch.flagsOf(r), watch: (JSON.parse(r.metadata || '{}').watch) || {} })).filter((r) => r.flags.length);
       const split = await prisma.submission.findMany({
-        where: { contestId: req.contest.id, status: 'under_review', AND: [{ reviews: { some: { decision: 'accept' } } }, { reviews: { some: { decision: 'reject' } } }], ...(wikis && { wiki: { in: wikis } }) },
-        select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, participant: { select: { username: true } } },
-        take: 500,
+        // Reviewers who disagree on one entry (one accepted, another didn't): still open, or already decided
+        // (a gentle second look until someone marks it looked at).
+        where: { contestId: req.contest.id, status: { in: ['under_review', 'approved', 'rejected'] }, AND: [{ reviews: { some: { decision: 'accept' } } }, { reviews: { some: { decision: 'reject' } } }], ...(wikis && { wiki: { in: wikis } }) },
+        select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { decision: { in: ['accept', 'reject'] } }, select: { decision: true, juror: { select: { username: true } } } } },
+        orderBy: { id: 'desc' }, take: 500,
       });
-      for (const r of split) {
+      for (const r0 of split) {
+        const w0 = (JSON.parse(r0.metadata || '{}').watch) || {};
+        if (r0.status !== 'under_review' && w0.seen && w0.seen.split) continue;
+        const r = r0;
         const have = flagged.find((x) => x.id === r.id);
-        if (have) have.flags.push('split');
-        else flagged.push({ ...r, flags: ['split'], watch: {} });
+        if (have) { have.flags.push('split'); have.votes = r.reviews; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews });
       }
     }
     const show = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'appeals', 'mine'].includes(req.query.show) ? req.query.show : 'all';
@@ -596,7 +611,8 @@ async function myQueue(req, res, next) {
     const patrol = recent.map((s) => ({ s, flags: watch.flagsOf(s), ev: byId.get(s.contestId) })).filter((x) => x.flags.length && x.ev).slice(0, 20)
       .map((x) => ({ id: x.s.id, title: x.s.title, flags: x.flags, event: x.ev.contest, path: x.ev.path || eventPath(x.ev.contest) }));
     const appealList = events.filter((e) => e.appeals && !e.finished).map((e) => ({ event: e.contest, n: e.appeals, path: e.path || eventPath(e.contest) }));
-    res.render('pages/review/index', { title: 'Review — Zury', events, stats, patrol, appealList });
+    const reviewing = await require('../services/reviewTargetService').forUser(userId, events.filter((e) => !e.finished).map((e) => e.contest));
+    res.render('pages/review/index', { title: 'Review — Zury', events, stats, patrol, appealList, reviewing });
   } catch (err) {
     next(err);
   }
@@ -694,7 +710,7 @@ async function patrolAction(req, res, next) {
     const watch = require('../services/articleWatchService');
     const action = req.params.action;
     if (action === 'seen') {
-      await watch.markSeen(s1, ['shrunk', 'grew'].includes(req.body.flag) ? req.body.flag : 'state');
+      await watch.markSeen(s1, ['shrunk', 'grew', 'split'].includes(req.body.flag) ? req.body.flag : 'state');
       req.flash('success', req.t('Marked as looked at.'));
     } else if (action === 'refresh') {
       if (reviewService.resultsFinal(req.effective.contest, req.settings)) throw new ReviewError('Results are locked, so the words and revision can no longer change.');
@@ -928,13 +944,92 @@ async function wikitextPage(req, res, next) {
     const q = new URLSearchParams({ action: 'raw', ...(pinned ? { oldid: String(entry.revId) } : { title: entry.title }) });
     const r = await fetch(`https://${host}/w/index.php?${q}`, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(20000) });
     const text = r.ok ? await r.text() : '';
-    const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // Section headings are marked, so the side-by-side view can line them up with the article's.
+    // Each heading carries a pencil that opens the wiki's own editor at that section (in a new tab).
+    const editAt = (n) => `https://${host}/w/index.php?${new URLSearchParams({ title: entry.title, action: 'edit', section: String(n) })}`.replace(/&/g, '&amp;');
+    let sec = 0;
+    const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .split('\n').map((l) => {
+        if (/^(={2,6})[^=].*\1\s*$/.test(l)) { sec += 1; return `<b class="h"><a class="e" href="${editAt(sec)}" target="_blank" rel="noopener" title="${req.t('Edit')}">✎</a>${l}</b>`; }
+        return l.trim() ? `<span class="l">${l}</span>` : l;
+      }).join('\n');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'");
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 16px;background:#fff;color:#202122}pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}</style></head><body><pre>${esc}</pre></body></html>`);
+    res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 16px;background:#fff;color:#202122}pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}b.h{display:block;margin:0 -16px;padding:2px 16px;background:#f3f4f6;color:#202122;border-inline-start:3px solid transparent;transition:background .2s}b.h.on{background:#e8f0fe;border-inline-start-color:#36c;color:#1f4fbf}a.e{float:right;margin-inline-start:8px;color:#36c;text-decoration:none;font-weight:400}a.e:hover{color:#1f4fbf}span.l{transition:background .3s}span.l.on{background:#fff3c4;box-shadow:0 0 0 3px #fff3c4;border-radius:2px}</style></head><body><pre>${esc}</pre></body></html>`);
   } catch (err) {
     next(err);
   }
 }
 module.exports.wikitextPage = wikitextPage;
+
+// The wiki's own findings about an entry's page, for the review window's problem list (any language):
+// templates that don't exist (red templates), "work in progress" templates (matched through Wikidata, so
+// their name in any language counts), the page's categories and the wiki's tracking categories (reference
+// errors, missing files…), and its lint errors with the wiki's own wording. Kept 10 minutes per page.
+const checksCache = new Map();
+let wipItems = null; // Wikidata items of the "in use" / "under construction" templates
+async function wikiGet(host, params) {
+  const q = new URLSearchParams({ format: 'json', formatversion: '2', ...params });
+  const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(8000) });
+  return r.ok ? r.json() : {};
+}
+async function wipTemplateItems() {
+  if (wipItems) return wipItems;
+  const titles = ['Template:In use', 'Template:Under construction', 'Template:In creation', 'Template:New unreviewed article', 'Template:In use section', 'Template:Under construction section'];
+  const d = await wikiGet('www.wikidata.org', { action: 'wbgetentities', sites: 'enwiki', titles: titles.join('|'), props: 'info' }).catch(() => ({}));
+  const ids = Object.keys((d && d.entities) || {}).filter((id) => /^Q\d+$/.test(id));
+  if (ids.length) wipItems = new Set(ids);
+  return new Set(ids);
+}
+const TRACKING = ['cite-tracking-category-cite-error', 'broken-file-category', 'duplicate-args-category', 'template-loop-category', 'post-expand-template-inclusion-category', 'expansion-depth-exceeded-category', 'node-count-exceeded-category'];
+async function entryChecks(req, res, next) {
+  try {
+    const entry = await prisma.submission.findFirst({ where: { id: Number(req.params.submissionId), contestId: req.contest.id }, select: { id: true, wiki: true, title: true, participantId: true, entryType: true } });
+    if (!entry || !canJudge(req, entry)) return res.status(404).json({});
+    const host = dbnameToHost(entry.wiki);
+    if (!host) return res.json({});
+    const ck = `${entry.wiki}|${entry.title}|${req.lang || ''}`;
+    const hit = checksCache.get(ck);
+    if (hit && Date.now() - hit.at < 600000) return res.json(hit.data);
+    const [cats, tpls, msgs, wip] = await Promise.all([
+      wikiGet(host, { action: 'query', titles: entry.title, prop: 'categories|info', clprop: 'hidden', cllimit: 'max', redirects: '1' }),
+      wikiGet(host, { action: 'query', generator: 'templates', titles: entry.title, gtlnamespace: '10', gtllimit: 'max', prop: 'pageprops', ppprop: 'wikibase_item', redirects: '1' }),
+      wikiGet(host, { action: 'query', meta: 'allmessages', ammessages: TRACKING.join('|'), amenableparser: '1' }),
+      wipTemplateItems(),
+    ].map((p) => p.catch(() => ({}))));
+    const page = ((cats.query || {}).pages || [])[0] || {};
+    const all = page.categories || [];
+    const plain = (t) => String(t || '').replace(/^[^:]+:/, '');
+    const tracking = new Map(((msgs.query || {}).allmessages || []).filter((m) => m.content && !m.missing).map((m) => [m.content.replace(/_/g, ' ').trim(), m.name]));
+    const tpages = (tpls.query || {}).pages || [];
+    const data = {
+      categories: all.filter((c) => !c.hidden).length,
+      tracked: all.filter((c) => tracking.has(plain(c.title))).map((c) => ({ kind: tracking.get(plain(c.title)), name: plain(c.title) })),
+      missingTemplates: tpages.filter((p) => p.missing).map((p) => plain(p.title)),
+      wip: tpages.filter((p) => p.pageprops && wip.has(p.pageprops.wikibase_item)).map((p) => plain(p.title)),
+      lint: [],
+    };
+    // The wiki's lint errors on this page, grouped, with the wiki's own name for each kind.
+    if (page.pageid) {
+      const li = await wikiGet(host, { action: 'query', list: 'linterrors', lnpageid: String(page.pageid), lnlimit: 'max' }).catch(() => ({}));
+      const counts = {};
+      // Only what the writer did: not errors inside templates, nor kinds that are about the wiki's own styling.
+      const SKIP = ['obsolete-tag', 'night-mode-unaware-background-color', 'large-tables', 'missing-image-alt-text', 'duplicate-ids'];
+      for (const e of ((li.query || {}).linterrors || [])) if (!SKIP.includes(e.category) && !(e.templateInfo && (e.templateInfo.name || e.templateInfo.multiPartTemplateBlock))) counts[e.category] = (counts[e.category] || 0) + 1;
+      const kinds = Object.keys(counts);
+      if (kinds.length) {
+        const names = await wikiGet(host, { action: 'query', meta: 'allmessages', ammessages: kinds.map((k) => `linter-category-${k}`).join('|'), amlang: req.lang || 'en' }).catch(() => ({}));
+        const label = Object.fromEntries((((names.query || {}).allmessages) || []).filter((m) => !m.missing).map((m) => [m.name.replace('linter-category-', ''), String(m.content || '').replace(/<[^>]+>|\[\[|\]\]|'''?/g, '')]));
+        data.lint = kinds.map((k) => ({ kind: k, label: label[k] || k, n: counts[k] }));
+      }
+    }
+    if (checksCache.size > 3000) checksCache.clear();
+    checksCache.set(ck, { at: Date.now(), data });
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+module.exports.entryChecks = entryChecks;

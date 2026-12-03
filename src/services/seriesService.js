@@ -131,6 +131,7 @@ async function update({ actorId, series, title, description, ...more }) {
   if (more.defaultLanguage !== undefined) data.defaultLanguage = String(more.defaultLanguage).trim().toLowerCase().slice(0, 20);
   if (more.supportedLanguages !== undefined) data.supportedLanguages = JSON.stringify([...new Set(String(more.supportedLanguages).split(/[\s,]+/).map((l) => l.trim().toLowerCase()).filter((l) => /^[a-z]{2,3}(-[a-z0-9]+)*$/.test(l)))].slice(0, 50));
   if (more.communities !== undefined) data.communities = String(more.communities).split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 100).join('\n');
+  if (more.prizes !== undefined) data.prizes = JSON.stringify(require('./extrasService').parsePrizes(more.prizes));
   if (more.externalLinks !== undefined) data.externalLinks = JSON.stringify(parseLinks(more.externalLinks));
   if (more.visibility !== undefined) data.visibility = VISIBILITIES.includes(more.visibility) ? more.visibility : 'public';
   // Archiving has its own button (it archives the editions too); here: draft, active, paused.
