@@ -676,7 +676,7 @@ document.addEventListener('click', (e) => {
     if (!box || !box.querySelector('iframe')) return;
     let side = box.querySelector('iframe[data-wikitext-side]');
     if (on && src && src.src) {
-      if (!side) { side = document.createElement('iframe'); side.dataset.wikitextSide = ''; side.title = 'Wikitext'; side.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); side.className = 'is-sized'; box.appendChild(side); }
+      if (!side) { side = document.createElement('iframe'); side.dataset.wikitextSide = ''; side.title = 'Wikitext'; side.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); side.className = 'is-sized'; box.appendChild(side); }
       if (side.getAttribute('src') !== src.src) side.setAttribute('src', src.src);
     } else if (side) side.remove();
     box.classList.toggle('is-split', on && !!side);

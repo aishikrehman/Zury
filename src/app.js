@@ -105,6 +105,8 @@ app.use((req, res, next) => {
   res.locals.features = require('./services/featureService').now();
   res.locals.can = () => false;
   res.locals.currentPath = req.path;
+  // The full address (with its ?query), so links like the language switch can come back to the same view.
+  res.locals.currentUrl = req.originalUrl || req.url;
   res.locals.query = req.query || {};
   // The site's own address, for canonical links and sharing cards.
   res.locals.siteOrigin = `${req.protocol}://${req.get('host')}`;

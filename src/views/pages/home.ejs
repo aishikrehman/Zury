@@ -1,23 +1,7 @@
 <% const fmt = formatNumber; %>
 
-<%# 1. Hero: full-width pictures behind the welcome, cross-fading. %>
-<section class="z-hero2" data-carousel aria-roledescription="carousel" aria-label="<%= t('What Zury does') %>">
-  <% const ZVD = 'https://commons.wikimedia.org/wiki/Category:Wikipedia_logo_variants_via_Stable_Diffusion_by_Ziko_van_Dijk';
-     const slides = [
-       ['bg-mural', 'A Wikipedia globe painted as a mural among flowers', 'Contests for every Wikimedia project', 'palette', 'Ziko van Dijk', 'Public domain', ZVD],
-       ['bg-octopus', 'An octopus holding the Wikipedia globe, painted on a wall', 'Many events, one place to run them', 'stack-2', 'Ziko van Dijk', 'Public domain', ZVD],
-       ['bg-mandala', 'The Wikimedia logo in a round Gayo-style ornament', 'One event, many wikis and languages', 'world', 'Gunarta (WMID)', 'CC BY-SA 4.0', 'https://commons.wikimedia.org/wiki/File:Roda_Wikimedia_Gaya_Gayo.png'],
-       ['bg-culture', 'Symbols of culture and knowledge on blue', 'Open knowledge, counted fairly', 'scale', 'Matthias Wörle / MOR for Wikimedia Deutschland', 'CC BY 4.0', 'https://commons.wikimedia.org/wiki/File:Offene_Kulturdaten_Visual_(background_symbols_blue).png'],
-       ['bg-batik', 'Wikimedia symbols in a batik pattern', 'Made for the Wikimedia movement', 'heart', 'Gunarta', 'CC BY-SA 4.0', 'https://commons.wikimedia.org/wiki/File:Batik_Sida_Wiki.png'],
-     ]; %>
-  <div class="z-slides">
-    <% slides.forEach(([img, alt, caption, icon, by, lic, src], i) => { const set = `/images/art/${img}-640.webp 640w, /images/art/${img}-1000.webp 1000w, /images/art/${img}-1600.webp 1600w`; %>
-      <figure class="z-slide<%= i === 0 ? ' is-on' : '' %>" role="group" aria-roledescription="slide" aria-label="<%= formatNumber(i + 1) %> / <%= formatNumber(slides.length) %>"<%- i ? ' aria-hidden="true"' : '' %> data-caption="<%= t(caption) %>" data-icon="<%= icon %>" data-credit="<%= by %> · <%= lic === 'Public domain' ? t('Public domain') : lic %>" data-credit-href="<%= src %>">
-        <img <%- i === 0 ? `src="/images/art/${img}-1000.webp" srcset="${set}" fetchpriority="high"` : `data-src="/images/art/${img}-1000.webp" data-srcset="${set}"` %> sizes="100vw" width="1600" height="615" alt="<%= t(alt) %>" decoding="async">
-      </figure>
-    <% }) %>
-  </div>
-  <div class="z-hero2-shade"></div>
+<%# 1. Hero: the welcome beside one fixed picture of what Zury does. %>
+<section class="z-hero2">
   <div class="container-xl z-hero2-body">
     <div class="z-hero2-text">
       <h1 class="display-5 lh-sm mb-3"><%= t("Run Wikimedia contests from one place.") %></h1>
@@ -31,10 +15,7 @@
         <a href="/events/active" class="btn btn-lg"><i class="ti ti-calendar-event me-1"></i><%= t("Browse events") %></a>
       </div>
     </div>
-    <a class="z-hero2-credit" href="<%= slides[0][6] %>" target="_blank" rel="noopener"><i class="ti ti-copyright"></i><span><%= slides[0][4] %> · <%= t('Public domain') %></span></a>
-    <div class="z-dots" role="tablist">
-      <% slides.forEach((s, i) => { %><button type="button" class="<%= i === 0 ? 'is-on' : '' %>" data-slide="<%= i %>" aria-label="<%= t('Slide {n}', { n: formatNumber(i + 1) }) %>"></button><% }) %>
-    </div>
+    <div class="z-hero2-art"><%- include('../partials/heroArt') %></div>
   </div>
 </section>
 

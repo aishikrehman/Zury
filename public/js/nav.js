@@ -81,7 +81,6 @@
     document.title = doc.title;
     ['class', 'lang', 'dir', 'data-locale'].forEach((a) => { const v = doc.documentElement.getAttribute(a); if (v == null) document.documentElement.removeAttribute(a); else document.documentElement.setAttribute(a, v); });
     try {
-      document.documentElement.classList.toggle('z-qside-off', localStorage.getItem('zury.qsideOff') === '1');
       document.documentElement.classList.toggle('z-facts-off', localStorage.getItem('zury.factsOff') === '1');
       document.documentElement.classList.toggle('z-bdg-open', localStorage.getItem('zury.bdgOpen') === '1');
     } catch (e) { /* no storage */ }

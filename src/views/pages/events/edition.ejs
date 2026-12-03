@@ -141,7 +141,6 @@
           <a class="list-group-item list-group-item-action" href="/<%= sr.slug %>"><i class="ti ti-stack-2 me-2 text-secondary"></i><%= sr.title %></a>
           <% if (nav.prev) { %><a class="list-group-item list-group-item-action" href="/<%= sr.slug %>/<%= nav.prev.slug %>"><i class="ti ti-chevron-left me-2 text-secondary"></i><%= t('Previous edition') %>: <%= digits(nav.prev.identifier || nav.prev.slug) %></a><% } %>
           <% if (nav.next) { %><a class="list-group-item list-group-item-action" href="/<%= sr.slug %>/<%= nav.next.slug %>"><i class="ti ti-chevron-right me-2 text-secondary"></i><%= t('Next edition') %>: <%= digits(nav.next.identifier || nav.next.slug) %></a><% } %>
-          <a class="list-group-item list-group-item-action" href="/api/v1/series/<%= sr.slug %>/<%= edition.slug %>" target="_blank" rel="noopener"><i class="ti ti-braces me-2 text-secondary"></i>API</a>
         </div></div>
       </aside>
     </div>
