@@ -242,7 +242,7 @@
               <% if (!evWiki && can('editEvent')) { %><li class="z-contact-add"><i class="ti ti-plus"></i><a href="<%= base %>/config#access"><%= t('Add the event page on the wiki') %></a></li><% } %></ul><% } %>
             <% if (orgs.length) { %>
               <div class="subheader mt-3 mb-2"><%= t('Organizers') %></div>
-              <ul class="z-contact-people"><% orgs.slice(0, 12).forEach((u) => { const w = u.homeWiki || contest.primaryWiki; %>
+              <ul class="z-contact-people"><% const talkWiki = (typeof wikiScope !== 'undefined' && wikiScope && wikiScope.wiki) || contest.primaryWiki; orgs.slice(0, 12).forEach((u) => { const w = talkWiki; %>
                 <li><%- include('../../partials/avatar', { u, size: 'xs' }) %><a class="text-truncate" href="/users/<%= encodeURIComponent(u.username) %>"><%= u.username %></a>
                   <span class="z-p-links ms-auto"><a href="<%= entryUrl({ wiki: w, url: '', title: 'User talk:' + u.username }) %>" target="_blank" rel="noopener" title="<%= t('Talk page on the wiki') %>" aria-label="<%= t('Talk page on the wiki') %>"><i class="ti ti-message-circle"></i></a><% if (currentUser && features.directMessages && u.id && u.id !== currentUser.id) { %><form method="post" action="/inbox/new" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="username" value="<%= u.username %>"><button type="submit" title="<%= t('Chat') %>" aria-label="<%= t('Chat') %>"><i class="ti ti-messages"></i></button></form><% } %></span></li>
               <% }) %></ul>

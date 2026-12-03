@@ -33,7 +33,7 @@ function card({ ev, totals, url, t = (s) => s, fmt = (n) => String(n), dates = '
 *{box-sizing:border-box}html,body{margin:0;background:transparent}body{font:14px/1.4 system-ui,-apple-system,"Segoe UI","Noto Sans","Noto Sans Bengali",sans-serif;color:#202122}
 a.c{display:block;padding:14px 16px;border:1px solid #c8ccd1;border-radius:12px;background:#fff;color:inherit;text-decoration:none;transition:border-color .2s}
 a.c:hover{border-color:${WM.blue}}.h{display:flex;align-items:center;gap:8px}.l{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:${WM.blue};color:#fff;font-weight:700}
-.t{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m{color:#54595d;font-size:12px;margin-top:2px}.s{display:inline-block;padding:0 7px;border-radius:999px;background:#eaf3ff;color:${WM.blue};font-weight:600}
+.t{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m{color:#54595d;font-size:12px;margin-top:2px}.s{display:inline-block;padding:0 7px;border-radius:5px;background:#202122;color:#fff;font-weight:600}
 .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.g div{padding:8px;border-radius:8px;background:#f8f9fa}.g b{display:block;font-size:18px}.g span{color:#54595d;font-size:11px}
 .f{margin-top:10px;font-size:11px;color:#54595d}.f b{color:${WM.blue}}
 @media(max-width:360px){.g{grid-template-columns:repeat(2,1fr)}}

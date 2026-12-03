@@ -21,7 +21,8 @@
     if (!r) return;
     const box = document.getElementById('comment');
     if (!box) return;
-    box.value = box.value.trim() ? `${box.value.trim()}; ${r.dataset.reason}` : r.dataset.reason;
+    const now = box.value.trim(), add = r.dataset.reason;
+    if (!now.split(/;s*/).includes(add)) box.value = now ? `${now}; ${add}` : add;
     box.classList.remove('is-invalid');
     box.focus();
   });
@@ -293,7 +294,7 @@ document.addEventListener('zury:review-swapped', initReviewPicker);
   const set = (on) => {
     root.classList.toggle('z-review-full', on);
     const b2 = document.querySelector('[data-review-full]');
-    if (b2) { b2.setAttribute('aria-pressed', String(on)); b2.title = b2.ariaLabel = zt(on ? 'Leave full screen' : 'Full screen'); b2.querySelector('i').className = 'ti ' + (on ? 'ti-arrow-left' : 'ti-arrows-maximize'); }
+    if (b2) { b2.setAttribute('aria-pressed', String(on)); b2.title = b2.ariaLabel = zt(on ? 'Leave full screen' : 'Full screen'); b2.querySelector('i').className = 'ti ' + (on ? 'ti-arrow-left' : 'ti-arrows-maximize'); const lb = b2.querySelector('[data-full-label]'); if (lb) lb.textContent = zt(on ? 'Back' : 'Full screen'); }
     try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
   };
   let start = false;
@@ -341,15 +342,6 @@ window.addEventListener('load', fitReviewFrame);
 document.addEventListener('zury:review-swapped', fitReviewFrame);
 fitReviewFrame();
 
-// A ready reason from the dropdown goes into the comment.
-document.addEventListener('change', (e) => {
-  const s = e.target.closest && e.target.closest('[data-reason-pick]');
-  if (!s || !s.value) return;
-  const box = document.getElementById('comment');
-  if (box) { box.value = box.value.trim() ? `${box.value.trim()}; ${s.value}` : s.value; box.classList.remove('is-invalid'); box.focus(); }
-  s.value = '';
-});
-
 function fitReviewArea() {
   const wrap = document.querySelector('.z-review-wrap');
   if (!wrap) return;
@@ -396,19 +388,6 @@ function wirePreview() {
 wirePreview();
 document.addEventListener('zury:review-swapped', wirePreview);
 
-// The reason: a ready one fills the comment; "Custom…" opens the box to type.
-document.addEventListener('change', (e) => {
-  const s = e.target.closest && e.target.closest('[data-reason-select]');
-  if (!s) return;
-  const box = document.getElementById('comment');
-  if (!box) return;
-  s.classList.remove('is-invalid'); box.classList.remove('is-invalid');
-  // A ready reason is added to what's written; the box stays open for more.
-  if (s.value) { const now = box.value.trim(); if (!now.split(/;\s*/).includes(s.value)) box.value = now ? `${now}; ${s.value}` : s.value; }
-  s.value = '';
-  box.focus();
-});
-
 // Full screen on/off or a new window width changes the article's height: measure again.
 function regrowPreview() {
   const f = document.querySelector('.z-review-frame iframe');
@@ -420,19 +399,24 @@ document.addEventListener('zury:review-swapped', regrowPreview);
 
 // The picker and filter sit in the article box's head (wide screens).
 function placeBar() {
+  // Phones: the one queue list moves into the Queue tab; wider screens keep it in the side column.
+  const qside = document.querySelector('.z-qside');
+  const qslot = document.querySelector('.z-mf-nav');
+  if (qside && !qside._zHome) qside._zHome = { parent: qside.parentNode, mark: qside.nextSibling };
+  if (qside && qslot && PHONE_Q.matches) { if (qside.parentNode !== qslot) qslot.appendChild(qside); }
+  else if (qside && qside._zHome && qside.parentNode !== qside._zHome.parent) qside._zHome.parent.insertBefore(qside, qside._zHome.mark);
   const slot = document.querySelector('[data-bar-slot]');
   const bar = document.querySelector('.z-review-bar');
   if (slot && bar && !slot.contains(bar)) slot.append(bar);
   // The filters open right under the article's title bar.
   const head = document.querySelector('.z-entry-head');
   const filters = document.getElementById('review-filters');
-  const qhead = document.querySelector('.z-qhead');
-  // Beside the queue list (under its search) when that is on screen; else the old queue panel or the title bar.
+  // Beside the queue list (under its search) when that is on screen, or on phones; else the title bar.
   const qtools = document.querySelector('.z-qside-tools');
-  const anchor = qtools && qtools.offsetParent ? qtools : qhead || document.querySelector('.z-entry-badges') || head;
+  const anchor = qtools && (qtools.offsetParent || PHONE_Q.matches) ? qtools : document.querySelector('.z-entry-badges') || head;
   if (anchor && filters && filters.previousElementSibling !== anchor) anchor.after(filters);
-  // The entry list stays in the side panel (lower down on phones); it is not moved here.
 }
+var PHONE_Q = window.matchMedia('(max-width: 767.98px)');
 placeBar();
 window.addEventListener('resize', placeBar);
 document.addEventListener('zury:review-swapped', placeBar);
@@ -442,10 +426,6 @@ document.addEventListener('click', (e) => { if (e.target.closest && e.target.clo
 // Phones: the pop-up closes with ×, and by itself once a ready reason is picked.
 var closeSheet = () => document.documentElement.classList.remove('z-side-open');
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-side-close]')) closeSheet(); });
-document.addEventListener('change', (e) => {
-  const s = e.target.closest && e.target.closest('[data-reason-select]');
-  if (s && s.value && window.innerWidth < 768) setTimeout(closeSheet, 150);
-});
 
 // The bell: picking how to tell the participant sets the hidden field and the bell's icon.
 document.addEventListener('click', (e) => {
@@ -479,7 +459,6 @@ document.addEventListener('input', (e) => {
   if (e.target.id !== 'comment') return;
   document.querySelector('[data-open-comment]')?.classList.toggle('has-note', !!e.target.value.trim());
 });
-document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('[data-reason-select]')) document.querySelector('[data-open-comment]')?.classList.toggle('has-note', !!document.getElementById('comment')?.value.trim()); });
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.documentElement.classList.remove('z-note-open'); });
 
@@ -511,15 +490,6 @@ function toggleKeys() {
 }
 document.addEventListener('submit', (e) => { const m = (e.target.action || '').match(/review\/(\d+)/); if (m) { try { sessionStorage.setItem('zReviewLast', m[1]); } catch { /* */ } } }, true);
 
-// Phones: the ⋯ menu in the bottom bar presses the hidden On hold / Hand over buttons.
-document.addEventListener('click', (e) => {
-  const h = e.target.closest && e.target.closest('[data-more-hold]');
-  const o = e.target.closest && e.target.closest('[data-more-handover]');
-  const cm = e.target.closest && e.target.closest('[data-more-comment]');
-  if (cm) { const b = document.querySelector('.z-decide > [data-open-comment]'); if (b) b.click(); }
-  if (h) { const b = document.querySelector('.z-decide > [data-hold]'); if (b) b.click(); }
-  if (o) { const b = document.querySelector('.z-decide > [data-open-handover]'); if (b) b.click(); }
-});
 
 // The queue list in the side column: loads a page at a time as it scrolls; a click opens the entry in place.
 function initQueueList() {
@@ -632,8 +602,7 @@ document.addEventListener('click', (e) => {
     const list = tab.dataset.qtab === 'list';
     document.querySelectorAll('[data-qtab]').forEach((t) => t.classList.toggle('is-active', t.dataset.qtab === tab.dataset.qtab));
     window.scrollTo(0, 0);
-    const panel = document.querySelector('[data-qpanel]');
-    if (panel) panel.hidden = !list;
+    const panel = document.querySelector('.z-mf-nav > .z-qside');
     document.documentElement.classList.toggle('z-qlist-on', list);
     document.querySelectorAll('.z-review-frame, .z-facts-card, .z-mf-bar').forEach((el) => { el.hidden = list; });
     if (list) { const c = panel && panel.querySelector('.is-current'); if (c) c.scrollIntoView({ block: 'nearest' }); }
@@ -673,13 +642,11 @@ document.addEventListener('click', (e) => {
 (function () {
   const root = document.documentElement;
   const flag = (key, cls) => { try { if (localStorage.getItem(key)) root.classList.add(cls); } catch { /* none */ } };
-  flag('zury.qsideOff', 'z-qside-off');
   flag('zury.factsOff', 'z-facts-off');
   const flip = (key, cls) => { const on = root.classList.toggle(cls); try { localStorage.setItem(key, on ? '1' : ''); } catch { /* not remembered */ } };
   document.addEventListener('click', (e) => {
     if (!e.target.closest) return;
-    if (e.target.closest('[data-qside-toggle]')) { flip('zury.qsideOff', 'z-qside-off'); regrowPreview(); }
-    else if (e.target.closest('[data-facts-toggle]')) flip('zury.factsOff', 'z-facts-off');
+    if (e.target.closest('[data-facts-toggle]')) flip('zury.factsOff', 'z-facts-off');
     const w = e.target.closest('[data-wikitext]');
     if (w) {
       // The article frame shows the wikitext instead, and back again.
@@ -1003,22 +970,26 @@ document.addEventListener('click', (e) => {
     el.classList.add('z-flash');
     setTimeout(() => el.classList.remove('z-flash'), 2200);
   };
+  // One icon: a warning sign in the phone tools row, the stethoscope elsewhere.
+  const icon = (box) => { const i = box.querySelector("[data-issues-ico]"); if (i) { const chip = box.classList.contains("is-chip"); i.classList.toggle("ti-alert-triangle", chip); i.classList.toggle("ti-stethoscope", !chip); } };
   // Wide screens: a bar at the bottom of the article (in the middle); phones: above the decision.
   const place = (box) => {
     const entry = document.querySelector('.z-review-entry');
     const form = document.querySelector('[data-review-form]');
     if (window.matchMedia('(min-width: 992px)').matches && entry) { if (box.parentElement !== entry) entry.appendChild(box); box.classList.add('is-bar'); }
-    else if (form) { if (box.nextElementSibling !== form) form.before(box); box.classList.remove('is-bar'); }
+    else { const bar = document.querySelector('.z-entry-top > .z-mf-bar'); if (bar) { if (bar.firstElementChild !== box) bar.prepend(box); box.classList.remove('is-bar'); box.classList.add('is-chip'); icon(box); return; } if (form) { if (box.nextElementSibling !== form) form.before(box); box.classList.remove('is-bar'); } }
+    box.classList.remove('is-chip'); icon(box);
   };
   window.addEventListener('resize', () => { const b = document.querySelector('[data-issues]'); if (b && !b.hidden) place(b); });
   const render = (box, doc) => {
     place(box);
     box.hidden = false;
     box._doc = doc;
-    if (!found.length) { setTimeout(() => document.dispatchEvent(new Event('zury:issues')), 0); box.innerHTML = `<div class="z-issues-ok"><i class="ti ti-circle-check"></i>${esc(zt('No common problems found'))}</div>`; return; }
+    if (!found.length) { setTimeout(() => document.dispatchEvent(new Event('zury:issues')), 0); box.innerHTML = `<div class="z-issues-ok" title="${esc(zt('No common problems found'))}"><i class="ti ti-circle-check" aria-label="${esc(zt('No common problems found'))}"></i></div>`; return; }
     const addT = esc(zt('Add to the comment'));
-    box.innerHTML = `<div class="z-issues-head"><i class="ti ti-stethoscope"></i><span>${esc(zt('Problems in the article'))}</span><b>${found.length}</b><button type="button" class="z-issues-fold" data-issues-fold aria-label="${esc(zt('Close'))}"><i class="ti ti-chevron-down"></i></button></div><div class="z-issues-list" data-title="${esc(zt('Problems in the article'))}">` +
+    box.innerHTML = `<div class="z-issues-head" title="${esc(zt('Problems in the article'))}"><i class="ti ti-stethoscope" data-issues-ico></i><span>${esc(zt('Problems in the article'))}</span><b>${found.length}</b><button type="button" class="z-issues-fold" data-issues-fold aria-label="${esc(zt('Close'))}"><i class="ti ti-chevron-down"></i></button></div><div class="z-issues-list" data-title="${esc(zt('Problems in the article'))}">` +
       found.map((f, i) => `<div class="z-issue is-${f.tone}"><button type="button" class="z-issue-go" data-issue="${i}"${f.els.length ? '' : ' disabled'}><i class="ti ti-${f.icon}"></i><span>${esc(f.label)}</span></button><button type="button" class="z-issue-add" data-issue-add="${i}" title="${addT}" aria-label="${addT}"><i class="ti ti-plus"></i></button></div>`).join('') + '</div>';
+    icon(box);
     try { if (localStorage.getItem('zury.issuesFolded')) box.classList.add('is-folded'); } catch { /* none */ }
     document.dispatchEvent(new Event('zury:issues'));
   };
@@ -1063,7 +1034,7 @@ document.addEventListener('click', (e) => {
       if (!now.split(/;\s*/).includes(f.label)) c.value = now ? `${now}; ${f.label}` : f.label;
       c.dispatchEvent(new Event('input', { bubbles: true }));
       plus.classList.add('is-added');
-    } else if (fold && box && box.classList.contains('is-bar') && document.documentElement.classList.contains('z-dock-on')) {
+    } else if (fold && box && (box.classList.contains('is-chip') || (box.classList.contains('is-bar') && document.documentElement.classList.contains('z-dock-on')))) {
       // Wide screens: the 🩺 button opens the list above the bar, and closes it again.
       box.classList.toggle('is-open');
     } else if (fold && box) {
@@ -1108,7 +1079,53 @@ document.addEventListener('click', (e) => {
   WIDE.addEventListener && WIDE.addEventListener('change', later);
   document.addEventListener('zury:review-swapped', () => setTimeout(measure, 30));
   document.addEventListener('zury:issues', () => setTimeout(measure, 0));
-  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full], [data-qside-toggle], [data-issues-fold], .z-issues-head')) setTimeout(measure, 60); });
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full], [data-issues-fold], .z-issues-head')) setTimeout(measure, 60); });
   if (window.ResizeObserver) { const ro = new ResizeObserver(later); const watch = () => { ro.disconnect(); const en = document.querySelector('.z-review-entry'); if (en) ro.observe(en); const d = document.querySelector('.z-review-side .z-decide'); if (d) ro.observe(d); const c = document.querySelector('.z-review-side .z-review-comment'); if (c) ro.observe(c); }; watch(); document.addEventListener('zury:review-swapped', () => setTimeout(watch, 30)); }
   measure();
 })();
+
+// Phones: tools that do not fit on the tools row move into the ⋯ menu (last first), and come back when there is room.
+(function () {
+  const fit = () => {
+    const bar = document.querySelector('.z-entry-top > .z-mf-bar');
+    const menu = bar && bar.querySelector('.z-review-more .dropdown-menu');
+    if (!bar || !menu) return;
+    // Put everything back first, then measure.
+    menu.querySelectorAll('.z-tool-moved').forEach((el) => { const home = el._zHome; el.classList.remove('z-tool-moved'); if (home) home.parent.insertBefore(el, home.mark); });
+    menu.querySelectorAll('.z-tool-sep').forEach((el) => el.remove());
+    if (window.matchMedia('(min-width: 992px)').matches) return;
+    const links = bar.querySelector('.z-entry-links');
+    if (!links) return;
+    const right = () => Math.max(...[...bar.querySelectorAll('.z-entry-links > *, .z-review-more, .z-issues')].map((e) => e.getBoundingClientRect().right));
+    const limit = () => bar.getBoundingClientRect().right + 1;
+    const moved = [];
+    while (right() > limit()) {
+      const items = [...links.children].filter((e) => e.offsetParent);
+      if (items.length <= 3) break;
+      const el = items[items.length - 1];
+      el._zHome = { parent: links, mark: el.nextSibling };
+      el.classList.add('z-tool-moved');
+      moved.unshift(el);
+      el.remove();
+    }
+    if (!moved.length) return;
+    const sep = document.createElement('div'); sep.className = 'dropdown-divider z-tool-sep';
+    menu.prepend(sep);
+    moved.reverse().forEach((el) => menu.prepend(el));
+  };
+  let t = 0;
+  const later = () => { clearTimeout(t); t = setTimeout(fit, 80); };
+  window.addEventListener('resize', later);
+  window.addEventListener('load', later);
+  document.addEventListener('zury:review-swapped', later);
+  document.addEventListener('zury:issues', later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  later();
+})();
+
+// Phones: opening the filters from the queue list brings its search row (and the filters under it) into view.
+document.addEventListener('shown.bs.collapse', (e) => {
+  if (!e.target || e.target.id !== 'review-filters' || !PHONE_Q.matches) return;
+  const q = document.querySelector('.z-mf-nav > .z-qside');
+  if (q) q.scrollIntoView({ block: 'start', behavior: 'smooth' });
+});

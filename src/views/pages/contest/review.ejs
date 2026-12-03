@@ -19,7 +19,6 @@
     <span class="z-head-acts">
     <div class="dropdown z-review-more"><button class="btn btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots-vertical"></i><span class="z-tool-label"><%= t('More') %></span></button><div class="dropdown-menu dropdown-menu-end">
       <% if (((JSON.parse(settings.participation || '{}').rules) || {}).bulk !== 'off') { %><a class="dropdown-item" href="<%= base %>/review/quick"><i class="ti ti-bolt me-2"></i><%= t('Quick review') %></a><% } %>
-      <button type="button" class="dropdown-item z-qside-show" data-qside-toggle><i class="ti ti-list me-2"></i><%= t('Show the list') %></button>
       <a class="dropdown-item" href="<%= base %>/review-stats"><i class="ti ti-chart-bar me-2"></i><%= t("Reviewers' progress") %></a>
       <a class="dropdown-item" href="<%= base %>/review/pick"><i class="ti ti-checkbox me-2"></i><%= t('Pick many') %></a>
       <a class="dropdown-item" href="<%= base %>/review?mode=mine"><i class="ti ti-history me-2"></i><%= t('My reviews') %></a>
@@ -30,18 +29,6 @@
     </div></div></span>
   </div>
 
-<% const statsBlock = (cls) => { %>  <div class="z-pstat <%= cls %>">
-    <div class="z-pstat-line">
-      <b data-live-done><%= formatNumber(done) %>%</b>
-      <span>·</span>
-      <span><% if (position) { %><%= formatNumber(position) %> / <% } %><span data-live-remaining><%= formatNumber(queue.remaining) %></span> <%= t('waiting') %></span>
-      <span>·</span>
-      <% if (filters.mode === 'mine') { %><a href="<%= base %>/review"><%= t('Waiting for me') %></a><% } else { %><a href="<%= base %>/review?mode=mine" title="<%= t('Open and change your earlier reviews') %>"><%= t('You reviewed {n}', { n: formatNumber(queue.reviewedByMe) }) %></a><% } %>
-    </div>
-    <div class="z-pstat-bar"><i style="width: <%= done %>%" data-live-bar></i></div>
-  </div>
-<% } %>
-<% statsBlock("z-stats-top") %>
   <form method="get" class="z-review-filters z-rf collapse<%= filtered ? ' show' : '' %>" id="review-filters">
     <%# Toggles first (on hold, entries from the team), then the choices two by two. %>
     <div class="z-rf-chips">
@@ -79,9 +66,8 @@
         <div class="z-entry-top">
         <div class="z-entry-head z-mf-head">
           <%# Phones: a thin progress line on top, and a way back to the event. %>
-          <div class="z-mtop"><div class="z-mtop-bar"><i style="width:<%= done %>%"></i></div><span><%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %> · <%= formatNumber(done) %>%</span></div>
           <a class="z-mback has-text" href="<%= base %>/submissions" title="<%= t('All entries') %>"><i class="ti ti-arrow-left"></i><span><%= t('All entries') %></span></a>
-          <button class="z-full-lead" type="button" data-review-full aria-pressed="false" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i></button>
+          <button class="z-full-lead" type="button" data-review-full aria-pressed="false" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i><span data-full-label><%= t('Full screen') %></span></button>
           <h2 class="z-entry-title" title="<%= entry.title %>"><%= entry.title %></h2>
         </div>
         <%# The badges scroll away with the page; only the title (with back and full screen) stays on top. %>
@@ -122,27 +108,7 @@
         </div>
         <%# The queue as a list (phones), outside the sticky top. %>
         <div class="z-mf-nav">
-          <%# The queue as a list, in place of the article (the "List" tab). %>
-          <div class="z-qpanel" data-qpanel hidden>
-            <div class="z-qhead">
-              <div class="input-icon flex-fill"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input type="search" class="form-control form-control-sm" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></div>
-              <button class="btn btn-sm<%= filtered ? ' btn-primary' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>" data-qfilter><i class="ti ti-filter"></i></button>
-            </div>
-            <div class="z-qcols" aria-hidden="true"><span>#</span><span><%= t('Entry') %></span><span><%= t('Participant') %></span><span class="text-end"><%= t('Words') %></span><span class="text-end"><%= t('Submitted') %></span></div>
-            <div class="z-qlist2" role="listbox" aria-label="<%= t('Entries') %>">
-            <% (typeof pickList !== 'undefined' ? pickList : []).forEach((s, i) => { const lk = typeof pickLocks !== 'undefined' && pickLocks.get(s.id); let m = {}; try { m = JSON.parse(s.metadata || '{}') || {}; } catch (e) { m = {}; } %>
-              <a role="option" aria-selected="<%= entry && s.id === entry.id ? 'true' : 'false' %>" class="z-qrow<%= entry && s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-find="<%= (s.title + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>">
-                <span class="z-qrow-n"><%= formatNumber(i + 1) %></span>
-                <span class="z-qrow-t"><b><%= s.title %></b><span class="z-qrow-tags"><% if (lk) { %><span class="z-qtag is-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"><i class="ti ti-lock"></i><%= lk %></span><% } %><% if (m.hold) { %><span class="z-qtag is-hold"><i class="ti ti-player-pause"></i><%= t('On hold') %></span><% } %><% if (s._count.reviews) { %><span class="z-qtag" title="<%= t('Reviews') %>"><i class="ti ti-checks"></i><%= formatNumber(s._count.reviews) %></span><% } %><% if (eventWikis.length > 1) { %><span class="z-qtag"><%= wikiLocal(s.wiki) %></span><% } %></span></span>
-                <span class="z-qrow-p"><% if (s.participant) { %><span class="z-qav"><%= s.participant.username.slice(0, 1).toUpperCase() %></span><span class="text-truncate"><%= s.participant.username %></span><% } %></span>
-                <span class="z-qrow-w"><% if (s.wordCount != null) { %><% if (s.kind === 'improved') { %><i class="ti ti-trending-up text-green" title="<%= t('Improved') %>"></i><% } %><b><%= formatNumber(s.wordCount) %></b> <small><%= t('words') %></small><% } else { %>–<% } %></span>
-                <span class="z-qrow-d"><%= new Date(s.submittedAt).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: contest.timezone || 'UTC' }) %></span>
-              </a>
-            <% }) %>
-            </div>
-            <% if (typeof pickMore !== 'undefined' && pickMore) { %><div class="z-qfoot"><%= t('{n} more: use the filter', { n: formatNumber(pickMore) }) %></div><% } %>
-            <% if (typeof pickList === 'undefined' || !pickList.length) { %><div class="z-qfoot"><%= t('Nothing is waiting for you.') %></div><% } %>
-          </div>
+          <%# Phones: the one queue list (below, aside.z-qside) is moved in here for the Queue tab. %>
           </div>
         <div class="z-review-frame">
           <% if (preview) { %>
@@ -182,8 +148,6 @@
         </div>
 <% { const qsl = typeof pickList !== 'undefined' ? pickList : []; %>
 <%# The queue as a list, right above the decision; a row opens that entry in place. Beside it: my reviews and the patrol room. %>
-<%# The list hidden: a slim bar in its place brings it back. %>
-<button type="button" class="z-qside-folded" data-qside-toggle title="<%= t('Show the list') %>" aria-label="<%= t('Show the list') %>"><span><%= t('Queue') %> <% if (position) { %><%= formatNumber(position) %>/<% } %><b data-live-remaining><%= formatNumber(queue.remaining) %></b></span><i class="ti ti-chevron-down"></i></button>
 <% const asl = typeof assignedList !== 'undefined' ? assignedList : []; const ms = typeof myStats !== 'undefined' ? myStats : null; const qAssigned = ['assigned', 'equal', 'fixed'].includes(settings.reviewAssignment); %>
 <aside class="z-qside" data-qside aria-label="<%= t('Entries') %>"<% if (asl.length && !qAssigned) { %> data-qside-start="assigned"<% } %>>
   <%# Review figures at a glance: the event's progress, then this reviewer's own work. %>
@@ -206,7 +170,6 @@
       <a href="<%= base %>/patrol" title="<%= t('Patrol room') %>"><i class="ti ti-shield-search"></i> <%= t('Patrol room') %></a>
     </nav>
     <% if (qAssigned) { %><span class="z-qside-done" title="<%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %>" data-live-done><%= formatNumber(done) %>%</span><% } %>
-    <button class="z-qside-btn" type="button" data-qside-toggle title="<%= t('Hide the list') %>" aria-label="<%= t('Hide the list') %>"><i class="ti ti-chevron-up"></i></button>
   </div>
   <%# Progress: only where reviews are assigned (each reviewer has a share to finish). %>
   <% if (qAssigned) { %><div class="z-qside-bar"><i style="width: <%= done %>%" data-live-bar></i></div><% } %>
@@ -271,7 +234,7 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="filters" value="<%= fq() %>">
           <input type="hidden" name="decision" value="<%= mine ? mine.decision : '' %>" data-decision>
-          <% if (mine) { %><div class="px-3 pt-2 small text-secondary"><%= t('Your review') %>: <span class="badge bg-<%= mine.decision === 'accept' ? 'green' : 'red' %>-lt"><%= decisionLabel[mine.decision] %></span></div><% } %>
+          <% if (mine && ['stars', 'number'].includes(settings.reviewMethod)) { %><div class="px-3 pt-2 small text-secondary"><%= t('Your review') %>: <span class="badge bg-<%= mine.decision === 'accept' ? 'green' : 'red' %>-lt"><%= decisionLabel[mine.decision] %></span></div><% } %>
           <div class="card-body">
             <% const myMarks = mine ? JSON.parse(mine.marks || '{}') : {}; %>
             <% scheme.forEach((mark, mi) => { %>
@@ -309,13 +272,15 @@
               <% const readyReasons = ['Too short', 'Not enough words', 'Created before the event', 'Machine translation', 'Not encyclopedic', 'No references', 'Copied text', 'Wrong namespace'].map((r) => t(r)); const ownText = mine && mine.comment && !readyReasons.includes(mine.comment); %>
               <div class="z-reason-row">
               <div class="z-comment-box">
-                <select class="form-select form-select-sm" data-reason-select aria-label="<%= t('Add a ready reason…') %>" title="<%= t('Add a ready reason…') %>">
-                  <option value=""><%= t('Add a ready reason…') %></option>
-                  <% readyReasons.forEach((r) => { %><option value="<%= r %>"><%= r %></option><% }) %>
-                </select>
+                <div class="dropdown dropup z-reasons">
+                  <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="<%= t('Add a ready reason…') %>" aria-label="<%= t('Add a ready reason…') %>"><i class="ti ti-list"></i></button>
+                  <div class="dropdown-menu dropdown-menu-end">
+                    <% readyReasons.forEach((r) => { %><button type="button" class="dropdown-item" data-reason="<%= r %>"><%= r %></button><% }) %>
+                  </div>
+                </div>
                 <textarea class="form-control form-control-sm mt-1" id="comment" name="comment" rows="2" maxlength="2000" placeholder="<%= t('Comment (needed to reject)') %>"><%= mine ? mine.comment : '' %></textarea>
               </div>
-                <div class="dropdown z-notify">
+                <div class="dropdown dropup z-notify">
                   <input type="hidden" name="notify" id="notify" value="auto">
                   <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="<%= t('Tell the participant') %>" aria-label="<%= t('Tell the participant') %>"><i class="ti ti-bell" data-notify-icon></i></button>
                   <div class="dropdown-menu dropdown-menu-end">
@@ -334,16 +299,14 @@
             <div class="z-decide">
               <% const pl = typeof pickList !== 'undefined' ? pickList : []; const pi = pl.findIndex((s) => s.id === entry.id); const prevEntry = pi > 0 ? pl[pi - 1] : null; %>
               <% if (prevEntry) { %><a class="btn" href="<%= base %>/review?<%= fq({ entry: prevEntry.id }) %>" data-review-prev title="<%= t('Previous') %>" aria-label="<%= t('Previous') %>"><i class="ti ti-chevron-left"></i></a><% } else { %><span class="btn disabled" data-review-prev aria-hidden="true"><i class="ti ti-chevron-left"></i></span><% } %>
-              <button type="submit" class="btn btn-success" data-decide="accept" title="<%= t('Accept') %> (A)" aria-label="<%= t('Accept') %>"><%= t('Accepted?') %></button>
-              <button type="submit" class="btn btn-danger" data-decide="reject" title="<%= t('Reject') %> (R)" aria-label="<%= t('Reject') %>"><%= t('Not accepted?') %></button>
-              <button class="btn d-md-none" type="button" data-open-comment title="<%= t('Comment') %>" aria-label="<%= t('Comment') %>"><i class="ti ti-message"></i></button>
+              <% const myPick = mine && mine.decision; %><%# Your earlier decision shows on its own button (a tick, the other button paler). %>
+              <button type="submit" class="btn btn-success<%= myPick === 'accept' ? ' is-chosen' : myPick ? ' is-other' : '' %>" data-decide="accept" title="<%= t('Accept') %> (A)" aria-label="<%= t('Accept') %>"<% if (myPick) { %> aria-pressed="<%= myPick === 'accept' %>"<% } %>><% if (myPick === 'accept') { %><i class="ti ti-check"></i><% } %><%= t('Accepted?') %></button>
+              <button type="submit" class="btn btn-danger<%= myPick === 'reject' ? ' is-chosen' : myPick ? ' is-other' : '' %>" data-decide="reject" title="<%= t('Reject') %> (R)" aria-label="<%= t('Reject') %>"<% if (myPick) { %> aria-pressed="<%= myPick === 'reject' %>"<% } %>><% if (myPick === 'reject') { %><i class="ti ti-check"></i><% } %><%= t('Not accepted?') %></button>
               <a class="btn" href="<%= base %>/review?<%= fq({ after: entry.id }) %>" data-review-skip title="<%= t('Next') %> (S)" aria-label="<%= t('Next') %>"><i class="ti ti-chevron-right"></i></a>
-              <% const held = meta && meta.hold; %><button type="submit" class="btn<%= held ? ' btn-warning' : '' %>" formaction="<%= base %>/review/<%= entry.id %>/hold" formnovalidate data-hold title="<%= held ? t('Release from hold') : t('On hold') %> (H)"><i class="ti ti-player-pause me-1"></i><%= held ? t('Release') : t('On hold') %></button>
-              <% if (handTo.length) { %><button class="btn" type="button" data-open-handover title="<%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %>"><i class="ti ti-arrows-exchange me-1"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand over') : t('Ask another') %></button><% } %>
-              <%# Phones: the rarely needed actions (on hold, hand over) sit behind ⋯. %>
+              <%# The rarely needed actions (on hold, hand over) sit behind ⋯ on every screen. %>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="<%= t('More') %>"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">
-                <button type="button" class="dropdown-item" data-more-hold><i class="ti ti-player-pause me-2"></i><%= meta && meta.hold ? t('Release from hold') : t('On hold') %></button>
-                <% if (handTo.length) { %><button type="button" class="dropdown-item" data-more-handover><i class="ti ti-arrows-exchange me-2"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %></button><% } %>
+                <% const held = meta && meta.hold; %><button type="submit" class="dropdown-item" formaction="<%= base %>/review/<%= entry.id %>/hold" formnovalidate data-hold><i class="ti ti-player-pause me-2"></i><%= held ? t('Release from hold') : t('On hold') %> <kbd class="ms-auto">H</kbd></button>
+                <% if (handTo.length) { %><button type="button" class="dropdown-item" data-open-handover><i class="ti ti-arrows-exchange me-2"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %></button><% } %>
                 <% if (can('manageEvent')) { %><div class="dropdown-divider"></div><button type="submit" form="remove-entry" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i><%= t('Remove from the event') %></button><% } %>
               </div></div>
             </div>

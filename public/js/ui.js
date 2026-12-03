@@ -608,7 +608,7 @@ document.addEventListener('click', (e) => {
   btn.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
   const groups = [...body.querySelectorAll('tr.z-group-row')].map((row) => ({ row, rows: [...body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`)] }));
   const key = btn.dataset.key;
-  const val = (g) => { const cell = [...g.row.querySelector('.z-pgrid').children].filter((c) => !c.classList.contains('z-pbar'))[i]; if (btn.dataset.kind !== 'num') return cell.textContent.trim().toLowerCase(); return Number((key ? cell.dataset[key] : cell.dataset.v) || 0); };
+  const val = (g) => { const cell = g.row.querySelector('.z-pgrid').children[i]; if (btn.dataset.kind !== 'num') return cell.textContent.trim().toLowerCase(); return Number((key ? cell.dataset[key] : cell.dataset.v) || 0); };
   groups.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'number' ? x - y : x.localeCompare(y); return desc ? -c : c; });
   groups.forEach((g) => { body.appendChild(g.row); g.rows.forEach((r) => body.appendChild(r)); });
 });
@@ -642,17 +642,6 @@ document.addEventListener('change', (e) => { if (e.target.matches && e.target.ma
   });
 })();
 
-// By participant on phones: the order picker sorts like a click on that column's heading (largest first).
-document.addEventListener('change', (e) => {
-  const sel = e.target.closest && e.target.closest('[data-psort-pick]');
-  if (!sel || sel.value === '') return;
-  const btn = sel.closest('table').querySelector(`.z-group-head .z-psort[data-psort="${sel.value}"]`);
-  if (!btn) return;
-  btn.removeAttribute('aria-sort');
-  btn.closest('tr').querySelectorAll('.z-psort').forEach((b) => b.removeAttribute('aria-sort'));
-  if (sel.value === '0' || sel.value === '1') btn.setAttribute('aria-sort', 'descending');
-  btn.click();
-});
 
 // Big figures count up once when they come into view (skipped for people who prefer less motion).
 (() => {
@@ -847,11 +836,82 @@ document.addEventListener('change', (e) => {
 
 // Scrolling tab strips (event tabs on phones): the open tab stays in view after the page changes.
 (function () {
+  // Arrows and faded edges show there are more tabs to the side; a tap on an arrow slides along.
   document.querySelectorAll('.z-evhead-tabs, .z-lvl-nav').forEach(function (nav) {
-    var on = nav.querySelector('a.active, a[aria-current="page"]');
-    if (!on || nav.scrollWidth <= nav.clientWidth) return;
-    nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+    var wrap = document.createElement('div');
+    wrap.className = 'z-tabs-wrap';
+    nav.parentNode.insertBefore(wrap, nav);
+    wrap.appendChild(nav);
+    var mk = function (dir) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'z-tabs-more is-' + dir; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true');
+      b.innerHTML = '<i class="ti ti-chevron-' + (dir === 'l' ? 'left' : 'right') + '"></i>';
+      b.addEventListener('click', function () { nav.scrollBy({ left: (dir === 'l' ? -1 : 1) * nav.clientWidth * 0.7, behavior: 'smooth' }); });
+      wrap.appendChild(b);
+    };
+    mk('l'); mk('r');
+    var edges = function () {
+      var max = nav.scrollWidth - nav.clientWidth;
+      var rtl = getComputedStyle(nav).direction === 'rtl';
+      var x = rtl ? -nav.scrollLeft : nav.scrollLeft;
+      wrap.classList.toggle('has-l', max > 2 && x > 2);
+      wrap.classList.toggle('has-r', max > 2 && x < max - 2);
+    };
+    var center = function () {
+      var on = nav.querySelector('a.active, a[aria-current="page"]');
+      if (!on || nav.scrollWidth <= nav.clientWidth) return edges();
+      var nr = nav.getBoundingClientRect(); var r = on.getBoundingClientRect();
+      nav.scrollLeft += (r.left - nr.left) - (nr.width - r.width) / 2;
+      edges();
+    };
+    nav.addEventListener('scroll', edges, { passive: true });
+    window.addEventListener('resize', edges);
+    center();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(center);
+    window.addEventListener('load', center);
   });
+})();
+
+// Side-scrolling rows (tab strips, badge rows): a mouse can move them too, with the wheel or by dragging.
+(function () {
+  var SEL = '.z-evhead-tabs, .z-lvl-nav, .z-entry-top > .z-entry-badges, .z-subs-table.is-people tr.z-group-head .z-pgrid';
+  var canSide = function (el) { return el.scrollWidth > el.clientWidth + 2; };
+  document.addEventListener('wheel', function (e) {
+    var el = e.target.closest && e.target.closest(SEL);
+    if (!el || !canSide(el) || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    var max = el.scrollWidth - el.clientWidth;
+    var x = Math.abs(el.scrollLeft);
+    if ((e.deltaY < 0 && x <= 0) || (e.deltaY > 0 && x >= max - 1)) return; // at the end: the page scrolls on
+    e.preventDefault();
+    var rtl = getComputedStyle(el).direction === 'rtl';
+    el.scrollLeft += (rtl ? -1 : 1) * e.deltaY;
+  }, { passive: false });
+  var drag = null;
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    var el = e.target.closest && e.target.closest(SEL);
+    if (el && canSide(el)) drag = { el: el, x: e.clientX, left: el.scrollLeft, moved: false };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 5) return;
+    drag.moved = true;
+    drag.el.classList.add('is-dragging');
+    drag.el.scrollLeft = drag.left - dx;
+  });
+  document.addEventListener('pointerup', function () {
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.el.classList.remove('is-dragging');
+    // A drag is not a click on the tab under the mouse.
+    if (!d.moved) return;
+    var stop = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+    document.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(function () { document.removeEventListener('click', stop, { capture: true }); }, 0);
+  });
+  // Links in these rows are not dragged out as links.
+  document.addEventListener('dragstart', function (e) { if (e.target.closest && e.target.closest(SEL)) e.preventDefault(); });
 })();
 
 // Submit page: "My articles from the event" lists the pages this person created during it; a click checks one.
@@ -1219,5 +1279,73 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-copy-abs]');
   if (!b) return;
-  navigator.clipboard.writeText(b.dataset.copyAbs.split('{origin}').join(location.origin)).then(() => { const i = b.querySelector('i'); if (i) { i.className = 'ti ti-check'; setTimeout(() => { i.className = 'ti ti-copy'; }, 1500); } });
+  e.preventDefault();
+  const text = b.dataset.copyAbs.split('{origin}').join(location.origin);
+  // Fallback for browsers that refuse the clipboard API (no permission, or not a secure page).
+  const legacy = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    (b.closest('.dropdown-menu') || document.body).appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    ta.remove();
+    return ok;
+  };
+  const done = (ok) => {
+    const i = b.querySelector('i');
+    b.classList.add(ok ? 'is-copied' : 'is-failed');
+    if (i) i.className = ok ? 'ti ti-check' : 'ti ti-x';
+    if (!ok) window.prompt('Copy:', text);
+    setTimeout(() => { b.classList.remove('is-copied', 'is-failed'); if (i) i.className = 'ti ti-copy'; }, 1600);
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => done(true), () => done(legacy()));
+  else done(legacy());
 });
+
+// Phones: tell CSS how tall the review bottom bar really is, so the decision bar sits right on it.
+(function () {
+  const nav = document.querySelector('.z-mnav');
+  if (!nav) return;
+  const set = () => {
+    const h = getComputedStyle(nav).display === 'none' ? 0 : nav.getBoundingClientRect().height;
+    document.documentElement.style.setProperty('--z-mnav-h', h ? (h - 1) + 'px' : '');
+  };
+  set();
+  window.addEventListener('resize', set);
+  window.addEventListener('load', set);
+  if (window.ResizeObserver) new ResizeObserver(set).observe(nav);
+})();
+
+// Phones: the decision bar's and the comment box's heights too, so the page leaves room for them at the end.
+(function () {
+  const set = () => {
+    const dec = document.querySelector('.z-decide');
+    if (!dec) return;
+    const fixed = getComputedStyle(dec).position === 'fixed';
+    document.documentElement.style.setProperty('--z-decide-h', fixed ? dec.getBoundingClientRect().height + 'px' : '');
+    const com = document.querySelector('.z-review-side .z-review-comment');
+    const cfixed = com && getComputedStyle(com).position === 'fixed';
+    document.documentElement.style.setProperty('--z-comment-h', cfixed ? com.getBoundingClientRect().height + 'px' : '0px');
+    if (com && window.ResizeObserver && !com._zRO) { com._zRO = new ResizeObserver(set); com._zRO.observe(com); }
+  };
+  set();
+  window.addEventListener('resize', set);
+  window.addEventListener('load', set);
+  document.addEventListener('zury:review-swapped', () => setTimeout(set, 50));
+})();
+
+// The one event search box: in the top bar on wide screens, at the top of the menu on narrow ones.
+(function () {
+  const form = document.querySelector('.z-topbar-inner > .z-search, form.z-search[role="search"]');
+  const menu = document.getElementById('z-navbar');
+  if (!form || !menu) return;
+  const home = { parent: form.parentNode, mark: form.nextSibling };
+  const NARROW = window.matchMedia('(max-width: 991.98px)');
+  const place = () => {
+    if (NARROW.matches) { if (form.parentNode !== menu) { menu.prepend(form); form.classList.add('z-search-menu'); } }
+    else if (form.parentNode !== home.parent) { home.parent.insertBefore(form, home.mark); form.classList.remove('z-search-menu'); }
+  };
+  place();
+  if (NARROW.addEventListener) NARROW.addEventListener('change', place);
+})();

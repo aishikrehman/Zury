@@ -638,7 +638,9 @@ async function editionTabs(req, res, next) {
       const prevIds = nav.prev.events.map((ev) => ev.id);
       const nowSet = new Set((await prisma.submission.findMany({ where: { contestId: { in: events.map((ev) => ev.id) }, status: { not: 'withdrawn' } }, distinct: ['participantId'], select: { participantId: true } })).map((r) => r.participantId));
       const before = prevIds.length ? (await prisma.submission.findMany({ where: { contestId: { in: prevIds }, status: { not: 'withdrawn' } }, distinct: ['participantId'], select: { participantId: true } })).map((r) => r.participantId) : [];
-      carry = { before: before.length, back: before.filter((u) => nowSet.has(u)).length, now: nowSet.size };
+      const backIds = before.filter((u) => nowSet.has(u));
+      const backNames = backIds.length ? (await prisma.user.findMany({ where: { id: { in: backIds } }, select: { username: true } })).map((u) => u.username).sort((a, b) => a.localeCompare(b)) : [];
+      carry = { before: before.length, back: backIds.length, now: nowSet.size, backNames };
     }
     res.locals.nav = nav;
     res.locals.carry = carry;
