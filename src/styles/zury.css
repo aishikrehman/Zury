@@ -5772,3 +5772,6 @@ html.z-theme-dark .z-chip.is-on { background: var(--z-brand-solid); border-color
   html:not(.z-theme-light) .btn-danger { background: color-mix(in srgb, var(--z-red) 65%, #000); border-color: transparent; color: #fff; }
   html:not(.z-theme-light) .z-chip.is-on { background: var(--z-brand-solid); border-color: var(--z-brand-solid); }
 }
+/* Every plain dropdown keeps room for its arrow on the right (the filter pills draw their own). */
+html select.form-select:not([multiple]):not([size]) { padding-inline-end: 2rem; background-position: right .6rem center; background-repeat: no-repeat; background-size: 14px 10px; }
+html[dir="rtl"] select.form-select:not([multiple]):not([size]) { background-position: left .6rem center; }
