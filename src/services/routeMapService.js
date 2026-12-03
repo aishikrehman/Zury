@@ -30,7 +30,7 @@ function all() {
   const merge = (list) => {
     const m = new Map();
     for (const x of list) { const e = m.get(x.path) || { path: x.path, methods: new Set() }; x.methods.forEach((k) => e.methods.add(k)); m.set(x.path, e); }
-    return [...m.values()].map((e) => ({ path: e.path, methods: [...e.methods].sort(), open: e.methods.has('GET') && !e.path.includes(':') })).sort((a, b) => a.path.localeCompare(b.path));
+    return [...m.values()].map((e) => ({ path: e.path, methods: [...e.methods].sort(), open: e.methods.has('GET') && !e.path.includes(':') && !/\/(stream|panel)$/.test(e.path) })).sort((a, b) => a.path.localeCompare(b.path));
   };
   const group = (list) => {
     const g = new Map();

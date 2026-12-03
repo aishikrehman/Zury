@@ -12,7 +12,8 @@
     <div class="row g-4">
       <div class="col-12">
         <div class="z-account-bar mb-3">
-          <h1 class="z-account-title"><% if (current) { %><i class="ti ti-<%= current[2] %>"></i><%= current[3] %><% } %></h1>
+          <%# On the dashboard the hello takes the title's place (the tabs already say where you are). %>
+          <% if (tab !== 'dashboard') { %><h1 class="z-account-title"><% if (current) { %><i class="ti ti-<%= current[2] %>"></i><%= current[3] %><% } %></h1><% } else { %><h1 class="z-account-title z-dash-hello"><%- include('./spot', { kind: 'welcome', size: 48 }) %><%= t('Welcome back, {name}', { name: me.username }) %></h1><% } %>
           <nav class="z-seg ms-auto" aria-label="<%= t('Account') %>">
             <% tabs.forEach(([key, href, icon, label]) => { %><a href="<%= href %>" class="<%= key === tab ? 'active' : '' %>"<%- key === tab ? ' aria-current="page"' : '' %>><i class="ti ti-<%= icon %>"></i><%= label %></a><% }) %>
           </nav>

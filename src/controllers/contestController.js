@@ -71,7 +71,7 @@ async function show(req, res, next, view = 'pages/contest/show') {
       joinWikis: req.eventWikis.length > 1 && !req.wikiScope ? req.eventWikis.filter((w) => w.status === 'active') : [],
       defaultJoinWiki: defaultWikiFor(req),
       myWiki: mine?.wiki || '',
-      title: `${req.contest.title} — Zury`,
+      title: res.locals.showTitle || `${req.contest.title} — Zury`,
       organizers: byRole('organizer'),
       eventWikiPage: require('../utils/eventWikiPage').eventWikiPage(req.contest, req.settings),
       jury: byRole('jury'),
@@ -571,6 +571,7 @@ async function statistics(req, res, next) {
   const trackedWikis = await require('../config/prisma').contestWiki.findMany({ where: { contestId: req.contest.id, fountainTrackOnly: true, fountainCode: { not: '' } }, select: { wiki: true, fountainCode: true } });
   { const tk = require('../services/trackerService'); res.locals.trackers = await tk.withNumbers(await tk.list('event', req.contest.id)); }
   res.locals.fountainTracked = (await Promise.all(trackedWikis.map((w) => require('../services/fountainService').trackedStats(w.fountainCode).then((s) => ({ ...s, wiki: w.wiki })).catch(() => null)))).filter(Boolean);
+  res.locals.showTitle = `Statistics — ${req.contest.title}`;
   return show(req, res, next, 'pages/contest/statistics');
 }
 

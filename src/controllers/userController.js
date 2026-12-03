@@ -15,8 +15,10 @@ async function showProfile(req, res, next) {
     // No public profiles: this page is for its owner (and platform admins). Others see a
     // person's work on the event, edition or series pages (/EVENT/user/NAME).
     const own = req.user?.id === profileUser.id;
+    // Names across the site link here, so anyone else goes on to the person's Wikimedia account
+    // (a real page for every name) instead of a dead end.
     if (!own && !req.permissions?.has('managePlatformRoles')) {
-      return res.status(404).render('pages/404', { title: 'User Not Found' });
+      return res.redirect(`https://meta.wikimedia.org/wiki/Special:CentralAuth/${encodeURIComponent(profileUser.username.replace(/ /g, '_'))}`);
     }
     // Public page: only public events are listed, even to the user themself.
     const events = await contestService.listForUser(profileUser.id, { publicOnly: true });

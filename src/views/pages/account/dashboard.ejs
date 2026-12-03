@@ -12,7 +12,6 @@
 
   <%# A short line: hello, and the things one does most. %>
   <div class="z-dash-top">
-    <div class="z-dash-hi"><%- include('../../partials/spot', { kind: 'welcome', size: 72 }) %><h2 class="m-0"><%= t('Welcome back, {name}', { name: currentUser.username }) %></h2></div>
     <div class="z-dash-actions">
       <% if (waiting.length) { %><a class="btn btn-primary" href="<%= eventPath(waiting[0].contest) %>/review"><i class="ti ti-grid-scan me-1"></i><%= t('Continue reviewing') %> <span class="badge bg-white text-primary ms-1"><%= formatNumber(waiting.reduce((a, w) => a + w.n, 0)) %></span></a><% } %>
       <% if (can('createEvent')) { %><a class="btn" href="/create/event"><i class="ti ti-plus me-1"></i><%= t('New event') %></a><% } %>
@@ -21,8 +20,10 @@
   </div>
 
   <%# My numbers, streak and review target side by side at the top. %>
+  <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-chart-line"></i></span><span class="z-dash-sep-t"><%= t('My progress') %></span></div>
   <div class="z-dash-trio"><%- include('../../partials/dashPlus', { part: 'numbers' }) %><%- include('../../partials/dashPlus', { part: 'streak' }) %><%- include('../../partials/dashPlus', { part: 'target' }) %></div>
   <%# Your entries' figures first. %>
+  <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-files"></i></span><span class="z-dash-sep-t"><%= t('My entries') %></span></div>
   <%- include('../../partials/dashMine', { part: 'stats' }) %>
   <%# At a glance: my entries waiting and not accepted, and my reviews. %>
   <% if (typeof glance !== 'undefined') { const G = glance; %>
@@ -35,6 +36,7 @@
   </div>
   <% } %>
 
+  <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-checklist"></i></span><span class="z-dash-sep-t"><%= t('Things to do') %></span></div>
   <div class="row row-cards">
     <%# Main column: what needs doing, the events one runs, one's entries. %>
     <div class="col-lg-8">

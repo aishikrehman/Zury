@@ -5775,3 +5775,23 @@ html.z-theme-dark .z-chip.is-on { background: var(--z-brand-solid); border-color
 /* Every plain dropdown keeps room for its arrow on the right (the filter pills draw their own). */
 html select.form-select:not([multiple]):not([size]) { padding-inline-end: 2rem; background-position: right .6rem center; background-repeat: no-repeat; background-size: 14px 10px; }
 html[dir="rtl"] select.form-select:not([multiple]):not([size]) { background-position: left .6rem center; }
+/* Figure tiles: each icon box in its own soft colour, so the tiles tell apart at a glance (palettes and dark mode follow the variables). */
+html .card .avatar.bg-primary-lt[class*="-lt"][class*="bg-"], html .card .avatar.bg-blue-lt[class*="-lt"][class*="bg-"], html .card .avatar.bg-azure-lt[class*="-lt"][class*="bg-"] { background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)) !important; color: var(--z-brand) !important; }
+html .card .avatar.bg-green-lt[class*="-lt"][class*="bg-"] { background: color-mix(in srgb, var(--z-green) 14%, var(--tblr-bg-surface)) !important; color: var(--z-green) !important; }
+html .card .avatar.bg-red-lt[class*="-lt"][class*="bg-"] { background: color-mix(in srgb, var(--z-red) 12%, var(--tblr-bg-surface)) !important; color: var(--z-red) !important; }
+html .card .avatar.bg-yellow-lt[class*="-lt"][class*="bg-"], html .card .avatar.bg-orange-lt[class*="-lt"][class*="bg-"] { background: color-mix(in srgb, var(--z-wait-bar) 18%, var(--tblr-bg-surface)) !important; color: var(--z-wait) !important; }
+html .card .avatar.bg-purple-lt[class*="-lt"][class*="bg-"] { background: color-mix(in srgb, var(--z-purple, #7c4dbd) 13%, var(--tblr-bg-surface)) !important; color: var(--z-purple, #7c4dbd) !important; }
+html .card .avatar.bg-teal-lt[class*="-lt"][class*="bg-"], html .card .avatar.bg-cyan-lt[class*="-lt"][class*="bg-"] { background: color-mix(in srgb, var(--z-teal, #14857a) 13%, var(--tblr-bg-surface)) !important; color: var(--z-teal, #14857a) !important; }
+html.z-pal-mono .card .avatar.bg-purple-lt[class*="-lt"][class*="bg-"], html.z-pal-mono .card .avatar.bg-teal-lt[class*="-lt"][class*="bg-"], html.z-pal-mono .card .avatar.bg-cyan-lt[class*="-lt"][class*="bg-"] { background: var(--z-hover) !important; color: var(--z-fg-muted) !important; }
+/* Dashboard: each part (progress, entries, to do) opens with a small marked line and more room above. */
+.z-dash-sep { display: flex; align-items: center; gap: .6rem; margin: 2.25rem 0 1rem; }
+.z-dash-top + .z-dash-sep { margin-top: 1.5rem; }
+.z-dash-sep::after { content: ''; flex: 1 1 auto; height: 0; border-top: 1px dashed var(--z-border); }
+.z-dash-sep-ic { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 10px; background: color-mix(in srgb, var(--z-brand) 10%, var(--tblr-bg-surface)); color: var(--z-brand); font-size: 1.05rem; flex: none; }
+.z-dash-sep-t { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--z-fg-muted); white-space: nowrap; }
+.z-dash-sep + .z-dash-trio, .z-dash-sep + .z-mine-stats { margin-top: 0; }
+.z-mine-stats + .z-glance, .z-mine-stats { margin-bottom: 0 !important; }
+.z-mine-stats + .z-glance { margin-top: 1rem; }
+/* Dashboard: the hello sits where the page title would be. */
+.z-dash-hello { gap: .6rem; min-width: 0; }
+.z-dash-hello .z-spot { flex: none; width: 3rem; height: auto; margin: 0; }
