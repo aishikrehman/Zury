@@ -7,7 +7,7 @@
   const $$ = (s, el = form) => [...el.querySelectorAll(s)];
   const lang = document.documentElement.lang || undefined;
   const nf = new Intl.NumberFormat(lang);
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.zEsc;
   const hosts = JSON.parse(form.dataset.hosts || '{}');
   const key = 'zury.submit.' + location.pathname;
   const store = { get() { try { return JSON.parse(sessionStorage.getItem(key) || '{}'); } catch { return {}; } }, set(v) { try { sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } } };

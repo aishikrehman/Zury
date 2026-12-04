@@ -150,7 +150,7 @@ async function join({ user, contest, settings, wiki = '', details = {}, team = '
   for (const k of p.ask) {
     const v = String(details[k] || '').trim().slice(0, 200);
     if (!v) throw new MembershipError('Fill in every detail asked.');
-    if (k === 'email' && !/^[^@s]+@[^@s]+.[^@s]+$/.test(v)) throw new MembershipError('Enter a valid email address.');
+    if (k === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new MembershipError('Enter a valid email address.');
     answers[k] = v;
   }
   const teamName = String(team || '').trim();

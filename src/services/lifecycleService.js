@@ -28,12 +28,6 @@ function computeAutoStatus(contest, settings, now = new Date()) {
   return now < endDate ? 'submission_closed' : 'completed';
 }
 
-// The status an event should have now, given its mode.
-function effectiveStatus(contest, settings, now = new Date()) {
-  if (STICKY_STATUSES.includes(contest.status) || contest.statusMode === 'manual') return contest.status;
-  return computeAutoStatus(contest, settings, now);
-}
-
 // Returns { status, statusMode } for an action, or throws LifecycleError.
 function applyAction(contest, settings, { action, status }, now = new Date()) {
   const current = contest.status;
@@ -97,4 +91,4 @@ async function refreshStatuses(now = new Date()) {
   return changed;
 }
 
-module.exports = { AUTO_STATUSES, STICKY_STATUSES, LifecycleError, computeAutoStatus, effectiveStatus, applyAction, refreshStatuses };
+module.exports = { AUTO_STATUSES, STICKY_STATUSES, LifecycleError, computeAutoStatus, applyAction, refreshStatuses };

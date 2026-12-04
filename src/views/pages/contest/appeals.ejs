@@ -134,9 +134,9 @@
                     <% r.flags.forEach((k) => { const [label, icon, color] = FLAGS[k]; %>
                       <span class="badge bg-<%= color %>-lt"><i class="ti ti-<%= icon %> me-1"></i><%= t(label) %><% if (k === 'moved' && w.movedFrom) { %>: <%= w.movedFrom %> → <%= r.title %><% } %><% if (k === 'shrunk' && w.shrunk) { %>: <%= formatNumber(w.shrunk.from) %> → <%= formatNumber(w.shrunk.to) %><% } %><% if (k === 'grew' && w.grew) { %>: <%= formatNumber(w.grew.from) %> → <%= formatNumber(w.grew.to) %><% } %></span>
                     <% }) %>
-                    <% if (r.votes && r.votes.length) { %><span class="z-votes" title="<%= t('Who decided what') %>"><% r.votes.forEach((v) => { %><span class="<%= v.decision === 'accept' ? 'is-yes' : 'is-no' %>"><i class="ti ti-<%= v.decision === 'accept' ? 'check' : 'x' %>"></i><%= v.juror ? v.juror.username : '?' %></span><% }) %></span><% } %>
+                    <% if (r.votes && r.votes.length) { %><span class="z-votes" title="<%= t('Who decided what') %>"><% r.votes.forEach((v) => { %><span class="<%= v.decision === 'accept' ? 'is-yes' : 'is-no' %>"><i class="ti ti-<%= v.decision === 'accept' ? 'check' : 'x' %>"></i><%= v.juror ? v.juror.username : '?' %><% if (r.gap) { %> <b><%= formatNumber(v.points) %></b><% } %></span><% }) %></span><% } %>
                   </div>
-                  <% if (r.flags.includes('split')) { %><div class="small text-purple mt-1"><i class="ti ti-bulb me-1"></i><%= r.status === 'under_review' ? t('A third look would settle it.') : t('Decided, but the reviewers did not agree: worth a second look.') %></div><% } %>
+                  <% if (r.flags.includes('split')) { %><div class="small text-purple mt-1"><i class="ti ti-bulb me-1"></i><%= r.gap ? t('Points far apart: worth a look.') : r.status === 'under_review' ? t('A third look would settle it.') : t('Decided, but the reviewers did not agree: worth a second look.') %></div><% } %>
                 </div>
                 <div class="btn-list flex-nowrap">
                   <a class="btn btn-sm btn-icon" href="<%= entryUrl(r) %>" target="_blank" rel="noopener" title="<%= t('Open on the wiki') %>" aria-label="<%= t('Open on the wiki') %>"><i class="ti ti-external-link"></i></a>

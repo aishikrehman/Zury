@@ -61,13 +61,20 @@ function projectWhere(project) {
   return { wikis: { some: { wiki: { endsWith: project } } } };
 }
 
-async function listPublic({ group, type, wiki, project, q, sort, page = 1, perPage = 12 }) {
+async function listPublic({ group, type, wiki, project, q, organizer, sort, page = 1, perPage = 12 }) {
   const where = { ...PUBLIC_WHERE };
   if (STATUS_GROUPS[group]) where.status = { in: STATUS_GROUPS[group] };
   if (CONTEST_TYPES[type]) where.type = type;
   if (wiki) where.wikis = { some: { wiki, status: { not: 'pending' } } };
   else if (project) Object.assign(where, projectWhere(project));
   if (q) where.OR = [{ title: { contains: q } }, { organizingCommunity: { contains: q } }];
+  // Named by the event (any role), by its exact name: "WMB" doesn't also bring "WMBD Youth".
+  if (organizer) {
+    const { namesOf } = require('./organizerService');
+    const want = String(organizer).trim().toLowerCase();
+    const near = await prisma.contest.findMany({ where: { ...where, organizingCommunity: { contains: organizer } }, select: { id: true, organizingCommunity: true }, take: 5000 });
+    where.id = { in: near.filter((c) => namesOf(c.organizingCommunity).some((n) => n.toLowerCase() === want)).map((c) => c.id) };
+  }
 
   const [items, total, wikis] = await Promise.all([
     prisma.contest.findMany({

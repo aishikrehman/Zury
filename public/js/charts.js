@@ -1,8 +1,6 @@
 // Renders [data-chart] elements with ApexCharts using Tabler's chart defaults.
 // ApexCharts is only downloaded on pages that actually contain a chart.
 (function () {
-  const nodes = document.querySelectorAll('[data-chart]');
-  if (!nodes.length) return;
 
   // Numbers in the page's language (Bangla digits on the Bangla interface).
   const NUM = new Intl.NumberFormat(document.documentElement.dataset.locale || document.documentElement.lang || undefined);
@@ -43,6 +41,12 @@
       config.xaxis = { type: 'datetime', categories: spec.labels, labels: { padding: 0, formatter: (v, ts) => DAY.format(new Date(ts || v)) }, tooltip: { enabled: false }, axisBorder: { show: false } };
       config.tooltip = { ...config.tooltip, x: { formatter: (v) => DAY.format(new Date(v)) } };
       config.yaxis = { min: 0, forceNiceScale: true, labels: { padding: 4, formatter: (v) => (Number.isInteger(v) ? num(v) : '') } };
+      // Named steps (editions) instead of days along the bottom.
+      if (spec.steps) {
+        config.xaxis = { categories: spec.labels, labels: { padding: 0, formatter: (v) => digits(v) }, tooltip: { enabled: false }, axisBorder: { show: false } };
+        config.tooltip = { ...config.tooltip, x: { formatter: (v) => digits(v) } };
+        config.markers = { size: 4 };
+      }
       if (spec.dualAxis && spec.series.length > 1) {
         const fmt = (v) => (Number.isInteger(v) ? num(v) : '');
         config.yaxis = [
@@ -87,8 +91,10 @@
     return config;
   }
 
-  function render() {
-    nodes.forEach((el) => {
+  // Draws every chart not drawn yet, in root (the page, or a part put in later: window.zuryCharts(part)).
+  function render(root) {
+    (root || document).querySelectorAll('[data-chart]:not([data-chart-done])').forEach((el) => {
+      el.dataset.chartDone = '1';
       try {
         const chart = new window.ApexCharts(el, build(JSON.parse(el.dataset.chart)));
         chart.render();
@@ -99,9 +105,19 @@
     });
   }
 
-  if (window.ApexCharts) return render();
-  const script = document.createElement('script');
-  script.src = '/vendor/apexcharts/apexcharts.min.js';
-  script.onload = render;
-  document.head.appendChild(script);
+  let loading = null;
+  function go(root) {
+    if (window.ApexCharts) return render(root);
+    if (!loading) {
+      loading = new Promise((done) => {
+        const script = document.createElement('script');
+        script.src = '/vendor/apexcharts/apexcharts.min.js';
+        script.onload = done;
+        document.head.appendChild(script);
+      });
+    }
+    loading.then(() => render(root));
+  }
+  window.zuryCharts = go;
+  go(document);
 })();

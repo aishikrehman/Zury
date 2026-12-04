@@ -46,6 +46,19 @@
         </form>
         <div class="form-hint mt-2"><%= t('Each person’s figures are kept as they are when published.') %></div>
         <% } %>
+        <%# Every certificate given out, at once (made in the browser). %>
+        <% if (S.given.all) { %>
+        <div class="dropdown mt-3 d-flex align-items-center gap-2" data-cert-bulk data-src="<%= sc.base %>/issued" data-name="<%= String(sc.title || 'certificates').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-') %>" data-none="<%= t('No certificates given out yet.') %>" data-fail="<%= t('Could not make the files. Try again.') %>">
+          <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-download me-1"></i><%= t('All certificates') %> <span class="badge bg-secondary-lt ms-1"><%= formatNumber(S.given.all) %></span></button>
+          <div class="dropdown-menu">
+            <button type="button" class="dropdown-item" data-cert-bulk-as="pdf"><i class="ti ti-file-type-pdf me-2"></i><%= t('One PDF') %></button>
+            <button type="button" class="dropdown-item" data-cert-bulk-as="pdfs"><i class="ti ti-files me-2"></i><%= t('A PDF each (zip)') %></button>
+            <button type="button" class="dropdown-item" data-cert-bulk-as="svg"><i class="ti ti-vector me-2"></i><%= t('SVG each (zip)') %></button>
+            <button type="button" class="dropdown-item" data-cert-bulk-as="png"><i class="ti ti-photo me-2"></i><%= t('PNG each (zip)') %></button>
+          </div>
+          <span class="small text-secondary" data-cert-bulk-state hidden></span>
+        </div>
+        <% } %>
       </div>
     </div>
     <% } %>

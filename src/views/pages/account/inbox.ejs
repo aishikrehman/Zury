@@ -1,13 +1,8 @@
 <%# Chats (messenger look) and, on /notifications, the notifications list. %>
 <%
   const KIND = { event: ['Events', 'messages', 'blue'], jury: ['Reviewers', 'lock', 'red'], series: ['Series', 'stack-2', 'purple'], edition: ['Series', 'stack-2', 'purple'], direct: ['People', 'user', 'green'] };
-  const unreadOf = (fn) => rooms.filter((r) => r.unread && fn(r)).length;
-  const unreadChats = unreadOf(() => true);
-  const folders = mode === 'notes'
-    ? [['all', '/notifications', 'inbox', t('All'), 0], ['unread', '/notifications?f=unread', 'mail', t('Unread'), unreadNotes]]
-    : [['chats', '/inbox', 'messages', t('All chats'), unreadChats], ['direct', '/inbox?f=direct', 'user', t('Direct messages'), unreadOf((r) => r.room === 'direct')]];
-  const folder = f;
-  const shownRooms = f === 'direct' ? rooms.filter((r) => r.room === 'direct') : rooms;
+  const unreadOf = (fn) => rooms.filter((r) => r.unread && !r.old && fn(r)).length;
+  const folders = [['all', '/notifications', 'inbox', t('All'), 0], ['unread', '/notifications?f=unread', 'mail', t('Unread'), unreadNotes]];
   const day = (d) => { const x = new Date(d); return x.toDateString() === new Date().toDateString() ? formatDateTime(d).replace(/^.*?(\d{1,2}[:.]\d{2}.*)$/, '$1') : formatDate(d); };
 %>
 <% if (mode !== 'notes') { %>
@@ -21,34 +16,50 @@
     return `<span class="z-msg-ava"><i class="ti ti-${kd[1]}"></i></span>`;
   };
   const isEvent = (r) => r.room !== 'direct';
-  const listed = f === 'direct' ? rooms.filter((r) => r.room === 'direct') : f === 'events' ? rooms.filter(isEvent) : rooms;
-  // One line per event: its rooms together (everyone, reviewers), the newest message shown.
+  // One line per group: an edition with its events as topics (like a Telegram group), or one event
+  // with its rooms (everyone, reviewers). The newest message shown, with its topic.
+  const keyOf = (r) => r.group || (['event', 'jury'].includes(r.room) ? 'p:' + r.path : null);
+  const order = (a, b) => (a.room === 'edition' ? -1 : b.room === 'edition' ? 1 : 0) || String(a.topic || '').localeCompare(String(b.topic || '')) || (a.room === 'event' ? -1 : 1);
   const lines = [];
-  for (const r of listed) {
-    if (['event', 'jury'].includes(r.room)) {
-      let g = lines.find((x) => x.group && x.path === r.path);
-      if (!g) { g = { group: true, path: r.path, title: r.title, logo: r.logo, room: 'event', rooms: [] }; lines.push(g); }
-      g.rooms.push(r);
-    } else lines.push(r);
+  for (const r of rooms) {
+    const key = keyOf(r);
+    if (!key) { lines.push(r); continue; }
+    let g = lines.find((x) => x.group && x.key === key);
+    if (!g) { g = { group: true, key, path: r.path, title: r.title, logo: r.logo, room: 'event', rooms: [] }; lines.push(g); }
+    if (r.room === 'edition') Object.assign(g, { title: r.title, path: r.path, edition: true });
+    if (!g.logo && r.logo) g.logo = r.logo;
+    g.rooms.push(r);
   }
   for (const g of lines.filter((x) => x.group)) {
-    g.rooms.sort((a) => (a.room === 'event' ? -1 : 1));
+    g.rooms.sort(order);
     const newest = [...g.rooms].sort((a, b) => (b.lastAt ? +b.lastAt : 0) - (a.lastAt ? +a.lastAt : 0))[0];
-    Object.assign(g, { channel: g.rooms[0].channel, unread: g.rooms.some((r) => r.unread), lastAt: newest.lastAt, preview: newest.preview, channels: g.rooms.map((r) => r.channel) });
+    Object.assign(g, { channel: g.rooms[0].channel, href: g.rooms[0].href, unread: g.rooms.some((r) => r.unread), lastAt: newest.lastAt, preview: newest.preview && newest.topic ? newest.topic + ' · ' + newest.preview : newest.preview, channels: g.rooms.map((r) => r.channel) });
   }
   // Newest first, as in a messenger.
   lines.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.lastAt ? +b.lastAt : 0) - (a.lastAt ? +a.lastAt : 0));
   const isHere = (x) => open && (x.channels ? x.channels.includes(open.channel) : x.channel === open.channel);
-  const siblings = open && ['event', 'jury'].includes(open.room) ? rooms.filter((r) => r.path === open.path && ['event', 'jury'].includes(r.room)).sort((a) => (a.room === 'event' ? -1 : 1)) : [];
-  const fq = f === 'chats' ? '' : '&f=' + f;
-  const chips = [['chats', '/inbox', t('All'), unreadOf(() => true)], ['direct', '/inbox?f=direct', t('People'), unreadOf((r) => r.room === 'direct')], ['events', '/inbox?f=events', t('Events'), unreadOf(isEvent)]];
+  const siblings = open && keyOf(open) ? rooms.filter((r) => keyOf(r) === keyOf(open)).sort(order) : [];
+  // An edition's group: its topics in a column of their own (the edition's own room, then each event by
+  // its wiki's language, its reviewers' room locked). One event's two rooms stay as pills.
+  const grouped = !!(open && open.group) && siblings.length > 1;
+  const langName = (code) => { try { const n = new Intl.DisplayNames([lang.code, 'en'], { type: 'language' }).of(code); return n && n !== code ? n : code; } catch (e) { return code; } };
+  const topicName = (r) => (r.room === 'edition' ? t('Main discussion') : (r.topic && /^[a-z]{2,3}(-[a-z]+)?$/.test(r.topic) ? langName(r.topic) : r.topic || r.title) + (r.room === 'jury' ? ' · ' + t('Reviewers') : ''));
+  const topicIcon = (r) => (r.room === 'edition' ? 'hash' : r.room === 'jury' ? 'lock' : 'message-circle');
+  const groupRoom = grouped ? siblings.find((r) => r.room === 'edition') || open : open;
+  // Filters work in place (no new address): all, unread, people, events.
+  const chips = [['all', t('All'), 0], ['unread', t('Unread'), unreadOf(() => true)], ['direct', t('People'), unreadOf((r) => r.room === 'direct')], ['events', t('Events'), unreadOf(isEvent)], ['archive', t('Archive'), 0]];
 %>
+<%# Regular size in the page; the corner button opens it full screen, remembered on this device. %>
 <div class="page-body"><div class="container-xl">
-  <div class="z-msg z-msg2<%= open ? ' is-open' : '' %>">
+  <div class="z-msg z-msg2<%= open ? ' is-open' : '' %><%= grouped ? ' has-topics' : '' %><%= full ? ' is-full' : '' %>">
     <aside class="z-msg-list">
       <div class="z-msg-head">
         <h2 class="m-0"><%= t('Chat') %></h2>
         <span class="badge bg-purple-lt"><%= t('Beta') %></span>
+        <span class="z-msg-head-tools">
+          <a class="z-chat2-icon" href="/notifications" title="<%= t('Notifications') %>" aria-label="<%= t('Notifications') %>"><i class="ti ti-bell"></i><% if (unreadNotes) { %><b class="z-msg-count"><%= formatNumber(unreadNotes) %></b><% } %></a>
+          <button class="z-chat2-icon" type="button" data-msg-full title="<%= full ? t('Exit full screen') : t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-<%= full ? 'arrows-minimize' : 'arrows-maximize' %>"></i></button>
+        </span>
       </div>
       <%# Find a conversation, or someone to write to (Enter starts a new one). %>
       <form method="post" action="<%= features.directMessages ? '/inbox/new' : '/inbox' %>" class="z-msg-find" role="search">
@@ -59,28 +70,38 @@
         <% if (features.directMessages) { %><button type="submit" title="<%= t('New message') %>" aria-label="<%= t('New message') %>"><i class="ti ti-pencil-plus"></i></button><% } %>
       </form>
       <nav class="z-msg-chips" aria-label="<%= t('Chat') %>">
-        <% chips.forEach(([k, href, label, n]) => { %><a class="<%= f === k ? 'is-on' : '' %>" href="<%= href %>"><%= label %><% if (n) { %><b><%= formatNumber(n) %></b><% } %></a><% }) %>
+        <% chips.forEach(([k, label, n], i) => { %><button type="button" class="<%= i ? '' : 'is-on' %>" data-msg-filter="<%= k %>"><%= label %><% if (n) { %><b><%= formatNumber(n) %></b><% } %></button><% }) %>
       </nav>
       <div class="z-msg-rows">
         <% if (!lines.length) { %><div class="z-msg-empty"><i class="ti ti-messages"></i><span><%= t('No conversations yet.') %></span></div><% } %>
         <% lines.forEach((r) => { %>
-          <a class="z-msg-row<%= r.unread ? ' is-unread' : '' %><%= isHere(r) ? ' is-here' : '' %>" href="/inbox?c=<%= r.channel %><%= fq %>" data-name="<%= String(r.title || '').toLowerCase() %>">
+          <a class="z-msg-row<%= r.unread ? ' is-unread' : '' %><%= isHere(r) ? ' is-here' : '' %>" href="<%= r.href %>" data-name="<%= String(r.title || '').toLowerCase() %>" data-channels="<%= (r.channels || [r.channel]).join(' ') %>" data-kind="<%= r.room === 'direct' ? 'direct' : 'events' %>"<%= r.unread ? ' data-unread' : '' %><%= (r.rooms ? r.rooms.every((o) => o.old) : r.old) ? ' data-old' : '' %>>
             <%- avatarOf(r) %>
             <span class="z-msg-text">
               <span class="z-msg-top"><b class="text-truncate"><%= r.title %></b><% if (r.pinned) { %><i class="ti ti-pinned z-msg-pin" title="<%= t('Pinned') %>"></i><% } %><small><%= r.lastAt ? day(r.lastAt) : '' %></small></span>
-              <span class="z-msg-sub"><span class="z-msg-prev text-truncate"><% if (r.group) { %><i class="ti ti-calendar-event"></i> <% } else if (['series', 'edition'].includes(r.room)) { %><i class="ti ti-stack-2"></i> <% } %><%= r.preview || t('No messages yet.') %></span><% if (r.unread) { %><i class="z-msg-dot"></i><% } %></span>
+              <span class="z-msg-sub"><span class="z-msg-prev text-truncate"><% if (r.group) { %><i class="ti ti-calendar-event"></i> <% } else if (['series', 'edition'].includes(r.room)) { %><i class="ti ti-stack-2"></i> <% } %><%= r.preview || t('No messages yet.') %></span><i class="ti ti-bell-off z-msg-muted" title="<%= t('Muted') %>"></i><% if (r.unread) { %><i class="z-msg-dot"></i><% } %></span>
             </span>
           </a>
         <% }) %>
       </div>
     </aside>
+    <% if (grouped) { %>
+      <%# The group's topics: a column beside the list (on phones, a row above the chat). %>
+      <nav class="z-msg-topics" aria-label="<%= t('Topics') %>">
+        <div class="z-msg-topics-head text-truncate" title="<%= groupRoom.title %>"><%= groupRoom.title %></div>
+        <% siblings.forEach((r) => { %><a class="<%= r.channel === open.channel ? 'is-on' : '' %><%= r.unread && r.channel !== open.channel ? ' is-unread' : '' %>" href="<%= r.href %>" title="<%= r.title %>"><i class="ti ti-<%= topicIcon(r) %>"></i><span class="text-truncate"><%= topicName(r) %></span><% if (r.unread && r.channel !== open.channel) { %><i class="z-msg-dot"></i><% } %></a><% }) %>
+      </nav>
+    <% } %>
     <section class="z-msg-main">
       <% if (open) { %>
         <%
-          const lead = `<a class="z-msg-back" href="/inbox${fq ? '?' + fq.slice(1) : ''}" aria-label="${h(t('Back'))}"><i class="ti ti-arrow-left"></i></a>${avatarOf(open, 'sm')}<span class="z-msg-who"><a class="z-msg-title text-truncate" href="${h(open.path)}">${h(open.title)}</a>${open.room === 'direct' ? `<small><i class="ti ti-lock"></i> ${h(t('Only the two of you'))}</small>` : open.moderator ? `<small class="text-warning"><i class="ti ti-shield"></i> ${h(t('Moderator view'))}</small>` : open.room === 'jury' && siblings.length < 2 ? `<small><i class="ti ti-lock"></i> ${h(t('Reviewers'))}</small>` : ''}</span>${open.wikiTalk ? `<a class="z-chat2-icon" href="${h(open.wikiTalk)}" target="_blank" rel="noopener" title="${h(t('Talk page on the wiki'))}" aria-label="${h(t('Talk page on the wiki'))}"><i class="ti ti-message-circle"></i></a>` : ''}`;
-          const roomTabs = siblings.length > 1 ? siblings.map((r) => [r.room === 'jury' ? t('Reviewers') : t('Everyone'), '/inbox?c=' + r.channel + fq, r.channel === open.channel, r.room === 'jury' ? 'lock' : 'users']) : [];
+          const lead = `<a class="z-msg-back" href="/inbox" aria-label="${h(t('Back'))}"><i class="ti ti-arrow-left"></i></a>${avatarOf(grouped ? { ...open, logo: open.logo || siblings.map((r) => r.logo).find(Boolean) } : open, 'sm')}<span class="z-msg-who"><a class="z-msg-title text-truncate" href="${h(groupRoom.path)}">${h(groupRoom.title)}</a>${grouped ? `<small><i class="ti ti-${topicIcon(open)}"></i> ${h(topicName(open))}</small>` : open.moderator ? `<small class="text-warning"><i class="ti ti-shield"></i> ${h(t('Moderator view'))}</small>` : open.room === 'jury' && siblings.length < 2 ? `<small><i class="ti ti-lock"></i> ${h(t('Reviewers'))}</small>` : ''}</span>${open.wikiTalk ? `<a class="z-chat2-icon" href="${h(open.wikiTalk)}" target="_blank" rel="noopener" title="${h(t('Talk page on the wiki'))}" aria-label="${h(t('Talk page on the wiki'))}"><i class="ti ti-message-circle"></i></a>` : ''}`;
+          // One event's rooms (everyone, reviewers) as two pills.
+          const roomTabs = !grouped && siblings.length > 1 ? siblings.map((r) => [r.room === 'jury' ? t('Reviewers') : t('Everyone'), r.href, r.channel === open.channel, r.room === 'jury' ? 'lock' : 'users']) : [];
         %>
-        <%- include('../../partials/chatBox', { box: chatBox, bare: true, lead, tabs: roomTabs }) %>
+        <% const tools = `<button class="z-chat2-icon" type="button" data-msg-find title="${h(t('Search this chat'))} (Ctrl+F)" aria-label="${h(t('Search this chat'))}"><i class="ti ti-search"></i></button><button class="z-chat2-icon" type="button" data-msg-mute title="${h(t('Mute on this device'))}" aria-label="${h(t('Mute on this device'))}"><i class="ti ti-bell"></i></button>`;
+           const findBar = `<div class="z-msg-findbar" data-msg-find-bar hidden><i class="ti ti-search"></i><input class="form-control" type="search" placeholder="${h(t('Search this chat'))}" aria-label="${h(t('Search this chat'))}"><small data-msg-find-n></small><button class="z-chat2-icon" type="button" data-msg-find-close aria-label="${h(t('Close'))}"><i class="ti ti-x"></i></button></div>`; %>
+        <%- include('../../partials/chatBox', { box: chatBox, bare: true, lead, tabs: roomTabs, tools, under: findBar }) %>
       <% } else { %>
         <div class="z-msg-pick"><span class="z-chat2-hi"><i class="ti ti-message-circle"></i></span><span><%= t('Choose a conversation') %></span></div>
       <% } %>
@@ -91,82 +112,17 @@
 <div class="page-body"><div class="container-xl">
   <div class="card z-mailbox">
     <div class="row g-0">
-      <%# The folders, Gmail-like: each event a group that opens to its rooms. On phones this is a drawer. %>
-      <% const byEvent = []; rooms.filter((r) => ['event', 'jury'].includes(r.room)).forEach((r) => { let g = byEvent.find((x) => x.path === r.path); if (!g) { g = { path: r.path, title: r.title, rooms: [] }; byEvent.push(g); } g.rooms.push(r); });
-         const levels = rooms.filter((r) => ['series', 'edition'].includes(r.room));
-         const people = rooms.filter((r) => r.room === 'direct');
-         const here = (r) => open && open.channel === r.channel; %>
+      <%# The folders (all, unread). On phones this is a drawer. %>
       <aside class="col-lg-3 z-mail-side offcanvas-lg offcanvas-start" tabindex="-1" id="z-mail-folders" aria-label="<%= t('Notifications') %>">
         <div class="p-3 pb-2 d-flex align-items-center gap-2">
-          <b class="flex-fill fs-3"><%= mode === 'notes' ? t('Notifications') : t('Chat') %></b>
+          <b class="flex-fill fs-3"><%= t('Notifications') %></b>
           <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#z-mail-folders" aria-label="<%= t('Close') %>"></button>
         </div>
-        <% if (mode === 'chats' && features.directMessages) { %><div class="px-3 pb-2"><button class="btn btn-primary w-100" type="button" data-bs-toggle="collapse" data-bs-target="#z-compose" aria-expanded="false"><i class="ti ti-pencil me-1"></i><%= t('New message') %></button></div><% } %>
-        <form method="post" action="/inbox/new" class="collapse px-3 pb-3" id="z-compose">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="input-group"><input class="form-control" name="username" placeholder="<%= t('Username') %>" required><button class="btn" type="submit" aria-label="<%= t('Start') %>"><i class="ti ti-arrow-right"></i></button></div>
-          <div class="form-hint"><%= t('Someone who takes part in an event with you.') %></div>
-        </form>
         <nav class="z-mail-nav">
-          <% folders.forEach(([k, href, icon, label, n]) => { %><a class="<%= !open && folder === k ? 'active' : '' %>" href="<%= href %>"><i class="ti ti-<%= icon %>"></i><span><%= label %></span><% if (n) { %><b><%= formatNumber(n) %></b><% } %></a><% }) %>
-          <% if (mode === 'chats') { %>
-
-          <% if (byEvent.length) { %>
-            <details class="z-mail-group" open><summary><i class="ti ti-chevron-down"></i><span><%= t('Events') %></span></summary>
-              <% byEvent.forEach((g) => { const n = g.rooms.filter((r) => r.unread).length; const inside = g.rooms.some(here); %>
-                <% if (g.rooms.length === 1) { const r = g.rooms[0]; %>
-                  <a class="z-mail-sub<%= here(r) ? ' active' : '' %><%= r.unread ? ' is-unread' : '' %>" href="/inbox?c=<%= r.channel %>"><i class="z-mail-dot bg-blue"></i><span class="text-truncate"><%= g.title %></span><% if (r.unread) { %><b>•</b><% } %></a>
-                <% } else { %>
-                  <details class="z-mail-ev"<%= inside || n ? ' open' : '' %>><summary class="<%= n ? 'is-unread' : '' %>"><i class="ti ti-chevron-right"></i><span class="text-truncate"><%= g.title %></span><% if (n) { %><b><%= formatNumber(n) %></b><% } %></summary>
-                    <% g.rooms.forEach((r) => { %><a class="z-mail-sub z-mail-room<%= here(r) ? ' active' : '' %><%= r.unread ? ' is-unread' : '' %>" href="/inbox?c=<%= r.channel %>"><i class="ti ti-<%= r.room === 'jury' ? 'lock' : 'messages' %>"></i><span class="text-truncate"><%= r.room === 'jury' ? t('Reviewers and organizers') : t('Everyone') %></span><% if (r.unread) { %><b>•</b><% } %></a><% }) %>
-                  </details>
-                <% } %>
-              <% }) %>
-            </details>
-          <% } %>
-          <% if (levels.length) { %>
-            <details class="z-mail-group" open><summary><i class="ti ti-chevron-down"></i><span><%= t('Series') %></span></summary>
-              <% levels.forEach((r) => { %><a class="z-mail-sub<%= here(r) ? ' active' : '' %><%= r.unread ? ' is-unread' : '' %>" href="/inbox?c=<%= r.channel %>"><i class="z-mail-dot bg-purple"></i><span class="text-truncate"><%= r.title %></span><% if (r.unread) { %><b>•</b><% } %></a><% }) %>
-            </details>
-          <% } %>
-          <% if (people.length) { %>
-            <details class="z-mail-group" open><summary><i class="ti ti-chevron-down"></i><span><%= t('People') %></span></summary>
-              <% people.forEach((r) => { %><a class="z-mail-sub<%= here(r) ? ' active' : '' %><%= r.unread ? ' is-unread' : '' %>" href="/inbox?c=<%= r.channel %>"><%- include('../../partials/avatar', { u: r.person, size: 'xs' }) %><span class="text-truncate"><%= r.title %></span><% if (r.unread) { %><b>•</b><% } %></a><% }) %>
-            </details>
-          <% } %>
-          <% } %>
-          <div class="px-2 pt-3"><span class="badge bg-purple-lt"><%= t('Beta') %></span></div>
+          <% folders.forEach(([k, href, icon, label, n]) => { %><a class="<%= f === k ? 'active' : '' %>" href="<%= href %>"><i class="ti ti-<%= icon %>"></i><span><%= label %></span><% if (n) { %><b><%= formatNumber(n) %></b><% } %></a><% }) %>
         </nav>
       </aside>
       <div class="col-lg-9 z-mail-main">
-        <% if (open) { %>
-          <div class="z-mail-bar">
-            <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#z-mail-folders" aria-controls="z-mail-folders" aria-label="<%= t('Folders') %>" title="<%= t('Folders') %>"><i class="ti ti-menu-2"></i></button>
-            <a class="btn btn-icon" href="/inbox<%= folder === 'direct' ? '?f=direct' : '' %>" title="<%= t('Back') %>" aria-label="<%= t('Back') %>"><i class="ti ti-arrow-left"></i></a>
-            <% if (open.person) { %><%- include('../../partials/avatar', { u: open.person, size: 'sm' }) %><% } else { %><i class="z-mail-dot bg-<%= (KIND[open.room] || KIND.event)[2] %>"></i><% } %>
-            <a class="fw-bold text-truncate" href="<%= open.path %>"><%= open.title %></a>
-            <% if (open.room === 'jury') { %><span class="badge bg-red-lt"><i class="ti ti-lock me-1"></i><%= t('Reviewers and organizers only') %></span><% } %>
-            <% if (open.room === 'direct') { %><span class="badge bg-green-lt"><i class="ti ti-lock me-1"></i><%= t('Only the two of you') %></span><% } %>
-          </div>
-          <%- include('../../partials/chatBox', { box: chatBox, bare: true, height: 'calc(100dvh - 22rem)' }) %>
-        <% } else if (mode === 'chats') { %>
-          <div class="z-mail-bar">
-            <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#z-mail-folders" aria-controls="z-mail-folders" aria-label="<%= t('Folders') %>" title="<%= t('Folders') %>"><i class="ti ti-menu-2"></i></button>
-            <a class="btn btn-icon" href="/inbox<%= f === 'direct' ? '?f=direct' : '' %>" title="<%= t('Refresh') %>" aria-label="<%= t('Refresh') %>"><i class="ti ti-refresh"></i></a>
-            <span class="text-secondary small ms-auto"><%= formatNumber(shownRooms.length) %></span>
-          </div>
-          <% if (!lines.length) { %><div class="p-4 text-secondary"><%= f === 'direct' ? t('No conversations yet. Press New message to write to someone.') : t('Your events’ chats appear here.') %></div><% } %>
-          <div class="z-mail-list">
-            <% shownRooms.forEach((r) => { const kd = KIND[r.room] || KIND.event; %>
-              <a class="z-mail-row<%= r.unread ? ' is-unread' : '' %>" href="/inbox?c=<%= r.channel %>">
-                <span class="z-mail-from"><% if (r.person) { %><%- include('../../partials/avatar', { u: r.person, size: 'xs' }) %><% } else { %><i class="ti ti-<%= kd[1] %>"></i><% } %><span class="text-truncate"><%= r.title %></span></span>
-                <span class="z-mail-subj text-truncate"><%= r.preview || t('No messages yet.') %></span>
-                <i class="z-mail-dot bg-<%= kd[2] %>" title="<%= t(kd[0]) %>"></i>
-                <span class="z-mail-date"><%= r.lastAt ? day(r.lastAt) : '' %></span>
-              </a>
-            <% }) %>
-          </div>
-        <% } else { %>
           <div class="z-mail-bar">
             <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#z-mail-folders" aria-controls="z-mail-folders" aria-label="<%= t('Folders') %>" title="<%= t('Folders') %>"><i class="ti ti-menu-2"></i></button>
             <% if (unreadNotes) { %><form method="post" action="/notifications/read-all"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-icon" type="submit" title="<%= t('Mark all as read') %>" aria-label="<%= t('Mark all as read') %>"><i class="ti ti-checks"></i></button></form><% } %>
@@ -188,7 +144,6 @@
               </a>
             <% }) %>
           </div>
-        <% } %>
       </div>
     </div>
   </div>

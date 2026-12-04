@@ -45,11 +45,11 @@
           <% } %>
         </div>
         </section>
-        <%# Feather and Fountain: each wiki's link (update now, hourly on or off, import, unlink), and a box to link one. %>
+        <%# Feather and Fountain, only when this event follows one: what it follows and how (update now, hourly on or off,
+            import, unlink). Linking a new one is done when importing or on the series and edition, not here. %>
         <% const srcRows = can('manageEvent') && !wikiScope ? allWikis.flatMap((w) => [['feather', w], ['fountain', w]].filter(([k]) => w[k + 'Code'])) : [];
-           const canLink = can('importEvents') && !wikiScope;
            const backHere = `<input type="hidden" name="_csrf" value="${csrfToken}"><input type="hidden" name="back" value="manage"><input type="hidden" name="page" value="${h(currentPath)}">`; %>
-        <% if (srcRows.length || canLink) { %>
+        <% if (srcRows.length) { %>
           <section class="z-mg-sec">
             <h4 class="z-mg-title"><i class="ti ti-link"></i><%= t('Feather and Fountain') %></h4>
             <% srcRows.forEach(([k, w]) => { const name = k === 'feather' ? 'Feather' : 'Fountain'; const auto = w[k + 'Auto']; const track = w[k + 'TrackOnly']; const linked = auto || track;
@@ -71,14 +71,6 @@
                 </span>
               </div>
             <% }) %>
-            <% if (canLink) { %>
-              <form method="post" action="<%= eventBase %>/fountain" class="z-mg-link">
-                <%- backHere %>
-                <input class="form-control form-control-sm" name="code" required placeholder="feather.toolforge.org/contests/… · fountain.toolforge.org/editathons/…" aria-label="<%= t('Feather or Fountain address') %>" data-src-input>
-                <select class="form-select form-select-sm" name="mode" aria-label="<%= t('How') %>"><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option><option value="track"><%= t('Track only: numbers only, nothing copied') %></option></select>
-                <button class="btn btn-sm btn-primary" type="submit" data-src-go><i class="ti ti-link me-1"></i><%= t('Link') %></button>
-              </form>
-            <% } %>
           </section>
         <% } %>
         <% if (can('deleteAnything')) { %>

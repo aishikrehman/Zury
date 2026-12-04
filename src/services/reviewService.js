@@ -64,6 +64,29 @@ function verdict(settings, { decision, marks, score }) {
   return { decision, ...scoreMarks(markScheme(settings), marks) };
 }
 
+// How far apart two reviews' points must be to count as a disagreement (null: by decision only).
+function pointsGap(settings) {
+  const method = METHODS.includes(settings.reviewMethod) ? settings.reviewMethod : 'marks';
+  if (method === 'stars') return 2;
+  if (method === 'number') return settings.scoreMin != null && settings.scoreMax != null && settings.scoreMax > settings.scoreMin ? (settings.scoreMax - settings.scoreMin) * 0.4 : null;
+  if (method === 'marks') {
+    const top = markScheme(settings).reduce((n, m) => n + Math.max(0, ...(m.values || []).map((v) => Number(v.points) || 0)), 0);
+    return top > 0 ? top * 0.4 : null;
+  }
+  return null;
+}
+
+// Reviewers who disagree on an entry: 'decision' (one accepted, another rejected), 'points' (far apart), or ''.
+function disagreement(reviews, settings) {
+  const rs = (reviews || []).filter((r) => r.decision === 'accept' || r.decision === 'reject');
+  if (rs.length < 2) return '';
+  if (rs.some((r) => r.decision === 'accept') && rs.some((r) => r.decision === 'reject')) return 'decision';
+  const gap = pointsGap(settings);
+  if (gap == null) return '';
+  const pts = rs.map((r) => Number(r.points) || 0);
+  return Math.max(...pts) - Math.min(...pts) >= gap ? 'points' : '';
+}
+
 /**
  * The next entry for a jury member. wikis: the wikis they may judge (null = all).
  * after: skip entries up to this id (the "skip" button).
@@ -273,8 +296,8 @@ async function reviewBlock(settings, submission, actorId, { contest = null, perm
   if (submission.participantId === actorId && !settings.selfReview) return "You can't review your own entry.";
   if (await prisma.reviewConflict.count({ where: { contestId: submission.contestId, jurorId: actorId, participantId: submission.participantId } })) return 'You have a conflict of interest with this participant.';
   if (assignedMode(settings)) {
-    const assigned = await prisma.reviewAssignment.count({ where: { submissionId: submission.id, jurorId: actorId } });
-    if (!assigned) return 'This entry is not assigned to you.';
+    const given = await prisma.reviewAssignment.findMany({ where: { submissionId: submission.id }, select: { jurorId: true, juror: { select: { username: true } } } });
+    if (!given.some((a) => a.jurorId === actorId)) return given.length ? { text: 'This entry is given to {name}.', name: given.map((a) => a.juror.username).join(', ') } : 'This entry is not assigned to you.';
   }
   const maxReviews = require('./participationService').read(settings).rules.maxReviews;
   if (maxReviews && submission.reviews.length >= maxReviews) return 'This entry already has all the reviews it takes.';
@@ -314,7 +337,7 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
   decision = given.decision;
   if (decision === 'reject' && !String(comment || '').trim()) throw new ReviewError('Give a reason to reject.');
   const blocked = await reviewBlock(settings, submission, actor.id, { contest, permissions });
-  if (blocked) throw new ReviewError(blocked, 403);
+  if (blocked) throw new ReviewError(typeof blocked === 'string' ? blocked : blocked.text.replace('{name}', blocked.name), 403);
   const scored = given;
   const required = Math.max(1, settings.requiredReviews || 1);
 
@@ -332,6 +355,17 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
     });
     const reviews = await tx.review.findMany({ where: { submissionId: submission.id }, orderBy: { createdAt: 'asc' } });
     const { status, score } = decide(reviews, settings);
+    // Reviewers newly disagreeing on it: the organizers hear (once, when it starts).
+    if (disagreement(reviews, settings) && !disagreement(submission.reviews, settings)) {
+      const orgs = await tx.contestMembership.findMany({ where: { contestId: contest.id, role: 'organizer', status: 'active', userId: { not: actor.id } }, select: { userId: true } });
+      await notifications.notify(orgs.map((o) => o.userId), {
+        kind: 'review.split',
+        message: 'Reviewers disagree on “{title}” in {event}.',
+        params: { title: submission.title, event: contest.title },
+        link: `${pathOf(contest)}/patrol?show=split#patrol-list`,
+        contestId: contest.id,
+      }, tx);
+    }
     if (status !== submission.status || score !== submission.score) {
       await tx.submission.update({
         where: { id: submission.id },
@@ -529,7 +563,10 @@ async function jurorsFor(contestId, wiki, settings = null) {
  */
 // ids: only these entries (new ones, when shared out automatically). actor: null when automatic.
 // With "a set number each", nobody gets more than assignPerJuror.
-async function distribute({ actor, contest, settings, wiki, ids = null, exclude = [] }) {
+// weigh: how busy each reviewer already counts as. 'assigned' (the default): every entry given to
+// them. 'done': every entry they have been given or have reviewed, so whoever has done more gets
+// fewer of the new ones (proportional). 'none': nobody, so the entries are split equally.
+async function distribute({ actor, contest, settings, wiki, ids = null, exclude = [], weigh = 'assigned' }) {
   const required = Math.max(1, settings.requiredReviews || 1);
   const cap = settings.reviewAssignment === 'fixed' && settings.assignPerJuror > 0 ? settings.assignPerJuror : Infinity;
   const entries = await prisma.submission.findMany({
@@ -537,9 +574,22 @@ async function distribute({ actor, contest, settings, wiki, ids = null, exclude 
     orderBy: { id: 'asc' },
     select: { id: true, wiki: true, participantId: true, assignments: { select: { jurorId: true } }, reviews: { select: { jurorId: true } } },
   });
-  const loads = new Map(
-    (await prisma.reviewAssignment.groupBy({ by: ['jurorId'], where: { contestId: contest.id }, _count: { _all: true } })).map((r) => [r.jurorId, r._count._all]),
-  );
+  let loads = new Map();
+  if (weigh === 'done') {
+    const seen = new Set();
+    const [given, reviewed] = await Promise.all([
+      prisma.reviewAssignment.findMany({ where: { contestId: contest.id }, select: { jurorId: true, submissionId: true } }),
+      prisma.review.findMany({ where: { contestId: contest.id }, select: { jurorId: true, submissionId: true } }),
+    ]);
+    for (const x of [...given, ...reviewed]) {
+      const k = x.jurorId + ':' + x.submissionId;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      loads.set(x.jurorId, (loads.get(x.jurorId) || 0) + 1);
+    }
+  } else if (weigh !== 'none') {
+    loads = new Map((await prisma.reviewAssignment.groupBy({ by: ['jurorId'], where: { contestId: contest.id }, _count: { _all: true } })).map((r) => [r.jurorId, r._count._all]));
+  }
   const jurorCache = new Map();
   const data = [];
   let unfilled = 0;
@@ -617,10 +667,31 @@ async function assign({ actor, contest, settings = null, submissionId, jurorId }
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignment.added', entityType: 'Submission', entityId: submissionId, details: { title: entry.title, jurorId } });
 }
 
+// Who reviews which entry, set from the assignments page: 'open' (anyone of them) turns assignment
+// off and takes back every assignment not yet reviewed; 'assigned' or 'equal' turn it on, so a
+// reviewer sees and reviews only what is theirs. Returns { mode, cancelled }.
+async function setAssignment({ actor, contest, mode }) {
+  if (!['open', 'assigned', 'equal', 'fixed'].includes(mode)) throw new ReviewError('Unknown way of assigning.');
+  let cancelled = 0;
+  if (mode === 'open') {
+    const open = await prisma.reviewAssignment.findMany({
+      where: { contestId: contest.id, submission: { status: { in: REVIEWABLE } } },
+      select: { id: true, jurorId: true, submission: { select: { reviews: { select: { jurorId: true } } } } },
+    });
+    const ids = open.filter((a) => !a.submission.reviews.some((r) => r.jurorId === a.jurorId)).map((a) => a.id);
+    if (ids.length) cancelled = (await prisma.reviewAssignment.deleteMany({ where: { id: { in: ids } } })).count;
+  }
+  await prisma.contestSettings.update({ where: { contestId: contest.id }, data: { reviewAssignment: mode } });
+  await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignments.mode', entityType: 'Contest', entityId: contest.id, details: { mode, cancelled } });
+  return { mode, cancelled };
+}
+
 // Rebalance: every unreviewed assignment of a waiting entry is taken back and the whole pool is
-// shared out again (fewest options first, least busy reviewer, conflicts and bans respected).
-// Reviews already given stay. Returns { before, created, moved, unfilled }.
-async function rebalance({ actor, contest, settings, wiki = null }) {
+// shared out again (fewest options first, conflicts and bans respected). Reviews already given stay.
+// mode 'share' (proportional): whoever has reviewed more so far gets fewer, so in the end each has
+// done about the same; 'equal': the waiting entries split evenly, whatever was done before.
+// Returns { before, created, moved, unfilled }.
+async function rebalance({ actor, contest, settings, wiki = null, mode = 'share' }) {
   const open = await prisma.reviewAssignment.findMany({
     where: { contestId: contest.id, submission: { status: { in: REVIEWABLE }, ...(wiki && { wiki }) } },
     select: { id: true, jurorId: true, submissionId: true, submission: { select: { reviews: { select: { jurorId: true } } } } },
@@ -628,10 +699,10 @@ async function rebalance({ actor, contest, settings, wiki = null }) {
   const pending = open.filter((a) => !a.submission.reviews.some((r) => r.jurorId === a.jurorId));
   const before = new Set(pending.map((a) => a.submissionId + ':' + a.jurorId));
   if (pending.length) await prisma.reviewAssignment.deleteMany({ where: { id: { in: pending.map((a) => a.id) } } });
-  const r = await distribute({ actor, contest, settings, wiki });
+  const r = await distribute({ actor, contest, settings, wiki, weigh: mode === 'equal' ? 'none' : 'done' });
   const after = await prisma.reviewAssignment.findMany({ where: { contestId: contest.id, submission: { status: { in: REVIEWABLE }, ...(wiki && { wiki }) } }, select: { submissionId: true, jurorId: true } });
   const moved = after.filter((a) => !before.has(a.submissionId + ':' + a.jurorId)).length;
-  await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignments.rebalanced', entityType: 'Contest', entityId: contest.id, details: { taken: pending.length, created: r.created, moved, unfilled: r.unfilled } });
+  await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignments.rebalanced', entityType: 'Contest', entityId: contest.id, details: { mode, taken: pending.length, created: r.created, moved, unfilled: r.unfilled } });
   return { before: pending.length, created: r.created, moved, unfilled: r.unfilled };
 }
 
@@ -861,7 +932,7 @@ async function handOverChoices({ contest, settings, entry, me }) {
   return prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true }, orderBy: { username: 'asc' } });
 }
 
-module.exports = { rebalance, conflicts, addConflict, removeConflict, takeLock, releaseLock, locksAmong, resultsMode, resultsOpen,
+module.exports = { disagreement, pointsGap, setAssignment, rebalance, conflicts, addConflict, removeConflict, takeLock, releaseLock, locksAmong, resultsMode, resultsOpen,
   handOver, handOverChoices,
   reassignInactive,
   autoAssign,

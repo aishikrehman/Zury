@@ -124,11 +124,11 @@ const EVENT_SELECT = { id: true, title: true, path: true, type: true, status: tr
 // A series, or one of its editions: its details, editions and events with their totals.
 async function level(seriesSlug, editionSlug = null) {
   const series = await prisma.eventSeries.findUnique({ where: { slug: seriesSlug } });
-  if (!series || series.visibility === 'private' || series.status === 'draft') return null;
+  if (!series || series.deletedAt || series.visibility === 'private' || series.status === 'draft') return null;
   let edition = null;
   if (editionSlug) {
     edition = await prisma.edition.findUnique({ where: { seriesId_slug: { seriesId: series.id, slug: editionSlug } } });
-    if (!edition || edition.visibility === 'private') return null;
+    if (!edition || edition.deletedAt || edition.visibility === 'private') return null;
   }
   const where = edition ? { ...LISTED, editionId: edition.id } : { ...LISTED, OR: [{ seriesId: series.id }, { editionOf: { seriesId: series.id } }] };
   const events = await prisma.contest.findMany({ where, select: { ...EVENT_SELECT, editionId: true }, orderBy: [{ startDate: 'desc' }, { title: 'asc' }] });

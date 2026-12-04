@@ -1,9 +1,9 @@
-<% const qs = (o) => '?' + new URLSearchParams(Object.entries({ q, status, wiki, sort, deleted: deleted ? '1' : '', ...o }).filter(([, v]) => v)).toString(); %>
-<div class="page-body"><div class="container-xl">
-  <div class="d-flex align-items-center mb-3"><h2 class="page-title me-auto"><%= t('All events') %></h2><span class="text-secondary"><%= formatNumber(total) %></span></div>
-  <div class="card">
-    <div class="card-header">
-      <form method="get" class="d-flex flex-wrap gap-2 w-100">
+<%# All events: searched, filtered, a page at a time (on Administration's first page, under the requests). %>
+<% const qs = (o) => '/admin?' + new URLSearchParams(Object.entries({ q, status, wiki, sort, deleted: deleted ? '1' : '', ...o }).filter(([, v]) => v)).toString() + '#events'; %>
+  <div class="card" id="events">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-event me-2"></i><%= t('All events') %> <span class="badge bg-blue-lt ms-1"><%= formatNumber(total) %></span></h3></div>
+    <div class="card-body border-bottom py-2">
+      <form method="get" action="/admin#events" class="d-flex flex-wrap gap-2 w-100">
         <div class="input-icon flex-fill"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input class="form-control" type="search" name="q" value="<%= q %>" placeholder="<%= t('Search titles') %>"></div>
         <select class="form-select w-auto" name="status" data-autosubmit aria-label="<%= t('Status') %>"><option value=""><%= t('All statuses') %></option><% Object.entries(CONTEST_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>"<%= status === k ? ' selected' : '' %>><%= t(v.label) %></option><% }) %></select>
         <input class="form-control w-auto" name="wiki" value="<%= wiki %>" placeholder="bnwiki" aria-label="<%= t('Wiki') %>" style="max-width:9rem">
@@ -44,4 +44,3 @@
       </div>
     <% } %>
   </div>
-</div></div>

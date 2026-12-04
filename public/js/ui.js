@@ -11,7 +11,7 @@ document.addEventListener('change', (e) => {
   const url = location.pathname + '?' + new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== '')).toString();
   card.style.opacity = '.6';
   fetch(url, { headers: { Accept: 'text/html' } }).then((r) => r.text()).then((html) => {
-    const next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-live]');
+    const next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-live]:not([data-chat])');
     if (!next) { location.href = url; return; }
     card.replaceWith(next);
     history.replaceState(null, '', url);
@@ -98,14 +98,7 @@ document.addEventListener('click', (e) => {
   });
 });
 
-// The Manage popup: a Feather address is linked through Feather, anything else through Fountain;
-// coming back from one of its buttons (#manage) opens it again.
-document.addEventListener('submit', (e) => {
-  const f = e.target;
-  if (!(f instanceof HTMLFormElement) || !f.classList.contains('z-mg-link')) return;
-  const v = (f.querySelector('[name="code"]') || {}).value || '';
-  f.action = f.action.replace(/\/(fountain|feather)$/, /feather/i.test(v) ? '/feather' : '/fountain');
-}, true);
+// Coming back from one of the Manage popup's buttons (#manage) opens it again.
 if (window.location.hash === '#manage') {
   window.addEventListener('load', () => {
     const btn = document.querySelector('[data-bs-target="#event-controls"]');
@@ -205,15 +198,6 @@ document.addEventListener('click', (e) => {
   }
   fetch(`/preferences/display?${query}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
 });
-
-// Messages after an action float in a corner; good news fades by itself.
-(function () {
-  const toast = document.querySelector('.z-toast');
-  if (!toast) return;
-  const hide = () => { toast.classList.add('is-hiding'); setTimeout(() => toast.remove(), 300); };
-  toast.querySelector('[data-toast-close]').addEventListener('click', hide);
-  if (toast.hasAttribute('data-autohide')) setTimeout(hide, 5000);
-})();
 
 // Messages after an action float in a corner; good news fades by itself.
 (function () {
@@ -331,7 +315,8 @@ document.querySelectorAll('form').forEach((form) => {
 });
 
 (() => {
-  const live = document.querySelector('[data-live]');
+  // Lists that refresh themselves (not a chat: its own script brings new messages, and its box keeps what is typed).
+  const live = document.querySelector('[data-live]:not([data-chat])');
   if (!live) return;
   let busy = false;
   // A quiet refresh keeps what the reader set: which groups are open or folded, and the people's order.
@@ -357,7 +342,7 @@ document.querySelectorAll('form').forEach((form) => {
     try {
       const res = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-      const fresh = doc.querySelector('[data-live]');
+      const fresh = doc.querySelector('[data-live]:not([data-chat])');
       if (fresh) {
         const was = push ? null : keep();
         live.innerHTML = fresh.innerHTML;
@@ -380,7 +365,7 @@ document.querySelectorAll('form').forEach((form) => {
   }, true);
   window.addEventListener('popstate', () => load(location.href, false));
   setInterval(() => {
-    if (document.hidden || live.querySelector('input[type=checkbox]:checked') || live.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    if (document.hidden || live.querySelector('input[type=checkbox]:checked') || live.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     load(location.href, false);
   }, 20000);
 
@@ -392,8 +377,13 @@ if (window.self !== window.top) document.documentElement.classList.add('z-embed'
 // Copy buttons.
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-copy]');
-  if (!b) return;
-  navigator.clipboard.writeText(b.dataset.copy.startsWith('/') ? location.origin + b.dataset.copy : b.dataset.copy).then(() => { const i = b.querySelector('i'); if (i) { i.className = 'ti ti-check me-1'; setTimeout(() => { i.className = 'ti ti-copy me-1'; }, 1500); } });
+  if (!b || !navigator.clipboard) return;
+  navigator.clipboard.writeText(b.dataset.copy.startsWith('/') ? location.origin + b.dataset.copy : b.dataset.copy).then(() => {
+    const i = b.querySelector('i');
+    b.classList.add('is-copied');
+    if (i && !i.dataset.was) { i.dataset.was = i.className; i.className = 'ti ti-check' + (/\bme-1\b/.test(i.className) ? ' me-1' : ''); }
+    setTimeout(() => { b.classList.remove('is-copied'); if (i && i.dataset.was) { i.className = i.dataset.was; delete i.dataset.was; } }, 1500);
+  });
 });
 
 // Title suggestions while typing (from the event's wikis), in our own list.
@@ -516,6 +506,7 @@ document.addEventListener('click', (e) => {
     row.classList.toggle('is-folded', !open);
     body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`).forEach((r) => { r.hidden = !open; });
   });
+  if (open) zuryPeopleRows(body.closest('table'), null);
   if (e.isTrusted) { try { localStorage.setItem('zury.popen', open ? '1' : '0'); } catch (err) { /* fine */ } }
 });
 
@@ -535,6 +526,49 @@ function zuryStripe() {
 }
 zuryStripe();
 document.addEventListener('zury:refreshed', zuryStripe);
+
+// By participant: the page comes with the people only; a person's entries are fetched the first
+// time they are opened (ids: those people; null: everyone not loaded yet, in one request).
+async function zuryPeopleRows(table, ids) {
+  if (!table || !table.dataset.rowsSrc) return;
+  const heads = [...table.querySelectorAll('tr.z-group-row[data-lazy="1"]')].filter((x) => !ids || ids.includes(x.dataset.groupToggle));
+  if (!heads.length) return;
+  heads.forEach((x) => { x.dataset.lazy = 'busy'; x.setAttribute('aria-busy', 'true'); });
+  const src = table.dataset.rowsSrc;
+  const which = heads.length === 1 ? heads[0].dataset.groupToggle : 'all';
+  try {
+    const res = await fetch(src + (src.includes('?') ? '&' : '?') + 'rows=' + encodeURIComponent(which), { credentials: 'same-origin' });
+    if (!res.ok) throw new Error(String(res.status));
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const tick = !!table.querySelector('thead .z-c-tick');
+    const byGroup = new Map();
+    doc.querySelectorAll('.z-subs-table tbody tr[data-group]').forEach((r) => {
+      // The tick column only when this table has one.
+      const cell = r.querySelector('td.z-c-tick');
+      if (cell && !tick) r.removeChild(cell);
+      if (!cell && tick) { const td = document.createElement('td'); td.className = 'z-c-tick'; r.prepend(td); }
+      const id = r.dataset.group;
+      if (!byGroup.has(id)) byGroup.set(id, []);
+      byGroup.get(id).push(document.importNode(r, true));
+    });
+    heads.forEach((x) => {
+      let at = x;
+      (byGroup.get(x.dataset.groupToggle) || []).forEach((r) => { r.hidden = x.classList.contains('is-folded'); at.after(r); at = r; });
+      x.dataset.lazy = '0';
+      x.removeAttribute('aria-busy');
+    });
+    zuryStripe();
+  } catch (err) {
+    heads.forEach((x) => { x.dataset.lazy = '1'; x.removeAttribute('aria-busy'); });
+  }
+}
+// After a quiet refresh the list comes back without entries: load those of the people left open.
+document.addEventListener('zury:refreshed', () => {
+  document.querySelectorAll('.z-subs-table[data-rows-src]').forEach((table) => {
+    const open = [...table.querySelectorAll('tr.z-group-row[data-lazy="1"]:not(.is-folded)')].map((x) => x.dataset.groupToggle);
+    if (open.length) zuryPeopleRows(table, open);
+  });
+});
 window.addEventListener('load', zuryStripe);
 
 
@@ -558,10 +592,11 @@ window.addEventListener('load', zuryStripe);
 // By participant: a click on a person's row folds or unfolds their entries.
 document.addEventListener('click', (e) => {
   const head = e.target.closest && e.target.closest('[data-group-toggle]');
-  if (!head) return;
+  if (!head || e.target.closest('a, button, input, select, label')) return;
   const id = head.dataset.groupToggle;
   const open = !head.classList.toggle('is-folded');
   document.querySelectorAll(`tr[data-group="${id}"]`).forEach((r) => { r.hidden = !open; });
+  if (open && head.dataset.lazy === '1') zuryPeopleRows(head.closest('table'), [id]);
 });
 
 // Quick action "Review": the first selected entry opens in the review window (popup); the rest follow with Skip/next.
@@ -858,17 +893,6 @@ document.addEventListener('change', (e) => {
   form.querySelectorAll('.z-seg label').forEach((l) => l.classList.toggle('active', l.contains(r)));
 });
 
-// Series and edition settings: side menu panes, the open one named in the address (#rules).
-(function () {
-  var links = document.querySelectorAll('[data-pane-link]'); if (!links.length) return;
-  var panes = document.querySelectorAll('[data-pane]');
-  function show(id) { if (!document.querySelector('[data-pane="' + id + '"]')) id = 'details';
-    panes.forEach(function (p) { p.hidden = p.dataset.pane !== id; });
-    links.forEach(function (l) { l.classList.toggle('active', l.dataset.paneLink === id); }); }
-  links.forEach(function (l) { l.addEventListener('click', function (e) { e.preventDefault(); history.replaceState(null, '', '#' + l.dataset.paneLink); show(l.dataset.paneLink); }); });
-  show(location.hash.slice(1));
-})();
-
 // Scrolling tab strips (event tabs on phones): the open tab stays in view after the page changes.
 (function () {
   // Arrows and faded edges show there are more tabs to the side; a tap on an arrow slides along.
@@ -966,9 +990,9 @@ document.addEventListener('click', async (e) => {
   try {
     const r = await fetch(box.dataset.mine, { headers: { Accept: 'application/json' } });
     const j = await r.json();
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = window.zEsc;
     list.innerHTML = j.items.length ? j.items.map((x) => '<div class="z-mine-row"><span class="text-truncate">' + esc(x.title) + '</span><small class="text-secondary">' + esc((x.created || '').slice(0, 10)) + '</small><button type="button" class="btn btn-sm btn-primary" data-mine-pick="' + esc(x.title) + '">' + esc((box.querySelector('.z-mine-submit-label') || {}).textContent || 'Submit') + '</button></div>').join('') : '<div class="text-secondary small">' + esc(box.dataset.none || 'Nothing new found.') + '</div>';
-  } catch (err) { list.textContent = 'Could not load.'; }
+  } catch (err) { list.textContent = zt('Could not load.'); }
   load.disabled = false;
 });
 
@@ -1086,7 +1110,7 @@ document.addEventListener('click', (e) => {
 (function () {
   const box = document.querySelector('[data-ready]');
   if (!box) return;
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.zEsc;
   const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
   let total = 0; let left = 0;
   box.querySelectorAll('[data-ready-src]').forEach((ev) => {
@@ -1111,7 +1135,7 @@ document.addEventListener('click', (e) => {
   const box = document.querySelector('[data-hints]');
   if (!box) return;
   const L = JSON.parse(box.dataset.labels || '{}');
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.zEsc;
   const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
   fetch(box.dataset.hints, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => {
     if (!j.items || !j.items.length) return;
@@ -1143,17 +1167,14 @@ document.addEventListener('click', (e) => {
       file.text().then((txt) => { box.value = txt; });
     }
   });
-  document.addEventListener('click', (e) => {
-    const c = e.target.closest && e.target.closest('[data-copy]');
-    if (!c || !navigator.clipboard) return;
-    navigator.clipboard.writeText(c.dataset.copy).then(() => { c.classList.add('is-copied'); setTimeout(() => c.classList.remove('is-copied'), 900); });
-  });
 })();
 
-// Certificate tool: the form's target decides where it saves; every change redraws the preview.
-(() => {
+// Certificate tool: the form's target decides where it saves; every change redraws the preview,
+// and so does the ↻ button. Set up on every page that has the form (also after an in-place page change).
+function zuryCertTool() {
   const form = document.querySelector('[data-cert-tool]');
-  if (!form) return;
+  if (!form || form.dataset.ready) return;
+  form.dataset.ready = '1';
   const img = form.ownerDocument.querySelector('[data-ctool-img]');
   const text = document.querySelector('[data-ctool-text]');
   const err = document.querySelector('[data-ctool-err]');
@@ -1227,7 +1248,12 @@ document.addEventListener('click', (e) => {
   target();
   mode();
   draw();
-})();
+  document.querySelector('[data-ctool-refresh]')?.addEventListener('click', draw);
+  // Typing in the medal's wikitext or any field: redraw a moment later.
+  form.addEventListener('input', (e) => { if (e.target !== wiki && e.target.matches('input:not([type=file]), textarea')) soon(); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zuryCertTool); else zuryCertTool();
+window.addEventListener('load', zuryCertTool);
 
 // Review target: a personal daily goal, kept in this browser only (click to change).
 (() => {
@@ -1376,3 +1402,132 @@ document.addEventListener('click', (e) => {
     go(); window.addEventListener('load', go, { once: true });
   }
 }());
+
+// A table copied (tab-separated, for a sheet) or saved as CSV: <button data-table-copy="#t">, <button data-table-csv="#t" data-name="x.csv">.
+// Visible rows only; cells without text (buttons) are left out of each row's end.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-table-copy], [data-table-csv]');
+  if (!b) return;
+  const table = document.querySelector(b.dataset.tableCopy || b.dataset.tableCsv);
+  if (!table) return;
+  const cols = [...table.tHead.rows[0].cells].map((c, i) => ({ i, name: (c.textContent.trim() || c.querySelector('[title]')?.title || '').trim() })).filter((c) => c.name);
+  const cell = (tr, i) => { const c = tr.cells[i]; return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const rows = [cols.map((c) => c.name), ...[...table.tBodies[0].rows].filter((tr) => !tr.hidden).map((tr) => cols.map((c) => cell(tr, c.i)))];
+  if (b.dataset.tableCopy) {
+    const text = rows.map((r) => r.join('\t')).join('\n');
+    navigator.clipboard?.writeText(text).then(() => { const i = b.querySelector('i'); if (i) { const was = i.className; i.className = 'ti ti-check me-1'; setTimeout(() => { i.className = was; }, 1500); } });
+  } else {
+    const q = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const blob = new Blob(['\ufeff' + rows.map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = b.dataset.name || 'table.csv';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+});
+
+// Tabs that switch parts of one page without a reload: <a data-pane-link="x" href="#x"> shows [data-pane="x"].
+(() => {
+  function show(key) {
+    const panes = document.querySelectorAll('[data-pane]');
+    if (!panes.length || ![...panes].some((p) => p.dataset.pane === key)) return false;
+    panes.forEach((p) => { p.hidden = p.dataset.pane !== key; });
+    document.querySelectorAll('[data-pane-link]').forEach((a) => {
+      const on = a.dataset.paneLink === key && a.closest('.z-evhead-tabs, .z-seg, .z-lvl-nav');
+      if (a.closest('.z-evhead-tabs, .z-seg, .z-lvl-nav')) { a.classList.toggle('active', Boolean(on)); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    });
+    return true;
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('[data-pane-link]');
+    if (!a || !show(a.dataset.paneLink)) return;
+    e.preventDefault();
+    history.replaceState(history.state, '', '#' + a.dataset.paneLink);
+    if (!a.closest('.z-evhead-tabs')) document.querySelector('.z-evhead-tabs')?.scrollIntoView({ block: 'nearest' });
+  });
+  // The part named in the address (once the parts are there); series and edition settings open on their first part.
+  const fromHash = () => { const k = location.hash.slice(1); if (k && show(k)) return; const first = document.querySelector('.z-lvl-nav [data-pane-link]'); if (first) show(first.dataset.paneLink); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fromHash); else fromHash();
+  window.addEventListener('load', fromHash);
+})();
+
+// A button that opens a folded part: <button data-open-details="#id">.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-open-details]');
+  const d = b && document.querySelector(b.dataset.openDetails);
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+
+// Results: how many places each person moved since you last looked (↑ green, ↓ red, • new). The
+// ranking is kept on this device per event; the arrows stay until the ranking changes again.
+(() => {
+  function marks() {
+    const table = document.querySelector('[data-rank-key]');
+    if (!table || table.dataset.rankDone) return;
+    table.dataset.rankDone = '1';
+    const cells = [...table.querySelectorAll('[data-rank-user]')];
+    if (!cells.length) return;
+    const key = 'zury.rank.' + table.dataset.rankKey;
+    const now = Object.fromEntries(cells.map((c) => [c.dataset.rankUser, Number(c.dataset.rank)]));
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(key) || 'null'); } catch { kept = null; }
+    const same = (a, b) => a && b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
+    // The ranking to compare with: the one before the last change.
+    let base = null;
+    if (kept && same(kept.now, now)) base = kept.base;
+    else if (kept && kept.now) base = kept.now;
+    try { localStorage.setItem(key, JSON.stringify({ base, now })); } catch { /* not kept */ }
+    if (!base) return;
+    const zt = (s, v) => (window.zt ? window.zt(s, v) : s.replace('{n}', v && v.n));
+    const nf = new Intl.NumberFormat(window.zuryLocale || undefined);
+    cells.forEach((c) => {
+      const was = base[c.dataset.rankUser];
+      const moved = was == null ? null : was - now[c.dataset.rankUser];
+      if (moved === 0) return;
+      const m = document.createElement('span');
+      m.className = 'z-rank-mv ' + (moved == null ? 'is-new' : moved > 0 ? 'is-up' : 'is-down');
+      m.title = moved == null ? zt('New since your last look') : zt(moved > 0 ? 'Up {n} since your last look' : 'Down {n} since your last look', { n: Math.abs(moved) });
+      m.setAttribute('aria-label', m.title);
+      m.innerHTML = moved == null ? '<i class="ti ti-point-filled"></i>' : `<i class="ti ti-arrow-${moved > 0 ? 'up' : 'down'}"></i>${nf.format(Math.abs(moved))}`;
+      c.append(m);
+    });
+  }
+  marks();
+  document.addEventListener('DOMContentLoaded', marks);
+  window.addEventListener('load', marks);
+})();
+
+// Filter buttons over a list: <nav data-chip-filter="#x tbody"><button data-chip="k"> show the rows whose
+// data-chips include k ("all" shows every row).
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-chip-filter] [data-chip]');
+  if (!b) return;
+  const bar = b.closest('[data-chip-filter]');
+  bar.querySelectorAll('[data-chip]').forEach((x) => x.classList.toggle('is-on', x === b));
+  const k = b.dataset.chip;
+  document.querySelectorAll(bar.dataset.chipFilter + ' > [data-chips]').forEach((row) => {
+    row.hidden = k !== 'all' && !row.dataset.chips.split(' ').includes(k);
+    if (row.hidden) row.querySelectorAll('input[type="checkbox"]:checked').forEach((c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  });
+});
+
+// Ticking rows for one form: <input data-check-all="f"> ticks every visible box of form f; [data-check-count="f"]
+// shows how many are ticked; [data-needs-check="f"] buttons wait until one is.
+(() => {
+  const sync = (id) => {
+    const boxes = [...document.querySelectorAll(`input[type="checkbox"][form="${id}"]`)];
+    const n = boxes.filter((b) => b.checked).length;
+    document.querySelectorAll(`[data-check-count="${id}"]`).forEach((el) => { el.textContent = Number(n).toLocaleString(window.zuryLocale || undefined); });
+    document.querySelectorAll(`[data-needs-check="${id}"]`).forEach((b) => { b.disabled = !n; });
+    document.querySelectorAll(`[data-check-all="${id}"]`).forEach((a) => { a.checked = n > 0 && n === boxes.length; a.indeterminate = n > 0 && n < boxes.length; });
+  };
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || t.type !== 'checkbox') return;
+    if (t.dataset.checkAll) {
+      document.querySelectorAll(`input[type="checkbox"][form="${t.dataset.checkAll}"]`).forEach((b) => { if (!b.closest('[hidden]')) b.checked = t.checked; });
+      sync(t.dataset.checkAll);
+    } else if (t.getAttribute('form') && document.querySelector(`[data-check-count="${t.getAttribute('form')}"], [data-needs-check="${t.getAttribute('form')}"]`)) sync(t.getAttribute('form'));
+  });
+})();

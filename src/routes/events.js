@@ -30,14 +30,26 @@ const entriesOnly = (req, res, next) => (takesEntries(req.contest.type) ? next()
 const activityOnly = (req, res, next) => (EVENT_TYPES[req.contest.type].activity ? next() : notFound(res));
 
 router.get('/events', eventsController.index);
+// Organizing groups: all of them, and each one's page (profile, numbers, events).
+const organizerController = require('../controllers/organizerController');
+router.get('/organizers', organizerController.list);
+router.get('/organizers/:slug', organizerController.show);
+router.post('/organizers/:slug', requireAuth, organizerController.save);
 router.get('/tools/tracking', eventsController.trackingList);
 router.get('/tools/words', eventsController.wordTool);
 const certTool = (req, res, next) => (res.locals.features && res.locals.features.certificateTool === false ? next('route') : next());
 router.get('/tools/certificates', requireAuth, certTool, certificateController.tool);
 router.post('/tools/certificates/preview', requireAuth, certTool, certificateController.toolPreview);
 router.post('/tools/words', eventsController.wordTool);
-router.post('/tools/tracking', requireAuth, eventsController.trackingAdd);
+router.post('/tools/tracking', eventsController.trackingAdd);
 router.get('/tools/tracking/:id(\\d+)', eventsController.trackingOne);
+router.get('/tools/tracking/open', eventsController.trackingOpen);
+// Copy check: runs in the browser (copycheck.js); the page is only the form.
+router.get('/tools/copy', (req, res, next) => (res.locals.features && res.locals.features.copyCheck === false ? next() : res.render('pages/tools/copy', { title: 'Copy check' })));
+router.get('/tools/tracking/dashboard/:school/:course', eventsController.trackingOne);
+router.get('/tools/tracking/:kind(fountain|feather|ftn|ftr)/:code', eventsController.trackingOne);
+router.get('/tools/tracking/:kind(fountain|feather|ftn|ftr)/:code/articles', eventsController.trackingArticles);
+router.get('/tools/tracking/campwiz/:id/info', eventsController.campwizInfo);
 router.post('/tools/tracking/:id(\\d+)/remove', requireAuth, eventsController.trackingRemove);
 router.get('/create/event', requirePermission('createEvent'), eventsController.createForm);
 router.get('/create/import', requireAuth, fountainController.importForm);
@@ -62,7 +74,7 @@ function apiOut(fn) {
   };
 }
 contest.get('/api.json', apiOut((req) => publicApi.event(req)));
-contest.get('/entries.json', apiOut((req) => publicApi.entries(req, { page: Math.max(1, Number.parseInt(req.query.page, 10) || 1) })));
+contest.get('/entries.json', apiOut((req) => publicApi.entries(req, { page: require('../utils/text').pageParam(req) })));
 contest.get('/results.json', apiOut((req) => publicApi.results(req)));
 // For other sites: a badge (SVG) and a small card for an iframe. Public events only; no login, no script.
 async function widgetData(req) {
@@ -107,6 +119,8 @@ contest.post('/join', requireAuth, contestController.join);
 contest.post('/leave', requireAuth, contestController.leave);
 
 contest.get('/config', requirePermission('editEvent', 'manageEvent'), contestController.config);
+// A new event made from this one (its settings, dates and team).
+contest.get('/clone', requireAuth, requirePermission('manageEvent'), eventsController.cloneForm);
 contest.post('/config', requirePermission('editEvent'), contestController.updateConfig);
 contest.post('/structure/:action(move|copy)', requirePermission('manageEvent'), contestController.structure);
 contest.post('/inline', requirePermission('editEvent'), contestController.inlineUpdate);
@@ -121,9 +135,6 @@ contest.post('/move', requireEventWide('deleteAnything'), contestController.move
 contest.post('/wikis/request', requireAuth, wikiController.request);
 contest.post('/wikis', requireEventWide('manageEvent'), wikiController.add);
 contest.post('/fountain', requirePermission('importEvents'), fountainController.link);
-contest.post('/track', requirePermission('manageEvent'), require('../controllers/eventsController').trackEvent);
-contest.post('/track/:id(\\d+)/remove', requirePermission('manageEvent'), require('../controllers/eventsController').trackEvent);
-contest.post('/track/:id(\\d+)/import', requirePermission('importEvents'), require('../controllers/eventsController').trackEvent);
 contest.post('/fountain/:wikiId(\\d+)/import', requirePermission('importEvents'), require('../controllers/fountainController').importTracked);
 // Import entries from a wiki page, a CSV or plain list, or Fountain (organizers).
 // One person's work in this event.
@@ -166,6 +177,14 @@ contest.post('/overrides', requireEventWide('manageEvent'), contestController.se
 contest.post('/overrides/:overrideId(\\d+)/remove', requireEventWide('manageEvent'), contestController.removeOverride);
 
 contest.get('/statistics', contestController.statistics);
+// The statistics' impact card asks for these after the page has loaded (readers, biographies, places).
+contest.get('/statistics/impact', async (req, res, next) => {
+  try {
+    if (!req.settings.publicStatisticsEnabled && !req.permissions.has('viewStatistics')) return next();
+    res.set('Cache-Control', 'private, max-age=600');
+    res.json(await require('../services/impactService').forContests([req.contest.id], req.contest.startDate));
+  } catch (err) { next(err); }
+});
 // The end report: print or PDF, wikitext, or posted to a wiki page by an organizer.
 const reportController = require('../controllers/reportController');
 contest.get('/report', reportController.report);
@@ -182,9 +201,17 @@ contest.get('/certificates', requireAuth, certificateController.page);
 contest.post('/certificates', requireAuth, certificateController.save);
 contest.post('/certificates/publish', requirePermission('manageEvent'), certificateController.publish);
 contest.post('/certificates/medals', requirePermission('manageEvent'), certificateController.medals);
+contest.get('/certificates/issued', requirePermission('manageEvent'), certificateController.issuedList);
+contest.get('/certificates/issued/:issueId(\\d+).svg', requirePermission('manageEvent'), certificateController.issuedSvg);
 contest.get('/certificates/:templateId(\\d+)/preview', requireAuth, certificateController.preview);
 contest.post('/certificates/:templateId(\\d+)/:action(update|delete)', requireAuth, certificateController.save);
 contest.get('/about', (req, res) => res.redirect(301, req.base || '/'));
+// The event's dates for one's calendar app (a file to open or save).
+contest.get('/calendar.ics', (req, res) => {
+  const ics = require('../services/icsService');
+  res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${(String(req.contest.path || req.contest.slug || 'event').replace(/^\//, '').replace(/\//g, '-') || 'event').replace(/[^\w.-]/g, '_')}.ics"`, 'X-Robots-Tag': 'noindex' });
+  res.send(ics.eventFile(req.contest, { site: `${req.protocol}://${req.get('host')}`, t: req.t }));
+});
 contest.get('/tracking', trackingController.show);
 contest.post('/tracking/refresh', requirePermission('manageEvent'), trackingController.refresh);
 
@@ -194,7 +221,6 @@ contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, rev
 contest.get('/review/:submissionId(\\d+)/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
 contest.get('/review/:submissionId(\\d+)/checks', entriesOnly, requireAuth, reviewController.entryChecks);
 // Bulk review happens on the entries list now; the old pages lead there.
-contest.get(['/review/quick', '/review/pick'], (req, res) => res.redirect(`${req.base}/submissions?view=list&status=pending`));
 contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
 contest.post('/review/bulk', entriesOnly, requireAuth, notSynced, reviewController.bulkSave);
 contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, notSynced, reviewController.handOver);
@@ -204,6 +230,7 @@ contest.post('/review/undo', entriesOnly, requireAuth, notSynced, reviewControll
 contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, notSynced, reviewController.hold);
 contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, notSynced, reviewController.save);
 contest.get('/assignments', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignments);
+contest.post('/assignments/mode', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignmentMode);
 contest.post('/assignments/distribute', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.distribute);
 contest.post('/assignments/reassign', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.reassignInactive);
 contest.post('/assignments/rebalance', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.rebalance);
@@ -215,7 +242,7 @@ contest.post('/assignments/release/:jurorId(\\d+)', entriesOnly, requirePermissi
 contest.get('/results', reviewController.results);
 contest.post('/results/publish', requireEventWide('publishResults'), reviewController.publish);
 contest.post('/submissions/:submissionId(\\d+)/appeal', entriesOnly, requireAuth, reviewController.appeal);
-contest.get('/patrol', (req, res, next) => (req.query.view === 'jury' ? res.redirect(`${req.base}/review-stats`) : next()), reviewController.appealsList);
+contest.get('/patrol', reviewController.appealsList);
 contest.get('/review-stats', requireAuth, entriesOnly, reviewController.reviewStats);
 contest.get('/chat', requireAuth, require('../controllers/chatController').eventPage);
 contest.get('/chat/stream', requireAuth, require('../controllers/chatController').eventStream);
@@ -223,7 +250,7 @@ contest.get('/chat/panel', requireAuth, require('../controllers/chatController')
 contest.get('/chat/download', requireAuth, require('../controllers/chatController').eventDownload);
 contest.post('/chat/clear', requireAuth, require('../controllers/chatController').eventClear);
 contest.post('/chat/send', requireAuth, require('../controllers/chatController').eventSend);
-contest.post('/chat/:id(\d+)/hide', requireAuth, require('../controllers/chatController').eventHide);
+contest.post('/chat/:id(\\d+)/hide', requireAuth, require('../controllers/chatController').eventHide);
 contest.get('/appeals', (req, res) => res.redirect(301, `${req.base}/patrol`));
 contest.post('/patrol/check', requireAuth, entriesOnly, reviewController.patrolCheck);
 contest.post('/patrol/:submissionId(\\d+)/:action(seen|refresh|reopen|withdraw)', requireAuth, entriesOnly, reviewController.patrolAction);
@@ -300,10 +327,27 @@ for (const at of [`/series/:series(${SLUG})/certificates`, `/series/:series(${SL
   router.get(`${at}/:templateId(\\d+)/preview`, requireAuth, certificateController.preview);
   router.post(`${at}/:templateId(\\d+)/:action(update|delete)`, requireAuth, certificateController.save);
 }
+router.get(`/series/:series(${SLUG})/:edition(${SLUG})/statistics`, eventsController.editionStatistics);
+router.get(`/series/:series(${SLUG})/:edition(${SLUG})/report`, eventsController.editionReport);
+// The same for a whole edition (its public events).
+router.get(`/series/:series(${SLUG})/:edition(${SLUG})/statistics/impact`, async (req, res, next) => {
+  try {
+    const prisma = require('../config/prisma');
+    const ed = await prisma.edition.findFirst({ where: { slug: req.params.edition, deletedAt: null, visibility: { not: 'private' }, series: { slug: req.params.series } }, select: { id: true, startDate: true } });
+    if (!ed) return next();
+    const evs = await prisma.contest.findMany({ where: { editionId: ed.id, deletedAt: null, visibility: 'public', status: { not: 'draft' } }, select: { id: true, startDate: true } });
+    const since = ed.startDate || evs.map((e) => e.startDate).filter(Boolean).sort((a, b) => a - b)[0] || null;
+    res.set('Cache-Control', 'private, max-age=600');
+    res.json(evs.length ? await require('../services/impactService').forContests(evs.map((e) => e.id), since) : { articles: 0 });
+  } catch (err) { next(err); }
+});
+router.get(`/series/:series(${SLUG})/:edition(${SLUG})/settings`, eventsController.editionSettings);
 router.get(`/series/:series(${SLUG})/:edition(${SLUG})`, eventsController.manageEdition);
 router.post('/series', requirePermission('importEvents'), eventsController.createSeries);
 router.post(`/series/:series(${SLUG})/fountain-sync`, requireAuth, eventsController.syncLevelFountain);
 // Tracking (Fountain, CampWiz) on a series, an edition or an event.
+router.get(`/series/:series(${SLUG})/track/numbers`, requireAuth, eventsController.trackNumbers);
+router.get(`/series/:series(${SLUG})/:edition(${SLUG})/track/numbers`, requireAuth, eventsController.trackNumbers);
 router.post(`/series/:series(${SLUG})/track`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/track/:id(\\d+)/remove`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/track/:id(\\d+)/import`, requireAuth, eventsController.track);
@@ -311,7 +355,7 @@ router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track`, requireAuth, eve
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d+)/remove`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d+)/import`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/fountain-sync`, requireAuth, eventsController.syncLevelFountain);
-router.post(`/series/:series(${SLUG})/:edition(${SLUG})/feather/:what(sync|auto)`, requireAuth, eventsController.editionFeather);
+router.post(`/series/:series(${SLUG})/:edition(${SLUG})/feather/:what(sync|auto|unlink)`, requireAuth, eventsController.editionFeather);
 router.post(`/series/:series(${SLUG})/detach`, requireAuth, eventsController.detachEvent);
 router.post(`/series/:series(${SLUG})/order`, requireAuth, eventsController.seriesOrder);
 router.post(`/series/:series(${SLUG})/first-edition`, requireAuth, eventsController.firstEdition);
@@ -327,6 +371,9 @@ router.post(`/:series(${SLUG})/next-edition`, requireAuth, eventsController.next
 router.get(`/:series(${SLUG})/current`, eventsController.currentEdition);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/invite`, requireAuth, eventsController.inviteEarlier);
 router.get(`/:series(${SLUG})`, eventsController.series);
+// A series' statistics (an edition or event called "statistics" keeps its address).
+router.get(`/:series(${SLUG})/statistics`, eventsController.seriesStatistics);
+router.get(`/:series(${SLUG})/settings`, eventsController.seriesSettings);
 // An edition's own page, when the name under the series is an edition.
 router.get(`/:series(${SLUG})/:edition(${SLUG})`, eventsController.editionPage);
 // Every event address (/events/<slug>, /<series>/<slug>, /<series>/<edition>/<slug>, each

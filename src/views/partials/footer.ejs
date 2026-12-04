@@ -3,7 +3,7 @@
   <div class="container-xl">
     <div class="z-ft-top">
       <div class="z-ft-id">
-        <a href="/?home=1" class="z-ft-brand"><%= t('Zury') %></a>
+        <a href="<%= currentUser ? '/home' : '/' %>" class="z-ft-brand"><%= t('Zury') %></a>
         <span class="z-ft-tag"><%= t('Wikimedia contests and events') %></span>
       </div>
       <nav class="z-ft-links" aria-label="<%= t('Footer') %>">

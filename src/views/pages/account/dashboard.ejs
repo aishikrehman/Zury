@@ -1,6 +1,5 @@
 <%
   const organizing = myEvents.filter((e) => e.roles.includes('organizer')).length;
-  const running = myEvents.filter((e) => e.contest.status === 'active').length;
   const numbers = [
     ['calendar-event', myEvents.length, t('My events'), '/dashboard'],
     ['briefcase', organizing, t('Organizing'), '/dashboard'],
@@ -13,7 +12,6 @@
   <%# A short line: hello, and the things one does most. %>
   <div class="z-dash-top">
     <div class="z-dash-actions">
-      <% if (waiting.length) { %><a class="btn btn-primary" href="<%= eventPath(waiting[0].contest) %>/review"><i class="ti ti-grid-scan me-1"></i><%= t('Continue reviewing') %> <span class="badge bg-white text-primary ms-1"><%= formatNumber(waiting.reduce((a, w) => a + w.n, 0)) %></span></a><% } %>
       <% if (can('createEvent')) { %><a class="btn" href="/create/event"><i class="ti ti-plus me-1"></i><%= t('New event') %></a><% } %>
       <a class="btn" href="/events/active"><i class="ti ti-search me-1"></i><%= t('Find an event') %></a>
     </div>
@@ -21,18 +19,17 @@
 
   <%# My numbers, streak and review target side by side at the top. %>
   <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-chart-line"></i></span><span class="z-dash-sep-t"><%= t('My progress') %></span></div>
-  <div class="z-dash-trio"><%- include('../../partials/dashPlus', { part: 'numbers' }) %><%- include('../../partials/dashPlus', { part: 'streak' }) %><%- include('../../partials/dashPlus', { part: 'target' }) %></div>
+  <div class="z-dash-trio"><%- include('../../partials/dashPlus', { part: 'numbers' }) %><%- include('../../partials/dashPlus', { part: 'streak' }) %><%- include('../../partials/dashPlus', { part: 'goal' }) %></div>
   <%# Your entries' figures first. %>
   <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-files"></i></span><span class="z-dash-sep-t"><%= t('My entries') %></span></div>
   <%- include('../../partials/dashMine', { part: 'stats' }) %>
-  <%# At a glance: my entries waiting and not accepted, and my reviews. %>
+  <%# At a glance: my entries waiting and not accepted (reviewing has its own page, /review). %>
   <% if (typeof glance !== 'undefined') { const G = glance; %>
   <div class="z-glance">
     <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-hourglass me-2 text-warning"></i><%= t('Waiting') %></h3><a class="card-actions small" href="/dashboard?status=pending#mine"><%= t('See all') %></a></div>
-      <% if (!G.myWaiting.length) { %><div class="card-body text-secondary small"><%= t('Nothing waiting.') %></div><% } else { %><div class="list-group list-group-flush"><% G.myWaiting.forEach((s) => { %><a class="list-group-item list-group-item-action" href="<%= s.contest.path %>/submissions/<%= s.id %>"><div class="text-truncate"><%= s.title %></div><small class="text-secondary text-truncate d-block"><%= s.contest.title %></small></a><% }) %></div><% } %></div>
+      <% if (!G.myWaiting.length) { %><div class="card-body text-secondary small"><%= t('Nothing waiting.') %></div><% } else { %><div class="list-group list-group-flush"><% G.myWaiting.forEach((s) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(s.contest) %>/submissions/<%= s.id %>"><div class="text-truncate"><%= s.title %></div><small class="text-secondary text-truncate d-block"><%= s.contest.title %></small></a><% }) %></div><% } %></div>
     <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-x me-2 text-danger"></i><%= t('Not accepted') %></h3><a class="card-actions small" href="/dashboard?status=rejected#mine"><%= t('See all') %></a></div>
-      <% if (!G.myRejected.length) { %><div class="card-body text-secondary small"><%= t('None.') %></div><% } else { %><div class="list-group list-group-flush"><% G.myRejected.forEach((s) => { %><a class="list-group-item list-group-item-action" href="<%= s.contest.path %>/submissions/<%= s.id %>"><div class="text-truncate"><%= s.title %></div><small class="text-secondary text-truncate d-block"><%= s.contest.title %></small></a><% }) %></div><% } %></div>
-    <a class="card card-link z-glance-review" href="/review"><div class="card-body"><i class="ti ti-grid-scan"></i><div><div class="h2 m-0"><%= formatNumber(G.myReviews) %></div><div class="text-secondary"><%= t('My reviews') %> →</div></div></div></a>
+      <% if (!G.myRejected.length) { %><div class="card-body text-secondary small"><%= t('None.') %></div><% } else { %><div class="list-group list-group-flush"><% G.myRejected.forEach((s) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(s.contest) %>/submissions/<%= s.id %>"><div class="text-truncate"><%= s.title %></div><small class="text-secondary text-truncate d-block"><%= s.contest.title %></small></a><% }) %></div><% } %></div>
   </div>
   <% } %>
 
@@ -59,20 +56,29 @@
   <% } %>
       </div><% } %>
       <%- include('../../partials/dashPlus', { part: 'ready' }) %>
-      <% if (running.length) { %><div class="mb-3">
-        <div class="card">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-briefcase me-2 text-primary"></i><%= t('Events you run') %></h3></div>
-          <div class="table-responsive"><table class="table table-vcenter card-table">
-            <thead><tr><th><%= t('Event') %></th><th class="text-end"><%= t('New today') %></th><th class="text-end"><%= t('Waiting for review') %></th><th class="text-end"><%= t('Participants') %></th></tr></thead>
-            <tbody><% running.forEach((r) => { %><tr>
-              <td class="text-truncate" style="max-width: 16rem"><a href="<%= eventPath(r.contest) %>/submissions"><%= r.contest.title %></a></td>
-              <td class="text-end"><%= r.today ? '+' + formatNumber(r.today) : formatNumber(0) %></td>
-              <td class="text-end"><% if (r.waiting) { %><a class="badge bg-yellow-lt" href="<%= eventPath(r.contest) %>/review"><%= formatNumber(r.waiting) %></a><% } else { %><%= formatNumber(0) %><% } %></td>
-              <td class="text-end"><%= formatNumber(r.people) %></td>
-            </tr><% }) %></tbody>
-          </table></div>
-        </div>
-      </div><% } %>
+      <%# My events not over yet, in one list: running, review or results still to do, waiting to be archived, drafts. %>
+      <% if (running.length) {
+        const TAGS = [['live', 'player-play', 'Running'], ['review', 'grid-scan', 'Review left'], ['results', 'trophy', 'Results not published'], ['archive', 'archive', 'Not archived'], ['draft', 'pencil', 'Draft']];
+        const ROLE = { organizer: 'briefcase', jury: 'gavel', participant: 'user' };
+        const nOf = (k) => running.filter((r) => r.tags.includes(k)).length; %>
+      <div class="card mb-3" id="my-events">
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-event me-2 text-primary"></i><%= t('My events') %></h3><span class="badge bg-blue-lt ms-auto"><%= formatNumber(running.length) %></span></div>
+        <div class="card-body border-bottom py-2"><nav class="z-msg-chips z-src-chips" data-chip-filter="#my-events tbody" aria-label="<%= t('Show') %>">
+          <button type="button" class="is-on" data-chip="all"><i class="ti ti-list"></i><%= t('All') %><b><%= formatNumber(running.length) %></b></button>
+          <% TAGS.forEach(([k, icon, label]) => { const n = nOf(k); if (!n) return; %><button type="button" data-chip="<%= k %>"><i class="ti ti-<%= icon %>"></i><%= t(label) %><b><%= formatNumber(n) %></b></button><% }) %>
+        </nav></div>
+        <div class="table-responsive"><table class="table table-vcenter card-table z-prof-table" data-sortable>
+          <thead><tr><th><%= t('Event') %></th><th><%= t('Status') %></th><th class="text-end"><%= t('New today') %></th><th class="text-end"><%= t('Waiting for review') %></th><th class="text-end"><%= t('Participants') %></th></tr></thead>
+          <tbody><% running.forEach((r) => { const c = r.contest; const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; %><tr data-chips="<%= r.tags.join(' ') %>">
+            <td class="z-pt-title" data-v="<%= c.title %>"><a class="fw-medium" href="<%= eventPath(c) %>"><%= c.title %></a><div class="text-secondary small text-truncate"><% r.roles.forEach((x) => { if (ROLE[x]) { %><i class="ti ti-<%= ROLE[x] %> me-1" title="<%= t(x === 'organizer' ? 'Organizer' : x === 'jury' ? 'Jury' : 'Participant') %>"></i><% } }) %><%= wikiLocal(c.primaryWiki) %><% if (r.tags.includes('results')) { %> · <span class="text-orange"><%= t('Results not published') %></span><% } %></div></td>
+            <td class="z-pt-status" data-v="<%= c.status %>"><span class="badge bg-<%= st.badge === 'dark' ? 'secondary' : st.badge %>-lt"><%= t(st.label) %></span></td>
+            <td class="z-pt-n text-end" data-v="<%= r.today %>"><i class="ti ti-file-plus"></i><%= r.today ? '+' + formatNumber(r.today) : formatNumber(0) %></td>
+            <td class="z-pt-n text-end" data-v="<%= r.waiting %>"><% if (r.waiting && r.roles.some((x) => x !== 'participant')) { %><a class="badge bg-yellow-lt" href="<%= eventPath(c) %>/review"><i class="ti ti-grid-scan me-1"></i><%= formatNumber(r.waiting) %></a><% } else { %><i class="ti ti-grid-scan"></i><%= formatNumber(r.waiting) %><% } %></td>
+            <td class="z-pt-n text-end" data-v="<%= r.people %>"><i class="ti ti-users"></i><%= formatNumber(r.people) %></td>
+          </tr><% }) %></tbody>
+        </table></div>
+      </div>
+      <% } %>
       <section id="mine">
         <%- include('../../partials/dashMine', { part: 'list' }) %>
       </section>
@@ -82,12 +88,11 @@
     <div class="col-lg-4">
       <%- include('../../partials/dashPlus', { part: 'countdown' }) %>
       <%- include('../../partials/dashPlus', { part: 'reply' }) %>
-      <% const noteCount = waiting.length + patrol.length + notable.length; %>
+      <% const noteCount = patrol.length + notable.length; %>
       <% if (noteCount) { %>
         <div class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-pin me-2 text-orange"></i><%= t('Noteworthy') %></h3><span class="badge bg-orange-lt ms-auto"><%= formatNumber(noteCount) %></span></div>
           <div class="list-group list-group-flush z-dash-todo">
-            <% waiting.forEach((w) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(w.contest) %>/review"><i class="ti ti-grid-scan text-primary"></i><span class="text-truncate"><%= w.contest.title %></span><span class="badge bg-blue-lt ms-auto"><%= tn('{n} to review', '{n} to review', w.n) %></span></a><% }) %>
             <% patrol.forEach((p) => { %><a class="list-group-item list-group-item-action" href="<%= eventPath(p.contest) %>/patrol"><i class="ti ti-shield-search text-red"></i><span class="text-truncate"><%= p.contest.title %></span><span class="badge bg-red-lt ms-auto"><%= tn('{n} to look at', '{n} to look at', p.n) %></span></a><% }) %>
             <% notable.forEach((s) => { %>
               <a class="list-group-item list-group-item-action z-notable" href="<%= eventPath(s.contest) %>/submissions?q=<%= encodeURIComponent(s.title) %>">
@@ -101,11 +106,11 @@
       <% } %>
       <% if (suggested.length) { %>
         <div class="card mb-3">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-sparkles me-2 text-primary"></i><%= t('Suggested events') %></h3><div class="card-actions"><a class="small" href="/events/active"><%= t('See all') %></a></div></div>
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-sparkles me-2 text-primary"></i><%= t('Suggested events') %></h3></div>
           <div class="list-group list-group-flush">
             <% suggested.forEach((c) => { const pj = eventProject(c); const left = c.endDate ? Math.ceil((new Date(c.endDate) - Date.now()) / 86400000) : null; %>
               <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" href="<%= eventPath(c) %>">
-                <span class="avatar avatar-sm" style="background: color-mix(in srgb, <%= pj.color %> 12%, transparent); color: <%= pj.color %>"><i class="ti ti-<%= pj.icon %>"></i></span>
+                <span class="avatar avatar-sm z-pc-tile" style="--z-proj: <%= pj.color %>"><i class="ti ti-<%= pj.icon %>"></i></span>
                 <span class="flex-fill min-w-0"><span class="d-block text-truncate fw-medium"><%= c.title %></span><span class="small text-secondary d-block text-truncate"><%= wikiLocal(c.primaryWiki) %><% if (c.status === 'active' && left != null && left >= 0) { %> · <%= tn('{n} day left', '{n} days left', left) %><% } else if (c.startDate) { %> · <%= formatDate(c.startDate, c.timezone) %><% } %></span></span>
               </a>
             <% }) %>
@@ -113,19 +118,6 @@
         </div>
       <% } %>
       <%- include('../../partials/dashPlus', { part: 'hints' }) %>
-      <% if (reviewerPatrol.length) { %>
-        <div class="card mb-3">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-search me-2 text-primary"></i><%= t('To look at again') %></h3><span class="badge bg-blue-lt ms-auto"><%= formatNumber(reviewerPatrol.length) %></span></div>
-          <div class="list-group list-group-flush">
-            <% reviewerPatrol.forEach((x) => { %>
-              <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" href="<%= x.href %>">
-                <i class="ti ti-<%= x.kind === 'appeal' ? 'scale text-orange' : 'trending-up text-green' %>"></i>
-                <span class="flex-fill min-w-0"><span class="d-block text-truncate"><%= x.title %></span><span class="small text-secondary d-block text-truncate"><%= x.kind === 'appeal' ? t('Appealed') : t('Improved since you rejected it') %><% if (x.grew) { %> · <%= t('{a} → {b} bytes', { a: formatNumber(x.grew.from), b: formatNumber(x.grew.to) }) %><% } %> · <%= x.contest.title %></span></span>
-              </a>
-            <% }) %>
-          </div>
-        </div>
-      <% } %>
       <% if (pendingWikis.length) { %>
         <div class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-clock-hour-4 me-2 text-warning"></i><%= t('Waiting for approval') %></h3><span class="badge bg-yellow-lt ms-auto"><%= formatNumber(pendingWikis.length) %></span></div>

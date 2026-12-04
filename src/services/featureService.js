@@ -13,6 +13,7 @@ const SWITCHES = {
   toasts: ['Pop-up alerts', 'New notifications and messages pop up at the corner of the page.', true, true],
   massMessages: ['Mass messages', 'Organizers can send a message to many people, or make a MassMessage list on the wiki.', false, true],
   certificateTool: ['Certificate tool', 'Make certificate and wiki-medal designs for an event, edition or series, with a live preview (Tools menu).', true, true],
+  copyCheck: ['Copy check', 'Checks an article for copying, on the web (Earwig) and in the wiki’s other articles: a button on the review page (runs only when tapped) and a page in the Tools menu.', true, true],
   reminders: ['Deadline reminders', 'Participants hear three days and one day before an event ends.', false, true],
 };
 // key: [label, description, default, min, max]

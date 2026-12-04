@@ -6,8 +6,11 @@ const router = express.Router();
 
 router.use('/admin', requirePermission('accessAdmin'));
 
-router.get('/admin', adminController.index);
-router.get('/admin/approvals', adminController.approvals);
+// Administration opens on what waits for approval; the figures are under Overview.
+router.get('/admin', adminController.approvals);
+router.get('/admin/overview', adminController.index);
+router.get('/admin/approvals', (req, res) => res.redirect('/admin'));
+router.post('/admin/approvals/bulk', adminController.bulkDecide);
 router.get('/admin/users', adminController.users);
 // Every kind of Zury address, the full list read from the routers.
 router.get('/admin/links', (req, res) => res.render('pages/admin/links', { title: 'Links — Zury', routeMap: require('../services/routeMapService').all() }));

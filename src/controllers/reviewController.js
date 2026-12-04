@@ -80,7 +80,7 @@ async function entries(req, res, next) {
     const hit = pickerQueues.get(qKey);
     const q = hit && Date.now() - hit.at < 30000 ? hit.q : await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, filters });
     if (!hit || hit.q !== q) { if (pickerQueues.size > 500) pickerQueues.clear(); pickerQueues.set(qKey, { at: Date.now(), q }); }
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const page = require('../utils/text').pageParam(req);
     // Nothing left to review: the picker lists every entry this person may judge, to look back at.
     let ids = q.ids;
     if (!ids.length) {
@@ -222,8 +222,11 @@ async function window(req, res, next) {
     ]);
     res.locals.revMode = revMode;
     res.locals.revChanged = revChanged;
+    let minWords = 0;
+    try { minWords = Number(require('../events/eventTypes').readTypeConfig(req.contest.type, (req.eventSettings || {}).typeConfig).minWordCount) || 0; } catch { minWords = 0; }
     res.render('pages/contest/review', {
       title: `Review — ${req.contest.title}`,
+      minWords,
       handTo,
       blocked,
       entry,
@@ -438,7 +441,7 @@ async function appealsList(req, res, next) {
         // Reviewers who disagree on one entry (one accepted, another didn't): still open, or already decided
         // (a gentle second look until someone marks it looked at).
         where: { contestId: req.contest.id, status: { in: ['under_review', 'approved', 'rejected'] }, AND: [{ reviews: { some: { decision: 'accept' } } }, { reviews: { some: { decision: 'reject' } } }], ...(wikis && { wiki: { in: wikis } }) },
-        select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { decision: { in: ['accept', 'reject'] } }, select: { decision: true, juror: { select: { username: true } } } } },
+        select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { decision: { in: ['accept', 'reject'] } }, select: { decision: true, points: true, juror: { select: { username: true } } } } },
         orderBy: { id: 'desc' }, take: 500,
       });
       for (const r0 of split) {
@@ -447,6 +450,21 @@ async function appealsList(req, res, next) {
         const r = r0;
         const have = flagged.find((x) => x.id === r.id);
         if (have) { have.flags.push('split'); have.votes = r.reviews; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews });
+      }
+      // Scored events: reviewers who both accepted (or both rejected) but gave points far apart.
+      if (reviewService.pointsGap(req.eventSettings || req.settings) != null) {
+        const scored = await prisma.submission.findMany({
+          where: { contestId: req.contest.id, status: { in: ['under_review', 'approved', 'rejected'] }, id: { notIn: split.map((x) => x.id) }, reviews: { some: {} }, ...(wikis && { wiki: { in: wikis } }) },
+          select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { decision: { in: ['accept', 'reject'] } }, select: { decision: true, points: true, juror: { select: { username: true } } } } },
+          orderBy: { id: 'desc' }, take: 3000,
+        });
+        for (const r of scored) {
+          if (r.reviews.length < 2 || reviewService.disagreement(r.reviews, req.eventSettings || req.settings) !== 'points') continue;
+          const w0 = (JSON.parse(r.metadata || '{}').watch) || {};
+          if (r.status !== 'under_review' && w0.seen && w0.seen.split) continue;
+          const have = flagged.find((x) => x.id === r.id);
+          if (have) { have.flags.push('split'); have.votes = r.reviews; have.gap = true; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews, gap: true });
+        }
       }
     }
     const show = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'appeals', 'mine'].includes(req.query.show) ? req.query.show : 'all';
@@ -612,6 +630,9 @@ async function assignments(req, res, next) {
       overview: await reviewService.assignmentOverview({ contestId: req.contest.id, settings: req.eventSettings, wiki: req.wikiScope?.wiki }),
       conflicts: await reviewService.conflicts(req.contest.id),
       assignedMode: reviewService.assignedMode(req.settings),
+      assignMode: req.settings.reviewAssignment || 'open',
+      // Assignments still open (not reviewed) on entries waiting for the jury.
+      openAssignments: await prisma.reviewAssignment.count({ where: { contestId: req.contest.id, submission: { status: { in: ['pending', 'validated', 'under_review'] } } } }),
     });
   } catch (err) {
     next(err);
@@ -626,7 +647,8 @@ function assignmentAction(fn) {
       if (!(err instanceof ReviewError)) return next(err);
       req.flash('danger', err.message);
     }
-    res.redirect(`${req.base}/assignments`);
+    const back = String((req.body && req.body.back) || '');
+    res.redirect(back && back.startsWith(req.base) && !back.startsWith('//') ? back : `${req.base}/assignments`);
   };
 }
 
@@ -637,10 +659,17 @@ async function entryInScope(req, submissionId) {
 }
 
 const distribute = assignmentAction(async (req) => {
+  // Entries handed out bind the reviewers: in "anyone of them" mode, assignment is turned on first.
+  let note = '';
+  if (!reviewService.assignedMode(req.settings) && !req.wikiScope) {
+    await reviewService.setAssignment({ actor: req.user, contest: req.contest, mode: 'assigned' });
+    req.settings.reviewAssignment = 'assigned';
+    note = req.t('Assignment is on: each reviewer now sees only their own entries.') + ' ';
+  }
   const { created, unfilled } = await reviewService.distribute({ actor: req.user, contest: req.contest, settings: req.eventSettings, wiki: req.wikiScope?.wiki });
-  return unfilled
+  return note + (unfilled
     ? req.t('{n} assignments made; {m} entries still need more reviewers.', { n: created, m: unfilled })
-    : req.t('{n} assignments made.', { n: created });
+    : req.t('{n} assignments made.', { n: created }));
 });
 
 // Entries of reviewers inactive for some days go to the others.
@@ -651,9 +680,17 @@ const reassignInactive = assignmentAction(async (req) => {
   return req.t('{m} entries of {r} inactive reviewers were given to the others.', { m: r.moved, r: r.reviewers }) + (r.unfilled ? ' ' + req.t('{n} still need a reviewer.', { n: r.unfilled }) : '');
 });
 
+// Assignment on or off, right from the assignments page.
+const assignmentMode = assignmentAction(async (req) => {
+  if (req.wikiScope) throw new ReviewError('Only the whole event’s organizers can change this.');
+  const r = await reviewService.setAssignment({ actor: req.user, contest: req.contest, mode: String(req.body.mode || '') });
+  if (r.mode === 'open') return req.t('Assignment is off: any reviewer can review any entry.') + (r.cancelled ? ' ' + req.t('{n} assignments were cancelled.', { n: r.cancelled }) : '');
+  return req.t('Assignment is on: each reviewer now sees only their own entries.');
+});
+
 // Rebalance: the whole waiting pool shared out again.
 const rebalance = assignmentAction(async (req) => {
-  const r = await reviewService.rebalance({ actor: req.user, contest: req.contest, settings: req.eventSettings, wiki: req.wikiScope?.wiki });
+  const r = await reviewService.rebalance({ actor: req.user, contest: req.contest, settings: req.eventSettings, wiki: req.wikiScope?.wiki, mode: req.body.mode === 'equal' ? 'equal' : 'share' });
   return req.t('Shared out again: {m} entries changed hands.', { m: r.moved }) + (r.unfilled ? ' ' + req.t('{n} still need a reviewer.', { n: r.unfilled }) : '');
 });
 const addConflict = assignmentAction(async (req) => {
@@ -735,7 +772,7 @@ async function patrolCheck(req, res, next) {
   res.redirect(`${req.base}/patrol`);
 }
 
-module.exports = { rebalance, addConflict, removeConflict, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, reviewStats, resolve, myQueue, judgedWikis };
+module.exports = { assignmentMode, rebalance, addConflict, removeConflict, patrolAction, patrolCheck, juryEventsFor, entries, bulkSave, assignments, distribute, reassignInactive, addAssignment, removeAssignment, releaseJuror, window, save, results, publish, appeal, appealsList, reviewStats, resolve, myQueue, judgedWikis };
 
 // Higher levels clear an appeal from the log.
 async function deleteAppeal(req, res, next) {
@@ -752,6 +789,8 @@ module.exports.deleteAppeal = deleteAppeal;
 async function handOver(req, res, next) {
   const id = Number(req.params.submissionId);
   try {
+    const entry = await prisma.submission.findFirst({ where: { id, contestId: req.contest.id }, select: { wiki: true, participantId: true } });
+    if (!entry || !canJudge(req, entry) || entry.participantId === req.user.id) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
     await reviewService.handOver({ actor: req.user, contest: req.contest, settings: req.eventSettings, submissionId: id, toId: Number(req.body.to) });
     req.flash('success', req.t('Handed over; they have been told.'));
   } catch (err) {
@@ -878,8 +917,8 @@ async function liveStatus(req, res, next) {
     const out = { remaining: q.remaining, reviewedByMe: q.reviewedByMe, done: total ? Math.round((progress.decided / total) * 100) : 0 };
     const id = Number(req.query.entry);
     if (id) {
-      const s = await prisma.submission.findFirst({ where: { id, contestId: req.contest.id }, select: { status: true, _count: { select: { reviews: true } } } });
-      if (s) {
+      const s = await prisma.submission.findFirst({ where: { id, contestId: req.contest.id }, select: { wiki: true, status: true, _count: { select: { reviews: true } } } });
+      if (s && canJudge(req, s)) {
         out.entry = { status: s.status, reviews: s._count.reviews, decided: !['pending', 'validated', 'under_review'].includes(s.status) };
         const locks = await reviewService.locksAmong([id], req.user.id);
         out.entry.lockedBy = locks.get(id) || null;
@@ -966,7 +1005,7 @@ async function entryChecks(req, res, next) {
     const hit = checksCache.get(ck);
     if (hit && Date.now() - hit.at < 600000) return res.json(hit.data);
     const [cats, tpls, msgs, wip] = await Promise.all([
-      wikiGet(host, { action: 'query', titles: entry.title, prop: 'categories|info', clprop: 'hidden', cllimit: 'max', redirects: '1' }),
+      wikiGet(host, { action: 'query', titles: entry.title, prop: 'categories|info|pageprops', ppprop: 'wikibase_item', clprop: 'hidden', cllimit: 'max', redirects: '1' }),
       wikiGet(host, { action: 'query', generator: 'templates', titles: entry.title, gtlnamespace: '10', gtllimit: 'max', prop: 'pageprops', ppprop: 'wikibase_item', redirects: '1' }),
       wikiGet(host, { action: 'query', meta: 'allmessages', ammessages: TRACKING.join('|'), amenableparser: '1' }),
       wipTemplateItems(),
@@ -978,6 +1017,7 @@ async function entryChecks(req, res, next) {
     const tpages = (tpls.query || {}).pages || [];
     const data = {
       categories: all.filter((c) => !c.hidden).length,
+      wikidata: page.pageid ? Boolean(page.pageprops && page.pageprops.wikibase_item) : null,
       tracked: all.filter((c) => tracking.has(plain(c.title))).map((c) => ({ kind: tracking.get(plain(c.title)), name: plain(c.title) })),
       missingTemplates: tpages.filter((p) => p.missing).map((p) => plain(p.title)),
       wip: tpages.filter((p) => p.pageprops && wip.has(p.pageprops.wikibase_item)).map((p) => plain(p.title)),

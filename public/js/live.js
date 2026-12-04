@@ -3,7 +3,7 @@
 // A message for the chat open on screen makes no toast.
 (function () {
   let stack = null;
-  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const esc = window.zEsc;
   const toast = (icon, title, text, link) => {
     if (!stack) { stack = document.createElement('div'); stack.className = 'z-toasts'; stack.setAttribute('aria-live', 'polite'); document.body.appendChild(stack); }
     const el = document.createElement('a');
@@ -26,7 +26,8 @@
       const onChatPage = location.pathname.startsWith('/inbox');
       if (!onChatPage) {
         d.notes.forEach((n) => toast('bell', window.zt ? window.zt('Notification') : 'Notification', n.text, n.link));
-        d.chats.forEach((m) => { if (!document.querySelector('[data-chat] input[name="c"][value="' + m.channel + '"]')) toast('messages', m.who + ' · ' + m.title, m.text, m.link); });
+        let muted = []; try { muted = JSON.parse(localStorage.getItem('zury.mute')) || []; } catch (e) { /* none */ }
+        d.chats.forEach((m) => { if (!muted.includes(m.channel) && !document.querySelector('[data-chat] input[name="c"][value="' + m.channel + '"]')) toast('messages', m.who + ' · ' + m.title, m.text, m.link); });
       }
       const dot = document.querySelector('[data-chat-dot]');
       if (dot && d.liveChat) dot.hidden = !d.unreadRooms;

@@ -1,17 +1,48 @@
-<%# Tracking set-up: what is followed on Fountain or CampWiz (numbers only, nothing copied). Locals: trackers, trackAction, bare. %>
-<div class="<%= typeof bare !== 'undefined' && bare ? '' : 'card mb-3' %>">
-  <% if (!(typeof bare !== 'undefined' && bare)) { %><div class="card-header"><h3 class="card-title"><i class="ti ti-radar me-2"></i><%= t('Tracking') %></h3></div><% } %>
-  <div class="<%= typeof bare !== 'undefined' && bare ? 'mt-3' : 'card-body' %>">
-    <% if (trackers.length) { %><ul class="list-unstyled mb-3 z-track-list"><% trackers.forEach((tr) => { %>
-      <li><i class="ti ti-<%= tr.kind === 'fountain' ? 'droplet' : 'photo' %>"></i><b><%= tr.kind === 'fountain' ? 'Fountain' : 'CampWiz' %></b><span class="text-truncate"><%= tr.code %><%= tr.category ? ' · ' + tr.category : '' %></span>
-        <% if (tr.kind === 'fountain') { %><form method="post" action="<%= trackAction %>/<%= tr.id %>/import" class="m-0 ms-auto" data-confirm="<%= t('Copy its entries and reviews into Zury now?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-primary btn-icon" type="submit" title="<%= t('Import') %>" aria-label="<%= t('Import') %>"><i class="ti ti-download"></i></button></form><% } %>
-        <form method="post" action="<%= trackAction %>/<%= tr.id %>/remove" class="m-0<%= tr.kind === 'fountain' ? '' : ' ms-auto' %>" data-confirm="<%= t('Stop tracking this?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" title="<%= t('Stop') %>" aria-label="<%= t('Stop') %>"><i class="ti ti-x"></i></button></form></li>
-    <% }) %></ul><% } %>
-    <form method="post" action="<%= trackAction %>" class="row g-2 align-items-center">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="col-md-auto"><select class="form-select" name="kind" aria-label="<%= t('Where') %>"><option value="fountain">Fountain</option><option value="campwiz">CampWiz</option></select></div>
-      <div class="col-md"><textarea class="form-control" name="code" rows="2" placeholder="<%= t('Links, one per line (Fountain or CampWiz)') %>" aria-label="<%= t('Link or code') %>"></textarea><div class="form-hint"><%= t('CampWiz: add its Commons category after a | on the same line.') %></div></div>
-      <div class="col-auto"><button class="btn" type="submit"><i class="ti ti-radar me-1"></i><%= t('Track') %></button></div>
-    </form>
-  </div>
+<%# Track: another site's numbers, watched from a series or an edition (nothing copied). Any site:
+    Feather, Fountain, Outreach Dashboard, CampWiz; an umbrella or a single contest. Numbers come in
+    after the page (sources.js). Locals: trackers, trackAction, canRun, icon. %>
+<% const SITES = { fountain: ['Fountain', 'Links or codes, one per line'], feather: ['Feather', 'Links or codes, one per line'], dashboard: ['Dashboard', 'Course or campaign links, one per line'], campwiz: ['CampWiz', 'Link | Commons category, one per line'] };
+   const hrefOf = (tr) => (tr.kind === 'dashboard' ? '/tools/tracking/dashboard/' + tr.code.split('/').map(encodeURIComponent).join('/') : ['fountain', 'feather'].includes(tr.kind) ? '/tools/tracking/' + tr.kind + '/' + encodeURIComponent(tr.code) : /^https?:/.test(tr.code) ? tr.code : '/tools/tracking');
+   const can = typeof canRun === 'undefined' ? true : canRun; %>
+<div class="z-src2-head">
+  <span class="z-src2-ic is-track"><i class="ti ti-radar"></i></span>
+  <div class="min-w-0"><b><%= t('Track') %> <span class="badge bg-azure-lt">beta</span></b><small><%= t('Numbers only; nothing is copied') %></small></div>
+  <% if (can) { %><button class="btn btn-sm ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#add-track" aria-expanded="false"><i class="ti ti-plus me-1"></i><%= t('Track') %></button><% } %>
 </div>
+<% if (!trackers.length) { %><p class="z-src2-empty"><%= t('Nothing tracked yet.') %></p><% } %>
+<% if (trackers.length) { %>
+  <ul class="z-src2-trk" data-src-nums="<%= trackAction %>/numbers">
+    <% trackers.forEach((tr) => { %>
+      <li data-trk="<%= tr.id %>">
+        <span class="z-src2-site"><%- icon(tr.kind) %></span>
+        <div class="min-w-0 flex-fill">
+          <a class="fw-semibold text-truncate d-block" href="<%= hrefOf(tr) %>" data-trk-name><%= tr.code %><%= tr.category ? ' · ' + tr.category : '' %></a>
+          <small class="text-secondary"><span class="z-src2-tag" data-trk-size><%= (SITES[tr.kind] || SITES.fountain)[0] %></span><span data-trk-n></span></small>
+        </div>
+        <% if (can) { %><div class="z-src2-acts">
+          <% if (tr.kind === 'fountain' || tr.kind === 'feather') { %><a class="z-chat2-icon" href="<%= hrefOf(tr) %>" title="<%= t('Words, people, quality') %>" aria-label="<%= t('Analysis') %>"><i class="ti ti-chart-dots"></i></a><% } %>
+          <% if (tr.kind === 'fountain') { %><form method="post" action="<%= trackAction %>/<%= tr.id %>/import" data-confirm="<%= t('Copy its entries and reviews into Zury now?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="z-chat2-icon" type="submit" title="<%= t('Import into Zury (then it syncs)') %>" aria-label="<%= t('Import') %>"><i class="ti ti-download"></i></button></form><% } %>
+          <form method="post" action="<%= trackAction %>/<%= tr.id %>/remove" data-confirm="<%= t('Stop tracking this?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="z-chat2-icon" type="submit" title="<%= t('Stop tracking') %>" aria-label="<%= t('Stop tracking') %>"><i class="ti ti-link-off"></i></button></form>
+        </div><% } %>
+      </li>
+    <% }) %>
+  </ul>
+<% } %>
+<% if (can) { %>
+  <%# One box per site; the site picked shows its box (what is typed in the others is kept and sent too). An umbrella or a single contest both work. %>
+  <form method="post" action="<%= trackAction %>" class="z-trk-form collapse" id="add-track">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="z-seg z-trk-pick" role="tablist">
+      <% Object.entries(SITES).forEach(([k, v], i) => { %><label><input type="radio" name="site" value="<%= k %>"<%= i ? '' : ' checked' %>><%- icon(k) %><%= t(v[0]) %></label><% }) %>
+    </div>
+    <div class="z-trk-sites">
+      <% Object.entries(SITES).forEach(([k, v]) => { %>
+        <label class="z-trk-site" data-site="<%= k %>">
+          <input type="hidden" name="kind" value="<%= k %>">
+          <textarea class="form-control" name="code" rows="2" placeholder="<%= t(v[1]) %>"></textarea>
+        </label>
+      <% }) %>
+    </div>
+    <div class="d-flex align-items-center gap-2 mt-2"><small class="text-secondary"><i class="ti ti-umbrella"></i> <%= t('An umbrella or a single contest') %></small><button class="btn btn-primary ms-auto" type="submit"><i class="ti ti-radar me-1"></i><%= t('Track') %></button></div>
+  </form>
+<% } %>

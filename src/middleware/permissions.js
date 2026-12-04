@@ -16,7 +16,8 @@ function forbidden() {
 const RESERVED = new Set([
   'events', 'contest', 'admin', 'api', 'users', 'dashboard', 'settings', 'submissions', 'login', 'logout',
   'auth', 'layout', 'preferences', 'review', 'vendor', 'css', 'js', 'images', 'about', 'favicon.ico', 'series', 'robots.txt', 'sitemap.xml', 'icons',
-  'notifications', 'tools', 'links', 'inbox', 'create', 'chat', 'mass', 'tracking', 'verify', 'calendar', 'user',
+  'notifications', 'tools', 'links', 'inbox', 'create', 'chat', 'mass', 'tracking', 'verify', 'calendar', 'user', 'home',
+  'organizers', 'push', 'fonts', 'offline.html', 'sw.js', 'manifest.webmanifest', 'healthz',
   // Event types: kept free, so a series can't be named like one.
   ...Object.keys(require('../events/eventTypes').EVENT_TYPES),
 ]);

@@ -139,7 +139,7 @@ async function copyEvent({ actorId, contest, target, slug }) {
 async function copyEdition({ actorId, edition, slug, title, years = 0, parts = ALL_PARTS }) {
   slug = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(slug)) throw new StructureError('Give the edition a short name, such as 2026.');
-  if (['new-edition', 'detach', 'order', 'deleted', 'settings', 'people', 'fountain'].includes(slug)) throw new StructureError('That address is reserved.');
+  if (editions.SERIES_RESERVED.has(slug)) throw new StructureError('That address is reserved.');
   const series = await prisma.eventSeries.findUnique({ where: { id: edition.seriesId } });
   if (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: series.id, slug } } })) throw new StructureError(`/${series.slug}/${slug} already exists.`);
   const source = await prisma.edition.findUnique({ where: { id: edition.id }, include: { events: { where: { deletedAt: null }, include: COPY_INCLUDE } } });

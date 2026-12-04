@@ -161,7 +161,7 @@
           <% if (canManage) { %><button class="btn btn-sm btn-icon btn-ghost-danger" type="submit" formaction="<%= base %>/submissions/remove" data-confirm="<%= t('Remove the selected entries from the event?') %>" title="<%= t('Remove selected') %>" aria-label="<%= t('Remove selected') %>"><i class="ti ti-trash"></i></button><% } %>
         </form>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table z-subs-table<%= filters.view === 'people' ? ' is-people' : '' %>"<%- filters.view === 'people' ? ` data-show="${settings.wordCountEnabled ? 'b' : 'n'}"` : '' %>>
+        <table class="table table-vcenter card-table z-subs-table<%= filters.view === 'people' ? ' is-people' : '' %>"<%- typeof lazyRows !== 'undefined' && lazyRows ? ` data-rows-src="${h(base + '/submissions' + qs({ page: null }))}"` : '' %><%- filters.view === 'people' ? ` data-show="${settings.wordCountEnabled ? 'b' : 'n'}"` : '' %>>
           <thead><tr><% if (bulk || canManage) { %><th class="w-1 z-c-tick"></th><% } %><%- sortHead('title', t('Entry')) %><%- sortHead('participant', t('Participant')) %><%- sortHead('status', t('Status')) %><% if (showReviewers) { %><%- sortHead('reviewers', t('Reviewers')) %><% } %><% if (settings.wordCountEnabled) { %><%- sortHead('words', t('Words'), 'text-end') %><% } %><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
           <tbody>
             <% let lastPerson = null; let pAlt = false; let pSeen = 0; const personOf = Object.fromEntries(result.participants.map((pp) => [pp.id, pp])); %>
@@ -184,14 +184,15 @@
               <% } %>
               <% if (filters.view === 'people' && s.participantId !== lastPerson) { lastPerson = s.participantId; pAlt = pSeen++ % 2 === 1; const pp = personOf[s.participantId] || { entries: 0, words: 0 }; %>
                 <% const cb = pp.countsBy || {}; const wbp = pp.wordsBy || {}; %>
-                <tr class="z-group-row is-folded<%= pAlt ? ' is-alt' : '' %>" data-group-toggle="<%= s.participantId %>"><td colspan="20"><div class="z-pgrid z-pgrid2<%= wc ? ' has-words' : '' %>">
-                  <span class="z-pg-name" data-rank="<%= pp.rank ? formatNumber(pp.rank) : '' %>" data-top="<%= pp.rank && pp.rank <= 3 ? pp.rank : '' %>"><i class="ti ti-chevron-down z-group-caret"></i><% if (showNames || (currentUser && currentUser.id === s.participantId)) { %><a href="/users/<%= encodeURIComponent(s.participant.username) %>" onclick="event.stopPropagation()"><%= s.participant.username %></a><% } else { %><span><%= t('Anonymous') %></span><% } %></span>
+                <tr class="z-group-row is-folded<%= pAlt ? ' is-alt' : '' %>" data-group-toggle="<%= s.participantId %>"<%- typeof lazyRows !== 'undefined' && lazyRows ? ' data-lazy="1"' : '' %>><td colspan="20"><div class="z-pgrid z-pgrid2<%= wc ? ' has-words' : '' %>">
+                  <span class="z-pg-name" data-rank="<%= pp.rank ? formatNumber(pp.rank) : '' %>" data-top="<%= pp.rank && pp.rank <= 3 ? pp.rank : '' %>"><i class="ti ti-chevron-down z-group-caret"></i><% if (showNames || (currentUser && currentUser.id === s.participantId)) { %><a href="/users/<%= encodeURIComponent(s.participant.username) %>"><%= s.participant.username %></a><% } else { %><span><%= t('Anonymous') %></span><% } %></span>
                   <span class="text-secondary" data-v="<%= pp.rank || 99999 %>"><%= pp.rank ? '#' + formatNumber(pp.rank) : '—' %></span>
                   <% [['', pp.entries || 0, pp.words || 0], ['is-ok', cb.approved || 0, wbp.approved || 0], ['is-bad', cb.rejected || 0, wbp.rejected || 0], ['is-wait', cb.pending || 0, wbp.pending || 0]].forEach(([cls, n, w]) => { %>
                     <span class="z-pcell <%= cls %>" data-n="<%= n %>" data-w="<%= w %>" data-label="<%= [t('All'), t('Accepted'), t('Not accepted'), t('Pending')][['', 'is-ok', 'is-bad', 'is-wait'].indexOf(cls)] %>"><b><% if (n) { %><%= formatNumber(n) %><span class="z-unit-n"> <%= t('Articles') %></span><% } else { %>—<% } %></b><% if (wc) { %><small><% if (w) { %><%= formatNumber(w) %><span class="z-unit"> <%= t('{n} words', { n: '' }).trim() %></span><% } else { %>—<% } %></small><% } %></span>
                   <% }) %>
                 </div></td></tr>
               <% } %>
+              <% if (!(filters.view === 'people' && typeof lazyRows !== 'undefined' && lazyRows)) { %>
               <tr<%- filters.view === 'people' ? ` data-group="${s.participantId}" hidden class="${[pAlt && 'is-alt', (!rows[ri + 1] || rows[ri + 1].s.participantId !== s.participantId) && 'is-last'].filter(Boolean).join(' ')}"` : filters.view === 'reviewers' ? ` data-group="r-${group || 'none'}"` : '' %>>
                 <% if (bulk || canManage) { %><td class="z-c-tick"><% if (canManage || (bulk && reviewable(s))) { %><input class="form-check-input m-0" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %></td><% } %>
                 <td class="z-c-title">
@@ -236,6 +237,7 @@
                   </div>
                 </td>
               </tr>
+              <% } %>
             <% }) %>
           </tbody>
         </table>

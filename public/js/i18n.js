@@ -10,6 +10,8 @@
   const locale = document.documentElement.dataset.locale || document.documentElement.lang || 'en-GB';
   const number = new Intl.NumberFormat(locale);
   window.zuryLocale = locale;
+  // Text made safe to put inside HTML (one helper for every script).
+  window.zEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   window.zt = (text, values) =>
     (dict[text] || text).replace(/\{(\w+)\}/g, (m, key) => {
       if (!values || !(key in values)) return m;

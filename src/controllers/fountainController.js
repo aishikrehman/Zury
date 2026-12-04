@@ -6,6 +6,7 @@ const { EventWikiError } = require('../services/eventWikiService');
 const TYPES = ['writing', 'editathon'];
 
 const summary = (req, r) => (r ? req.t('Fountain: {added} new, {updated} updated.', { added: r.added, updated: r.updated }) : req.t('Following on Fountain for its numbers only; nothing is copied.'));
+// "Track only" (numbers, nothing copied) or import; the import page always imports.
 const trackOnlyOf = (req) => req.body.mode !== 'import';
 
 // Where an import can go: a new event on its own, or into a series or one of its editions.
@@ -37,7 +38,7 @@ async function importEvent(req, res, next) {
   const value = String(req.body.code || '').trim();
   const type = TYPES.includes(req.body.type) ? req.body.type : 'writing';
   const target = String(req.body.target || '');
-  const source = ['campwiz', 'feather'].includes(req.body.source) ? req.body.source : 'fountain';
+  const source = req.body.source === 'feather' ? 'feather' : 'fountain';
   const category = String(req.body.category || '').trim();
   const kind = source === 'feather' && req.body.kind === 'umbrella' ? 'umbrella' : 'single';
   // An umbrella is always brought in (its contests become events), never only tracked.
@@ -62,12 +63,12 @@ async function importEvent(req, res, next) {
         const sr = await prisma.eventSeries.findFirst({ where: { slug: where.slug } });
         await trackers.add({ level: ed2 ? 'edition' : 'series', levelId: ed2 ? ed2.id : sr.id, kind: 'campwiz', code: value, category, actorId: req.user.id });
         req.flash('success', req.t('Tracking; nothing is copied.'));
-        return res.redirect(ed2 ? `/series/${where.slug}/${where.edition}?tab=statistics` : `/${where.slug}?tab=statistics`);
+        return res.redirect(ed2 ? `/series/${where.slug}/${where.edition}/statistics` : `/${where.slug}/statistics`);
       }
       // On its own: no event page, only the numbers.
       const t = await trackers.add({ level: 'none', levelId: 0, kind: 'campwiz', code: value, category, actorId: req.user.id });
       req.flash('success', req.t('Tracking; nothing is copied.'));
-      return res.redirect('/tools/tracking/' + t.id);
+      return res.redirect(require('./eventsController').trackHref(t));
     }
     // Fountain, tracked only: on the series/edition, or on its own — never a new event.
     if (trackOnlyOf(req)) {
@@ -77,11 +78,11 @@ async function importEvent(req, res, next) {
         const sr = await prisma.eventSeries.findFirst({ where: { slug: where.slug } });
         await trackers.add({ level: ed2 ? 'edition' : 'series', levelId: ed2 ? ed2.id : sr.id, kind: source, code: value, actorId: req.user.id });
         req.flash('success', req.t('Tracking; nothing is copied.'));
-        return res.redirect(ed2 ? `/series/${where.slug}/${where.edition}?tab=statistics` : `/${where.slug}?tab=statistics`);
+        return res.redirect(ed2 ? `/series/${where.slug}/${where.edition}/statistics` : `/${where.slug}/statistics`);
       }
       const t = await trackers.add({ level: 'none', levelId: 0, kind: source, code: value, actorId: req.user.id });
       req.flash('success', req.t('Tracking; nothing is copied.'));
-      return res.redirect('/tools/tracking/' + t.id);
+      return res.redirect(require('./eventsController').trackHref(t));
     }
     if (source === 'feather') {
       const feather = require('../services/featherService');

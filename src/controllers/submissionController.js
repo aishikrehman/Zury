@@ -225,10 +225,14 @@ async function index(req, res, next) {
     // <event>/user/<name>: the same page for one person.
     const personPage = res.locals.personPage || null;
     if (personPage) { filters.participant = personPage.id; filters.mine = false; if (filters.view === 'people' || (filters.view === 'reviewers' && req.query.view !== 'reviewers')) filters.view = ''; }
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const page = require('../utils/text').pageParam(req);
     // Anonymous events don't let visitors pick out one person's entries.
     const showNames = !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions');
     if (!showNames && !personPage) filters.participant = null;
+    // By participant, the page holds only the people; their entries come when a person is opened
+    // (this address with rows=<person> or rows=all), so a big event does not send every entry at once.
+    const rowsFor = filters.view === 'people' && !personPage && typeof req.query.rows === 'string' ? (req.query.rows === 'all' ? 'all' : Number.parseInt(req.query.rows, 10) || null) : null;
+    if (typeof rowsFor === 'number') filters.participant = rowsFor;
     const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, skipOwn: !req.settings.selfReview, searchNames: showNames, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 3000 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
     const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
     const staffView = req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
@@ -244,8 +248,10 @@ async function index(req, res, next) {
     const showSignUp = req.user && pp.page && (pp.mode === 'onwiki' ? !joinedNow : joinedNow);
     if (result.items && result.items.length) submissionService.fillMissingDetails(result.items, req.contest);
     res.render('pages/contest/submissions', {
-      keyStats: personPage ? null : (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').eventStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
-      intro: personPage ? undefined : {
+      rowsMode: !!rowsFor,
+      lazyRows: filters.view === 'people' && !rowsFor,
+      keyStats: personPage || rowsFor ? null : (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').keyStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
+      intro: personPage || rowsFor ? undefined : {
         myEntries: req.user ? await submissionService.myEntries(req.user.id, req.contest.id) : null,
         signUp: showSignUp ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: pp.mode === 'onwiki' } : null,
       },

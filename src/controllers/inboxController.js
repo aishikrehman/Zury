@@ -27,9 +27,15 @@ async function page(req, res, next) {
       }
     }
     let open = null; let chatBox = null; let notes = null;
-    let f = mode === 'notes' ? (req.query.f === 'unread' ? 'unread' : 'all') : (['chats', 'direct', 'events'].includes(req.query.f) ? req.query.f : 'chats');
+    let f = mode === 'notes' ? (req.query.f === 'unread' ? 'unread' : 'all') : (['chats', 'unread', 'direct', 'events'].includes(req.query.f) ? req.query.f : 'chats');
     if (mode === 'chats') {
-      const c = String(req.query.c || '');
+      // The chat named by the address (/inbox/@name, /inbox/wam/2026/bn…), or by an old ?c= link.
+      let c = String(req.query.c || '');
+      if (req.params[0]) {
+        const got = await chat.channelOfHref(req.params[0]);
+        c = typeof got === 'number' ? (got === req.user.id ? '' : `d${Math.min(got, req.user.id)}.${Math.max(got, req.user.id)}`) : got || '';
+        if (!c) return res.redirect('/inbox');
+      }
       open = allRooms.find((r) => r.channel === c) || null;
       // Superusers may open any event's, series' or edition's room to moderate it (never a direct message).
       const su = ((req.subject && req.subject.user && req.subject.user.globalRoles) || []).some((r) => r.role === 'superuser');
@@ -44,7 +50,12 @@ async function page(req, res, next) {
         const o = await prisma.user.findUnique({ where: { id: dm.users.find((id) => id !== req.user.id) }, select: { id: true, username: true, avatarUrl: true, lastLoginAt: true } });
         if (o && await chat.mayWrite(req.user.id, o.id)) open = { channel: c, title: o.username, path: `/users/${encodeURIComponent(o.username)}`, room: 'direct', person: o };
       }
-      if (open) { chatBox = await chatController.box(req, res, open.channel, open.room, open.path); open.unread = false; }
+      if (open) {
+        open.href = chat.chatHref(open);
+        // An old ?c= link: on to the readable address.
+        if (req.query.c) return res.redirect(301, open.href);
+        chatBox = await chatController.box(req, res, open.channel, open.room, open.path); open.unread = false;
+      }
       // An event's room: the event's own talk page on the wiki, too.
       if (open && /^[ej]\d+$/.test(open.channel)) {
         const ev = await prisma.contest.findUnique({ where: { id: Number(open.channel.slice(1)) }, include: { settings: true } }).catch(() => null);
@@ -52,14 +63,16 @@ async function page(req, res, next) {
         if (wp) open.wikiTalk = wp.talk;
       }
     } else {
-      const n = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+      const n = require('../utils/text').pageParam(req);
       const where = { userId: req.user.id, ...(f === 'unread' && { readAt: null }) };
       const [items, total] = await Promise.all([prisma.notification.findMany({ where, orderBy: { id: 'desc' }, skip: (n - 1) * PER_PAGE, take: PER_PAGE }), prisma.notification.count({ where })]);
       const evIds = [...new Set(items.map((x) => x.contestId).filter(Boolean))];
       const evs = evIds.length ? await prisma.contest.findMany({ where: { id: { in: evIds } }, select: { id: true, title: true } }) : [];
       notes = { page: n, perPage: PER_PAGE, total, items: items.map((x) => ({ id: x.id, text: notifications.text(req.t, x), when: x.createdAt, unread: !x.readAt, event: (evs.find((e) => e.id === x.contestId) || {}).title || '' })) };
     }
-    res.render('pages/account/inbox', { title: mode === 'notes' ? 'Notifications' : 'Chat', mode, rooms, open, chatBox, notes, unreadNotes, f });
+    // Full screen is remembered in a cookie (set by the page's button), never in the address.
+    const full = mode === 'chats' && /(?:^|;\s*)zury_msgfull=1/.test(req.headers.cookie || '');
+    res.render('pages/account/inbox', { title: mode === 'notes' ? 'Notifications' : 'Chat', mode, rooms, open, chatBox, notes, unreadNotes, f, full });
   } catch (err) { next(err); }
 }
 
@@ -72,7 +85,7 @@ async function news(req, res, next) {
     res.set('Cache-Control', 'no-store').json({
       now: Date.now(), liveChat, unreadNotes, unreadRooms,
       notes: notes.map((n) => ({ text: notifications.text(req.t, n), link: `/notifications/${n.id}` })),
-      chats: (liveChat ? msgs : []).map((m) => ({ channel: m.channel, title: m.room ? m.room.title : '', who: m.user.username, text: String(m.body).slice(0, 140), link: `/inbox?c=${m.channel}` })),
+      chats: (liveChat ? msgs : []).map((m) => ({ channel: m.channel, title: m.room ? m.room.title : '', who: m.user.username, text: String(m.body).slice(0, 140), link: m.room && m.room.href ? m.room.href : `/inbox?c=${m.channel}` })),
     });
   } catch (err) { next(err); }
 }
@@ -87,7 +100,7 @@ async function start(req, res, next) {
       req.flash('danger', 'That person has not signed in to Zury yet.');
       return res.redirect(req.get('Referer') || '/inbox');
     }
-    res.redirect(`/inbox?c=d${Math.min(req.user.id, other.id)}.${Math.max(req.user.id, other.id)}`);
+    res.redirect('/inbox/@' + encodeURIComponent(name));
   } catch (err) { next(err); }
 }
 

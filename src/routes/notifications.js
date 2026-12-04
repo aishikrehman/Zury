@@ -19,7 +19,7 @@ router.use(async (req, res, next) => {
     ]);
     res.locals.unreadRooms = rooms.length;
     // Under the chat icon: each room with something new, linked to where it lives.
-    res.locals.chatNews = rooms.slice(0, 8).map((r) => ({ title: r.title, room: r.room, preview: r.preview, person: r.person || null, href: r.room === 'event' ? `${r.path}/chat` : r.room === 'jury' ? `${r.path}/chat?room=jury` : `/inbox?c=${r.channel}` }));
+    res.locals.chatNews = rooms.slice(0, 8).map((r) => ({ title: r.title, room: r.room, preview: r.preview, person: r.person || null, href: r.href }));
     res.locals.bellNotes = latest.map((n) => view(req, res, n));
   }
   next();

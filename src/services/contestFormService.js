@@ -188,8 +188,13 @@ function parse(rawBody, { type, wikiAllowed, catalog = PERMISSIVE }) {
 
   const description = str(body.description);
   if (description.length > 5000) errors.description = 'At most 5000 characters.';
-  const organizingCommunity = str(body.organizingCommunity);
-  if (organizingCommunity.length > 200) errors.organizingCommunity = 'At most 200 characters.';
+  // Organizers, partners, sponsors, supporters: one picker each (org_<role>); kept one per line.
+  const orgSvc = require('./organizerService');
+  const listOf = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+  const organizingCommunity = orgSvc.ROLES.some((r) => `org_${r}` in body)
+    ? orgSvc.textOf(Object.fromEntries(orgSvc.ROLES.map((r) => [r, listOf(body[`org_${r}`])])))
+    : String(body.organizingCommunity || '').trim();
+  if (organizingCommunity.length > 4000) errors.organizingCommunity = 'Too many names.';
   const contactKeys = ['page', 'eventPage', 'email', 'phone', 'website'];
   const contactInfo = contactKeys.some((k) => `contact_${k}` in body)
     ? (() => { const o = Object.fromEntries(contactKeys.map((k) => [k, str(body[`contact_${k}`]).slice(0, 300)]).filter(([, x]) => x)); return Object.keys(o).length ? JSON.stringify(o) : ''; })()
@@ -354,6 +359,7 @@ function toForm(contest, settings) {
     edition: contest.editionOf ? contest.editionOf.slug : '',
     description: contest.description,
     organizingCommunity: contest.organizingCommunity,
+    ...Object.fromEntries(require('./organizerService').ROLES.map((r) => [`org_${r}`, require('./organizerService').entriesOf(contest.organizingCommunity).filter((e) => e.role === r).map((e) => e.name)])),
     category: contest.category || '',
     previousEditionUrl: contest.previousEditionUrl || '',
     mainCategory: contest.mainCategory || '',

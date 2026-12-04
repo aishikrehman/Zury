@@ -253,13 +253,16 @@
               <h3 class="z-form-group-title"><%= t('More details') %> <span class="text-secondary fw-normal small"><%= t('optional') %></span></h3>
               <div class="row g-3 mt-1">
               <% if (!wikiMode) { %>
+                <%# Organizers, partners, sponsors and supporters: as many as needed each (choose or type a name). %>
+                <% [['organizer', 'Organizers', 'users-group'], ['partner', 'Partners', 'heart-handshake'], ['sponsor', 'Sponsors', 'coin'], ['supporter', 'Supported by', 'thumb-up']].forEach(([role, label, icon]) => { const chosen = Array.isArray(form['org_' + role]) ? form['org_' + role] : (form['org_' + role] ? [form['org_' + role]] : []); %>
                 <div class="col-md-6">
-                  <label class="form-label" for="organizingCommunity"><%= t("Organizing community") %></label>
-                  <select class="form-select<%= inv('organizingCommunity') %>" id="organizingCommunity" name="organizingCommunity" data-picker="community" placeholder="<%= t("Choose or type a name…") %>">
-                    <% if (v('organizingCommunity')) { %><option value="<%= v('organizingCommunity') %>" selected><%= v('organizingCommunity') %></option><% } %>
+                  <label class="form-label" for="org_<%= role %>"><i class="ti ti-<%= icon %> me-1 text-secondary"></i><%= t(label) %></label>
+                  <select class="form-select<%= inv('organizingCommunity') %>" id="org_<%= role %>" name="org_<%= role %>" multiple data-picker="community" placeholder="<%= t("Choose or type a name…") %>">
+                    <% chosen.forEach((n) => { %><option value="<%= n %>" selected><%= n %></option><% }) %>
                   </select>
-                  <%- err('organizingCommunity') %>
+                  <% if (role === 'organizer') { %><%- err('organizingCommunity') %><% } %>
                 </div>
+                <% }) %>
               <% } %>
               <div class="col-12">
 <% const ct = (() => { try { const x = JSON.parse(v('contactInfo') || ''); return x && typeof x === 'object' ? x : { page: v('contactInfo') }; } catch (e) { return { page: v('contactInfo') || '' }; } })(); %>

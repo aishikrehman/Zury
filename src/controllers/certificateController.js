@@ -110,9 +110,9 @@ async function scope(req) {
   if (req.params.edition) {
     const edition = await prisma.edition.findFirst({ where: { seriesId: sr.id, slug: req.params.edition, deletedAt: null } });
     if (!edition) return null;
-    return { level: 'edition', levelId: edition.id, title: edition.title, base: `/series/${sr.slug}/${edition.slug}/certificates`, back: `/series/${sr.slug}/${edition.slug}?tab=settings`, allowed: await scopeRoles.canRunEdition(req, edition) };
+    return { level: 'edition', levelId: edition.id, title: edition.title, base: `/series/${sr.slug}/${edition.slug}/certificates`, back: `/series/${sr.slug}/${edition.slug}/settings`, allowed: await scopeRoles.canRunEdition(req, edition) };
   }
-  return { level: 'series', levelId: sr.id, title: sr.title, base: `/series/${sr.slug}/certificates`, back: `/series/${sr.slug}?tab=settings`, allowed: await scopeRoles.canRunSeries(req, sr.id) };
+  return { level: 'series', levelId: sr.id, title: sr.title, base: `/series/${sr.slug}/certificates`, back: `/${sr.slug}/settings`, allowed: await scopeRoles.canRunSeries(req, sr.id) };
 }
 
 // The levels above this one, with how many designs each keeps (an event falls back to them).
@@ -387,4 +387,26 @@ async function toolPreview(req, res, next) {
   }
 }
 
-module.exports = { show, svg, page, save, preview, publish, medals, tool, toolPreview };
+// Every certificate given out in an event, for the organizers to download together (the page's
+// script fetches the list, then each SVG, and makes one PDF or a zip of PDFs, SVGs or PNGs).
+// GET <event>/certificates/issued (list) and <event>/certificates/issued/<id>.svg
+async function issuedList(req, res, next) {
+  try {
+    const rows = await prisma.certificateIssue.findMany({ where: { contestId: req.contest.id }, select: { id: true, kind: true, user: { select: { username: true } } }, orderBy: [{ kind: 'asc' }, { id: 'asc' }] });
+    res.set('Cache-Control', 'no-store').json(rows.map((r) => ({ id: r.id, kind: cert.KINDS[r.kind] || r.kind, name: r.user.username, file: `${cert.KINDS[r.kind] || r.kind}-${r.user.username}`.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-') })));
+  } catch (err) { next(err); }
+}
+async function issuedSvg(req, res, next) {
+  try {
+    const row = await prisma.certificateIssue.findFirst({ where: { id: Number(req.params.issueId), contestId: req.contest.id }, select: { userId: true, kind: true } });
+    if (!row) return res.status(404).end();
+    const r = await cert.issued(req.contest.id, row.userId, row.kind);
+    if (!r) return res.status(404).end();
+    const design = await cert.designFor(r);
+    const certId = cert.idFor(row.kind, req.contest.id, row.userId);
+    const vals = cert.values(r, { id: certId, url: cert.verifyUrl(req, certId), t: req.t });
+    sendSvg(res, await cert.render(design ? design.body : cert.defaultSvg(r, vals, req.t), vals), `certificate-${certId}.svg`, false);
+  } catch (err) { next(err); }
+}
+
+module.exports = { show, svg, page, save, preview, publish, medals, tool, toolPreview, issuedList, issuedSvg };

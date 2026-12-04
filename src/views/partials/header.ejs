@@ -51,7 +51,6 @@
           </button>
           <div class="dropdown-menu dropdown-menu-end">
             <a href="<%= userPath(currentUser.username) %>" class="dropdown-item"><i class="ti ti-user me-2"></i><%= t('Profile') %></a>
-            <a href="/dashboard" class="dropdown-item"><i class="ti ti-layout-dashboard me-2"></i><%= t('Dashboard') %></a>
             <a href="/user/settings" class="dropdown-item"><i class="ti ti-settings me-2"></i><%= t('Settings') %></a>
             <div class="dropdown-divider"></div>
             <form action="/logout" method="post" class="m-0">
@@ -82,7 +81,7 @@
               </div>
             </li>
           <% } else { %>
-            <li><a href="<%= item.href %>" class="z-navlink<%= item.active ? ' active' : '' %>"<%= item.active ? ' aria-current="page"' : '' %>><i class="ti ti-<%= item.icon %>"></i><span><%= item.label %></span></a></li>
+            <li><a href="<%= item.href %>" class="z-navlink<%= item.active ? ' active' : '' %>"<%= item.active ? ' aria-current="page"' : '' %>><i class="ti ti-<%= item.icon %>"></i><span><%= item.label %></span><% if (item.count) { %><span class="z-nav-count" title="<%= item.countTitle || '' %>"><%= formatNumber(item.count) %></span><% } %></a></li>
           <% } %>
         <% }) %>
       </ul>

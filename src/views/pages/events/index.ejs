@@ -7,12 +7,13 @@
     if (filters.q) p.set('q', filters.q);
     if (filters.sort !== 'newest') p.set('sort', filters.sort);
     if (filters.project) p.set('project', filters.project);
+    if (filters.organizer) p.set('organizer', filters.organizer);
     if (filters.view !== 'series') p.set('view', filters.view);
     Object.entries(extra).forEach(([k, v]) => p.set(k, v));
     const s = p.toString();
     return s ? `?${s}` : '';
   };
-  const filtered = filters.type || filters.wiki || filters.q || filters.project;
+  const filtered = filters.type || filters.wiki || filters.q || filters.project || filters.organizer;
   const groupLabels = { active: 'Active', upcoming: 'Upcoming', completed: 'Completed' };
 %>
 <div class="page-body">
@@ -26,28 +27,34 @@
     </div>
     <div class="z-events-toolbar">
       <form method="get" action="<%= base %>" class="z-events-filters">
-        <select class="form-select form-select-sm" aria-label="<%= t('Status') %>" data-nav-select>
-          <option value="/events<%= qs({}) %>"<%= !filters.group ? ' selected' : '' %>><%= t('All') %></option>
-          <% groups.forEach((g) => { %><option value="/events/<%= g %><%= qs({}) %>"<%= filters.group === g ? ' selected' : '' %>><%= t(groupLabels[g]) %></option><% }) %>
-        </select>
         <% if (filters.view !== 'series') { %><input type="hidden" name="view" value="<%= filters.view %>"><% } %>
         <div class="input-icon z-events-search"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input name="q" type="search" class="form-control form-control-sm" value="<%= filters.q %>" placeholder="<%= t('Title or community') %>" aria-label="<%= t('Search events') %>"></div>
-        <select name="project" class="form-select form-select-sm" aria-label="<%= t('Project') %>" data-autosubmit>
+        <div class="z-events-pills">
+        <label class="z-pill<%= filters.group ? ' is-on' : '' %>" title="<%= t('Status') %>"><i class="ti ti-circle-dot" aria-hidden="true"></i><select class="form-select form-select-sm" aria-label="<%= t('Status') %>" data-nav-select>
+          <option value="/events<%= qs({}) %>"<%= !filters.group ? ' selected' : '' %>><%= t('All') %></option>
+          <% groups.forEach((g) => { %><option value="/events/<%= g %><%= qs({}) %>"<%= filters.group === g ? ' selected' : '' %>><%= t(groupLabels[g]) %></option><% }) %>
+        </select></label>
+        <label class="z-pill<%= filters.project ? ' is-on' : '' %>" title="<%= t('Project') %>"><i class="ti ti-apps" aria-hidden="true"></i><select name="project" class="form-select form-select-sm" aria-label="<%= t('Project') %>" data-autosubmit>
           <option value=""><%= t('All projects') %></option>
           <% Object.entries(PROJECTS).forEach(([key, pr]) => { %><option value="<%= key %>"<%= filters.project === key ? ' selected' : '' %>><%= t(pr.label) %></option><% }) %>
-        </select>
-        <select name="type" class="form-select form-select-sm" aria-label="<%= t('Type') %>" data-autosubmit>
+        </select></label>
+        <label class="z-pill<%= filters.type ? ' is-on' : '' %>" title="<%= t('Type') %>"><i class="ti ti-filter" aria-hidden="true"></i><select name="type" class="form-select form-select-sm" aria-label="<%= t('Type') %>" data-autosubmit>
           <option value=""><%= t('All types') %></option>
           <% Object.entries(CONTEST_TYPES).forEach(([key, label]) => { %><option value="<%= key %>"<%= filters.type === key ? ' selected' : '' %>><%= t(label) %></option><% }) %>
-        </select>
-        <select name="wiki" class="form-select form-select-sm" aria-label="<%= t('Wiki') %>" data-autosubmit>
+        </select></label>
+        <label class="z-pill<%= filters.wiki ? ' is-on' : '' %>" title="<%= t('Wiki') %>"><i class="ti ti-world" aria-hidden="true"></i><select name="wiki" class="form-select form-select-sm" aria-label="<%= t('Wiki') %>" data-autosubmit>
           <option value=""><%= t('All wikis') %></option>
           <% result.wikis.forEach((w) => { %><option value="<%= w %>"<%= filters.wiki === w ? ' selected' : '' %>><%= wikiLocal(w) %></option><% }) %>
-        </select>
-        <select name="sort" class="form-select form-select-sm" aria-label="<%= t('Sort') %>" data-autosubmit>
+        </select></label>
+        <% if (organizerNames.length) { %><label class="z-pill<%= filters.organizer ? ' is-on' : '' %>" title="<%= t('Organizers') %>"><i class="ti ti-users-group" aria-hidden="true"></i><select name="organizer" class="form-select form-select-sm" aria-label="<%= t('Organizers') %>" data-autosubmit>
+          <option value=""><%= t('All organizers') %></option>
+          <% organizerNames.forEach((n) => { %><option value="<%= n %>"<%= filters.organizer === n ? ' selected' : '' %>><%= n %></option><% }) %>
+        </select></label><% } %>
+        <label class="z-pill<%= filters.sort && filters.sort !== 'newest' ? ' is-on' : '' %>" title="<%= t('Sort') %>"><i class="ti ti-sort-descending" aria-hidden="true"></i><select name="sort" class="form-select form-select-sm" aria-label="<%= t('Sort') %>" data-autosubmit>
           <% [['newest', 'Newest first'], ['soonest', 'Oldest first'], ['title', 'Title']].forEach(([key, label]) => { %><option value="<%= key %>"<%= filters.sort === key ? ' selected' : '' %>><%= t(label) %></option><% }) %>
-        </select>
-        <% if (filtered) { %><a class="btn btn-sm btn-ghost-secondary" href="<%= base %>"><i class="ti ti-x me-1"></i><%= t('Reset') %></a><% } %>
+        </select></label>
+        <% if (filtered) { %><a class="z-pill is-reset" href="<%= base %>" title="<%= t('Reset') %>" aria-label="<%= t('Reset') %>"><i class="ti ti-x"></i></a><% } %>
+        </div>
       </form>
       <div class="z-seg" role="group" aria-label="<%= t('View') %>">
         <a class="<%= filters.view === 'series' ? 'active' : '' %>" href="<%= base %><%= qs({ view: 'series' }).replace('view=series', '').replace(/[?&]$/, '').replace('?&', '?') %>" title="<%= t('By series') %>" aria-label="<%= t('By series') %>"><i class="ti ti-stack-2"></i></a>

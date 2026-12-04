@@ -4,6 +4,59 @@ const stats = require('../services/statsService');
 const reviewService = require('../services/reviewService');
 const { formatDate } = require('../utils/format');
 
+const prisma = require('../config/prisma');
+
+// The biggest accepted entries (up to 8), each with its picture from the wiki when it has one.
+async function pictures(contestIds) {
+  const rows = await prisma.submission.findMany({
+    where: { contestId: { in: contestIds }, status: 'approved' },
+    orderBy: [{ wordCount: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    distinct: ['pageKey'], take: 8,
+    select: { title: true, url: true, wiki: true, wordCount: true, participant: { select: { username: true } } },
+  });
+  const { dbnameToHost } = require('../wiki/wikiUrls');
+  const ua = require('../config/env').userAgent;
+  const byWiki = new Map();
+  rows.forEach((r) => byWiki.set(r.wiki, [...(byWiki.get(r.wiki) || []), r]));
+  await Promise.all([...byWiki.entries()].map(async ([wiki, list]) => {
+    try {
+      const q = new URLSearchParams({ action: 'query', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '360', titles: list.map((r) => r.title).join('|'), format: 'json', formatversion: '2', redirects: '1' });
+      const out = await fetch(`https://${dbnameToHost(wiki)}/w/api.php?${q}`, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(4000) }).then((x) => x.json());
+      const norm = new Map([...(out.query.normalized || []), ...(out.query.redirects || [])].map((n) => [n.from, n.to]));
+      const thumbs = new Map((out.query.pages || []).filter((p) => p.thumbnail).map((p) => [p.title, p.thumbnail.source]));
+      list.forEach((r) => { const t = norm.get(r.title) || r.title; r.thumb = thumbs.get(norm.get(t) || t) || null; });
+    } catch { /* no pictures from this wiki now */ }
+  }));
+  return rows.map((r) => ({ title: r.title, url: r.url, wiki: r.wiki, words: r.wordCount || 0, by: r.participant ? r.participant.username : '', thumb: r.thumb && /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(r.thumb) ? r.thumb.split('?')[0] : null }));
+}
+
+// An edition's report: the same page, over all its events.
+async function editionReport({ req, res, sr, edition: ed0, ids, totals, wikiRows }) {
+  // Without dates of its own, the edition runs from its first event's start to its last event's end.
+  const span = await prisma.contest.aggregate({ where: { id: { in: ids } }, _min: { startDate: true }, _max: { endDate: true } });
+  const edition = { ...ed0, startDate: ed0.startDate || span._min.startDate, endDate: ed0.endDate || span._max.endDate };
+  const anonymous = false;
+  const [people, reviewRows, subDates, picks] = await Promise.all([
+    stats.topPeople(ids, 10),
+    prisma.review.groupBy({ by: ['jurorId'], where: { contestId: { in: ids } }, _count: { _all: true } }),
+    prisma.submission.findMany({ where: { contestId: { in: ids }, status: { not: 'withdrawn' } }, select: { submittedAt: true }, take: 200000 }),
+    pictures(ids),
+  ]);
+  const from = edition.startDate ? new Date(edition.startDate) : subDates.reduce((m, s) => (!m || s.submittedAt < m ? s.submittedAt : m), null) || new Date();
+  const to = new Date(Math.min(Date.now(), edition.endDate ? new Date(edition.endDate).getTime() : Date.now()));
+  const r = {
+    c: { title: edition.title, startDate: edition.startDate, endDate: edition.endDate, timezone: 'UTC', primaryWiki: '', logoUrl: edition.logoUrl || sr.logoUrl || null },
+    open: true, final: true,
+    winners: people.filter((p) => p.accepted).map((p, i) => ({ rank: i + 1, name: anonymous ? null : p.username, accepted: p.accepted, words: p.words })),
+    wikis: wikiRows,
+    nums: { participants: totals.participants, entries: totals.entries, accepted: totals.approved, words: totals.approvedWords, reviews: reviewRows.reduce((n, x) => n + x._count._all, 0), reviewers: reviewRows.length, withAccepted: people.length ? null : null, stand: totals.survival && totals.survival.checked ? Math.round((totals.survival.stand / totals.survival.checked) * 100) : null },
+    series: stats.dailySeries(subDates.map((s) => s.submittedAt), from, to > from ? to : from),
+    pictures: picks,
+    events: ids.length,
+  };
+  res.render('pages/contest/report', { title: `${req.t('Report')} — ${edition.title}`, layout: false, r, base: `/series/${sr.slug}/${edition.slug}`, wiki: wikitext(r, req), canPost: false, hasToken: false, posted: '' });
+}
+
 async function gather(req) {
   const c = req.contest;
   const wiki = req.wikiScope ? req.wikiScope.wiki : null;
@@ -35,6 +88,7 @@ async function gather(req) {
     },
     series: s.series,
     kinds: s.kinds,
+    pictures: await pictures([c.id]),
   };
 }
 
@@ -46,7 +100,7 @@ function wikitext(r, req) {
   const site = `${req.protocol}://${req.get('host')}`;
   const lines = [];
   lines.push(`== ${t('Report')}: ${r.c.title} ==`);
-  lines.push(`${r.c.startDate ? formatDate(r.c.startDate, r.c.timezone) : ''} – ${r.c.endDate ? formatDate(r.c.endDate, r.c.timezone) : ''} · [${site}${req.base} Zury]`);
+  lines.push(`${r.c.startDate ? formatDate(r.c.startDate, r.c.timezone) : ''} – ${r.c.endDate ? formatDate(r.c.endDate, r.c.timezone) : ''} · [${site}${req.base || ''} Zury]`);
   lines.push('');
   lines.push('{| class="wikitable"');
   [[t('Participants'), r.nums.participants], [t('Entries'), r.nums.entries], [t('Accepted'), r.nums.accepted], [t('Accepted words'), r.nums.words], [t('Reviews'), r.nums.reviews], [t('Reviewers'), r.nums.reviewers]]
@@ -116,4 +170,4 @@ async function postWiki(req, res, next) {
   }
 }
 
-module.exports = { report, postWiki, gather };
+module.exports = { report, postWiki, gather, editionReport };

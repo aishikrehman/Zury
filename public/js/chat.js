@@ -7,6 +7,18 @@ function initChat(box) {
   const form = box.querySelector('[data-chat-form]');
   const bottom = () => { list.scrollTop = list.scrollHeight; };
   bottom();
+  // Scrolled up: a button back to the newest, with how many came meanwhile.
+  const jump = box.querySelector('[data-chat-jump]');
+  let missed = 0;
+  const away = () => list.scrollHeight - list.scrollTop - list.clientHeight > 200;
+  const showJump = () => {
+    if (!jump) return;
+    if (!away()) missed = 0;
+    jump.hidden = !away();
+    jump.querySelector('[data-chat-jump-n]').textContent = missed ? missed.toLocaleString(document.documentElement.lang || undefined) : '';
+  };
+  list.addEventListener('scroll', showJump, { passive: true });
+  if (jump) jump.addEventListener('click', () => { missed = 0; bottom(); showJump(); });
   const streamUrl = () => box.dataset.stream + (box.dataset.stream.includes('?') ? '&' : '?') + 'after=' + (box.dataset.last || 0);
   const onMessage = (e) => {
     if (Number(e.lastEventId) > Number(box.dataset.last || 0)) box.dataset.last = e.lastEventId;
@@ -18,7 +30,7 @@ function initChat(box) {
     list.insertAdjacentHTML('beforeend', JSON.parse(e.data));
     const added = list.lastElementChild;
     if (last && added && last.dataset.user === added.dataset.user && added.dataset.at - last.dataset.at < 300000) added.classList.add('is-cont');
-    if (near) bottom();
+    if (near) bottom(); else { missed++; showJump(); }
   };
   const listen = (es) => {
     es.onmessage = onMessage;
@@ -54,8 +66,23 @@ function initChat(box) {
   });
   if (!form) return;
   const text = form.querySelector('textarea');
-  const grow = () => { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 160) + 'px'; };
+  const sendBtn = form.querySelector('.z-chat-send');
+  const count = form.querySelector('[data-chat-count]');
+  const linkNote = form.querySelector('[data-chat-linknote]');
+  const grow = () => {
+    text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 160) + 'px';
+    const n = text.value.length; const max = Number(text.maxLength) || 1000;
+    if (sendBtn) sendBtn.disabled = !text.value.trim();
+    if (count) { count.textContent = n > max * 0.8 ? (max - n).toLocaleString(document.documentElement.lang || undefined) : ''; count.classList.toggle('is-low', n > max * 0.95); }
+    if (linkNote) linkNote.hidden = !/(https?:\/\/|www\.)\S/i.test(text.value);
+  };
   text.addEventListener('input', grow);
+  // A draft per chat, kept on this device until it is sent.
+  const ch = (form.querySelector('input[name="c"]') || {}).value || location.pathname;
+  const key = 'zury.draft.' + ch;
+  const keep = () => { try { if (text.value.trim()) localStorage.setItem(key, text.value); else localStorage.removeItem(key); } catch (e) { /* blocked */ } document.dispatchEvent(new CustomEvent('zury:draft')); };
+  try { const d = localStorage.getItem(key); if (d && !text.value) { text.value = d; grow(); } } catch (e) { /* blocked */ }
+  text.addEventListener('input', keep);
   // Enter sends, but not while a keyboard (Bangla phonetic, IME) is still composing a word: that Enter picks the word.
   let composing = false;
   text.addEventListener('compositionstart', () => { composing = true; });
@@ -69,7 +96,7 @@ function initChat(box) {
     sending = true;
     const body = new URLSearchParams(new FormData(form));
     // The box empties only once the message is in; anything typed meanwhile stays.
-    const done = () => { if (text.value.startsWith(sent)) text.value = text.value.slice(sent.length).replace(/^\n+/, ''); grow(); };
+    const done = () => { if (text.value.startsWith(sent)) text.value = text.value.slice(sent.length).replace(/^\n+/, ''); grow(); keep(); };
     fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } })
       .then((r) => r.json())
       .then((r) => { if (r.error) (window.zDialog ? zDialog.alert : alert)(r.error); else { done(); if (!live) pull(); } })

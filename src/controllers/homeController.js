@@ -12,9 +12,10 @@ function every(key, ms, fn) {
   return p;
 }
 
-async function index(req, res, next) {
-  // Like GitHub: the home page is for visitors; people who are logged in start on their dashboard.
-  if (req.user && req.query.home !== '1') return res.redirect('/dashboard');
+async function index(req, res, next, home = false) {
+  // Like GitHub: the home page is for visitors; people who are logged in start on their dashboard
+  // (their home page is at /home; an old /?home=1 link goes there).
+  if (req.user && !home) return res.redirect(req.query.home === '1' ? 301 : 302, req.query.home === '1' ? '/home' : '/dashboard');
   try {
     // Every running event, from any wiki.
     const [active, eventCount, platform, home] = await Promise.all([

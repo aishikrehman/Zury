@@ -4,7 +4,7 @@
   const keep = new URLSearchParams({ ...(form.seriesSlug && { series: form.seriesSlug }), ...(form.edition && { edition: form.edition }) });
 %>
 <%- include('../../partials/createTabs', { kind: 'event' }) %>
-<div class="page-body">
+<div class="page-body z-create-body">
   <div class="container-xl">
     <% if (!typeDef) { %>
       <%
@@ -33,7 +33,9 @@
           <% if (c.soon) { %></div><% } else { %></a><% } %>
         <% }) %>
       </div>
+      <%- include('../../partials/createArt') %>
     <% } else { %>
+      <% if (locals.cloneOf) { %><div class="z-clone-note mb-3"><i class="ti ti-copy"></i><span><%= t('A copy of') %> <a href="<%= cloneOf.href %>"><%= cloneOf.title %></a> — <%= t('settings, dates and team; give it its own name and wiki.') %></span></div><% } %>
       <%- include('../../partials/contestForm', { action: '/events/create', submitLabel: 'Create draft' }) %>
     <% } %>
   </div>

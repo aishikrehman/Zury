@@ -30,8 +30,6 @@ const PROJECT_CATEGORIES = {
   community: 'Community building',
   other: 'Other',
 };
-// Activities are run as sessions people attend, rather than as contests.
-const ACTIVITY_TYPES = ['workshop', 'training', 'photowalk', 'digitization'];
 
 const CONTEST_STATUSES = {
   draft: { label: 'Draft', badge: 'secondary' },
@@ -66,4 +64,4 @@ const SUBMISSION_STATUSES = {
   withdrawn: { label: 'Withdrawn', color: 'secondary' },
 };
 
-module.exports = { PROJECT_CATEGORIES, CONTEST_TYPES, TYPE_ICONS, TYPE_COLORS, ACTIVITY_TYPES, CONTEST_STATUSES, STATUS_GROUPS, SUBMISSION_STATUSES };
+module.exports = { PROJECT_CATEGORIES, CONTEST_TYPES, TYPE_ICONS, TYPE_COLORS, CONTEST_STATUSES, STATUS_GROUPS, SUBMISSION_STATUSES };

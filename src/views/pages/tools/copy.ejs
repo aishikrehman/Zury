@@ -1,0 +1,36 @@
+<%# Copy check, as Earwig's Copyvio Detector has it: a page (title, link or revision ID) searched
+    on the web (search engine, links in the page) or compared with one address, every source with
+    its match and a side-by-side view; plus the same wiki's other articles, or pasted text against
+    them. Everything runs in the browser (copycheck.js) and is kept on this device. %>
+<div class="page-body"><div class="container-xl">
+  <div class="d-flex align-items-center gap-2 mb-3"><h2 class="m-0"><i class="ti ti-copy-check me-1"></i><%= t('Copy check') %></h2></div>
+  <form class="card z-copy-form" data-copy-form>
+    <div class="card-body">
+      <div class="z-copy-line">
+        <input class="form-control z-copy-wiki" name="wiki" value="<%= (currentUser && currentUser.homeWiki) || 'bnwiki' %>" aria-label="<%= t('Wiki') %>" title="<%= t('Wiki') %>">
+        <input class="form-control" name="title" placeholder="<%= t('Title, link or revision ID') %>" aria-label="<%= t('Title, link or revision ID') %>">
+        <button class="btn btn-primary" type="submit"><i class="ti ti-search me-1"></i><%= t('Check') %></button>
+      </div>
+      <div class="z-copy-opts mt-2">
+        <div class="z-seg" role="radiogroup" aria-label="<%= t('Check') %>">
+          <label><input type="radio" name="mode" value="search" checked><i class="ti ti-world-search me-1"></i><%= t('Search') %></label>
+          <label><input type="radio" name="mode" value="compare"><i class="ti ti-columns-2 me-1"></i><%= t('Compare') %></label>
+        </div>
+        <span class="z-copy-search">
+          <label class="form-check form-switch m-0" title="<%= t('Search engine') %>"><input class="form-check-input" type="checkbox" name="engine" checked><span class="form-check-label"><i class="ti ti-brand-google me-1"></i><%= t('Search engine') %></span></label>
+          <label class="form-check form-switch m-0" title="<%= t('Links in the page') %>"><input class="form-check-input" type="checkbox" name="links" checked><span class="form-check-label"><i class="ti ti-link me-1"></i><%= t('Links in the page') %></span></label>
+          <label class="form-check form-switch m-0" title="<%= t('Read every source, none skipped') %>"><input class="form-check-input" type="checkbox" name="noskip"><span class="form-check-label"><i class="ti ti-list-check me-1"></i><%= t('No skipping') %></span></label>
+        </span>
+        <input class="form-control form-control-sm z-copy-url" name="url" type="url" placeholder="<%= t('Address to compare with') %>" aria-label="<%= t('Address to compare with') %>">
+        <label class="form-check form-switch m-0 ms-auto" title="<%= t('Check again instead of using a kept result') %>"><input class="form-check-input" type="checkbox" name="fresh"><span class="form-check-label"><i class="ti ti-refresh me-1"></i><%= t('Fresh') %></span></label>
+      </div>
+      <details class="mt-2">
+        <summary class="small text-secondary"><i class="ti ti-clipboard-text me-1"></i><%= t('Or paste text') %></summary>
+        <textarea class="form-control mt-2" name="text" rows="6" placeholder="<%= t('Text to check against the wiki’s articles') %>" aria-label="<%= t('Or paste text') %>"></textarea>
+      </details>
+    </div>
+  </form>
+  <div class="z-cv-recents mt-2" data-copy-recent hidden></div>
+  <div class="card mt-3 z-copy-res is-tool" data-copy-out hidden></div>
+  <div class="small text-secondary mt-2"><i class="ti ti-device-laptop me-1"></i><%= t('Kept on this device') %> · <a href="https://copyvios.toolforge.org/" target="_blank" rel="noopener">Earwig</a></div>
+</div></div>

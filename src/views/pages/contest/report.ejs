@@ -26,7 +26,7 @@
       <div class="min-w-0">
         <div class="z-report-kicker"><%= t('Report') %><% if (!r.final) { %> · <%= t('not final') %><% } %></div>
         <h1><%= c.title %></h1>
-        <div class="z-report-meta"><span><i class="ti ti-calendar"></i><%= c.startDate ? formatDate(c.startDate, c.timezone) : '' %> – <%= c.endDate ? formatDate(c.endDate, c.timezone) : '' %></span><span><i class="ti ti-world"></i><%= wikiLocal(c.primaryWiki) %><%= r.wikis.length > 1 ? ' +' + formatNumber(r.wikis.length - 1) : '' %></span></div>
+        <div class="z-report-meta"><span><i class="ti ti-calendar"></i><%= c.startDate ? formatDate(c.startDate, c.timezone) : '' %> – <%= c.endDate ? formatDate(c.endDate, c.timezone) : '' %></span><% if (c.primaryWiki) { %><span><i class="ti ti-world"></i><%= wikiLocal(c.primaryWiki) %><%= r.wikis.length > 1 ? ' +' + formatNumber(r.wikis.length - 1) : '' %></span><% } else { %><span><i class="ti ti-world"></i><%= tn('{n} wiki', '{n} wikis', r.wikis.length) %></span><span><i class="ti ti-calendar-event"></i><%= tn('{n} event', '{n} events', r.events || 0) %></span><% } %></div>
       </div>
     </header>
 
@@ -58,6 +58,19 @@
         </ol>
       <% } %>
     </section>
+
+    <% if (r.pictures && r.pictures.length) { %>
+    <section class="z-report-sec">
+      <h2><%= t('Some of the work') %></h2>
+      <div class="z-report-pics"><% r.pictures.forEach((p) => { %>
+        <a class="z-report-pic" href="<%= p.url %>" target="_blank" rel="noopener">
+          <span class="z-report-pic-img"><% if (p.thumb) { %><img src="<%= p.thumb %>" alt="" loading="lazy"><% } else { %><i class="ti ti-file-text"></i><% } %></span>
+          <b><%= p.title %></b>
+          <small><%= wikiLocal(p.wiki) %><% if (p.words) { %> · <%= t('{n} words', { n: formatNumber(p.words) }) %><% } %><% if (p.by) { %> · <%= p.by %><% } %></small>
+        </a>
+      <% }) %></div>
+    </section>
+    <% } %>
 
     <% if (r.wikis.length) { %>
     <section class="z-report-sec">

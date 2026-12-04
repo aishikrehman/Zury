@@ -1,11 +1,10 @@
 const prisma = require('../config/prisma');
-const audit = require('../services/auditService');
 const statsService = require('../services/statsService');
 const platformRoles = require('../services/platformRoleService');
 const { buildSubject, expand } = require('../services/permissionService');
 const { PERMISSIONS, PLATFORM_ROLES, EVENT_ROLES, IMPLIES } = require('../permissions/registry');
 
-const pageParam = (req) => Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+const { pageParam } = require('../utils/text');
 
 async function index(req, res, next) {
   try {
@@ -25,11 +24,38 @@ async function index(req, res, next) {
   }
 }
 
-// What waits for approval: its own tab, first in Administration.
+// Administration's first page: what waits for approval, wikis asking to join events, and the latest decisions.
 async function approvals(req, res, next) {
   try {
-    const ap = await require('../services/approvalService').pendingFor(req);
-    res.render('pages/admin/approvals', { title: req.t('Waiting for approval') + ' — Zury', approvals: ap });
+    const service = require('../services/approvalService');
+    const global = req.permissions.has('approveEvents');
+    const wikis = [...(req.subject?.adminWikis || [])];
+    const [ap, recent, joining, evs] = await Promise.all([
+      service.pendingFor(req),
+      service.recent(req),
+      global || wikis.length ? prisma.contestWiki.findMany({ where: { status: 'pending', contest: { deletedAt: null }, ...(global ? {} : { wiki: { in: wikis } }) }, select: { id: true, wiki: true, createdAt: true, contest: { select: { id: true, title: true, path: true } } }, orderBy: { createdAt: 'asc' }, take: 30 }) : [],
+      eventList(req),
+    ]);
+    res.render('pages/admin/approvals', { title: req.t('Administration') + ' — Zury', approvals: ap, recent, joining, ...evs });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Several at once: the ticked ones approved or turned down (with one reason for all).
+async function bulkDecide(req, res, next) {
+  try {
+    const action = req.body.action === 'reject' ? 'reject' : 'approve';
+    const items = [].concat(req.body.items || []).map(String).filter((x) => /^(event|series|edition):\d+$/.test(x)).slice(0, 100);
+    if (!items.length) { req.flash('danger', req.t('Tick at least one.')); return res.redirect('/admin'); }
+    const service = require('../services/approvalService');
+    let done = 0;
+    for (const it of items) {
+      const [kind, id] = it.split(':');
+      if (await service.decide(req, kind, Number(id), action, req.body.reason)) done += 1;
+    }
+    req.flash('success', req.t(action === 'approve' ? '{n} approved.' : '{n} not approved.', { n: res.locals.formatNumber ? res.locals.formatNumber(done) : done }));
+    res.redirect('/admin');
   } catch (err) {
     next(err);
   }
@@ -147,14 +173,6 @@ async function resetRolePermissions(req, res, next) {
   }
 }
 
-async function logs(req, res, next) {
-  try {
-    const result = await audit.list({ page: pageParam(req) });
-    res.render('pages/admin/logs', { title: 'Audit log — Administration', result });
-  } catch (err) {
-    next(err);
-  }
-}
 
 const maintenance = require('../services/maintenanceService');
 
@@ -178,8 +196,8 @@ async function cleanUp(req, res, next) {
   }
 }
 
-module.exports = {
-  approvals, setRolePermission, resetRolePermissions, downloadBackup, cleanUp, index, users, grantRole, revokeRole, permissions, logs };
+module.exports = { bulkDecide,
+  approvals, setRolePermission, resetRolePermissions, downloadBackup, cleanUp, index, users, grantRole, revokeRole, permissions };
 
 // Superusers: remove an account from Zury, with its entries, reviews and roles (not one's own).
 async function deleteUser(req, res, next) {
@@ -204,8 +222,9 @@ async function deleteUser(req, res, next) {
 module.exports.deleteUser = deleteUser;
 
 // Every event in one place: search, filter by status and wiki, sort; hold (pause or resume) and delete.
-async function events(req, res, next) {
-  try {
+// All events, searched, filtered and in pages: shown under the requests on Administration's first page.
+async function eventList(req) {
+  {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     const status = typeof req.query.status === 'string' ? req.query.status : '';
     const wiki = typeof req.query.wiki === 'string' ? req.query.wiki.trim().slice(0, 40) : '';
@@ -219,10 +238,13 @@ async function events(req, res, next) {
       prisma.contest.findMany({ where, orderBy, skip: (page - 1) * perPage, take: perPage, include: { series: true, _count: { select: { submissions: true, memberships: true } } } }),
       prisma.contest.count({ where }),
     ]);
-    res.render('pages/admin/events', { title: 'Events — Administration', list, total, page, pages: Math.max(1, Math.ceil(total / perPage)), q, status, wiki, sort, deleted });
-  } catch (err) {
-    next(err);
+    return { list, total, page, pages: Math.max(1, Math.ceil(total / perPage)), q, status, wiki, sort, deleted };
   }
+}
+// The old address of the list: the same filters, on Administration's first page.
+function events(req, res) {
+  const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string' && v)).toString();
+  res.redirect('/admin' + (qs ? '?' + qs : '') + '#events');
 }
 
 async function holdEvent(req, res, next) {
@@ -237,7 +259,10 @@ async function holdEvent(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect(req.get('referer') && req.get('referer').includes('/admin/events') ? req.get('referer') : '/admin/events');
+  // Back to the same list (its filters and page), only on this site.
+  let from = '';
+  try { const u = new URL(req.get('referer') || ''); if (u.host === req.get('host') && /^\/admin\/?$/.test(u.pathname)) from = u.pathname + u.search + '#events'; } catch { /* none */ }
+  res.redirect(from || '/admin#events');
 }
 
 async function deleteEvent(req, res, next) {
@@ -250,7 +275,7 @@ async function deleteEvent(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect('/admin/events');
+  res.redirect('/admin#events');
 }
 module.exports.events = events;
 module.exports.holdEvent = holdEvent;
@@ -260,11 +285,11 @@ module.exports.deleteEvent = deleteEvent;
 async function purgeEvent(req, res, next) {
   try {
     const cst = await prisma.contest.findUnique({ where: { id: Number(req.params.contestId) } });
-    if (!cst) return res.redirect('/admin/events');
+    if (!cst) return res.redirect('/admin#events');
     const typed = String(req.body.confirm || '').trim();
     if (typed !== cst.slug && typed !== String(cst.id)) {
       req.flash('danger', req.t('Type the event address to delete it for good.'));
-      return res.redirect('/admin/events');
+      return res.redirect('/admin#events');
     }
     await prisma.$transaction(async (tx) => {
       await tx.localEvent.deleteMany({ where: { contestId: cst.id } });
@@ -277,6 +302,6 @@ async function purgeEvent(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect('/admin/events');
+  res.redirect('/admin#events');
 }
 module.exports.purgeEvent = purgeEvent;

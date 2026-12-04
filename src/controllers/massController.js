@@ -101,7 +101,7 @@ function render(req, res, locals) {
   res.status(locals.status || 200).render('pages/mass', {
     title: 'Mass message',
     form: { audience: 'participant', method: 'bell', wiki: req.user.homeWiki || 'bnwiki', ...locals.form },
-    step: locals.step || 'who', notOnZury: locals.notOnZury || 0, people: locals.people || null, left: locals.left || [], result: locals.result || null, error: locals.error || null, preview: locals.preview || null,
+    step: locals.step || 'compose', notOnZury: locals.notOnZury || 0, people: locals.people || null, left: locals.left || [], result: locals.result || null, error: locals.error || null, preview: locals.preview || null,
     events: locals.events, methods: res.locals.features.massMessages && res.locals.mmOk ? messageService.METHODS : Object.fromEntries(Object.entries(messageService.METHODS).filter(([k]) => k !== 'massmessage')),
     audiences: messageService.AUDIENCES, hasToken: !!req.session.wikimediaToken,
   });
@@ -126,24 +126,29 @@ async function send(req, res, next) {
     // People ticked to drop on the people step join the "leave out" list.
     const drop = [].concat(req.body.drop || []).map((s) => String(s).trim()).filter(Boolean);
     if (drop.length) form.exclude = [String(form.exclude || '').trim(), ...drop].filter(Boolean).join('\n');
-    const STEPS = ['who', 'people', 'message', 'preview', 'send'];
-    const step = STEPS.includes(req.body.step) ? req.body.step : 'who';
-    if (step === 'who') return render(req, res, { events, form, step });
-    const people = await gather(req, ['preview', 'send'].includes(step) ? form : { ...form, method: '' }, events);
-    if (step === 'people' && !people.length) return render(req, res, { events, form, step: 'who', error: people.notOnZury ? req.t('{n} people found, but none use Zury, so a Zury notification cannot reach them. Choose talk page or email.', { n: people.notOnZury }) : req.t('Nobody matches these recipients.'), status: 422 });
-    if (step === 'message' || step === 'people') return render(req, res, { events, form, step, people, left: people.left, notOnZury: people.notOnZury });
-    if (step === 'preview') {
-      if (String(form.subject || '').trim().length < 3 || String(form.body || '').trim().length < 3) return render(req, res, { events, form, step: 'message', people, left: people.left, error: req.t('Enter a subject and a message.'), status: 422 });
-      return render(req, res, { events, form, step, people, left: people.left, notOnZury: people.notOnZury, preview: await preview(form).catch(() => null) });
+    // One page to write it (compose), a check (preview), then sending.
+    const step = ['compose', 'people', 'preview', 'send'].includes(req.body.step) ? req.body.step : 'compose';
+    if (step === 'compose') return render(req, res, { events, form, step });
+    // The same page with who it will reach listed under the sources (no message needed yet).
+    // Everyone is listed here whatever the way of sending (people not on Zury are marked "wiki
+    // only"); the way of sending only counts at the check and when sending.
+    if (step === 'people') {
+      const found = await gather(req, { ...form, method: '' }, events);
+      if (!found.length) return render(req, res, { events, form, step: 'compose', error: req.t('Nobody matches these recipients.'), status: 422 });
+      return render(req, res, { events, form, step: 'compose', people: found, left: found.left, notOnZury: found.notOnZury });
     }
+    if (String(form.subject || '').trim().length < 3 || String(form.body || '').trim().length < 3) return render(req, res, { events, form, step: 'compose', error: req.t('Enter a subject and a message.'), status: 422 });
+    const people = await gather(req, form, events);
+    if (!people.length && people.notOnZury) { const all = await gather(req, { ...form, method: '' }, events); return render(req, res, { events, form, step: 'compose', people: all, left: all.left, error: req.t('{n} people found, but none use Zury, so a Zury notification cannot reach them. Choose talk page or email.', { n: people.notOnZury }), status: 422 }); }
+    if (!people.length) return render(req, res, { events, form, step: 'compose', error: people.notOnZury ? req.t('{n} people found, but none use Zury, so a Zury notification cannot reach them. Choose talk page or email.', { n: people.notOnZury }) : req.t('Nobody matches these recipients.'), status: 422 });
+    if (step === 'preview') return render(req, res, { events, form, step, people, left: people.left, notOnZury: people.notOnZury, preview: await preview(form).catch(() => null) });
     // A notification reaches only people who use Zury.
     const to = people;
     const result = await messageService.send({ actor: req.user, accessToken: req.session.wikimediaToken, contest: { id: null, title: 'Zury', path: '/notifications' }, method: form.method, subject: form.subject, body: form.body, people: to, fallbackWiki: form.wiki || 'bnwiki' });
     render(req, res, { events, form, step: 'status', people, left: people.left, result });
   } catch (err) {
     if (!(err instanceof MessageError)) return next(err);
-    const back = { send: 'preview', preview: 'message', message: 'people', people: 'who' }[req.body.step] || 'who';
-    render(req, res, { events, form, step: back === 'people' ? 'who' : back, error: req.t(err.message), status: 422 });
+    render(req, res, { events, form, step: 'compose', error: req.t(err.message), status: 422 });
   }
 }
 

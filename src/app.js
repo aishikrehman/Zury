@@ -50,7 +50,7 @@ if (env.nodeEnv === 'production') {
     const start = process.hrtime.bigint();
     res.on('finish', () => {
       const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      console.log(`${req.method} ${req.originalUrl.split('?')[0]} ${res.statusCode} ${ms.toFixed(0)}ms`);
+      console.log(`${req.method} ${req.originalUrl.split('?')[0].replace(/^\/calendar\/[^/]+/, '/calendar/…')} ${res.statusCode} ${ms.toFixed(0)}ms`);
     });
     next();
   });
@@ -86,6 +86,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
   maxAge: env.nodeEnv === 'production' ? '1d' : 0,
   setHeaders: (res, file) => {
     if (env.nodeEnv === 'production' && res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (/[\\/]sw\.js$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
   },
 }));
 // Self-hosted: Toolforge forbids loading assets from third-party CDNs.
@@ -152,26 +153,60 @@ app.use(i18n);
 app.use(async (req, res, next) => {
   try {
     const names = await require('./wiki/catalogService').names();
-    const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = require('./utils/text').escapeHtml;
     const both = ({ name, localName }) => (localName ? `${name} · ${localName}` : name);
     Object.assign(res.locals, {
       // This site's own address (zury.toolforge.org, or wherever it runs).
       siteHost: req.get('host') || '',
-      wikiName: (db) => (db ? names.wiki(db).name : ''),
       // Each event's project colour and icon (Wikipedia, Commons, Wikidata…).
       eventProject: require('./utils/projectStyle').eventProject,
+      // An event's organizing groups by role ([{ role, name }]) and each one's page address.
+      orgEntries: require('./services/organizerService').entriesOf,
+      orgHref: (name) => '/organizers/' + encodeURIComponent(require('./services/organizerService').slugOf(name)),
       langName: (code) => (code ? names.language(code).name : ''),
       // The name in its own language when there is one ("বাংলা উইকিপিডিয়া").
       // Where an entry came from, when not from Zury itself: Feather or Fountain (a small mark before its title).
       srcMark: (x) => { let m = x && x.metadata; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } } const s = m && m.source; if (s === 'feather') return '<span class="z-esrc z-esrc-feather" title="Feather"><i class="ti ti-feather"></i></span>'; if (s === 'fountain') return '<span class="z-esrc z-esrc-fountain" title="Fountain"><svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg></span>'; return ''; },
+      // How an event is tied to Feather or Fountain: brought by an umbrella (c._umb: its edition follows
+      // one), synced on its own, only tracked, or made in Zury. { kind, site, on }.
+      // Add-to-calendar links (Google, Outlook) for an event with dates.
+      calLinks: (c) => require('./services/icsService').addLinks(c, `${req.protocol}://${req.get('host')}`),
+      srcKinds: () => {
+        const nib = '<svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg>';
+        return [['all', '<i class="ti ti-list"></i>', 'All'], ['umbrella', '<i class="ti ti-feather"></i>', 'Feather bundle'], ['feather', '<i class="ti ti-feather"></i>', 'Feather'], ['fountain', nib, 'Fountain'], ['track', '<i class="ti ti-radar"></i>', 'Tracked'], ['zury', '<i class="ti ti-sparkles"></i>', 'Made in Zury']];
+      },
+      evSync: (c) => {
+        const ws = (c && c.wikis) || [];
+        for (const site of ['feather', 'fountain']) {
+          const w = ws.find((x) => x[site + 'Code']);
+          if (!w) continue;
+          const kind = w[site + 'TrackOnly'] ? 'track' : site === 'feather' && c._umb ? 'umbrella' : site;
+          return { kind, site, on: !!(w[site + 'Auto'] || w[site + 'TrackOnly']) };
+        }
+        return { kind: 'zury', site: '', on: false };
+      },
+      // One joined pill: the site's mark, then how the event is tied to it ([Feather | ☂ Umbrella]). zury: also
+      // for events made here (lists), else nothing for them (cards).
+      evSrcBadge: (c, zury = false) => {
+        const sy = res.locals.evSync(c);
+        if (sy.kind === 'zury') return zury ? `<span class="z-srcb is-zury"><span class="z-srcb-k"><i class="ti ti-sparkles"></i>${req.t('Made in Zury')}</span></span>` : '';
+        const only = { wikis: ((c && c.wikis) || []).filter((w) => w[sy.site + 'Code']) };
+        // Synced: the tool's own mark ([Feather], [Feather bundle], [Fountain]).
+        if (sy.kind !== 'track') return res.locals.evSrcMark(only, sy.site, sy.kind === 'umbrella' ? req.t('Feather bundle') : null);
+        const how = ['radar', 'Tracked', 'Tracked only'];
+        return `<span class="z-srcb" title="${req.t(how[2])}">${res.locals.evSrcMark(only, sy.site)}<span class="z-srcb-k is-${sy.kind}"><i class="ti ti-${how[0]}"></i>${req.t(how[1])}</span></span>`;
+      },
       // An event that came from Feather or Fountain: one mark per source, linked (kept in step, or tracked) or unlinked.
-      evSrcMark: (c) => {
+      // only: just that site's mark.
+      evSrcMark: (c, only, label = null) => {
         const ws = (c && c.wikis) || [];
         const mark = { feather: '<i class="ti ti-feather"></i>', fountain: '<svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg>' };
         const one = (key, icon, name) => {
           const had = ws.filter((w) => w[key + 'Code']);
           if (!had.length) return '';
           const on = had.some((w) => w[key + 'Auto'] || w[key + 'TrackOnly']);
+          if (only && only !== key) return '';
+          name = label || req.t(name);
           const tip = name + ' · ' + req.t(on ? 'Linked' : 'Unlinked');
           // Always the icon with the name. Linked: bold, in the source's colours. Unlinked: the same in grey.
           return on
@@ -190,17 +225,11 @@ app.use(async (req, res, next) => {
       langLocal: (code) => (code ? (req.lang === 'en' ? names.language(code).name : names.language(code).localName || names.language(code).name) : ''),
       // Plain text: "Bangla Wikipedia · বাংলা উইকিপিডিয়া".
       wikiText: (db) => (db ? both(names.wiki(db)) : ''),
-      langText: (code) => (code ? both(names.language(code)) : ''),
       // HTML: the English name with the local one beside it, muted.
       wikiLabel: (db) => {
         if (!db) return '';
         const w = names.wiki(db);
         return `<span title="${esc(db)}">${esc(w.name)}</span>${w.localName ? ` <span class="text-secondary">${esc(w.localName)}</span>` : ''}`;
-      },
-      langLabel: (code) => {
-        if (!code) return '';
-        const l = names.language(code);
-        return `<span title="${esc(code)}">${esc(l.name)}</span>${l.localName ? ` <span class="text-secondary">${esc(l.localName)}</span>` : ''}`;
       },
     });
     next();

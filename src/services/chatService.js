@@ -29,15 +29,24 @@ function checkPace(userId, body) {
   const list = (recent.get(userId) || []).filter((x) => now - x.at < 10 * 60000);
   if (list.filter((x) => now - x.at < 15000).length >= 5 || list.length >= 30) throw new ChatError('You are writing too fast. Wait a little.');
   if (list.some((x) => now - x.at < 60000 && x.body === body)) throw new ChatError('You just sent that.');
+  if (list.filter((x) => now - x.at < 10 * 60000 && x.body.length > 20 && x.body === body).length >= 2) throw new ChatError('You just sent that.');
   list.push({ at: now, body });
   recent.set(userId, list);
 }
 
 function clean(body) {
-  body = String(body || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  body = String(body || '')
+    // Hidden characters that disguise text or flip its direction (spoofed links, fake names) go.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
+    .replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
+    // The same character over and over (a flood) is cut to a few.
+    .replace(/(.)\1{15,}/gu, '$1$1$1$1$1$1$1$1')
+    .trim();
   if (!body) throw new ChatError('Write a message.');
   if (body.length > MAX_LEN) throw new ChatError('At most 1000 characters.');
-  if ((body.match(/https?:\/\//g) || []).length > MAX_LINKS) throw new ChatError('At most two links in a message.');
+  if (body.split('\n').length > 25) throw new ChatError('Too many lines in one message.');
+  if ((body.match(/https?:\/\/|www\./gi) || []).length > MAX_LINKS) throw new ChatError('At most two links in a message.');
+  if ((body.match(/(^|\s)@[^\s@]{2,}/g) || []).length > 5) throw new ChatError('At most five people named in one message.');
   return body;
 }
 
@@ -87,7 +96,7 @@ async function tell({ user, channel, body, contest, link: given }) {
   const fresh = [...new Set(targets)].filter((id) => id && id !== user.id && now - (told.get(`${id}:${channel}`) || 0) > 10 * 60000);
   if (!fresh.length) return;
   fresh.forEach((id) => told.set(`${id}:${channel}`, now));
-  const link = given || (contest ? `${contest.path || `/contest/${contest.id}`}/patrol${channel.startsWith('j') ? '?tab=jury' : ''}` : '');
+  const link = given || (contest ? chatHref({ room: channel.startsWith('j') ? 'jury' : 'event', path: contest.path || `/contest/${contest.id}` }) : '');
   await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name} sent you a message.' : '{name} mentioned you in a chat.', params: { name: user.username }, link, contestId: contest ? contest.id : null });
 }
 
@@ -182,16 +191,62 @@ async function mayWrite(a, b) {
   // Anyone may write to anyone (no shared event needed); only active accounts.
   return (await prisma.user.count({ where: { id: { in: [a, b] }, status: 'active' } })) === 2;
 }
+function chatHref(r) {
+  if (!r) return '/inbox';
+  if (r.room === 'direct') return '/inbox/@' + encodeURIComponent(r.title);
+  const p = String(r.path || '').replace(/^\/series\//, '/').replace(/\/$/, '');
+  return '/inbox' + p + (r.room === 'jury' ? '/reviewers' : '');
+}
+// …and back: the channel an address names (null when it names none).
+async function channelOfHref(rest) {
+  rest = String(rest || '').replace(/^\/+|\/+$/g, '');
+  if (!rest) return null;
+  if (rest.startsWith('@')) {
+    const name = rest.slice(1).replace(/_/g, ' ');
+    const u = await prisma.user.findFirst({ where: { username: name }, select: { id: true } });
+    return u ? u.id : null; // the caller pairs it with the viewer
+  }
+  const jury = /\/reviewers$/.test(rest);
+  const p = '/' + rest.replace(/\/reviewers$/, '');
+  const byId = p.match(/^\/contest\/(\d+)$/);
+  const ev = await prisma.contest.findFirst({ where: byId ? { id: Number(byId[1]), deletedAt: null } : { path: p, deletedAt: null }, select: { id: true } });
+  if (ev) return (jury ? 'j' : 'e') + ev.id;
+  if (jury) return null;
+  const parts = rest.split('/');
+  if (parts.length === 2) {
+    const ed = await prisma.edition.findFirst({ where: { slug: parts[1], deletedAt: null, series: { slug: parts[0] } }, select: { id: true } });
+    if (ed) return 'x' + ed.id;
+  }
+  if (parts.length === 1) {
+    const sr = await prisma.eventSeries.findFirst({ where: { slug: parts[0], deletedAt: null }, select: { id: true } });
+    if (sr) return 's' + sr.id;
+  }
+  return null;
+}
+// May this person be in this series' or edition's room? Only if they take part in one of its events
+// or hold a role on it.
+async function inLevel(userId, kind, id) {
+  if (!userId) return false;
+  const key = kind === 'series' ? 'seriesId' : 'editionId';
+  const [m, r] = await Promise.all([
+    prisma.contestMembership.count({ where: { userId, status: 'active', contest: { deletedAt: null, [key]: id } } }),
+    prisma.scopeRole.count({ where: { userId, [key]: id } }),
+  ]);
+  return m + r > 0;
+}
 async function myRooms(userId, { events = true } = {}) {
   const F = require('./featureService').now();
   if (!F.chat && !F.juryChat && !F.levelChat && !F.directMessages) return [];
   const OLD = F.oldEventDays || OLD_DAYS;
   const ms = await prisma.contestMembership.findMany({
-    where: { userId, status: 'active', contest: { deletedAt: null, status: { notIn: ['draft', 'archived', 'cancelled'] }, OR: [{ endDate: null }, { endDate: { gte: new Date(Date.now() - OLD * 86400000) } }] } },
-    select: { role: true, contest: { select: { id: true, title: true, path: true, logoUrl: true, seriesId: true, editionId: true, series: { select: { logoUrl: true } }, editionOf: { select: { logoUrl: true, series: { select: { logoUrl: true } } } }, settings: { select: { extras: true } }, wikis: { select: require('../utils/linkedSource').LINK_FIELDS } } } },
+    where: { userId, status: 'active', contest: { deletedAt: null, status: { notIn: ['draft', 'archived', 'cancelled'] } } },
+    select: { role: true, contest: { select: { id: true, title: true, path: true, logoUrl: true, endDate: true, seriesId: true, editionId: true, series: { select: { logoUrl: true } }, editionOf: { select: { logoUrl: true, series: { select: { logoUrl: true } } } }, settings: { select: { extras: true } }, wikis: { select: require('../utils/linkedSource').LINK_FIELDS } } } },
   });
   const extras = require('./extrasService');
   const rooms = new Map();
+  // Ended more than a while ago: in the Archive, not the main list.
+  const oldBefore = Date.now() - OLD * 86400000;
+  const isOld = (end) => !!end && new Date(end).getTime() < oldBefore;
   for (const m of ms) {
     const c = m.contest; const x = extras.read(c.settings);
     const path = c.path || `/contest/${c.id}`;
@@ -200,18 +255,30 @@ async function myRooms(userId, { events = true } = {}) {
     const logo = c.logoUrl || c.editionOf?.logoUrl || c.editionOf?.series?.logoUrl || c.series?.logoUrl || null;
     // Linked to Feather or Fountain: no chat (it is run there).
     if (require('../utils/linkedSource').linkedFrom(c.wikis)) continue;
-    if (F.chat && x.chat) rooms.set(`e${c.id}`, { channel: `e${c.id}`, title: c.title, path, room: 'event', logo });
-    if (F.juryChat && x.juryChat && STAFF_ROLES.includes(m.role)) rooms.set(`j${c.id}`, { channel: `j${c.id}`, title: c.title, path, room: 'jury', logo });
+    if (F.chat && x.chat) rooms.set(`e${c.id}`, { channel: `e${c.id}`, title: c.title, path, room: 'event', logo, editionId: c.editionId, old: isOld(c.endDate) });
+    if (F.juryChat && x.juryChat && STAFF_ROLES.includes(m.role)) rooms.set(`j${c.id}`, { channel: `j${c.id}`, title: c.title, path, room: 'jury', logo, editionId: c.editionId, old: isOld(c.endDate) });
   }
-  const written = !F.levelChat ? [] : await prisma.chatMessage.findMany({ where: { userId, OR: [{ channel: { startsWith: 's' } }, { channel: { startsWith: 'x' } }] }, distinct: ['channel'], select: { channel: true }, take: 50 });
-  const sIds = [...new Set([...written.filter((w) => w.channel[0] === 's').map((w) => Number(w.channel.slice(1))), ...(F.levelChat ? ms.map((m) => m.contest.seriesId).filter(Boolean) : [])])];
-  const xIds = [...new Set([...written.filter((w) => w.channel[0] === 'x').map((w) => Number(w.channel.slice(1))), ...(F.levelChat ? ms.map((m) => m.contest.editionId).filter(Boolean) : [])])];
+  // Series and edition rooms: only for those in one of their events, or with a role on them.
+  const held = !F.levelChat ? [] : await prisma.scopeRole.findMany({ where: { userId }, select: { seriesId: true, editionId: true } });
+  const sIds = !F.levelChat ? [] : [...new Set([...ms.map((m) => m.contest.seriesId), ...held.map((r) => r.seriesId)].filter(Boolean))];
+  const xIds = !F.levelChat ? [] : [...new Set([...ms.map((m) => m.contest.editionId), ...held.map((r) => r.editionId)].filter(Boolean))];
   const [series, eds] = await Promise.all([
     sIds.length ? prisma.eventSeries.findMany({ where: { id: { in: sIds }, deletedAt: null, status: { not: 'archived' } }, select: { id: true, title: true, slug: true } }) : [],
-    xIds.length ? prisma.edition.findMany({ where: { id: { in: xIds }, deletedAt: null, status: { not: 'archived' } }, select: { id: true, title: true, slug: true, series: { select: { slug: true } } } }) : [],
+    xIds.length ? prisma.edition.findMany({ where: { id: { in: xIds }, deletedAt: null, status: { not: 'archived' } }, select: { id: true, title: true, slug: true, endDate: true, series: { select: { slug: true } } } }) : [],
   ]);
   for (const s of series) rooms.set(`s${s.id}`, { channel: `s${s.id}`, title: s.title, path: `/${s.slug}`, room: 'series' });
-  for (const e of eds) rooms.set(`x${e.id}`, { channel: `x${e.id}`, title: e.title, path: `/series/${e.series.slug}/${e.slug}`, room: 'edition' });
+  // An edition with no end date of its own ends with its last event.
+  const noEnd = eds.filter((e) => !e.endDate).map((e) => e.id);
+  const lastEnd = noEnd.length ? await prisma.contest.groupBy({ by: ['editionId'], where: { editionId: { in: noEnd }, deletedAt: null }, _max: { endDate: true } }) : [];
+  for (const l of lastEnd) { const e = eds.find((x) => x.id === l.editionId); if (e) e.endDate = l._max.endDate; }
+  for (const e of eds) rooms.set(`x${e.id}`, { channel: `x${e.id}`, title: e.title, path: `/series/${e.series.slug}/${e.slug}`, room: 'edition', group: `x${e.id}`, old: isOld(e.endDate) });
+  // An edition is a group, like a Telegram group with topics: its own room first, then each of its
+  // events (the ones this person is in) as a topic, named by the event's wiki code (bn, as…).
+  for (const r of rooms.values()) {
+    if (!['event', 'jury'].includes(r.room) || !r.editionId || !rooms.has(`x${r.editionId}`)) continue;
+    r.group = `x${r.editionId}`;
+    r.topic = (r.path.match(/\/([a-z][a-z0-9-]{1,15})$/) || [])[1] || r.title;
+  }
   // Conversations between two people.
   const dms = !F.directMessages ? [] : await prisma.$queryRawUnsafe("SELECT DISTINCT channel FROM ChatMessage WHERE channel LIKE ? OR channel LIKE ? LIMIT 100", `d${userId}.%`, `d%.${userId}`);
   const pairs = dms.map((r) => [r.channel, parseChannel(r.channel)]).filter(([, p]) => p && p.users.includes(userId));
@@ -232,7 +299,7 @@ async function myRooms(userId, { events = true } = {}) {
   // Each room's latest message, for the inbox's lines.
   const ids = list.map((r) => r.lastId).filter(Boolean);
   const lastMsgs = ids.length ? await withUsers(await prisma.chatMessage.findMany({ where: { id: { in: ids } } })) : [];
-  for (const r of list) { const m = lastMsgs.find((x) => x.id === r.lastId); r.preview = m && !m.hiddenAt ? `${m.user.username}: ${m.body}`.slice(0, 160) : ''; }
+  for (const r of list) { const m = lastMsgs.find((x) => x.id === r.lastId); r.preview = m && !m.hiddenAt ? `${m.user.username}: ${m.body}`.slice(0, 160) : ''; r.href = chatHref(r); }
   return list.sort((a, b) => (b.lastAt ? +b.lastAt : 0) - (a.lastAt ? +a.lastAt : 0));
 }
 
@@ -241,7 +308,7 @@ const unreadCache = new Map();
 async function unreadRoomList(userId) {
   const hit = unreadCache.get(userId);
   if (hit && Date.now() - hit.at < 60000) return hit.list;
-  const list = (await myRooms(userId)).filter((r) => r.unread);
+  const list = (await myRooms(userId)).filter((r) => r.unread && !r.old);
   unreadCache.set(userId, { at: Date.now(), list });
   return list;
 }
@@ -263,4 +330,4 @@ async function newsSince(userId, since) {
   return { notes, msgs: (await withUsers(msgs)).map((m) => ({ ...m, room: byChannel.get(m.channel) })) };
 }
 
-module.exports = { unreadRoomList, newsSince, mayWrite, DIRECT_DAYS, myRooms, unreadRooms, exportText, pruneArchived, prune, clear, ChatError, dm, parseChannel, list, post, hide, markRead, stream };
+module.exports = { inLevel, chatHref, channelOfHref, unreadRoomList, newsSince, mayWrite, DIRECT_DAYS, myRooms, unreadRooms, exportText, pruneArchived, prune, clear, ChatError, dm, parseChannel, list, post, hide, markRead, stream };

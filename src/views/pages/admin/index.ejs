@@ -1,9 +1,9 @@
 <% const ap = typeof approvals !== 'undefined' && approvals ? approvals : null;
    const tiles = [
-  ['hourglass', 'orange', 'Waiting for approval', ap ? ap.total : 0, '/admin/approvals'],
+  ['hourglass', 'orange', 'Waiting for approval', ap ? ap.total : 0, '/admin'],
   ['player-play', 'green', 'Active', stats.active, '/events/active'],
-  ['calendar-event', 'blue', 'Events', stats.contests, '/admin/events'],
-  ['files', 'purple', 'Entries', stats.entries, '/admin/events'],
+  ['calendar-event', 'blue', 'Events', stats.contests, '/admin#events'],
+  ['files', 'purple', 'Entries', stats.entries, '/admin#events'],
   ['users', 'primary', 'Users', stats.users, '/admin/users'],
 ]; %>
 <%- include('../../partials/adminHeader', { tab: 'overview', pendingCount: ap ? ap.total : null }) %>
@@ -75,20 +75,10 @@
       </div>
     </div>
     <div class="row row-cards">
-      <div class="col-md-6">
+      <div class="col-12">
         <div class="card">
           <div class="card-header"><h3 class="card-title"><%= t("Zury administration") %></h3></div>
           <div class="card-body text-secondary"><%= t("Only administrators and superusers can delete events, data and series.") %></div>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="card">
-          <div class="card-header"><h3 class="card-title"><%= t("Shortcuts") %></h3></div>
-          <div class="list-group list-group-flush">
-            <a class="list-group-item list-group-item-action" href="/admin/users"><i class="ti ti-users me-2"></i><%= t("Manage users and Zury roles") %></a>
-            <a class="list-group-item list-group-item-action" href="/admin/events"><i class="ti ti-calendar-event me-2"></i><%= t('All events') %></a>
-            <a class="list-group-item list-group-item-action" href="/admin/permissions"><i class="ti ti-key me-2"></i><%= t("Permission matrix") %></a>
-          </div>
         </div>
       </div>
     </div>

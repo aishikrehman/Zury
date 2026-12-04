@@ -17,6 +17,9 @@ function eventRooms(req) {
   if (req.contest.status === 'archived' || req.contest.deletedAt) return { event: null, jury: null };
   // Nor one linked to Feather or Fountain: it is run there. Unlinked, the chat comes back.
   if (req.linkedFrom) return { event: null, jury: null };
+  // Only the event's own people (participants, reviewers, organizers) see and write in its chat.
+  const member = (req.scope.eventRoles || []).length > 0 || staff || isSuperuser(req);
+  if (!member) return { event: null, jury: null };
   const f = require('../services/featureService').now();
   return { event: f.chat && x.chat ? `e${req.contest.id}` : null, jury: f.juryChat && staff && x.juryChat ? `j${req.contest.id}` : null };
 }
@@ -72,12 +75,13 @@ async function levelChannel(req) {
     return { c, ch, link: `/inbox?c=${c}` };
   }
   if (!['series', 'edition'].includes(ch.kind) || !f.levelChat) return null;
+  if (!isSuperuser(req) && !(await chat.inLevel(req.user && req.user.id, ch.kind, ch.id))) return null;
   const row = ch.kind === 'series'
     ? await prisma.eventSeries.findFirst({ where: { id: ch.id, deletedAt: null }, select: { slug: true, status: true, visibility: true } })
     : await prisma.edition.findFirst({ where: { id: ch.id, deletedAt: null }, select: { slug: true, status: true, visibility: true, series: { select: { slug: true } } } });
   if (!row || row.visibility === 'private' || ['draft', 'archived'].includes(row.status)) return null;
-  const link = ch.kind === 'series' ? `/${row.slug}?tab=chat` : `/series/${row.series.slug}/${row.slug}?tab=chat`;
-  return { c, ch, link };
+  const path = ch.kind === 'series' ? `/${row.slug}` : `/series/${row.series.slug}/${row.slug}`;
+  return { c, ch, path, link: chat.chatHref({ room: ch.kind, path }) };
 }
 
 async function stream(req, res, next) {
@@ -105,7 +109,7 @@ async function send(req, res, next, channel, contest = null, link = '') {
 const sendGlobal = async (req, res, next) => {
   const sel = await levelChannel(req).catch(() => null);
   if (!sel) return forbidden(next);
-  if (sel.ch.kind === 'direct' && !(await chat.mayWrite(...sel.ch.users))) return send(req, res, next, null);
+  if (sel.ch.kind === 'direct' && !(await chat.mayWrite(...sel.ch.users).catch(() => false))) return send(req, res, next, null);
   return send(req, res, next, sel.c, null, sel.link);
 };
 
@@ -140,7 +144,7 @@ async function eventPanel(req, res, next) {
     const room = req.query.room === 'jury' && rooms.jury ? 'jury' : rooms.event ? 'event' : rooms.jury ? 'jury' : null;
     if (!room) return res.status(404).end();
     const tabs = [...(rooms.event ? [['event', req.t('Everyone'), `${req.base}/chat/panel`]] : []), ...(rooms.jury ? [['jury', req.t('Reviewers and organizers'), `${req.base}/chat/panel?room=jury`]] : [])];
-    renderPanel(req, res, next, { title: req.contest.title, tabs, room, chatBox: await box(req, res, rooms[room], room) });
+    renderPanel(req, res, next, { title: req.contest.title, tabs, room, inboxHref: chat.chatHref({ room, path: req.contest.path || `/contest/${req.contest.id}` }), chatBox: await box(req, res, rooms[room], room) });
   } catch (err) { next(err); }
 }
 async function levelPanel(req, res, next) {
@@ -149,7 +153,8 @@ async function levelPanel(req, res, next) {
     if (!sel) return res.status(404).end();
     // A conversation between two people: titled with the other person's name.
     const other = sel.ch.kind === 'direct' ? await prisma.user.findUnique({ where: { id: sel.ch.users.find((id) => id !== req.user.id) }, select: { username: true } }) : null;
-    renderPanel(req, res, next, { title: other ? other.username : '', tabs: [], room: sel.ch.kind, chatBox: await box(req, res, sel.c, sel.ch.kind, '') });
+    const inboxHref = other ? chat.chatHref({ room: 'direct', title: other.username }) : chat.chatHref({ room: sel.ch.kind, path: sel.path });
+    renderPanel(req, res, next, { title: other ? other.username : '', tabs: [], room: sel.ch.kind, inboxHref, chatBox: await box(req, res, sel.c, sel.ch.kind, '') });
   } catch (err) { next(err); }
 }
 

@@ -1,0 +1,26 @@
+<%# Organizers: every group that runs events (affiliates, chapters, user groups, teams), most events first. %>
+<% const kindIcon = { chapter: 'building-community', usergroup: 'users-group', affiliate: 'affiliate', team: 'users', other: 'flag' };
+   const kindName = { chapter: 'Chapter', usergroup: 'User group', affiliate: 'Affiliate', team: 'Team', other: 'Other' }; %>
+<div class="page-header d-print-none"><div class="container-xl">
+  <h2 class="page-title"><i class="ti ti-users-group me-2"></i><%= t('Organizers') %></h2>
+</div></div>
+<div class="page-body"><div class="container-xl">
+  <% if (!list.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No organizers yet. Name them in an event’s settings.') }) %></div><% } else { %>
+  <div class="row row-cards">
+    <% list.forEach((o) => { const p = o.profile || {}; %>
+      <div class="col-md-6 col-lg-4">
+        <div class="card h-100 z-org-card">
+          <a class="card-link-cover" href="/organizers/<%= encodeURIComponent(o.slug) %>" aria-label="<%= o.name %>"></a>
+          <div class="card-body d-flex align-items-center gap-3">
+            <% if (p.logoUrl) { %><img src="<%= p.logoUrl %>" width="48" height="48" alt="" loading="lazy" class="z-org-logo"><% } else { %><span class="avatar avatar-md bg-primary-lt"><i class="ti ti-<%= kindIcon[p.kind] || 'users-group' %>"></i></span><% } %>
+            <div class="min-w-0">
+              <div class="fw-bold text-truncate"><%= o.name %></div>
+              <div class="small text-secondary"><% if (p.kind) { %><%= t(kindName[p.kind]) %> · <% } %><%= tn('{n} event', '{n} events', o.events) %></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+  <% } %>
+</div></div>

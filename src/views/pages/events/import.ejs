@@ -7,9 +7,9 @@
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="card-body">
         <label class="form-label" for="source"><%= t('From') %></label>
-        <select class="form-select mb-3 z-src-pick" id="source" name="source"><% [['fountain', 'Fountain'], ['feather', 'Feather'], ['campwiz', 'CampWiz']].forEach(([k, label]) => { %><option value="<%= k %>"<%= source === k ? ' selected' : '' %>><%= label %></option><% }) %></select>
+        <select class="form-select mb-3 z-src-pick" id="source" name="source"><% [['fountain', 'Fountain'], ['feather', 'Feather']].forEach(([k, label]) => { %><option value="<%= k %>"<%= source === k ? ' selected' : '' %>><%= label %></option><% }) %></select>
         <label class="form-label" for="code"><%= t('Link or code') %></label>
-        <input class="form-control<%= error ? ' is-invalid' : '' %>" id="code" name="code" value="<%= value %>" placeholder="fountain.toolforge.org/editathons/… · feather.toolforge.org/contests/… · campwiz…/campaign/…" autofocus>
+        <input class="form-control<%= error ? ' is-invalid' : '' %>" id="code" name="code" value="<%= value %>" placeholder="fountain.toolforge.org/editathons/… · feather.toolforge.org/contests/…" autofocus>
         <% if (error) { %><div class="invalid-feedback"><%= error %></div><% } %>
         <div data-only="campwiz"<%- source === 'campwiz' ? '' : ' hidden' %>>
           <label class="form-label mt-3" for="category"><%= t('Commons category (CampWiz)') %></label>
@@ -18,7 +18,7 @@
         </div>
         <div data-only="fountain feather"<%- source !== 'campwiz' ? '' : ' hidden' %>>
           <label class="form-label mt-3"><%= t('How') %></label>
-          <select class="form-select" name="mode" aria-label="<%= t('How') %>"><option value="track"><%= t('Track only: numbers only, nothing copied') %></option><option value="import"><%= t('Import: copy entries and reviews into Zury') %></option></select>
+          <input type="hidden" name="mode" value="import">
           <div data-only="feather"<%- source === 'feather' ? '' : ' hidden' %>>
             <label class="form-label mt-3" for="kind"><%= t('Feather contest') %></label>
             <select class="form-select" id="kind" name="kind"><option value="single"<%= (typeof kind !== 'undefined' && kind) === 'umbrella' ? '' : ' selected' %>><%= t('Single event') %></option><option value="umbrella"<%= (typeof kind !== 'undefined' && kind) === 'umbrella' ? ' selected' : '' %>><%= t('Umbrella event') %></option></select>

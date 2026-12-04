@@ -324,6 +324,14 @@ async function setUmbrellaAuto({ actorId, editionId, on }) {
   return edition;
 }
 
+// The edition stops following its umbrella: the events it brought stay, their sync turned off.
+async function unlinkUmbrella({ actorId, editionId }) {
+  const before = await prisma.edition.findUnique({ where: { id: editionId }, select: { featherCode: true } });
+  await prisma.contestWiki.updateMany({ where: { featherCode: { not: '' }, contest: { editionId, deletedAt: null } }, data: { featherAuto: false } });
+  await prisma.edition.update({ where: { id: editionId }, data: { featherCode: '', featherAuto: true, featherSyncedAt: null } });
+  await audit.record({ actorId, action: 'feather.umbrella.unlink', entityType: 'Edition', entityId: editionId, details: { code: before && before.featherCode } });
+}
+
 // Hourly: umbrellas that are followed (and not over for more than 30 days).
 async function syncUmbrellas() {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
@@ -392,4 +400,4 @@ async function syncAll() {
   return rows.length;
 }
 
-module.exports = { FeatherError, parseCode, contestUrl, fetchContest, fetchArticles, importEvent, link, unlink, sync, syncAll, syncUmbrella, syncUmbrellas, setUmbrellaAuto, progressOf, trackedStats, rulesOf };
+module.exports = { FeatherError, parseCode, contestUrl, fetchContest, fetchArticles, importEvent, link, unlink, sync, syncAll, syncUmbrella, syncUmbrellas, setUmbrellaAuto, unlinkUmbrella, progressOf, trackedStats, rulesOf };

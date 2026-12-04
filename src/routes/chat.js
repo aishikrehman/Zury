@@ -12,6 +12,8 @@ router.get('/tools/mass', requireAuth, require('../controllers/massController').
 router.post('/tools/mass', requireAuth, require('../controllers/massController').send);
 router.post('/inbox/new', requireAuth, require('../controllers/inboxController').start);
 router.get('/chat/download', requireAuth, chatController.levelDownload);
+// A chat by its readable address (after /inbox/news.json and /inbox/new, which it must not catch).
+router.get('/inbox/*', requireAuth, require('../controllers/inboxController').page);
 router.post('/chat/send', requireAuth, chatController.sendGlobal);
 router.post('/chat/clear', requireAuth, chatController.clearGlobal);
 router.post('/chat/:id(\\d+)/hide', requireAuth, chatController.hideGlobal);

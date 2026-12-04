@@ -73,7 +73,7 @@
         const fountains = (eventWikis || []).filter((w) => w.fountainCode);
         let tags = []; try { tags = JSON.parse(settings.trackHashtags || '[]'); } catch (e) { tags = []; }
         const facts = [
-          contest.organizingCommunity && ['users-group', t('Organized by'), contest.organizingCommunity, null],
+          ...[['organizer', 'users-group', 'Organized by'], ['partner', 'heart-handshake', 'Partners'], ['sponsor', 'coin', 'Sponsors'], ['supporter', 'thumb-up', 'Supported by']].map(([role, icon, label]) => { const list = orgEntries(contest.organizingCommunity).filter((e) => e.role === role); return list.length ? [icon, t(label), list.map((e) => ({ name: e.name, href: orgHref(e.name) })), null] : null; }),
           ciA.eventPage && ['world', t('On-wiki event page'), t('Open'), urlOf(ciA.eventPage)],
           ciA.page && ['message', t('Talk and questions'), t('Open'), urlOf(ciA.page)],
           ciA.website && ['link', t('Website'), ciA.website.replace(/^https?:\/\//, ''), ciA.website],
@@ -90,7 +90,7 @@
         <% if (facts.length) { %>
           <dl class="z-facts">
             <% facts.forEach(([icon, label, value, href]) => { %>
-              <div><dt><i class="ti ti-<%= icon %>"></i><%= label %></dt><dd><% if (href) { %><a href="<%= href %>" target="_blank" rel="noopener"><%= value %> <i class="ti ti-external-link"></i></a><% } else { %><%= value %><% } %></dd></div>
+              <div><dt><i class="ti ti-<%= icon %>"></i><%= label %></dt><dd><% if (Array.isArray(value)) { %><% value.forEach((o, i) => { %><%= i ? ' · ' : '' %><a href="<%= o.href %>"><%= o.name %></a><% }) %><% } else if (href) { %><a href="<%= href %>" target="_blank" rel="noopener"><%= value %> <i class="ti ti-external-link"></i></a><% } else { %><%= value %><% } %></dd></div>
             <% }) %>
           </dl>
         <% } %>
@@ -98,10 +98,9 @@
 
       <% if (stops.length) { %>
         <div class="card mb-3">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-timeline me-2"></i><%= t('Timeline') %></h3>
-            <% if (next) { const d = daysTo(next.at); %><div class="card-actions small text-secondary"><%= t('Next') %>: <b><%= next.labels.map((l) => t(l)).join(', ') %></b> · <%= d <= 0 ? t('Today') : tn('in {n} day', 'in {n} days', d) %></div><% } %>
-          </div>
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-timeline me-2"></i><%= t('Timeline') %></h3></div>
           <div class="card-body">
+            <% if (next) { const d = daysTo(next.at); %><div class="small text-secondary mb-2"><i class="ti ti-hourglass me-1"></i><%= t('Next') %>: <b><%= next.labels.map((l) => t(l)).join(', ') %></b> · <%= d <= 0 ? t('Today') : tn('in {n} day', 'in {n} days', d) %></div><% } %>
             <ol class="z-tl">
               <% stops.forEach((x, i) => { %>
                 <li class="<%= i < current ? 'is-done' : i === current ? 'is-now' : '' %>">
@@ -232,7 +231,7 @@
       %>
       <% const orgs = (organizers || []).map((m) => m.user || m).filter((u) => u && u.username); %>
       <% if (contest.contactInfo || chatOn || evTalk || orgs.length) { const ci = ciC; const rowsC = [];
-           if (chatOn) rowsC.push(['messages', t('Event chat'), currentUser ? '/inbox?c=e' + contest.id : '/login', false]);
+           if (chatOn) rowsC.push(['messages', t('Event chat'), currentUser ? '/inbox' + (contest.path || '/contest/' + contest.id) : '/login', false]);
            if (evWiki) { rowsC.push(['world', t('On-wiki event page'), evWiki.page, true]); rowsC.push(['message-circle', t('Talk page on the wiki'), evWiki.talk, true]); }
            [['page', 'Contact page', 'message'], ['email', 'Email', 'mail'], ['phone', 'Phone', 'phone'], ['website', 'Website', 'link']].filter(([k]) => ci[k]).forEach(([k, label, icon]) => { const val = ci[k]; const href = k === 'email' ? 'mailto:' + val : k === 'phone' ? 'tel:' + val : /^https?:/.test(val) ? val : entryUrl({ wiki: contest.primaryWiki, url: '', title: val }); rowsC.push([icon, k === 'email' || k === 'phone' ? val : t(label), href, /^https?:/.test(href)]); }); %>
         <div class="card mb-3 z-contact">

@@ -69,4 +69,36 @@ async function feed(userId, { site, t = (s) => s }) {
   return lines.join('\r\n') + '\r\n';
 }
 
-module.exports = { feedPath, check, feed };
+const EVENT_DATES = [['registrationClosesAt', 'Registration closes'], ['submissionDeadline', 'Submission deadline'], ['reviewDeadline', 'Review deadline'], ['appealDeadline', 'Appeal deadline']];
+
+function eventFile(c, { site, t = (s) => s }) {
+  const url = `${site}${c.path || `/contest/${c.id}`}`;
+  const now = stamp(new Date());
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Zury//Event//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const add = (uid, start, end, summary, alarm) => {
+    lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${now}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, fold(`SUMMARY:${esc(summary)}`), fold(`URL:${url}`), fold(`DESCRIPTION:${esc(url)}`));
+    if (alarm) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', fold(`DESCRIPTION:${esc(summary)}`), 'END:VALARM');
+    lines.push('END:VEVENT');
+  };
+  if (c.startDate && c.endDate) add(`${c.id}-event@zury`, c.startDate, c.endDate, c.title, false);
+  for (const [key, label] of EVENT_DATES) {
+    if (!c[key]) continue;
+    const end = new Date(c[key]);
+    add(`${c.id}-${key}@zury`, new Date(end.getTime() - 30 * 60000), end, `${t(label)}: ${c.title}`, true);
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+// Links that open the event in Google's or Outlook's "new event" page (the reader's own account).
+function addLinks(c, site) {
+  if (!c.startDate || !c.endDate) return null;
+  const url = `${site}${c.path || ''}`;
+  const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return {
+    google: `https://calendar.google.com/calendar/render?${q({ action: 'TEMPLATE', text: c.title, dates: `${stamp(c.startDate)}/${stamp(c.endDate)}`, details: url })}`,
+    outlook: `https://outlook.live.com/calendar/0/deeplink/compose?${q({ path: '/calendar/action/compose', rru: 'addevent', subject: c.title, startdt: new Date(c.startDate).toISOString(), enddt: new Date(c.endDate).toISOString(), body: url })}`,
+  };
+}
+
+module.exports = { feedPath, check, feed, eventFile, addLinks };

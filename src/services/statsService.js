@@ -184,6 +184,31 @@ async function eventStats(contest, { wiki, now = new Date() } = {}) {
   };
 }
 
+// The few numbers above an event's entries (counts by status, participants, review progress and,
+// when words count, words by status), in three queries instead of eventStats' many.
+async function keyStats(contest, { wiki } = {}) {
+  const where = { contestId: contest.id, ...(wiki && { wiki }) };
+  const [byStatus, memberships, rankRow] = await Promise.all([
+    prisma.submission.groupBy({ by: ['status'], where, _count: { _all: true }, _sum: { wordCount: true } }),
+    prisma.contestMembership.groupBy({ by: ['role'], where: { contestId: contest.id, status: 'active' }, _count: { _all: true } }),
+    prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { rankBy: true, wordCountEnabled: true } }),
+  ]);
+  const status = toMap(byStatus, 'status');
+  const total = Object.values(status).reduce((a, b) => a + b, 0);
+  const active = total - (status.withdrawn || 0);
+  const decided = DECIDED.reduce((n, s) => n + (status[s] || 0), 0);
+  let wordStats = null;
+  if (rankRow && (rankRow.wordCountEnabled || ['words', 'both'].includes(rankRow.rankBy))) {
+    const ws = Object.fromEntries(byStatus.filter((r) => !INACTIVE.includes(r.status)).map((r) => [r.status, r._sum.wordCount || 0]));
+    const sum = (keys) => ({ words: keys.reduce((a, k) => a + (ws[k] || 0), 0) });
+    const all = sum(Object.keys(ws));
+    const accepted = sum(['approved']);
+    const rejected = sum(['rejected', 'disqualified', 'invalid']);
+    wordStats = { all, accepted, rejected, pending: { words: all.words - accepted.words - rejected.words } };
+  }
+  return { total, active, status, decided, reviewProgress: active ? Math.round((decided / active) * 100) : 0, roles: toMap(memberships, 'role'), wordStats };
+}
+
 async function userStats(userId, now = new Date(), days = 30) {
   const from = new Date(now - (days - 1) * DAY_MS);
   const [rows, byStatus] = await Promise.all([
@@ -310,6 +335,54 @@ async function rollupEach(contestIds) {
   return out;
 }
 
+// The same numbers for groups of events (an edition each), in three queries for all groups:
+// groups is [{ key, ids }]; a Map of key → { eventCount, entries, words, approved, approvedWords,
+// participants, wikis }, each group counted without doubles (as rollup does). An event in
+// two groups counts in the first.
+async function rollupGroups(groups) {
+  const out = new Map(groups.map((g) => [g.key, { eventCount: g.ids.length, entries: 0, words: 0, approved: 0, approvedWords: 0, participants: 0, wikis: [] }]));
+  const keyOf = new Map();
+  groups.forEach((g, i) => g.ids.map(Number).filter(Number.isInteger).forEach((id) => { if (!keyOf.has(id)) keyOf.set(id, i); }));
+  if (!keyOf.size) return out;
+  const { Prisma } = require('@prisma/client');
+  const ids = [...keyOf.keys()];
+  const inIds = Prisma.join(ids);
+  // contestId → group number, inside the query. Written in as whole numbers (both are integers
+  // made here): as bound values the number comes back from a derived table as an empty buffer.
+  const grp = (col) => Prisma.raw(`CASE ${col} ${ids.map((id) => `WHEN ${Number(id)} THEN ${Number(keyOf.get(id))}`).join(' ')} END`);
+  const [totals, people, wikis] = await Promise.all([
+    prisma.$queryRaw`
+      SELECT g, COUNT(*) AS entries, COALESCE(SUM(w), 0) AS words, COALESCE(SUM(a), 0) AS approved, COALESCE(SUM(CASE WHEN a = 1 THEN w ELSE 0 END), 0) AS approvedWords
+      FROM (SELECT ${grp('contestId')} AS g, MAX(COALESCE(wordCount, 0)) AS w, MAX(status = 'approved') AS a FROM Submission
+            WHERE contestId IN (${inIds}) AND status <> 'withdrawn' GROUP BY g, pageKey) AS pages
+      GROUP BY g`,
+    prisma.$queryRaw`
+      SELECT g, COUNT(*) AS n FROM (
+        SELECT ${grp('contestId')} AS g, participantId AS u FROM Submission WHERE contestId IN (${inIds}) AND status <> 'withdrawn'
+        UNION SELECT ${grp('contestId')}, userId FROM ContestMembership WHERE contestId IN (${inIds}) AND role = 'participant' AND status = 'active') AS people
+      GROUP BY g`,
+    prisma.contestWiki.findMany({ where: { contestId: { in: ids }, status: { not: 'pending' } }, select: { contestId: true, wiki: true, code: true } }),
+  ]);
+  const num = (v) => Number(v || 0);
+  const at = (g) => { const x = groups[Number(g)]; return x ? out.get(x.key) : null; };
+  totals.forEach((r) => { const o = at(r.g); if (o) Object.assign(o, { entries: num(r.entries), words: num(r.words), approved: num(r.approved), approvedWords: num(r.approvedWords) }); });
+  people.forEach((r) => { const o = at(r.g); if (o) o.participants = num(r.n); });
+  wikis.forEach((w) => { const o = at(keyOf.get(w.contestId)); if (o && !o.wikis.some((x) => x.wiki === w.wiki)) o.wikis.push({ wiki: w.wiki, code: w.code }); });
+  return out;
+}
+
+// Per event and wiki: distinct entries, accepted and people (for a wiki-by-edition table).
+async function byWikiEach(contestIds) {
+  const ids = [...new Set(contestIds)].map(Number).filter(Number.isInteger);
+  if (!ids.length) return [];
+  const { Prisma } = require('@prisma/client');
+  const rows = await prisma.$queryRaw`
+    SELECT contestId AS c, wiki, COUNT(DISTINCT pageKey) AS entries, COUNT(DISTINCT CASE WHEN status = 'approved' THEN pageKey END) AS approved,
+           COUNT(DISTINCT participantId) AS participants
+    FROM Submission WHERE contestId IN (${Prisma.join(ids)}) AND status <> 'withdrawn' GROUP BY contestId, wiki`;
+  return rows.map((r) => ({ contestId: Number(r.c), wiki: r.wiki, entries: Number(r.entries), approved: Number(r.approved), participants: Number(r.participants) }));
+}
+
 // Of the accepted articles, how many still stand on their wikis (as last checked by the article watch).
 async function survival(contestIds, wiki = null) {
   const ids = [...new Set(contestIds)].map(Number).filter(Number.isInteger);
@@ -330,4 +403,4 @@ async function survival(contestIds, wiki = null) {
 module.exports = {
   survival,
   topPeople,
-  byWiki, eventStats, userStats, platformStats, dailySeries, rollup, rollupEach };
+  byWiki, byWikiEach, rollupGroups, eventStats, keyStats, userStats, platformStats, dailySeries, rollup, rollupEach };

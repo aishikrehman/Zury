@@ -26,24 +26,12 @@
   if (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser))) tabs.push(['appeals', t('Patrol room'), '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
   // Review statistics: the team's (reviewers, organizers, those who assign), not everyone's.
   if (typeDef.entries !== false && currentUser && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', t('Review statistics'), '/review-stats', 'chart-dots', 'team']);
-  // People and the jury's assignments share one tab.
-  const canAssign = typeDef.entries !== false && settings.juryReviewEnabled && (can('assignJury') || can('manageAssignments'));
-  // The team's tabs, apart from the rest.
-  const team = can('editEvent') || can('manageEvent') || can('manageParticipants');
   if (can('editEvent') || can('manageEvent')) tabs.push(['configuration', t('Configuration'), '/config', 'settings', 'team']);
   const canSubmit = contest.status === 'active' && active !== 'submit' && typeDef.entries !== false;
 %>
 <% const headProj = eventProject({ wikis: eventWikis, primaryWiki: contest.primaryWiki }); %>
     <%
       const shownWikis = wikiScope ? [wikiScope] : eventWikis;
-      const facts = [
-        contest.organizingCommunity,
-        // One wiki: its name. Several: how many (the wiki menu lists them).
-        shownWikis.length > 1 ? tn('{n} wiki', '{n} wikis', shownWikis.length) : shownWikis.length ? wikiLocal(shownWikis[0].wiki) : t('No wikis yet'),
-        // A multi-wiki event has no single language.
-        shownWikis.length > 1 ? '' : null,
-      ].filter(Boolean);
-      if (shownWikis.length <= 1 && contest.language) facts.push(langLocal(contest.language));
     %>
 <header class="z-evhead d-print-none<%= contest.bannerUrl ? ' has-cover' : ' has-proj' %>" style="--z-proj: <%= headProj.color %>">
   <% if (contest.bannerUrl) { %><div class="z-evhead-cover" style="background-image: url('<%= contest.bannerUrl %>')"></div><% } %>
@@ -66,35 +54,29 @@
         <h1 class="z-evhead-title"><%= contest.title %><% if (wikiScope) { %> <span class="z-evhead-wiki">/<%= wikiScope.code %></span><% } %></h1>
         <div class="z-evhead-meta">
           <%- evSrcMark({ wikis: typeof eventWikis !== 'undefined' ? eventWikis : [] }) %>
-          <span class="z-evhead-status is-<%= color %>" title="<%= t(st.label) %>"><i></i><span class="z-status-word"><%= t(st.label) %></span></span>
-          <% if (contest.startDate && contest.endDate) { const tNow = Date.now(); const tS = new Date(contest.startDate).getTime(); const tE = new Date(contest.endDate).getTime(); if (tE > tS) { const tDone = Math.min(100, Math.max(0, Math.round(((tNow - tS) / (tE - tS)) * 100))); const tLeft = Math.ceil((tE - tNow) / 86400000); %>
+          <% const tNow = Date.now(); const tS = contest.startDate ? new Date(contest.startDate).getTime() : 0; const tE = contest.endDate ? new Date(contest.endDate).getTime() : 0; %>
+          <% if (!(tS && tE && tE > tS)) { %><span class="z-evhead-status is-<%= color %>" title="<%= t(st.label) %>"><i></i><span class="z-status-word"><%= t(st.label) %></span></span><% } %>
+          <% if (tS && tE && tE > tS) { const tLeft = Math.ceil((tE - tNow) / 86400000); %>
             <span class="z-time-pill z-shield is-<%= color %>" title="<%= formatDate(contest.startDate, contest.timezone) %> – <%= formatDate(contest.endDate, contest.timezone) %>"><i class="z-pill-dot is-<%= color %>"></i><span class="z-pill-status"><%= t(st.label) %></span><span class="z-pill-sep">·</span><span class="z-pill-val"><%= tNow < tS ? tn('Starts in {n} day', 'Starts in {n} days', Math.ceil((tS - tNow) / 86400000)) : tNow <= tE ? tn('{n} day left', '{n} days left', tLeft) : tn('Ended {n} day ago', 'Ended {n} days ago', Math.max(1, Math.floor((tNow - tE) / 86400000))) %></span></span>
-          <% } } %>
-          <% if (contest.visibility === 'private') { %><span><i class="ti ti-lock"></i><%= t('Private') %></span><% } %>
-          <% if (contest.startDate) { %>
-            <%
-              const hNow = Date.now();
-              const hStart = new Date(contest.startDate).getTime();
-              const hEnd = contest.endDate ? new Date(contest.endDate).getTime() : null;
-              const hDone = hEnd && hEnd > hStart ? Math.min(100, Math.max(0, Math.round(((hNow - hStart) / (hEnd - hStart)) * 100))) : null;
-              const hDays = (at) => Math.ceil((at - hNow) / 86400000);
-              const hNext = DATE_FIELDS.map(([k, label]) => ({ label, at: contest[k] ? new Date(contest[k]).getTime() : null })).filter((x) => x.at && x.at > hNow).sort((a, b) => a.at - b.at)[0];
-            %>
-
           <% } %>
+          <% if (contest.visibility === 'private') { %><span><i class="ti ti-lock"></i><%= t('Private') %></span><% } %>
         </div>
         <div class="z-evhead-facts">
-          <% if (contest.startDate) { const hEnd2 = contest.endDate; %><span class="z-evhead-dates" title="<%= formatDateTime(contest.startDate, contest.timezone) %><%= hEnd2 ? ' – ' + formatDateTime(contest.endDate, contest.timezone) : '' %>">
-              <i class="ti ti-calendar"></i><%= formatDate(contest.startDate, contest.timezone) %><%= hEnd2 ? ' – ' + formatDate(contest.endDate, contest.timezone) : '' %>
-            </span><% } %>
+          <% if (contest.startDate) { const calAdd = calLinks(contest); %>
+            <% if (calAdd) { %><span class="dropdown"><button type="button" class="z-evhead-dates z-cal-btn" data-bs-toggle="dropdown" aria-expanded="false" title="<%= t('Add to my calendar') %> · <%= formatDateTime(contest.startDate, contest.timezone) %> – <%= formatDateTime(contest.endDate, contest.timezone) %>"><i class="ti ti-calendar-plus"></i><%= formatDate(contest.startDate, contest.timezone) %> – <%= formatDate(contest.endDate, contest.timezone) %></button>
+              <div class="dropdown-menu">
+                <a class="dropdown-item" href="<%= calAdd.google %>" target="_blank" rel="noopener"><i class="ti ti-brand-google me-2"></i>Google</a>
+                <a class="dropdown-item" href="<%= calAdd.outlook %>" target="_blank" rel="noopener"><i class="ti ti-brand-windows me-2"></i>Outlook</a>
+                <a class="dropdown-item" href="<%= base %>/calendar.ics"><i class="ti ti-download me-2"></i><%= t('Calendar file') %> (.ics)</a>
+              </div></span>
+            <% } else { %><span class="z-evhead-dates" title="<%= formatDateTime(contest.startDate, contest.timezone) %>"><i class="ti ti-calendar"></i><%= formatDate(contest.startDate, contest.timezone) %></span><% } %>
+          <% } %>
           <span><i class="ti ti-<%= typeDef.icon || 'calendar-event' %>"></i><%= t(typeDef.label) %></span>
+          <% const headOrgs = orgEntries(contest.organizingCommunity).filter((e) => e.role === 'organizer'); if (headOrgs.length) { %><span class="z-evhead-orgs"><i class="ti ti-users-group"></i><% headOrgs.forEach((e, i) => { %><%= i ? ' · ' : '' %><a href="<%= orgHref(e.name) %>"><%= e.name %></a><% }) %></span><% } %>
           <% if (shownWikis.length === 1) { %><span><i class="ti ti-world"></i><%= wikiLocal(shownWikis[0].wiki) %></span><% } else if (shownWikis.length > 1) { %><span><i class="ti ti-world"></i><%= tn('{n} wiki', '{n} wikis', shownWikis.length) %></span><% } %>
         </div>
       </div>
       <div class="z-evhead-actions">
-        <% if (contest.startDate) { const cNow = Date.now(); const cStart = new Date(contest.startDate).getTime(); const cEnd = contest.endDate ? new Date(contest.endDate).getTime() : null; const cDays = (at) => Math.ceil((at - cNow) / 86400000); const cDone = cEnd && cEnd > cStart ? Math.min(100, Math.max(0, Math.round(((cNow - cStart) / (cEnd - cStart)) * 100))) : null; %>
-          
-        <% } %>
         <% if (allWikis.length > 1) { %>
           <div class="dropdown">
             <button class="btn btn-ghost-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-world me-1"></i><%= wikiScope ? '/' + wikiScope.code : t('All wikis') %></button>
@@ -141,7 +123,6 @@
             </form>
           <% } %>
         <% } %>
-        <% const fountainWiki = allWikis.find((w) => w.fountainCode); %>
         <% const syncName = syncFrom === 'feather' ? 'Feather' : syncFrom === 'fountain' ? 'Fountain' : '';
            const syncTip = syncName ? t('This event is kept in step with {name}: submit and review there. Turn the sync off to do it here.', { name: syncName }) : '';
            // Kept in step: Review and Submit open the event on its source, after a warning.
@@ -152,13 +133,12 @@
           <% } else { %><a href="<%= base %>/review" class="btn btn-outline-primary"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a><% } %>
         <% } %>
         <% const eventOver = ['completed', 'archived', 'cancelled'].includes(contest.status) || (contest.endDate && new Date(contest.endDate) < new Date()); %>
-        <% const viaFountain = ((JSON.parse(settings.participation || '{}').rules) || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
-           const viaFeather = ((JSON.parse(settings.participation || '{}').rules) || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);
+        <% const viaFountain = (pj.rules || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
+           const viaFeather = (pj.rules || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);
            const organizerSubmit = !eventOver && currentUser && can('manageEvent') && typeDef.entries !== false && active !== 'submit'; %>
         <% if (syncFrom && !eventOver && typeDef.entries !== false && active !== 'submit' && (organizerSubmit || canSubmit || viaFeather || viaFountain)) { %>
           <a href="<%= syncUrl %>" class="btn btn-primary" target="_blank" rel="noopener" title="<%= syncTip %>" data-confirm="<%= syncAsk %>"><i class="ti ti-upload me-1"></i><%= t('Submit entries') %><i class="ti ti-external-link ms-1"></i></a>
         <% } else if (organizerSubmit) { %>
-          <%# Organizers: Submit, with Import beside it in a small menu (works after the event too). %>
           <a href="<%= base %>/submit" class="btn btn-primary"><i class="ti ti-upload me-1"></i><%= t("Submit entries") %></a>
         <% } else if (!eventOver && viaFeather) { %>
           <a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(viaFeather.featherCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-feather me-1"></i><%= t('Submit on Feather') %> <i class="ti ti-external-link ms-1"></i></a>
@@ -168,18 +148,41 @@
           <a href="<%= currentUser ? base + '/submit' : '/login' %>" class="btn btn-primary"><i class="ti ti-upload me-1"></i><%= t("Submit entries") %></a>
         <% } %>
 
-        <% const moreItems = [
-             ...(can('sendNotifications') ? [['/message', 'mail', 'Send a message']] : []),
-             ...(typeDef.entries !== false && (can('manageEvent') || can('importEntries')) ? [['/import', 'file-import', 'Import entries']] : []),
-             ...(can('manageEvent') || can('exportData') ? [['/export/entries.csv', 'download', 'Download the entries (CSV)'], ['/export/summary.wiki', 'report', 'Summary report']] : []),
-           ]; %>
+        <%# Every tool of the event for its team, in groups: people, entries, the jury, what comes out.
+            null marks a line between groups (a group with nothing in it leaves none). %>
+        <% const entriesOn = typeDef.entries !== false;
+           const moreGroups = [
+             [...(can('sendNotifications') ? [['/message', 'mail', 'Send a message']] : []),
+              ...(entriesOn && can('manageEvent') ? [['/talk-jobs', 'messages', 'Talk-page templates']] : [])],
+             [...(entriesOn && !eventOver && can('manageEvent') ? [['/import', 'file-import', 'Import entries']] : []),
+              ...(can('manageEvent') || can('exportData') ? [['/export/entries.csv', 'download', 'Download the entries (CSV)']] : [])],
+             [...(entriesOn && (can('assignJury') || can('manageAssignments')) ? [['/assignments', 'arrows-split', 'Assignments']] : []),
+              ...(entriesOn && (can('manageEvent') || can('assignJury')) ? [['/review/others', 'users', 'Other reviewers']] : [])],
+             [...(can('manageEvent') ? [['/certificates', 'certificate', 'Certificates']] : []),
+              ...(entriesOn && (settings.publicStatisticsEnabled || can('viewStatistics')) ? [['/report', 'report-analytics', 'Report']] : []),
+              ...(can('manageEvent') || can('exportData') ? [['/export/summary.wiki', 'report', 'Summary report']] : [])],
+           ].filter((g) => g.length);
+           const moreItems = moreGroups.flatMap((g, i) => (i ? [null, ...g] : g)); %>
         <% const canManageLife = !wikiScope && (can('manageEvent') || can('publishResults') || can('deleteAnything')); %>
         <% if (canManageLife) { %><button class="btn" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i><%= t('Manage') %></button><% } %>
         <% if (moreItems.length) { %>
           <div class="dropdown">
             <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots"></i></button>
             <div class="dropdown-menu dropdown-menu-end">
-              <% moreItems.forEach(([path, icon, label]) => { %><a class="dropdown-item" href="<%= base %><%= path %>"><i class="ti ti-<%= icon %> me-2"></i><%= t(label) %></a><% }) %>
+              <% const amode = settings.reviewAssignment || 'open'; %>
+              <% moreItems.forEach((m) => { if (!m) { %><div class="dropdown-divider"></div><% return; } const [path, icon, label] = m; %>
+                <% if (path === '/assignments' && !wikiScope) { %>
+                  <div class="z-dd-assign">
+                    <a class="dropdown-item" href="<%= base %>/assignments"><i class="ti ti-<%= icon %> me-2"></i><%= t(label) %></a>
+                    <form method="post" action="<%= base %>/assignments/mode" class="z-seg z-assign-mode is-sm" role="group" aria-label="<%= t('Who reviews which entry') %>">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="<%= base %><%= typeof currentPath !== 'undefined' && currentPath.startsWith(base) ? currentPath.slice(base.length) : '' %>">
+                      <button type="submit" name="mode" value="open" class="<%= amode === 'open' ? 'is-on' : '' %>" title="<%= t('Any reviewer of the wiki') %>"<% if (amode !== 'open') { %> data-confirm="<%= t('Turn assignment off? Entries not yet reviewed go back to every reviewer.') %>"<% } %>><%= t('Off') %></button>
+                      <button type="submit" name="mode" value="assigned" class="<%= amode === 'assigned' ? 'is-on' : '' %>" title="<%= t('Only assigned reviewers') %>"><%= t('By hand') %></button>
+                      <button type="submit" name="mode" value="equal" class="<%= ['equal', 'fixed'].includes(amode) ? 'is-on' : '' %>" title="<%= t('Shared out equally, automatically') %>"><%= t('Automatic') %></button>
+                    </form>
+                  </div>
+                <% } else { %><a class="dropdown-item" href="<%= base %><%= path %>"><i class="ti ti-<%= icon %> me-2"></i><%= t(label) %></a><% } %>
+              <% }) %>
             </div>
           </div>
         <% } %>

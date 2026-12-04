@@ -13,7 +13,7 @@
         </div>
       </div>
       <% const shownTabs = tabs.filter((x, i) => i > 0 || tab !== tabs[0][0]); if (tabs.length > 1 && shownTabs.length) { %><nav class="z-seg ms-auto" aria-label="<%= heading %>">
-        <% shownTabs.forEach(([key, icon, label]) => { %><a href="<%= base %><%= key === tabs[0][0] ? '' : `?tab=${key}` %>" class="<%= key === tab ? 'active' : '' %>"<%- key === tab ? ' aria-current="page"' : '' %>><i class="ti ti-<%= icon %>"></i><%= label %></a><% }) %>
+        <% shownTabs.forEach(([key, icon, label, href]) => { %><a href="<%= href || (base + (key === tabs[0][0] ? '' : `/${key}`)) %>" class="<%= key === tab ? 'active' : '' %>"<%- key === tab ? ' aria-current="page"' : '' %>><i class="ti ti-<%= icon %>"></i><%= label %></a><% }) %>
       </nav><% } %>
     </div>
   </div>

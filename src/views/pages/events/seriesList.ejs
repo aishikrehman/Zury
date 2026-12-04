@@ -22,7 +22,7 @@
                 </div>
               </div>
             </div>
-            <% if (manager) { %><div class="card-footer py-2 d-flex gap-3 small"><a href="/<%= sr.slug %>?tab=settings"><i class="ti ti-settings me-1"></i><%= t('Manage') %></a><a href="/series/<%= sr.slug %>/new-edition"><i class="ti ti-calendar-plus me-1"></i><%= t('New edition') %></a></div><% } %>
+            <% if (manager) { %><div class="card-footer py-2 d-flex gap-3 small"><a href="/<%= sr.slug %>/settings"><i class="ti ti-settings me-1"></i><%= t('Manage') %></a><a href="/series/<%= sr.slug %>/new-edition"><i class="ti ti-calendar-plus me-1"></i><%= t('New edition') %></a></div><% } %>
           </div>
         </div>
       <% }) %>

@@ -8,6 +8,8 @@ const prisma = require('../config/prisma');
 
 // Names that can't be a standalone event's slug (they are pages under /events).
 const EVENTS_RESERVED = new Set(['active', 'upcoming', 'completed', 'create', 'import']);
+// A series' own pages: /<series>/<name>. Editions and events directly in the series can't be called this.
+const SERIES_RESERVED = new Set(['new-edition', 'detach', 'order', 'deleted', 'settings', 'people', 'fountain', 'statistics', 'current', 'certificates', 'user', 'chat']);
 
 // Names that can't sit right under an event: its own pages.
 const EVENT_TABS = new Set([
@@ -40,6 +42,7 @@ async function slugFree(slug, parent, { excludeId = null } = {}, client = prisma
     if (RESERVED.has(slug) || EVENTS_RESERVED.has(slug)) return false;
     if (await client.eventSeries.findUnique({ where: { slug }, select: { id: true } })) return false;
   }
+  if (parent.seriesId && !parent.editionId && SERIES_RESERVED.has(slug)) return false;
   const path = await pathFor(slug, parent, client);
   const taken = await client.contest.findFirst({ where: { path, ...(excludeId && { NOT: { id: excludeId } }) }, select: { id: true } });
   if (taken) return false;
@@ -94,9 +97,4 @@ async function seriesType(seriesId, { excludeId = null } = {}, client = prisma) 
   return c ? c.type : null;
 }
 
-// The live event an edition already has (other than excludeId), if any.
-function eventOf(editionId, { excludeId = null } = {}, client = prisma) {
-  return client.contest.findFirst({ where: { editionId, deletedAt: null, ...(excludeId && { NOT: { id: excludeId } }) }, select: { id: true, title: true, path: true } });
-}
-
-module.exports = { pathFor, slugFree, sync, findOrCreate, eventOf, seriesType, EVENTS_RESERVED, EVENT_TABS };
+module.exports = { pathFor, slugFree, sync, findOrCreate, seriesType, EVENTS_RESERVED, SERIES_RESERVED, EVENT_TABS };

@@ -23,10 +23,12 @@ async function index(req, res, next) {
       q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
       sort: contestService.SORTS[req.query.sort] ? req.query.sort : 'newest',
       project: require('../utils/projectStyle').PROJECTS[req.query.project] ? req.query.project : '',
+      // An organizing group (organizer, partner, sponsor or supporter), by name.
+      organizer: typeof req.query.organizer === 'string' ? req.query.organizer.trim().slice(0, 200) : '',
       // Three views: by series (default), all as cards, a list.
       view: ['all', 'list'].includes(req.query.view) ? req.query.view : 'series',
     };
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const page = require('../utils/text').pageParam(req);
     const grouped = filters.view === 'series';
     let result;
     if (grouped) {
@@ -63,6 +65,7 @@ async function index(req, res, next) {
       result,
       groups: Object.keys(GROUP_TITLES),
       PROJECTS: require('../utils/projectStyle').PROJECTS,
+      organizerNames: (await require('../services/organizerService').all()).map((o) => o.name),
     });
   } catch (err) {
     next(err);
@@ -87,7 +90,7 @@ async function createForm(req, res, next) {
   // In a series every event has the series' type: straight to that type's form.
   if (/^[a-z0-9-]{1,80}$/.test(req.query.series || '')) {
     const sr = await prisma.eventSeries.findFirst({ where: { slug: req.query.series, deletedAt: null }, select: { id: true } }).catch(() => null);
-    const fixed = sr ? await require('../services/editionService').seriesType(sr.id) : null;
+    const fixed = sr ? await require('../services/editionService').seriesType(sr.id).catch(() => null) : null;
     if (fixed && req.query.type !== fixed) {
       const q = new URLSearchParams({ ...req.query, type: fixed });
       return res.redirect(`/create/event?${q}`);
@@ -104,6 +107,23 @@ async function createForm(req, res, next) {
   if (/^[a-z0-9-]{1,20}$/.test(req.query.edition || '')) form.edition = req.query.edition;
   renderForm(res, { type, form });
 }
+
+// <event>/clone: the new-event form filled from an event — its settings, rules, dates and team, in
+// the same series or edition. The title, address and wiki are left to fill in (each event has its own).
+async function cloneForm(req, res, next) {
+  try {
+    const c = req.contest;
+    const form = contestForm.toForm({ ...c, series: req.edition ? null : req.series, editionOf: req.edition ? { ...req.edition, series: req.series } : null }, req.eventSettings || req.settings);
+    Object.assign(form, { title: '', slug: '', primaryWiki: '', additionalWikis: '', language: '' });
+    const team = await prisma.contestMembership.findMany({ where: { contestId: c.id, status: 'active', role: { in: ['organizer', 'jury'] }, userId: { not: req.user.id } }, select: { role: true, user: { select: { username: true } } } });
+    form.organizers = team.filter((m) => m.role === 'organizer').map((m) => m.user.username);
+    form.jury = team.filter((m) => m.role === 'jury').map((m) => m.user.username);
+    res.locals.typeFixed = true;
+    res.locals.cloneOf = { title: c.title, href: eventPath(c) };
+    renderForm(res, { type: c.type, form });
+  } catch (err) { next(err); }
+}
+module.exports.cloneForm = cloneForm;
 
 // Co-organizers and jury named on the form; people who can't be added are reported, not fatal.
 async function addStartingTeam(req, contest, settings) {
@@ -246,13 +266,13 @@ async function seriesAction(req, res, next) {
   } catch (err) {
     if (!(err instanceof seriesService.SeriesError) && !(err instanceof require('../services/structureService').StructureError)) return next(err);
     req.flash('danger', req.t(err.message));
-    if (req.params.action === 'delete') return res.redirect(`/${req.params.series}?tab=settings`);
+    if (req.params.action === 'delete') return res.redirect(`/${req.params.series}/settings`);
   }
-  res.redirect(req.params.action === 'delete' ? '/series' : `/${req.params.series}${req.body.back === 'overview' ? '' : '?tab=settings'}`);
+  res.redirect(req.params.action === 'delete' ? '/series' : `/${req.params.series}${req.body.back === 'overview' ? '' : '/settings'}`);
 }
 
 
-module.exports = { index, createForm, create, seriesForm, createSeries, nextEdition, seriesAction };
+module.exports = { index, createForm, cloneForm, create, seriesForm, createSeries, nextEdition, seriesAction };
 
 // A series' first edition from a few fields: edition, type, wiki and dates. The rest has
 // sensible defaults; the organizer fine-tunes it in the edition's settings afterwards.
@@ -299,7 +319,7 @@ async function peopleAction(req, res, next, fn) {
   }
   const tab = 'settings';
   const ed = Number(req.body.editionId) ? await prisma.edition.findUnique({ where: { id: Number(req.body.editionId) }, select: { slug: true } }) : null;
-  res.redirect(ed ? `/series/${req.params.series}/${ed.slug}?tab=${tab}` : `/${req.params.series}?tab=${tab}`);
+  res.redirect(ed ? `/series/${req.params.series}/${ed.slug}/${tab}` : `/${req.params.series}/${tab}`);
 }
 
 function grantRole(req, res, next) {
@@ -362,14 +382,14 @@ async function editionFromParams(req) {
 // /wam/2026 → "Add event" → "Import from Fountain": the editathon becomes an event of this edition.
 async function editionFountain(req, res, next) {
   const fountain = require('../services/fountainService');
-  const found = await editionFromParams(req).catch(next);
+  let found; let allowed;
+  try { found = await editionFromParams(req); allowed = found && (await scopeRoles.canRunEdition(req, found.edition)); } catch (err) { return next(err); }
   if (!found) return next();
   const { sr, edition } = found;
   const back = `/${sr.slug}/${edition.slug}`;
-  if (!(await scopeRoles.canRunEdition(req, edition))) return forbiddenPage(next);
+  if (!allowed) return forbiddenPage(next);
   try {
     const type = ['writing', 'editathon'].includes(req.body.type) ? req.body.type : 'writing';
-    const track = req.body.mode !== 'import';
     const trackers = require('../services/trackerService');
     // One link per line; a CampWiz line may carry its Commons category after "|".
     const lines = String(req.body.code || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 50);
@@ -379,19 +399,14 @@ async function editionFountain(req, res, next) {
       try {
         if (/feather/i.test(link)) {
           // Feather: a contest becomes an event here, an umbrella brings all its contests; or only tracked.
-          if (track) await trackers.add({ level: 'edition', levelId: edition.id, kind: 'feather', code: link, actorId: req.user.id });
-          else {
-            const since = new Date();
-            const r = await require('../services/featherService').importEvent({ actorId: req.user.id, input: link, type, trackOnly: false, series: { slug: sr.slug, edition: edition.slug, title: sr.title }, kind: '' });
-            const approvals = require('../services/approvalService');
-            const fresh = r.contest ? (r.existed ? [] : [r.contest.id]) : (await prisma.contest.findMany({ where: { createdById: req.user.id, createdAt: { gte: since }, deletedAt: null }, select: { id: true } })).map((x) => x.id);
-            let held = 0; for (const id of fresh) if (await approvals.hold(req, id)) held += 1;
-            if (held) req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
-          }
+          const since = new Date();
+          const r = await require('../services/featherService').importEvent({ actorId: req.user.id, input: link, type, trackOnly: false, series: { slug: sr.slug, edition: edition.slug, title: sr.title }, kind: '' });
+          const approvals = require('../services/approvalService');
+          const fresh = r.contest ? (r.existed ? [] : [r.contest.id]) : (await prisma.contest.findMany({ where: { createdById: req.user.id, createdAt: { gte: since }, deletedAt: null }, select: { id: true } })).map((x) => x.id);
+          let held = 0; for (const id of fresh) if (await approvals.hold(req, id)) held += 1;
+          if (held) req.flash('warning', req.t('The event waits for approval before it can be published. Its wiki’s local admins and Zury’s administrators have been told.'));
         } else if (/campwiz/i.test(link) || cat) {
-          await trackers.add({ level: 'edition', levelId: edition.id, kind: 'campwiz', code: link, category: cat || '', actorId: req.user.id });
-        } else if (track) {
-          await trackers.add({ level: 'edition', levelId: edition.id, kind: 'fountain', code: link, actorId: req.user.id });
+          throw new Error('CampWiz is tracked in the tracking box.');
         } else {
           await fountain.importEvent({ actorId: req.user.id, input: link, type, series: { slug: sr.slug, edition: edition.slug, title: sr.title } });
         }
@@ -400,7 +415,7 @@ async function editionFountain(req, res, next) {
     }
     if (done) req.flash('success', req.t('{n} added.', { n: done }));
     if (failed.length) req.flash('danger', failed.join(' · '));
-    res.redirect(track ? `${back}?tab=statistics` : back);
+    res.redirect(back);
   } catch (err) {
     const { EventWikiError } = require('../services/eventWikiService');
     if (!(err instanceof fountain.FountainError || err instanceof EventWikiError || err instanceof eventService.EventError)) return next(err);
@@ -414,7 +429,7 @@ module.exports.editionFountain = editionFountain;
 // Stage 5 on an edition or a series: copy an edition, archive or unarchive a level.
 async function levelAction(req, res, next) {
   const structureService = require('../services/structureService');
-  const back = `${req.params.edition ? `/series/${req.params.series}/${req.params.edition}` : `/${req.params.series}`}${req.body && req.body.back === 'overview' ? '' : '?tab=settings'}`;
+  const back = `${req.params.edition ? `/series/${req.params.series}/${req.params.edition}` : `/${req.params.series}`}${req.body && req.body.back === 'overview' ? '' : '/settings'}`;
   try {
     const sr = await prisma.eventSeries.findUnique({ where: { slug: req.params.series } });
     if (!sr) return next();
@@ -433,7 +448,7 @@ async function levelAction(req, res, next) {
       if (all && String(req.body.confirmation || '').trim() !== edition.slug) throw new structureService.StructureError('Type the address exactly to confirm.');
       await structureService.deleteLevel({ actorId: req.user.id, level, withEvents: all });
       req.flash('success', req.t('Edition deleted.'));
-      return res.redirect(`/${sr.slug}?tab=overview`);
+      return res.redirect(`/${sr.slug}`);
     }
     if (req.params.action === 'update') {
       const title = String(req.body.title || '').trim().slice(0, 200);
@@ -458,7 +473,7 @@ async function levelAction(req, res, next) {
       // A new address: the edition and every event in it move there (the old address stops).
       const newSlug = String(req.body.slug || '').trim().toLowerCase();
       if (newSlug && newSlug !== edition.slug) {
-        if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(newSlug) || ['new-edition', 'detach', 'order', 'deleted', 'settings', 'people', 'fountain'].includes(newSlug)) throw new structureService.StructureError('Give the edition a short address, such as 2026.');
+        if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(newSlug) || require('../services/editionService').SERIES_RESERVED.has(newSlug)) throw new structureService.StructureError('Give the edition a short address, such as 2026.');
         if (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: sr.id, slug: newSlug } } })) throw new structureService.StructureError(`/${sr.slug}/${newSlug} is taken.`);
         await prisma.$transaction(async (tx) => {
           await tx.edition.update({ where: { id: edition.id }, data: { slug: newSlug, ...(data.identifier === edition.slug && { identifier: newSlug }), ...(data.title && data.title.includes(edition.slug) && { title: data.title.split(edition.slug).join(newSlug) }) } });
@@ -471,7 +486,7 @@ async function levelAction(req, res, next) {
       await prisma.edition.update({ where: { id: edition.id }, data });
       await require('../services/auditService').record({ actorId: req.user.id, action: 'edition.updated', entityType: 'Edition', entityId: edition.id, details: { title } });
       req.flash('success', req.t('Saved.'));
-      return res.redirect(`${req.body && req.body.back === 'overview' ? '' : ''}/series/${sr.slug}/${edition.slug}${req.body && req.body.back === 'overview' ? '' : '?tab=settings'}`);
+      return res.redirect(`/series/${sr.slug}/${edition.slug}${req.body && req.body.back === 'overview' ? '' : '/settings'}`);
     }
     if (req.params.action === 'copy') {
       const years = Math.max(0, Math.min(10, Number.parseInt(req.body.years, 10) || 0));
@@ -498,9 +513,7 @@ module.exports.levelAction = levelAction;
 // The series page (/wam) and the edition page (/wam/2026), in tabs. Settings and People are for
 // those who run that level, and hold that level's own settings and roles only.
 // Three tabs: overview (with editions and direct events), statistics, settings (with organizers).
-const SERIES_TABS = ['overview', 'statistics', 'settings'];
-const EDITION_TABS = ['overview', 'statistics', 'settings'];
-const tabOf = (q, list) => (list.includes(q) ? q : 'overview');
+// Statistics are a page of their own (/wam/statistics, /series/wam/2026/statistics).
 const RUNNERS_ONLY = ['settings', 'people'];
 
 
@@ -517,9 +530,10 @@ async function levelExtras(level, tab) {
       prisma.levelSetting.findMany({ where: level, orderBy: { key: 'asc' } }),
       inherit.history(ids),
     ]);
-    const levelTrackers = await require('../services/trackerService').list(level.editionId ? 'edition' : 'series', level.editionId || level.seriesId);
-    return { rules, history, KEYS: inherit.KEYS, inside, levelTrackers, ...(await levelExtras(level, 'people')) };
+    return { rules, history, KEYS: inherit.KEYS, inside, ...(await levelExtras(level, 'people')) };
   }
+  // The overview: what is tracked (the Add event menu's Track box).
+  if (tab === 'overview') return { levelTrackers: await require('../services/trackerService').list(level.editionId ? 'edition' : 'series', level.editionId || level.seriesId) };
   if (tab === 'people') {
     const people = await prisma.scopeRole.findMany({ where: level, include: { user: { select: { id: true, username: true } } }, orderBy: [{ role: 'asc' }, { assignedAt: 'asc' }] });
     // An edition also has the series' people whose role reaches its editions (shown apart, managed on the series).
@@ -539,37 +553,62 @@ async function seriesPage(req, res, next) {
     if (RESERVED.has(req.params.series)) return next();
     const found = await prisma.eventSeries.findUnique({ where: { slug: req.params.series } });
     if (!found || found.deletedAt) return next();
+    // An edition or event of the series called "statistics" keeps its address.
+    if (req.statsPage && (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: found.id, slug: 'statistics' } } }))) return next();
     // A draft series with a published event in it is active.
     if (found.status === 'draft' && (await prisma.contest.count({ where: { deletedAt: null, status: { notIn: ['draft'] }, OR: [{ seriesId: found.id }, { editionOf: { seriesId: found.id } }] } }))) { await prisma.eventSeries.update({ where: { id: found.id }, data: { status: 'active' } }); found.status = 'active'; }
     const canRun = await canRunSeries(req, found.id);
     // A draft or private series is only for those who run it.
     if (!canRun && (found.status === 'draft' || found.visibility === 'private')) return next();
-    let tab = tabOf(req.query.tab, SERIES_TABS);
+    // The statistics have their own page (/wam/statistics); the old tab address leads there.
+    if (['statistics', 'settings'].includes(req.query.tab)) return res.redirect(301, `/${found.slug}/${req.query.tab}`);
+    let tab = req.statsPage ? 'statistics' : req.settingsPage ? 'settings' : 'overview';
     if (!canRun && RUNNERS_ONLY.includes(tab)) tab = 'overview';
     // The series' chat button (signed in; not for drafts or archived series).
     if (req.user && res.locals.features.levelChat && !['draft', 'archived'].includes(found.status) && found.visibility !== 'private') res.locals.levelChat = `s${found.id}`;
-    const directEvents = await prisma.contest.findMany({
-      where: { seriesId: found.id, deletedAt: null, ...(canRun ? {} : { visibility: 'public', status: { not: 'draft' } }) },
-      orderBy: [{ sortOrder: 'asc' }, { startDate: 'desc' }],
-      select: contestService.CARD_SELECT,
-    });
-    const summary = await require('../services/seriesService').summary(found.id, { drafts: canRun });
-    const stats = require('../services/statsService');
-    // The whole series at once: a person or an entry in several editions counts once.
-    const totals = await stats.rollup([...summary.flatMap((e) => e.events.map((ev) => ev.id)), ...directEvents.map((ev) => ev.id)]);
-    const rows = summary.map((e) => ({ label: e.slug, sub: e.title, href: `/${found.slug}/${e.slug}`, status: e.status, stats: e }));
-    const each = await stats.rollupEach(directEvents.map((ev) => ev.id));
-    for (const c of directEvents) rows.push({ label: c.title, sub: req.t('Event of the series'), href: eventPath(c), status: c.status, stats: each.get(c.id) });
-    const levelIds = [...summary.flatMap((e) => e.events.map((ev) => ev.id)), ...directEvents.map((ev) => ev.id)];
-    const wikiRows = tab === 'statistics' ? await stats.byWiki(levelIds) : [];
-    // The all-time leaderboard (insights) takes the place of the plain participant table here.
-    res.locals.topPeople = [];
-    res.locals.fountainCount = canRun ? await prisma.contestWiki.count({ where: { contestId: { in: levelIds }, fountainCode: { not: '' } } }) : 0;
     const seriesService = require('../services/seriesService');
-    const insights = ['overview', 'statistics', 'editions'].includes(tab) ? await seriesService.insights(summary) : { trend: [], leaders: [], fame: [] };
+    const [directEvents, summary] = await Promise.all([
+      prisma.contest.findMany({
+        where: { seriesId: found.id, deletedAt: null, ...(canRun ? {} : { visibility: 'public', status: { not: 'draft' } }) },
+        orderBy: [{ sortOrder: 'asc' }, { startDate: 'desc' }],
+        select: contestService.CARD_SELECT,
+      }),
+      // Settings show no numbers.
+      seriesService.summary(found.id, { drafts: canRun, totals: tab !== 'settings' }),
+    ]);
     const current = seriesService.currentOf(summary);
     const latest = [...summary].sort((a, b) => seriesService.when(b) - seriesService.when(a))[0] || null;
-    res.render('pages/events/series', { insights, current, latest, wikiRows, title: `${found.title} — Zury`, series: found, editions: summary, directEvents, summary, totals, rows, canRun, tab, ...(await levelExtras({ seriesId: found.id }, tab)) });
+    const view = { current, latest, title: `${found.title} — Zury`, series: found, editions: summary, directEvents, summary, canRun, tab };
+    if (tab !== 'statistics') return res.render('pages/events/series', { ...view, ...(await levelExtras({ seriesId: found.id }, tab)) });
+
+    const stats = require('../services/statsService');
+    const levelIds = [...summary.flatMap((e) => e.events.map((ev) => ev.id)), ...directEvents.map((ev) => ev.id)];
+    // The whole series at once: a person or an entry in several editions counts once.
+    const [totals, each, wikiRows, wikiEach, insights, fountainCount, extras] = await Promise.all([
+      stats.rollup(levelIds),
+      stats.rollupEach(directEvents.map((ev) => ev.id)),
+      stats.byWiki(levelIds),
+      stats.byWikiEach(levelIds),
+      seriesService.insights(summary),
+      canRun ? prisma.contestWiki.count({ where: { contestId: { in: levelIds }, fountainCode: { not: '' } } }) : 0,
+      levelExtras({ seriesId: found.id }, 'statistics'),
+    ]);
+    const rows = summary.map((e) => ({ label: e.slug, sub: e.title, href: `/${found.slug}/${e.slug}`, status: e.status, stats: e }));
+    for (const c of directEvents) rows.push({ label: c.title, sub: req.t('Event of the series'), href: eventPath(c), status: c.status, stats: each.get(c.id) });
+    // Wikis by edition (oldest edition first): entries in each, for the wikis that took part.
+    const edOf = new Map(summary.flatMap((e) => e.events.map((ev) => [ev.id, e.id])));
+    const cells = new Map();
+    for (const r of wikiEach) {
+      const ed = edOf.get(r.contestId);
+      if (!ed) continue;
+      const k = `${r.wiki}|${ed}`;
+      cells.set(k, (cells.get(k) || 0) + r.entries);
+    }
+    const wikiMatrix = { wikis: wikiRows.map((w) => w.wiki), cells: Object.fromEntries(cells) };
+    // The all-time leaderboard (insights) takes the place of the plain participant table here.
+    res.locals.topPeople = [];
+    res.locals.fountainCount = fountainCount;
+    res.render('pages/events/seriesStatistics', { ...view, title: `${req.t('Statistics')} · ${found.title} — Zury`, insights, wikiRows, wikiMatrix, totals, rows, ...extras });
   } catch (err) {
     next(err);
   }
@@ -585,6 +624,12 @@ async function editionTabs(req, res, next) {
     if (!entry || !entry.editionId) return next(); // a direct event of the series, or nothing
     const edition = await prisma.edition.findFirst({ where: { id: entry.editionId, deletedAt: null } });
     if (!edition) return next();
+    // Cards or a table: the choice is remembered on this device, the address stays clean.
+    if (['cards', 'table'].includes(req.query.view)) {
+      res.cookie('zury_ed_view', req.query.view, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+      return res.redirect(req.path);
+    }
+    res.locals.edAsTable = /(?:^|;\s*)zury_ed_view=table/.test(String(req.headers.cookie || ''));
     // A draft edition (and its series) with a published event in it is active.
     if (edition.status === 'draft' && (await prisma.contest.count({ where: { deletedAt: null, editionId: edition.id, status: { notIn: ['draft'] } } }))) {
       await prisma.edition.update({ where: { id: edition.id }, data: { status: 'active' } }); edition.status = 'active';
@@ -595,15 +640,16 @@ async function editionTabs(req, res, next) {
     // The edition's own people (or the series' with a role for its children) see its drafts.
     const canRun = await scopeRoles.canRunEdition(req, edition);
     const canSee = canRun || (await scopeRoles.canSeeEdition(req, edition));
-    let tab = tabOf(req.query.tab, EDITION_TABS);
+    let tab = req.settingsPage ? 'settings' : 'overview';
     // A draft edition stays hidden, unless it already holds a public event (whose page links up to it).
     const hasPublic = !canSee && edition.visibility !== 'private' && edition.status === 'draft'
       ? await prisma.contest.count({ where: { editionId: edition.id, deletedAt: null, visibility: 'public', status: { not: 'draft' } } })
       : 0;
     if (!canSee && (edition.visibility === 'private' || (edition.status === 'draft' && !hasPublic))) return next();
     if (!canRun && RUNNERS_ONLY.includes(tab)) tab = 'overview';
-    // An edition's statistics live on its overview, below the events.
-    if (tab === 'statistics') tab = 'overview';
+    // Its statistics have their own page; the old tab address leads there.
+    if (['statistics', 'settings'].includes(req.query.tab)) return res.redirect(301, `/series/${sr.slug}/${edition.slug}/${req.query.tab}`);
+    if (req.statsPage) tab = 'statistics';
     if (req.user && res.locals.features.levelChat && !['draft', 'archived'].includes(edition.status) && edition.visibility !== 'private') res.locals.levelChat = `x${edition.id}`;
     const events = await prisma.contest.findMany({
       where: { editionId: edition.id, deletedAt: null, ...(canSee ? {} : { visibility: 'public', status: { not: 'draft' } }) },
@@ -614,37 +660,61 @@ async function editionTabs(req, res, next) {
     const rank = (c) => (c.status === 'active' ? 0 : ['completed', 'archived', 'cancelled'].includes(c.status) || (c.endDate && new Date(c.endDate) < new Date()) ? 2 : 1);
     events.sort((a, b) => rank(a) - rank(b) || (a.startDate ? new Date(a.startDate) : 0) - (b.startDate ? new Date(b.startDate) : 0));
     const stats = require('../services/statsService');
-    let totals = null;
-    let rows = [];
-    if (tab === 'overview' || tab === 'statistics') {
-      totals = await stats.rollup(events.map((ev) => ev.id));
-      const each = await stats.rollupEach(events.map((ev) => ev.id));
-      rows = events.map((c) => ({ label: c.title, href: eventPath(c), status: c.status, stats: each.get(c.id) }));
-    }
-    const canRunSeriesHere = canRun && (await canRunSeries(req, sr.id));
+    const seriesService = require('../services/seriesService');
+    const ids = events.map((ev) => ev.id);
+    const numbers = tab !== 'settings';
+    // Its neighbours in the series (oldest to newest), without numbers; the two shown get theirs below.
+    const [totals, each, canRunSeriesHere, seriesType, allEds] = await Promise.all([
+      numbers ? stats.rollup(ids) : null,
+      numbers ? stats.rollupEach(ids) : null,
+      canRun ? canRunSeries(req, sr.id) : false,
+      require('../services/editionService').seriesType(sr.id),
+      seriesService.summary(sr.id, { drafts: canRun, totals: false }),
+    ]);
+    const rows = each ? events.map((c) => ({ label: c.title, href: eventPath(c), status: c.status, stats: each.get(c.id) })) : [];
     // An edition with its one event shows that event's status (an archived edition stays archived).
     const shown = { ...edition, status: edition.status !== 'archived' && events.length === 1 ? events[0].status : edition.status };
-    const wikiRows = tab === 'overview' ? await stats.byWiki(events.map((ev) => ev.id)) : [];
-    res.locals.topPeople = tab === 'overview' ? await stats.topPeople(events.map((ev) => ev.id)) : [];
-    res.locals.fountainCount = canRun ? await prisma.contestWiki.count({ where: { contestId: { in: events.map((ev) => ev.id) }, fountainCode: { not: '' } } }) : 0;
-    const seriesType = await require('../services/editionService').seriesType(sr.id);
-    // Its neighbours in the series (oldest to newest) and who came back from the one before.
-    const seriesService = require('../services/seriesService');
-    const siblings = (await seriesService.summary(sr.id, { drafts: canRun })).sort((a, b) => seriesService.when(a) - seriesService.when(b));
+    const siblings = allEds.sort((a, b) => seriesService.when(a) - seriesService.when(b));
     const at = siblings.findIndex((e) => e.id === edition.id);
     const nav = { prev: at > 0 ? siblings[at - 1] : null, next: at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null };
+    const near = [nav.prev, nav.next].filter(Boolean);
+    if (near.length) {
+      const sums = await stats.rollupGroups(near.map((e) => ({ key: e.id, ids: e.events.map((ev) => ev.id) })));
+      near.forEach((e) => Object.assign(e, sums.get(e.id)));
+    }
+    res.locals.nav = nav;
+    res.locals.carry = null;
+    res.locals.topPeople = [];
+    res.locals.fountainCount = 0;
+    const view = { seriesType, wikiRows: [], sr, edition: shown, ownStatus: edition.status, events, canRun, canRunSeries: canRunSeriesHere, tab, totals, rows };
+    if (tab !== 'statistics') return res.render('pages/events/edition', { ...view, title: `${edition.title} — Zury`, ...(await levelExtras({ editionId: edition.id }, tab)) });
+
+    // The statistics page: who came back from the edition before, by wiki, top people, trackers.
     let carry = null;
-    if (tab === 'overview' && nav.prev && events.length) {
+    const [wikiRows, topPeople, fountainCount, extras] = await Promise.all([
+      stats.byWiki(ids),
+      stats.topPeople(ids),
+      canRun ? prisma.contestWiki.count({ where: { contestId: { in: ids }, fountainCode: { not: '' } } }) : 0,
+      levelExtras({ editionId: edition.id }, 'statistics'),
+    ]);
+    if (nav.prev && events.length) {
       const prevIds = nav.prev.events.map((ev) => ev.id);
-      const nowSet = new Set((await prisma.submission.findMany({ where: { contestId: { in: events.map((ev) => ev.id) }, status: { not: 'withdrawn' } }, distinct: ['participantId'], select: { participantId: true } })).map((r) => r.participantId));
-      const before = prevIds.length ? (await prisma.submission.findMany({ where: { contestId: { in: prevIds }, status: { not: 'withdrawn' } }, distinct: ['participantId'], select: { participantId: true } })).map((r) => r.participantId) : [];
+      const people = (where) => prisma.submission.findMany({ where: { ...where, status: { not: 'withdrawn' } }, distinct: ['participantId'], select: { participantId: true } });
+      const [nowRows, beforeRows] = await Promise.all([people({ contestId: { in: ids } }), prevIds.length ? people({ contestId: { in: prevIds } }) : []]);
+      const nowSet = new Set(nowRows.map((r) => r.participantId));
+      const before = beforeRows.map((r) => r.participantId);
       const backIds = before.filter((u) => nowSet.has(u));
       const backNames = backIds.length ? (await prisma.user.findMany({ where: { id: { in: backIds } }, select: { username: true } })).map((u) => u.username).sort((a, b) => a.localeCompare(b)) : [];
       carry = { before: before.length, back: backIds.length, now: nowSet.size, backNames };
     }
-    res.locals.nav = nav;
     res.locals.carry = carry;
-    res.render('pages/events/edition', { seriesType, wikiRows, title: `${edition.title} — Zury`, sr, edition: shown, ownStatus: edition.status, events, canRun, canRunSeries: canRunSeriesHere, tab, totals, rows, ...(await levelExtras({ editionId: edition.id }, tab === 'overview' ? 'statistics' : tab)) });
+    if (req.reportPage) return require('./reportController').editionReport({ req, res, sr, edition, ids, totals, wikiRows });
+    // Once it has ended, its runners get advice for the next edition from its numbers.
+    const advice = require('../services/adviceService');
+    res.locals.advice = canRun && advice.finished(edition, events) ? await advice.forEdition({ ids, wikiRows, carry }) : null;
+    res.locals.topPeople = topPeople;
+    res.locals.fountainCount = fountainCount;
+    res.render('pages/events/editionStatistics', { ...view, wikiRows, title: `${req.t('Statistics')} · ${edition.title} — Zury`, ...extras });
   } catch (err) {
     next(err);
   }
@@ -652,7 +722,7 @@ async function editionTabs(req, res, next) {
 
 // The old management pages now live in the tabs.
 function manageOneSeriesTabs(req, res) {
-  res.redirect(`/${req.params.series}?tab=settings`);
+  res.redirect(`/${req.params.series}/settings`);
 }
 function manageEditionTabs(req, res, next) {
   return editionTabs(req, res, next);
@@ -661,6 +731,12 @@ module.exports.series = seriesPage;
 module.exports.editionPage = editionTabs;
 module.exports.manageOneSeries = manageOneSeriesTabs;
 module.exports.manageEdition = manageEditionTabs;
+// The statistics pages: /wam/statistics and /series/wam/2026/statistics.
+module.exports.seriesStatistics = (req, res, next) => { req.statsPage = true; return seriesPage(req, res, next); };
+module.exports.editionStatistics = (req, res, next) => { req.statsPage = true; return editionTabs(req, res, next); };
+module.exports.editionReport = (req, res, next) => { req.statsPage = true; req.reportPage = true; return editionTabs(req, res, next); };
+module.exports.seriesSettings = (req, res, next) => { req.settingsPage = true; return seriesPage(req, res, next); };
+module.exports.editionSettings = (req, res, next) => { req.settingsPage = true; return editionTabs(req, res, next); };
 
 // Moves an edition or a direct event of a series up or down, or makes it the featured one.
 async function seriesOrder(req, res, next) {
@@ -691,14 +767,14 @@ async function seriesOrder(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect(`/${req.params.series}?tab=${req.body.kind === 'event' ? 'events' : 'editions'}`);
+  res.redirect(`/${req.params.series}`);
 }
 module.exports.seriesOrder = seriesOrder;
 
 // An event out of a series or edition, keeping everything it has: under the series directly, or standalone.
 async function detachEvent(req, res, next) {
   const structureService = require('../services/structureService');
-  const back = req.body.back === 'edition' && req.body.edition ? `/series/${req.params.series}/${req.body.edition}?tab=settings` : `/${req.params.series}?tab=settings`;
+  const back = req.body.back === 'edition' && req.body.edition ? `/series/${req.params.series}/${req.body.edition}/settings` : `/${req.params.series}/settings`;
   try {
     const sr = await prisma.eventSeries.findUnique({ where: { slug: req.params.series } });
     if (!sr) return next();
@@ -784,7 +860,7 @@ async function syncLevelFountain(req, res, next) {
   } catch (err) {
     return next(err);
   }
-  res.redirect(req.params.edition ? `/series/${req.params.series}/${req.params.edition}?tab=statistics` : `/${req.params.series}?tab=statistics`);
+  res.redirect(req.params.edition ? `/series/${req.params.series}/${req.params.edition}/statistics` : `/${req.params.series}/statistics`);
 }
 module.exports.syncLevelFountain = syncLevelFountain;
 
@@ -794,7 +870,7 @@ async function currentEdition(req, res, next) {
     const found = await prisma.eventSeries.findUnique({ where: { slug: req.params.series } });
     if (!found || found.deletedAt) return next();
     const seriesService = require('../services/seriesService');
-    const cur = seriesService.currentOf(await seriesService.summary(found.id, { drafts: false }));
+    const cur = seriesService.currentOf(await seriesService.summary(found.id, { drafts: false, totals: false }));
     res.redirect(cur ? `/${found.slug}/${cur.slug}` : `/${found.slug}`);
   } catch (err) {
     next(err);
@@ -804,7 +880,7 @@ module.exports.currentEdition = currentEdition;
 
 // Tells the previous edition's participants (and reviewers) that this edition is open, by bell.
 async function inviteEarlier(req, res, next) {
-  const back = `/series/${req.params.series}/${req.params.edition}`;
+  const back = `/series/${req.params.series}/${req.params.edition}/statistics`;
   try {
     const sr = await prisma.eventSeries.findUnique({ where: { slug: req.params.series } });
     if (!sr) return next();
@@ -812,7 +888,7 @@ async function inviteEarlier(req, res, next) {
     if (!edition) return next();
     if (!(await scopeRoles.canRunEdition(req, edition))) return forbiddenPage(next);
     const seriesService = require('../services/seriesService');
-    const all = await seriesService.summary(sr.id, { drafts: true });
+    const all = await seriesService.summary(sr.id, { drafts: true, totals: false });
     const chrono = [...all].sort((a, b) => seriesService.when(a) - seriesService.when(b));
     const i = chrono.findIndex((e) => e.id === edition.id);
     const prev = i > 0 ? chrono[i - 1] : null;
@@ -848,9 +924,29 @@ async function seriesList(req, res, next) {
 module.exports.seriesList = seriesList;
 
 
+// The tracked items' numbers, for the page to fill in (organizers of the series or edition).
+async function trackNumbers(req, res, next) {
+  try {
+    const sr = await prisma.eventSeries.findFirst({ where: { slug: req.params.series, deletedAt: null } });
+    if (!sr) return next();
+    const edition = req.params.edition ? await prisma.edition.findFirst({ where: { seriesId: sr.id, slug: req.params.edition, deletedAt: null } }) : null;
+    if (req.params.edition && !edition) return next();
+    if (!(edition ? await scopeRoles.canRunEdition(req, edition) : await canRunSeries(req, sr.id))) return res.status(403).json({});
+    const tk = require('../services/trackerService');
+    const list = await tk.withNumbers(await tk.list(edition ? 'edition' : 'series', edition ? edition.id : sr.id));
+    const out = {};
+    for (const x of list) {
+      const d = x.data || {};
+      out[x.id] = x.failed ? { failed: true } : x.pending ? { pending: true } : { name: d.name || null, umbrella: x.kind === 'feather' ? !!d.umbrella : x.kind === 'fountain' ? false : null, participants: d.participants, articles: d.articles, accepted: d.accepted };
+    }
+    res.set('Cache-Control', 'no-store').json(out);
+  } catch (err) { next(err); }
+}
+module.exports.trackNumbers = trackNumbers;
+
 // Tracking on a series or an edition (add, or remove with :id).
 async function track(req, res, next) {
-  const back = req.params.edition ? `/series/${req.params.series}/${req.params.edition}?tab=settings` : `/${req.params.series}?tab=settings`;
+  const back = req.params.edition ? `/series/${req.params.series}/${req.params.edition}#add-track` : `/${req.params.series}#add-track`;
   try {
     const sr = await prisma.eventSeries.findFirst({ where: { slug: req.params.series, deletedAt: null } });
     if (!sr) return next();
@@ -870,8 +966,21 @@ async function track(req, res, next) {
     }
     if (req.params.id) await trackers.remove(Number(req.params.id), level, levelId);
     else {
-      const lines = String(req.body.code || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 50);
-      for (const line of lines) { const [link, cat] = line.split('|').map((x) => x.trim()); await trackers.add({ level, levelId, kind: /campwiz/i.test(link) || cat ? 'campwiz' : (req.body.kind === 'campwiz' ? 'campwiz' : 'fountain'), code: link, category: cat || req.body.category || '', actorId: req.user.id }); }
+      // One box per event (kind, code, category side by side); a link's own site wins over the box's.
+      const list = (v) => (Array.isArray(v) ? v : [v]).map((x) => String(x || ''));
+      const kinds = list(req.body.kind); const cats = list(req.body.category);
+      const items = list(req.body.code).flatMap((box, i) => box.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => ({ line, chosen: kinds[i], cat: cats[i] }))).slice(0, 50);
+      if (!items.length) throw new trackers.TrackerError('Nothing to track: add a link.');
+      const failed = [];
+      for (const { line, chosen: picked, cat: boxCat } of items) {
+        const chosen = ['fountain', 'feather', 'dashboard', 'campwiz'].includes(picked) ? picked : 'fountain';
+        const [link, cat] = line.split('|').map((x) => x.trim());
+        const kind = /campwiz/i.test(link) || cat ? 'campwiz' : /outreachdashboard/i.test(link) ? 'dashboard' : /feather\.toolforge/i.test(link) ? 'feather' : /fountain\.toolforge/i.test(link) ? 'fountain' : chosen;
+        const code = kind === 'dashboard' && /^https?:/.test(link) ? (trackOf(link) || {}).code || link : link;
+        try { await trackers.add({ level, levelId, kind, code, category: cat || (kind === 'campwiz' ? String(boxCat || '').trim() : ''), actorId: req.user.id }); }
+        catch (e) { if (!(e instanceof trackers.TrackerError)) throw e; failed.push(`${link}: ${req.t(e.message)}`); }
+      }
+      if (failed.length) req.flash('error', failed.join(' · '));
     }
     req.flash('success', req.t(req.params.id ? 'Stopped tracking.' : 'Tracking; nothing is copied.'));
   } catch (err) {
@@ -881,32 +990,6 @@ async function track(req, res, next) {
   res.redirect(back);
 }
 module.exports.track = track;
-
-// Tracking on one event.
-async function trackEvent(req, res, next) {
-  try {
-    const trackers = require('../services/trackerService');
-    if (req.params.id && req.path.endsWith('/import')) {
-      const tr = await prisma.tracker.findFirst({ where: { id: Number(req.params.id), level: 'event', levelId: req.contest.id, kind: 'fountain' } });
-      if (!tr) throw new trackers.TrackerError('Only a Fountain editathon can be imported.');
-      await require('../services/fountainService').link({ actorId: req.user.id, contest: req.contest, input: tr.code, trackOnly: false });
-      await trackers.remove(tr.id, 'event', req.contest.id);
-      req.flash('success', req.t('Imported from Fountain.'));
-      return res.redirect(`${req.base}/config#database`);
-    }
-    if (req.params.id) await trackers.remove(Number(req.params.id), 'event', req.contest.id);
-    else {
-      const lines = String(req.body.code || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 50);
-      for (const line of lines) { const [link, cat] = line.split('|').map((x) => x.trim()); await trackers.add({ level: 'event', levelId: req.contest.id, kind: /campwiz/i.test(link) || cat ? 'campwiz' : (req.body.kind === 'campwiz' ? 'campwiz' : 'fountain'), code: link, category: cat || req.body.category || '', actorId: req.user.id }); }
-    }
-    req.flash('success', req.t(req.params.id ? 'Stopped tracking.' : 'Tracking; nothing is copied.'));
-  } catch (err) {
-    if (!(err instanceof require('../services/trackerService').TrackerError || err instanceof require('../services/fountainService').FountainError)) return next(err);
-    req.flash('error', req.t(err.message));
-  }
-  res.redirect(`${req.base}/config#database`);
-}
-module.exports.trackEvent = trackEvent;
 
 // /tracking: what is followed on Fountain or CampWiz — series, editions and events (public ones).
 async function trackingList(req, res, next) {
@@ -921,9 +1004,9 @@ async function trackingList(req, res, next) {
     const of = (lvl, id) => rows.filter((r) => r.level === lvl && r.levelId === id);
     const lone = rows.filter((r) => r.level === 'none');
     const items = [
-      ...lone.map((t) => ({ kind: 'none', title: t.category || t.code.replace(/^https?:\/\/[^/]+\//, ''), href: '/tools/tracking/' + t.id, trackers: [t] })),
-      ...series.map((s) => ({ kind: 'series', title: s.title, href: '/' + s.slug + '?tab=statistics', onlyTracking: !s._count.editions && !s._count.editionRecords, trackers: of('series', s.id) })),
-      ...editions.map((e) => ({ kind: 'edition', title: e.title || e.slug, sub: e.series.title, href: `/series/${e.series.slug}/${e.slug}?tab=statistics`, trackers: of('edition', e.id) })),
+      ...lone.map((t) => ({ kind: 'none', title: t.category || t.code.replace(/^https?:\/\/[^/]+\//, ''), href: trackHref(t), trackers: [t] })),
+      ...series.map((s) => ({ kind: 'series', title: s.title, href: '/' + s.slug + '/statistics', onlyTracking: !s._count.editions && !s._count.editionRecords, trackers: of('series', s.id) })),
+      ...editions.map((e) => ({ kind: 'edition', title: e.title || e.slug, sub: e.series.title, href: `/series/${e.series.slug}/${e.slug}/statistics`, trackers: of('edition', e.id) })),
       ...events.map((c) => ({ kind: 'event', title: c.title, href: (c.path || '/contest/' + c.id) + '/statistics', logo: c.logoUrl, trackers: of('event', c.id) })),
     ];
     res.render('pages/events/tracking', { title: 'Tracking — Zury', items });
@@ -932,31 +1015,116 @@ async function trackingList(req, res, next) {
 module.exports.trackingList = trackingList;
 
 // Tracking on its own (no event): anyone signed in adds links, one per line.
-async function trackingAdd(req, res, next) {
-  const trackers = require('../services/trackerService');
-  const lines = String(req.body.code || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 50);
-  let last = null; const failed = [];
-  for (const line of lines) {
-    const [link, cat] = line.split('|').map((x) => x.trim());
-    try { last = await trackers.add({ level: 'none', levelId: 0, kind: /campwiz/i.test(link) || cat ? 'campwiz' : 'fountain', code: link, category: cat || '', actorId: req.user.id }); }
-    catch (e) { if (!(e instanceof trackers.TrackerError)) return next(e); failed.push(`${link}: ${req.t(e.message)}`); }
-  }
-  if (failed.length) req.flash('danger', failed.join(' · '));
-  res.redirect(last && lines.length === 1 ? '/tools/tracking/' + last.id : '/tools/tracking');
+async function trackingAdd(req, res) {
+  // The tracking tool: the site, its link → that event's page. Nothing is saved; lasting tracking
+  // is added on a series' or edition's page.
+  if (['titles', 'category', 'user'].includes(req.body.source)) return wordTool(req, res);
+  const source = ['fountain', 'feather', 'dashboard'].includes(req.body.source) ? req.body.source : 'fountain';
+  const link = String(req.body.link || '').trim();
+  const back = (msg) => { req.flash('danger', req.t(msg)); res.redirect('/tools/tracking'); };
+  if (!link) return back('Give the link or code.');
+  let found = null;
+  if (source === 'dashboard') found = trackOf(link);
+  else { const code = require(source === 'feather' ? '../services/featherService' : '../services/fountainService').parseCode(link); found = code && { kind: source, code }; }
+  if (!found || found.kind !== source) return back('That link is not from the site chosen.');
+  res.redirect(trackHref(found));
 }
 module.exports.trackingAdd = trackingAdd;
 
-// One tracker on its own: its numbers (and the combined card when it is part of something else, it is not).
+// One tracker on its own. A Fountain or Feather editathon has its page at its own address
+// (/tools/tracking/fountain/<code>, ftn and ftr for short), saved or not; CampWiz ones by number.
+const TRACK_KIND = { fountain: 'fountain', ftn: 'fountain', feather: 'feather', ftr: 'feather' };
+const trackHref = (t) => (t.kind === 'dashboard' ? '/tools/tracking/dashboard/' + t.code.split('/').map(encodeURIComponent).join('/')
+  : ['fountain', 'feather'].includes(t.kind) ? `/tools/tracking/${t.kind}/${encodeURIComponent(t.code)}` : '/tools/tracking/' + t.id);
+// A link or code pasted in the tracking tool → its page (nothing is saved).
+function trackOf(text) {
+  const s = String(text || '').trim();
+  const d = s.match(/^https:\/\/outreachdashboard\.wmflabs\.org\/courses\/([^/?#]+)\/([^/?#]+)/);
+  if (d) return { kind: 'dashboard', code: decodeURIComponent(d[1]) + '/' + decodeURIComponent(d[2]) };
+  if (/feather\.toolforge\.org/.test(s)) { const code = require('../services/featherService').parseCode(s); return code ? { kind: 'feather', code } : null; }
+  const code = require('../services/fountainService').parseCode(s);
+  return code ? { kind: 'fountain', code } : null;
+}
+async function trackingOpen(req, res) {
+  const t = trackOf(req.query.link);
+  if (!t) { req.flash('danger', req.t('Give a Fountain, Feather or Dashboard link.')); return res.redirect('/tools/tracking'); }
+  res.redirect(trackHref(t));
+}
+module.exports.trackingOpen = trackingOpen;
+// A Dashboard course's name and dates, for the page's header (its articles are read in the browser).
+async function dashboardInfo(code) {
+  const url = 'https://outreachdashboard.wmflabs.org/courses/' + code.split('/').map(encodeURIComponent).join('/') + '/course.json';
+  const r = await fetch(url, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+  const c = r && r.ok ? ((await r.json().catch(() => null)) || {}).course : null;
+  if (!c) return null;
+  const hw = c.home_wiki || {};
+  const host = hw.language && hw.project ? `${hw.language}.${hw.project}.org` : null;
+  return { name: c.title, start: c.start, finish: c.end, wiki: host ? require('../wiki/wikiUrls').hostToDbname(host) : null, url: url.replace(/\/course\.json$/, '') };
+}
+module.exports.trackHref = trackHref;
 async function trackingOne(req, res, next) {
   try {
-    const t = await prisma.tracker.findUnique({ where: { id: Number(req.params.id) } });
-    if (!t) return next();
+    let t;
+    if (req.params.school) {
+      const code = req.params.school + '/' + req.params.course;
+      const data = await dashboardInfo(code);
+      if (!data) return next();
+      t = (await prisma.tracker.findFirst({ where: { kind: 'dashboard', code, level: 'none' } })) || { id: null, kind: 'dashboard', code, category: '', level: 'none', levelId: 0, createdById: null };
+      const own = Boolean(t.id && req.user && (t.createdById === req.user.id || req.permissions.has('manageEvent')));
+      return res.render('pages/events/trackingOne', { title: 'Tracking — Zury', tracker: t, trackers: [{ ...t, data }], mine: own });
+    }
+    if (req.params.kind) {
+      const kind = TRACK_KIND[req.params.kind];
+      const svc = require(kind === 'fountain' ? '../services/fountainService' : '../services/featherService');
+      const code = svc.parseCode(req.params.code);
+      if (!code) return next();
+      if (req.params.kind !== kind || code !== req.params.code) return res.redirect(301, trackHref({ kind, code }));
+      t = (await prisma.tracker.findFirst({ where: { kind, code, level: 'none' } })) || { id: null, kind, code, category: '', level: 'none', levelId: 0, createdById: null };
+    } else {
+      t = await prisma.tracker.findUnique({ where: { id: Number(req.params.id) } });
+      if (!t) return next();
+      if (['fountain', 'feather'].includes(t.kind)) return res.redirect(301, trackHref(t));
+    }
     const trackers = await require('../services/trackerService').withNumbers([t]);
-    const mine = req.user && (t.createdById === req.user.id || req.permissions.has('manageEvent'));
+    const mine = Boolean(t.id && req.user && (t.createdById === req.user.id || req.permissions.has('manageEvent')));
     res.render('pages/events/trackingOne', { title: 'Tracking — Zury', tracker: t, trackers, mine });
   } catch (err) { next(err); }
 }
 module.exports.trackingOne = trackingOne;
+
+// A tracked editathon's article list, only passed along (Fountain and Feather can't be read from
+// the browser): who added what, when, and how it was judged. Reading and counting the articles
+// happens in the browser, which also keeps what it read.
+async function trackingArticles(req, res, next) {
+  try {
+    const kind = TRACK_KIND[req.params.kind];
+    const code = require(kind === 'fountain' ? '../services/fountainService' : '../services/featherService').parseCode(req.params.code);
+    if (!code) return next();
+    const t = { kind, code };
+    const host = (wiki) => require('../wiki/wikiUrls').dbnameToHost(wiki);
+    let out;
+    if (t.kind === 'fountain') {
+      const fountain = require('../services/fountainService');
+      const e = await fountain.fetchEditathon(t.code);
+      const wiki = fountain.wikiOf(e);
+      out = { wiki, host: host(wiki), pages: (e.articles || []).map((a) => ({ title: a.name, user: a.user, added: a.dateAdded, status: fountain.decision(a, e.marks || {}).status })) };
+    } else {
+      const feather = require('../services/featherService');
+      const [c, list] = await Promise.all([feather.fetchContest(t.code), feather.fetchArticles(t.code)]);
+      const st = { accepted: 'approved', rejected: 'rejected' };
+      out = { wiki: c.wiki_dbname, host: host(c.wiki_dbname), pages: list.filter((a) => a.title).map((a) => ({ title: a.title, user: a.submitter_username, added: a.submitted_at, status: st[a.status] || 'pending' })) };
+    }
+    res.set('Cache-Control', 'no-store').json(out);
+  } catch (err) { res.status(502).json({ error: req.t(err.message || 'Could not read it.') }); }
+}
+module.exports.trackingArticles = trackingArticles;
+
+// A CampWiz campaign's name and dates, only passed along (CampWiz can't be read from the browser).
+async function campwizInfo(req, res) {
+  const c = await require('../services/campwizService').campaign(String(req.params.id).slice(0, 40)).catch(() => null);
+  res.set('Cache-Control', 'private, max-age=1800').json(c || {});
+}
+module.exports.campwizInfo = campwizInfo;
 
 async function trackingRemove(req, res, next) {
   try {
@@ -968,59 +1136,13 @@ async function trackingRemove(req, res, next) {
 }
 module.exports.trackingRemove = trackingRemove;
 
-// The word count tool: one article, many articles (one per line) or a Fountain editathon's articles.
-async function wordTool(req, res, next) {
-  // A public tool: signed-out visitors get a form token too.
-  require('../middleware/csrf').ensureCsrfToken(req, res);
-  const form = { wiki: String(req.body.wiki || req.query.wiki || 'bnwiki').trim(), titles: String(req.body.titles || ''), fountain: String(req.body.fountain || '').trim(), source: ['titles', 'fountain', 'dashboard'].includes(req.body.source) ? req.body.source : 'titles' };
-  let rows = null; let error = null;
-  try {
-    if (req.method === 'POST') {
-      const fountain = require('../services/fountainService');
-      const wikiApi = require('../wiki/wikiApi');
-      let wiki = form.wiki; let pages = [];
-      const urls = require('../wiki/wikiUrls');
-      if (form.source === 'dashboard' && form.fountain) {
-        // A Programs & Events Dashboard course: its tracked articles, on every wiki it covers.
-        const m = form.fountain.match(/^https:\/\/(outreachdashboard\.wmflabs\.org|dashboard\.wikiedu\.org)\/courses\/([^/?#]+)\/([^/?#]+)/);
-        if (!m) throw new Error('Give the Dashboard course link.');
-        const r = await fetch(`https://${m[1]}/courses/${m[2]}/${m[3]}/articles.json`, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(30000) });
-        const j = r.ok ? await r.json().catch(() => null) : null;
-        if (!j || !j.course) throw new Error('Could not read that Dashboard course.');
-        const byWiki = new Map();
-        for (const a of (j.course.articles || []).filter((x) => !x.deleted && x.namespace === 0).slice(0, 1000)) {
-          let db = null; try { db = urls.hostToDbname(new URL(a.url).host); } catch (e) { db = null; }
-          if (!db) continue;
-          if (!byWiki.has(db)) byWiki.set(db, []);
-          byWiki.get(db).push({ id: a.mw_page_id || null, title: a.title, wiki: db });
-        }
-        rows = [];
-        for (const [db, list] of byWiki) {
-          const counts = await fountain.wordCounts(db, list.map((p) => p.id).filter(Boolean));
-          for (const p of list) rows.push({ ...p, words: p.id ? counts.get(String(p.id)) || 0 : null, url: urls.pageUrl(db, p.title) });
-        }
-        form.wiki = [...byWiki.keys()].join(', ');
-      } else if (form.source === 'fountain' && form.fountain) {
-        const e = await fountain.fetchEditathon(fountain.parseCode(form.fountain));
-        wiki = fountain.wikiOf(e);
-        const list = (e.articles || []).slice(0, 1000);
-        const ids = await fountain.pageIds(wiki, list.map((a) => a.name));
-        pages = list.map((a) => ({ id: ids.get(a.name) || null, title: a.name, user: a.user }));
-      } else {
-        const titles = form.titles.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 500);
-        for (let i = 0; i < titles.length; i += 50) {
-          const d = await wikiApi.get(wiki, { action: 'query', titles: titles.slice(i, i + 50).join('|'), redirects: '1' });
-          for (const p of d.query?.pages || []) pages.push({ id: p.missing ? null : p.pageid, title: p.title });
-        }
-      }
-      if (!rows) {
-      const counts = await fountain.wordCounts(wiki, pages.map((p) => p.id).filter(Boolean));
-      rows = pages.map((p) => ({ ...p, words: p.id ? counts.get(String(p.id)) || 0 : null, url: `https://${require('../wiki/wikiUrls').dbnameToHost(wiki)}/wiki/${encodeURIComponent(String(p.title).replace(/ /g, '_'))}` })).sort((a, b) => (b.words || 0) - (a.words || 0));
-      form.wiki = wiki;
-      }
-    }
-  } catch (err) { error = req.t(err.message || 'Could not count.'); }
-  res.render('pages/tools/words', { title: 'Word count — Zury', form, rows, error });
+// The word count's old address: it is part of the tracking tool now.
+function wordTool(req, res) {
+  const q = { ...req.query, ...(req.body || {}) };
+  const ev = ['fountain', 'feather', 'dashboard'].includes(q.source) && q.link ? (q.source === 'dashboard' ? trackOf(q.link) : { kind: q.source, code: require(q.source === 'feather' ? '../services/featherService' : '../services/fountainService').parseCode(q.link) }) : null;
+  if (ev && ev.code) return res.redirect(trackHref(ev));
+  const keep = ['source', 'wiki', 'category', 'user', 'from', 'to', 'views'].filter((k) => q[k]).map((k) => [k, String(q[k])]);
+  res.redirect('/tools/tracking' + (keep.length ? '?' + new URLSearchParams(keep) : ''));
 }
 module.exports.wordTool = wordTool;
 
@@ -1037,6 +1159,9 @@ async function editionFeather(req, res, next) {
       const actorId = req.user.id;
       setImmediate(() => feather.syncUmbrella(edition.id, { actorId }).catch((err) => console.warn('Feather umbrella: ' + err.message)));
       req.flash('success', req.t('Looking for new contests under the umbrella; reload in a minute.'));
+    } else if (req.params.what === 'unlink') {
+      await feather.unlinkUmbrella({ actorId: req.user.id, editionId: edition.id });
+      req.flash('success', req.t('No longer following the umbrella. Its events stay, with their sync off.'));
     } else {
       const on = req.body.on === '1';
       await feather.setUmbrellaAuto({ actorId: req.user.id, editionId: edition.id, on });

@@ -22,7 +22,7 @@
    const span = c.startDate && c.endDate ? new Date(c.endDate) - new Date(c.startDate) : 0;
    // Shortcuts: an event's details, entries and numbers (their own line); a group's table of events and its numbers (beside View event).
    const isGroup = typeof communityCount !== 'undefined' && communityCount;
-   const cuts = isGroup ? [[href + '?view=table', 'table', t('Table')], [href.split('/').filter(Boolean).length > 1 ? href + '#ed-stats' : href + '?tab=statistics', 'chart-bar', t('Statistics')]] : [[href, 'info-circle', t('Details')], over ? [href + '/results', 'trophy', t('Results')] : [href + '/submissions', 'files', t('Entries')], [href + '/statistics', 'chart-bar', t('Statistics')]];
+   const cuts = isGroup ? [[href + '?view=table', 'table', t('Table')], [href.split('/').filter(Boolean).length > 1 ? '/series' + href + '/statistics' : href + '/statistics', 'chart-bar', t('Statistics')]] : [[href, 'info-circle', t('Details')], over ? [href + '/results', 'trophy', t('Results')] : [href + '/submissions', 'files', t('Entries')], [href + '/statistics', 'chart-bar', t('Statistics')]];
    const cutHtml = cuts.map(([u, ic, lb], ci) => '<a class="btn btn-sm btn-icon z-camp-cut' + (ci === 0 && !isGroup ? ' is-main' : '') + '" href="' + u + '" title="' + h(lb) + '" aria-label="' + h(lb) + '"><i class="ti ti-' + ic + '"></i><span>' + h(lb) + '</span></a>').join('');
    const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(c.startDate)) / span) * 100))) : 0; %>
 <div class="card h-100 z-ev2 z-camp<%= communities > 1 ? ' is-multi' : '' %> is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
@@ -32,7 +32,7 @@
       <span class="z-ev2-status is-<%= stColor %>"><i></i><%= t(st.label) %></span>
       <% if (communities > 1) { %><span class="z-camp-multi" title="<%= t('Many communities, one campaign') %>"><i class="ti ti-world"></i><%= formatNumber(communities) %></span><% } %>
       <span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span>
-      <%- evSrcMark(c) %>
+      <%- evSrcBadge(c) %>
       <% if (c.visibility === 'private') { %><span class="badge bg-yellow-lt"><%= t('Private') %></span><% } %>
       <% if (over && c.endDate) { %><span class="ms-auto small text-secondary text-nowrap"><%= short(c.endDate) %></span><% } %>
     </div>

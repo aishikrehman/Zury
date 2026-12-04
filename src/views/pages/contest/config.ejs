@@ -32,9 +32,6 @@
       </div>
     </div>
   <% } %>
-  <% if (can('manageEvent') && !wikiMode && contest.status === 'draft') { %>
-    <form method="post" action="<%= base %>/status" class="d-flex justify-content-end mb-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="publish"><button class="btn btn-primary" type="submit"><i class="ti ti-rocket me-1"></i><%= t('Publish') %></button></form>
-  <% } %>
 
   <% if (wikiMode && can('editEvent')) { %>
     <div class="alert alert-info d-flex align-items-center">

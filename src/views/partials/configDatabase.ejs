@@ -22,12 +22,6 @@
 
   <% const leaf = !!contest.editionId; const single = allWikis.length <= 1; const fw = (leaf || single) && allWikis.find((w) => w.fountainCode); %>
   <%# Links to Feather and Fountain live in the header's Manage popup, with the event's other controls. %>
-  <% if (can('manageEvent') && !wikiMode && (allWikis.some((w) => w.fountainCode || w.featherCode) || can('importEvents'))) { %>
-    <div class="card mt-4" id="sources"><div class="card-body d-flex align-items-center gap-2 py-2">
-      <i class="ti ti-link text-secondary"></i><span class="flex-fill"><%= t('Feather and Fountain') %></span>
-      <button class="btn btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i><%= t('Manage') %></button>
-    </div></div>
-  <% } %>
   <% if (!leaf && !single && !wikiMode && (canManageWikis || can('manageEvent'))) { const wikiActions = { pending: [['approve', 'Approve', 'primary']], active: [['pause', 'Pause', 'outline-secondary'], ['remove', 'Remove', 'ghost-danger']], paused: [['resume', 'Resume', 'outline-primary'], ['remove', 'Remove', 'ghost-danger']] }; %>
     <div class="card mt-4" id="wikis">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-world me-2"></i><%= t("Wikis") %></h3></div>
@@ -69,7 +63,6 @@
     </div>
   <% } %>
 
-  <% if (can('manageEvent') && !wikiMode) { %><%- include('./trackersManage', { trackers: typeof eventTrackers !== 'undefined' ? eventTrackers : [], trackAction: eventBase + '/track' }) %><% } %>
   <% if (can('manageEvent') && !wikiMode ) { %>
     <div class="card mt-4" id="data">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-database me-2"></i><%= t('Data') %></h3></div>

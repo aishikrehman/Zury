@@ -65,9 +65,31 @@ async function show(req, res, next, view = 'pages/contest/show') {
       blocked,
     });
     const mine = req.user && members.find((m) => m.user.id === req.user.id && m.role === 'participant');
-    res.render(view, {
+    // The slower lookups at once, and each only for the pages that show it: the writing events'
+    // overview (about) shows neither the statistics, one's own entries nor the reviewers' progress.
+    const isAbout = view === 'pages/contest/about';
+    const entriesOn = EVENT_TYPES[req.contest.type]?.entries !== false;
+    const wiki = req.wikiScope?.wiki;
+    const juryShown = async () => {
+      if (isAbout || !entriesOn) return null;
+      const anyReview = req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0;
+      const allowed = require('../services/participationService').read(req.settings).rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p));
+      if (!anyReview || !allowed) return null;
+      const reviews = require('../services/reviewService');
+      const [progress, activity] = await Promise.all([reviews.progress(req.contest.id, { wiki }), reviews.juryActivity(req.contest.id, { wiki })]);
+      return { progress, activity };
+    };
+    const [teamPeople, myEntries, juryProgress, parts, stats] = await Promise.all([
       // The team's table (roles, blocks, overrides) on the overview, for those who may change roles.
-      teamPeople: ['pages/contest/show', 'pages/contest/about'].includes(view) && Object.keys(EVENT_ROLES).some((r) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[r])) ? await peopleData(req) : null,
+      ['pages/contest/show', 'pages/contest/about'].includes(view) && Object.keys(EVENT_ROLES).some((r) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[r])) ? peopleData(req) : null,
+      req.user && entriesOn && !isAbout ? require('../services/submissionService').myEntries(req.user.id, req.contest.id) : null,
+      juryShown(),
+      wikiParts(req, members),
+      // Statistics sit on the overview for whoever may see them.
+      !isAbout && canSeeStats(req) && entriesOn ? statsService.eventStats(req.contest, { wiki }) : null,
+    ]);
+    res.render(view, {
+      teamPeople,
       joinWikis: req.eventWikis.length > 1 && !req.wikiScope ? req.eventWikis.filter((w) => w.status === 'active') : [],
       defaultJoinWiki: defaultWikiFor(req),
       myWiki: mine?.wiki || '',
@@ -78,18 +100,10 @@ async function show(req, res, next, view = 'pages/contest/show') {
       reviewers: byRole('jury'),
       participants: byRole('participant'),
       participantCount: participants,
-      myEntries: req.user && EVENT_TYPES[req.contest.type]?.entries !== false ? await require('../services/submissionService').myEntries(req.user.id, req.contest.id) : null,
+      myEntries,
       isParticipant: roles.includes('participant'),
       // Reviewers' progress: for those who run or review the event (platform roles have these permissions too).
-      latest: EVENT_TYPES[req.contest.type]?.entries !== false ? await require('../services/submissionService').list({ contestId: req.contest.id, user: req.user, can: (p) => req.permissions.has(p), wiki: req.wikiScope?.wiki, page: 1, perPage: 15 }).catch(() => null) : null,
-      jury: EVENT_TYPES[req.contest.type]?.entries !== false && (req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0) && (require('../services/participationService').read(req.settings).rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)))
-        ? await (async () => {
-          const reviews = require('../services/reviewService');
-          const wiki = req.wikiScope?.wiki;
-          const [progress, activity] = await Promise.all([reviews.progress(req.contest.id, { wiki }), reviews.juryActivity(req.contest.id, { wiki })]);
-          return { progress, activity };
-        })()
-        : null,
+      jury: juryProgress,
       ...(() => {
         const ps = require('../services/participationService');
         const pp = ps.read(req.settings);
@@ -100,14 +114,13 @@ async function show(req, res, next, view = 'pages/contest/show') {
       eligibility,
       typeDef: EVENT_TYPES[req.contest.type],
       typeConfig: readTypeConfig(req.contest.type, req.settings.typeConfig),
-      wikiParts: await wikiParts(req, members),
+      wikiParts: parts,
       requestableWikis: req.user && !req.scope.isGlobalController && !req.contest.editionId,
       dateFields: contestForm.DATE_FIELDS,
       featureFields: contestForm.FEATURE_FIELDS,
       permissionList: Object.keys(PERMISSIONS).filter((p) => req.scope.permissions.has(p)),
       permissionLabels: PERMISSIONS,
-      // Statistics sit on the overview for whoever may see them.
-      stats: canSeeStats(req) && EVENT_TYPES[req.contest.type]?.entries !== false ? await statsService.eventStats(req.contest, { wiki: req.wikiScope?.wiki }) : null,
+      stats,
       showNames: !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions'),
     });
   } catch (err) {
@@ -162,9 +175,7 @@ async function renderConfig(req, res, { form, errors = {}, status = 200 }) {
   const inherited = await require('../services/inheritService').viewFor(req.contest, req.eventSettings).catch(() => []);
   const editionAdmin = req.edition && !req.wikiScope && (await require('../services/scopeRoleService').canRunEdition(req, req.edition)) ? `/series/${req.series.slug}/${req.edition.slug}` : null;
   const places = req.wikiScope || !req.scope.global.has('manageEvent') ? [] : await require('../services/scopeRoleService').placesFor(req);
-  const eventTrackers = await require('../services/trackerService').list('event', req.contest.id).catch(() => []);
   res.status(status).render('pages/contest/config', {
-    eventTrackers,
     inherited,
     places,
     editionAdmin,
@@ -190,6 +201,9 @@ const same = (a, b) => (a instanceof Date || b instanceof Date ? (a && a.getTime
 
 // A wiki's settings form: every value that differs from the event's becomes an override.
 async function updateWikiConfig(req, res, next) {
+  try { return await saveWikiConfig(req, res, next); } catch (err) { return next(err); }
+}
+async function saveWikiConfig(req, res, next) {
   const type = req.contest.type;
   const eventForm = contestForm.toForm({ ...req.contest, series: req.edition ? null : req.series, editionOf: req.edition ? { ...req.edition, series: req.series } : null }, req.eventSettings);
   if (req.body.reset) {
@@ -569,7 +583,6 @@ async function statistics(req, res, next) {
   res.locals.compare = await require('../services/seriesService').compareWithPrevious(req.contest).catch(() => null);
   // Wikis that only track a Fountain editathon: its numbers, read from Fountain now.
   const trackedWikis = await require('../config/prisma').contestWiki.findMany({ where: { contestId: req.contest.id, fountainTrackOnly: true, fountainCode: { not: '' } }, select: { wiki: true, fountainCode: true } });
-  { const tk = require('../services/trackerService'); res.locals.trackers = await tk.withNumbers(await tk.list('event', req.contest.id)); }
   res.locals.fountainTracked = (await Promise.all(trackedWikis.map((w) => require('../services/fountainService').trackedStats(w.fountainCode).then((s) => ({ ...s, wiki: w.wiki })).catch(() => null)))).filter(Boolean);
   res.locals.showTitle = `Statistics — ${req.contest.title}`;
   return show(req, res, next, 'pages/contest/statistics');

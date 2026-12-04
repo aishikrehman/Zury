@@ -1,0 +1,45 @@
+<%# An edition's statistics, its own page (/series/wam/2026/statistics). %>
+<%
+  const base = `/series/${sr.slug}/${edition.slug}`;
+  const tabs = [['overview', 'layout-dashboard', t('Overview')], ['statistics', 'chart-bar', t('Statistics'), `${base}/statistics`], ...(canRun ? [['settings', 'settings', t('Settings')]] : [])];
+  const dates = edition.startDate ? `<span><i class="ti ti-calendar"></i>${formatDate(edition.startDate)}${edition.endDate ? ` – ${formatDate(edition.endDate)}` : ''}</span>` : '';
+%>
+<%- include('../../partials/levelHeader', { crumbs: [[t('Events'), '/events'], [sr.title, `/${sr.slug}`]], heading: edition.title, logo: edition.logoUrl || sr.logoUrl || '', logoIcon: 'stack-2', inline: null, status: edition.status, meta: `<span class="badge bg-primary-lt fs-4">${h(digits(edition.identifier || edition.slug))}</span>${dates}<span><i class="ti ti-calendar-event"></i>${tn('{n} event', '{n} events', events.length)}</span>`, base, tab: 'statistics', tabs }) %>
+<div class="page-body">
+  <div class="container-xl">
+    <% if (events.length) { %><div class="d-flex justify-content-end gap-2 mb-3">
+      <% if (canRun && fountainCount) { %><form method="post" action="<%= base %>/fountain-sync"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit"><i class="ti ti-refresh me-1"></i><%= t('Update all from Fountain') %> (<%= formatNumber(fountainCount) %>)</button></form><% } %>
+      <a class="btn btn-sm" href="<%= base %>/report" target="_blank" rel="noopener"><i class="ti ti-report-analytics me-1"></i><%= t('Report') %></a>
+    </div><% } %>
+    <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
+    <% if (!events.length) { %>
+      <div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No events in this edition yet') }) %></div>
+    <% } else { %>
+      <%- include('../../partials/levelAnalysis', { cur: { startDate: edition.startDate, endDate: edition.endDate, events, ...totals }, prev: nav.prev }) %>
+      <% if (carry && carry.before) { const pct = Math.round((carry.back / carry.before) * 100); %>
+        <div class="card mb-3 z-ed-carry"><div class="card-body">
+          <div class="d-flex align-items-center gap-2"><i class="ti ti-repeat text-primary fs-2"></i><div><b><%= formatNumber(carry.back) %></b> <span class="text-secondary"><%= t('of {n} from the previous edition came back', { n: formatNumber(carry.before) }) %></span> · <a href="/<%= sr.slug %>/<%= nav.prev.slug %>"><%= digits(nav.prev.identifier || nav.prev.slug) %></a></div></div>
+          <div class="z-ks-bar"><i style="width: <%= pct %>%; background: var(--z-brand)"></i></div>
+          <% if (carry.backNames && carry.backNames.length) { %><details class="z-carry-names"><summary><i class="ti ti-users"></i><%= t('Who came back') %></summary><div><% carry.backNames.forEach((n) => { %><a class="z-cmpx-chip" href="<%= userPath(n) %>"><span class="z-cmpx-av"><%= String(n).trim().charAt(0).toUpperCase() %></span><%= n %></a><% }) %></div></details><% } %>
+          <% if (canRun && !['completed', 'archived', 'cancelled'].includes(edition.status)) { %>
+            <form method="post" action="<%= base %>/invite" class="d-flex flex-wrap gap-2 mt-2" data-confirm="<%= t('Send a bell notification to the people from the previous edition?') %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <select class="form-select form-select-sm w-auto" name="who" aria-label="<%= t('Who') %>"><option value="participants"><%= t('Participants') %></option><option value="reviewers"><%= t('Reviewers') %></option><option value="both"><%= t('Participants and reviewers') %></option></select>
+              <button class="btn btn-sm" type="submit"><i class="ti ti-bell me-1"></i><%= t('Invite them back') %></button>
+            </form>
+          <% } %>
+        </div></div>
+      <% } %>
+      <% if (locals.advice) { %>
+        <div class="card mb-3"><div class="card-header"><h3 class="card-title"><i class="ti ti-bulb me-2 text-yellow"></i><%= t('For the next edition') %></h3></div>
+          <% if (!advice.length) { %><div class="card-body text-secondary"><%= t('Nothing stands out: it went well.') %></div><% } else { %>
+          <ul class="z-advice"><% advice.forEach((a) => { const p = { ...a.params }; if (a.wikis) p.wikis = p.wikis.map((w) => wikiLocal(w)).join(', '); if (p.n != null) p.n = formatNumber(p.n); if (p.pct != null) p.pct = digits(String(p.pct)); if (p.days != null) p.days = digits(String(p.days)); %>
+            <li class="is-<%= a.tone %>"><i class="ti ti-<%= a.icon %>"></i><span><%= t(a.text, p) %></span></li>
+          <% }) %></ul><% } %>
+        </div>
+      <% } %>
+      <%- include('../../partials/impactCard', { src: base + '/statistics/impact' }) %>
+      <%- include('../../partials/levelStats', { totals, rows, wikiRows, rowTitle: t('Event'), chartTitle: t('Entries per event') }) %>
+    <% } %>
+  </div>
+</div>

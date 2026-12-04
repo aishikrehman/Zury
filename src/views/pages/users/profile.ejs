@@ -51,21 +51,27 @@
       <% if (!list.length) { %>
         <div class="card"><div class="card-body text-secondary text-center py-5"><i class="ti ti-calendar-off d-block mb-2" style="font-size: 2rem"></i><%= t('No events here.') %></div></div>
       <% } else { %>
-        <div class="z-prof-grid">
+        <div class="card">
+        <table class="table table-vcenter card-table z-prof-table" data-sortable>
+          <thead><tr>
+            <th><%= t('Event') %></th><th><%= t('Status') %></th><th><%= t('Dates') %></th>
+            <% if (pick.key === 'participated') { %><th class="text-end"><%= t('Entries') %></th><th class="text-end"><%= t('Accepted') %></th>
+            <% } else if (pick.key === 'reviewer') { %><th class="text-end"><%= t('Reviews') %></th>
+            <% } else { %><th class="text-end"><%= t('Participants') %></th><% } %>
+          </tr></thead>
+          <tbody>
           <% list.forEach(({ contest: c }) => { const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; const m = mine[c.id] || { entries: 0, accepted: 0, reviews: 0 }; %>
-            <a class="card card-link z-prof-ev" href="<%= eventPath(c) %>">
-              <div class="card-body">
-                <div class="d-flex align-items-center gap-2 mb-2"><span class="badge bg-<%= st.badge === 'dark' ? 'secondary' : st.badge %>-lt"><%= t(st.label) %></span><span class="text-secondary small ms-auto"><%= c.startDate ? formatDate(c.startDate, c.timezone) : '' %></span></div>
-                <div class="z-prof-ev-title"><%= c.title %></div>
-                <div class="text-secondary small mt-1"><%= t(CONTEST_TYPES[c.type]) %> · <%= wikiLocal(c.primaryWiki) %><% if (c.series) { %> · <%= c.series.title %><% } %></div>
-              </div>
-              <div class="card-footer z-prof-ev-foot">
-                <% if (pick.key === 'participated') { %><span><i class="ti ti-files"></i><%= formatNumber(m.entries) %></span><span class="text-green"><i class="ti ti-circle-check"></i><%= formatNumber(m.accepted) %></span>
-                <% } else if (pick.key === 'reviewer') { %><span><i class="ti ti-grid-scan"></i><%= tn('{n} review', '{n} reviews', m.reviews) %></span>
-                <% } else { %><span><i class="ti ti-users"></i><%= tn('{n} participant', '{n} participants', c._count ? c._count.memberships : 0) %></span><% } %>
-              </div>
-            </a>
+            <tr>
+              <td class="z-pt-title" data-v="<%= c.title %>"><a class="fw-medium" href="<%= eventPath(c) %>"><%= c.title %></a><div class="text-secondary small text-truncate"><%= t(CONTEST_TYPES[c.type]) %> · <%= wikiLocal(c.primaryWiki) %><% if (c.series) { %> · <%= c.series.title %><% } %></div></td>
+              <td class="z-pt-status" data-v="<%= c.status %>"><span class="badge bg-<%= st.badge === 'dark' ? 'secondary' : st.badge %>-lt"><%= t(st.label) %></span></td>
+              <td class="z-pt-date text-secondary small text-nowrap" data-v="<%= c.startDate ? new Date(c.startDate).getTime() : 0 %>"><%= c.startDate ? formatDate(c.startDate, c.timezone) : '—' %><% if (c.endDate) { %> – <%= formatDate(c.endDate, c.timezone) %><% } %></td>
+              <% if (pick.key === 'participated') { %><td class="z-pt-n text-end" data-v="<%= m.entries %>"><i class="ti ti-files"></i><%= formatNumber(m.entries) %></td><td class="z-pt-n text-end text-green" data-v="<%= m.accepted %>"><i class="ti ti-circle-check"></i><%= formatNumber(m.accepted) %></td>
+              <% } else if (pick.key === 'reviewer') { %><td class="z-pt-n text-end" data-v="<%= m.reviews %>"><i class="ti ti-grid-scan"></i><%= formatNumber(m.reviews) %></td>
+              <% } else { const np = c._count ? c._count.memberships : 0; %><td class="z-pt-n text-end" data-v="<%= np %>"><i class="ti ti-users"></i><%= formatNumber(np) %></td><% } %>
+            </tr>
           <% }) %>
+          </tbody>
+        </table>
         </div>
       <% } %>
     </div>

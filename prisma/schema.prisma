@@ -116,7 +116,8 @@ model Contest {
   // Order and featuring among the series' direct events.
   sortOrder           Int     @default(0)
   featured            Boolean @default(false)
-  organizingCommunity String  @default("")
+  // Organizing groups, one per line (each has a page: Organizer, by slug).
+  organizingCommunity String  @default("") @db.Text
   primaryWiki         String
   // JSON array of wiki database names.
   additionalWikis     String  @default("[]") @db.Text
@@ -995,4 +996,22 @@ model CertificateIssue {
 
   @@unique([contestId, userId, kind])
   @@index([userId])
+}
+
+// An organizing group's page: affiliate, chapter, user group or team. Events name it in
+// Contest.organizingCommunity (one per line); this keeps what the page shows about it.
+model Organizer {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  name        String   @db.VarChar(200)
+  localName   String   @default("") @db.VarChar(200)
+  // affiliate | chapter | usergroup | team | other
+  kind        String   @default("") @db.VarChar(20)
+  logoUrl     String   @default("") @db.VarChar(500)
+  website     String   @default("") @db.VarChar(500)
+  wikiPage    String   @default("") @db.VarChar(500)
+  description String   @db.Text
+  updatedById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

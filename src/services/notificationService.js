@@ -10,6 +10,7 @@ async function notify(userIds, { kind, message, params = {}, link = '', contestI
   if (!ids.length) return;
   try {
     await client.notification.createMany({ data: ids.map((userId) => ({ userId, kind, message, params: JSON.stringify(params), link: String(link).slice(0, 1000), contestId })) });
+    setImmediate(() => require('./pushService').toUsers(ids, { message, params, link }).catch((err) => console.error('push not sent:', err.message)));
   } catch (err) {
     console.error('notification not saved:', err.message);
   }

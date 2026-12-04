@@ -33,24 +33,25 @@ async function create({ actorId, slug, title, description = '' }) {
 // Editions of a series, newest first, each with its events' totals: entries, accepted,
 // people (each counted once per edition) and wikis, without doubles. drafts: also editions and events not
 // yet published, for those who run the series.
-async function summary(seriesId, { drafts = false } = {}) {
+// totals: false leaves the numbers out (for picking the current edition, or neighbours).
+async function summary(seriesId, { drafts = false, totals = true } = {}) {
   const shown = drafts ? {} : { status: { not: 'draft' }, visibility: 'public' };
   const editions = await prisma.edition.findMany({
     where: { seriesId, deletedAt: null, ...(drafts ? {} : { visibility: 'public' }) },
     // The organizers' order when they set one; else the newest first.
     orderBy: [{ sortOrder: 'asc' }, { year: 'desc' }, { slug: 'desc' }],
     select: {
-      id: true, slug: true, title: true, status: true, startDate: true, endDate: true, identifier: true, cycleType: true, year: true, featured: true, visibility: true, sortOrder: true, logoUrl: true, description: true,
+      id: true, slug: true, title: true, status: true, startDate: true, endDate: true, identifier: true, cycleType: true, year: true, featured: true, visibility: true, sortOrder: true, logoUrl: true, description: true, featherCode: true, featherAuto: true, featherSyncedAt: true,
       events: { where: { deletedAt: null, ...shown }, select: { id: true, slug: true, title: true, status: true, path: true, type: true, startDate: true, endDate: true, wikis: { where: { status: { not: 'pending' } }, select: { code: true, wiki: true, fountainCode: true, fountainAuto: true, fountainTrackOnly: true, featherCode: true, featherAuto: true, featherTrackOnly: true } } } },
     },
   });
-  // Each edition's totals, counted without doubles (statsService).
-  const { rollup } = require('./statsService');
   // An edition with its one event shows that event's status (an archived edition stays archived).
   const statusOf = (e) => (e.status !== 'archived' && e.events.length === 1 ? e.events[0].status : e.status);
   // Visitors don't see editions still in draft (by the status shown).
   const listed = editions.filter((e) => drafts || statusOf(e) !== 'draft');
-  return Promise.all(listed.map(async (e) => ({ ...e, status: statusOf(e), edition: e.slug, ...(await rollup(e.events.map((ev) => ev.id))) })));
+  // Each edition's totals, counted without doubles, every edition in three queries (statsService).
+  const sums = totals ? await require('./statsService').rollupGroups(listed.map((e) => ({ key: e.id, ids: e.events.map((ev) => ev.id) }))) : new Map();
+  return listed.map((e) => ({ ...e, status: statusOf(e), edition: e.slug, ...(sums.get(e.id) || {}) }));
 }
 
 // The next edition: a year after the latest, with a copy of each of its events (settings,
@@ -76,7 +77,7 @@ async function createEdition({ actorId, series, slug, title = '', startDate = nu
   const editionService = require('./editionService');
   slug = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(slug)) throw new SeriesError('Give the edition a short name, such as 2026.', 'edition');
-  if (['new-edition', 'detach', 'order', 'deleted', 'settings', 'people', 'fountain'].includes(slug)) throw new SeriesError('That address is reserved.', 'edition');
+  if (require('./editionService').SERIES_RESERVED.has(slug)) throw new SeriesError('That address is reserved.', 'edition');
   if (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: series.id, slug } } })) throw new SeriesError(`/${series.slug}/${slug} already exists.`, 'edition');
   if (startDate && endDate && endDate < startDate) throw new SeriesError('The end date must be after the start date.', 'endDate');
   const edition = await editionService.findOrCreate(series.id, slug, { title: String(title || '').trim() || `${series.title} ${slug}`, startDate, endDate });
@@ -99,7 +100,6 @@ async function listAll() {
   return series.map(({ editionRecords, editions, ...sr }) => ({ ...sr, editions: editionRecords.map((e) => ({ ...e, edition: e.slug, events: e._count.events })), directEvents: editions }));
 }
 
-const SERIES_STATUSES = ['draft', 'active', 'paused', 'archived'];
 const VISIBILITIES = ['public', 'unlisted', 'private'];
 const imageUrl = (v) => {
   const s = String(v || '').trim();
@@ -170,7 +170,7 @@ async function insights(editions, { leaders = 50 } = {}) {
   const chrono = [...editions].sort((a, b) => when(a) - when(b));
   const edOf = new Map();
   chrono.forEach((e) => e.events.forEach((ev) => edOf.set(ev.id, e.id)));
-  const empty = { trend: [], leaders: [], fame: [] };
+  const empty = { trend: [], leaders: [], fame: [], chrono: [], people: 0, repeaters: 0 };
   if (!edOf.size) return empty;
   const { Prisma } = require('@prisma/client');
   const rows = await prisma.$queryRaw`
@@ -191,16 +191,24 @@ async function insights(editions, { leaders = 50 } = {}) {
     m.set(ed, t);
   }
   const seen = new Set();
-  const trend = chrono.map((e) => {
+  // retained: of the edition before's people (before), how many took part in this one too.
+  const trend = chrono.map((e, i) => {
     let total = 0;
     let fresh = 0;
-    for (const [uid, m] of per) if (m.has(e.id)) { total += 1; if (!seen.has(uid)) fresh += 1; }
+    let retained = 0;
+    let before = 0;
+    const prevId = i ? chrono[i - 1].id : null;
+    for (const [uid, m] of per) {
+      if (prevId && m.has(prevId)) { before += 1; if (m.has(e.id)) retained += 1; }
+      if (m.has(e.id)) { total += 1; if (!seen.has(uid)) fresh += 1; }
+    }
     for (const [uid, m] of per) if (m.has(e.id)) seen.add(uid);
-    return { id: e.id, label: e.identifier || e.slug, total, fresh, returning: total - fresh, words: e.approvedWords || 0, entries: e.entries || 0 };
+    return { id: e.id, label: e.identifier || e.slug, total, fresh, returning: total - fresh, retained, before, words: e.approvedWords || 0, entries: e.entries || 0 };
   });
   const names = new Map((await prisma.user.findMany({ where: { id: { in: [...per.keys()] } }, select: { id: true, username: true } })).map((u) => [u.id, u.username]));
   const all = [...per].map(([uid, m]) => {
-    const sum = { username: names.get(uid) || '?', editions: m.size, entries: 0, accepted: 0, words: 0 };
+    // per: accepted entries in each edition, oldest first (null: not in that edition).
+    const sum = { username: names.get(uid) || '?', editions: m.size, entries: 0, accepted: 0, words: 0, per: chrono.map((e) => (m.has(e.id) ? m.get(e.id).accepted : null)) };
     for (const t of m.values()) { sum.entries += t.entries; sum.accepted += t.accepted; sum.words += t.words; }
     return sum;
   });
@@ -210,7 +218,8 @@ async function insights(editions, { leaders = 50 } = {}) {
       .filter((p) => p.accepted > 0).sort(byWords).slice(0, 3);
     return { id: e.id, label: e.identifier || e.slug, title: e.title, slug: e.slug, top };
   }).filter((f) => f.top.length);
-  return { trend, leaders: all.sort(byWords).slice(0, leaders), fame };
+  // people: everyone who took part; repeaters: those in two editions or more.
+  return { trend, people: all.length, repeaters: all.filter((p) => p.editions > 1).length, leaders: all.sort(byWords).slice(0, leaders), fame, chrono: chrono.map((e) => ({ id: e.id, label: e.identifier || e.slug, slug: e.slug })) };
 }
 
 // An edition's event against the same event of the edition before (same address, else same wiki):
@@ -258,5 +267,4 @@ function currentOf(editions) {
 
 module.exports = {
   insights, currentOf, when, compareWithPrevious,
-  SERIES_STATUSES,
   VISIBILITIES, SeriesError, create, summary, nextEdition, createEdition, listAll, update, remove };

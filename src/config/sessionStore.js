@@ -26,8 +26,8 @@ class PrismaSessionStore extends session.Store {
   set(sid, sess, cb = () => {}) {
     const data = JSON.stringify(sess);
     const expiresAt = PrismaSessionStore.expiry(sess);
-    this.client.session
-      .upsert({ where: { sid }, update: { data, expiresAt }, create: { sid, data, expiresAt } })
+    // One statement, so requests saving the same session at once never clash (an upsert's read-then-write did).
+    this.client.$executeRaw`INSERT INTO Session (sid, data, expiresAt) VALUES (${sid}, ${data}, ${expiresAt}) ON DUPLICATE KEY UPDATE data = VALUES(data), expiresAt = VALUES(expiresAt)`
       .then(() => cb(null))
       .catch(cb);
   }

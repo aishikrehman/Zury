@@ -10,10 +10,14 @@
     <h3 class="m-0"><i class="ti ti-gavel me-2"></i><%= t("Reviewers' progress") %></h3>
     <div class="z-hub-acts">
       <% if (canAssignHere) { %>
-        <form method="post" action="<%= base %>/assignments/rebalance" data-confirm="<%= t('Share out every waiting entry again? Reviews already given stay.') %>">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="btn btn-sm" type="submit" title="<%= t('Rebalance') %>" aria-label="<%= t('Rebalance') %>"><i class="ti ti-refresh"></i></button>
-        </form>
+        <div class="dropdown">
+          <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false"<%= true ? '' : ' disabled' %> title="<%= t('Rebalance') %>" aria-label="<%= t('Rebalance') %>"><i class="ti ti-scale"></i></button>
+          <form method="post" action="<%= base %>/assignments/rebalance" class="dropdown-menu dropdown-menu-end" data-confirm="<%= t('Share out every waiting entry again? Reviews already given stay.') %>">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="dropdown-item z-rebal" type="submit" name="mode" value="share"><i class="ti ti-chart-pie"></i><span><b><%= t('Proportional') %></b><small><%= t('Whoever has reviewed more gets fewer') %></small></span></button>
+            <button class="dropdown-item z-rebal" type="submit" name="mode" value="equal"><i class="ti ti-equal"></i><span><b><%= t('Equally') %></b><small><%= t('The waiting entries split evenly') %></small></span></button>
+          </form>
+        </div>
       <% } %>
       <a class="btn btn-sm" href="<%= base %>/participants/jury.csv" title="<%= t('Download (CSV)') %>" aria-label="<%= t('Download (CSV)') %>"><i class="ti ti-download"></i></a>
       <% if (mayReview) { %><a class="btn btn-sm btn-dark" href="<%= base %>/review"><i class="ti ti-player-play me-1"></i><%= t('Review') %></a><% } %>

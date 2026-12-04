@@ -37,6 +37,8 @@ router.get('/', (req, res, next) => {
   if (req.query.oauth_verifier && req.query.oauth_token) return authController.callback(req, res, next);
   return homeController.index(req, res, next);
 });
+// The home page for people who are logged in (/ takes them to their dashboard).
+router.get('/home', (req, res, next) => (req.user ? homeController.index(req, res, next, true) : res.redirect(301, '/')));
 // One's deadlines as a calendar feed (signed address; calendar apps fetch it without a login).
 router.get('/calendar/:token.ics', async (req, res, next) => {
   try {

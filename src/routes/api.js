@@ -77,7 +77,7 @@ router.get('/api/communities', async (req, res, next) => {
     const term = q(req).trim();
     const [used, affiliates] = await Promise.all([
       prisma.contest.findMany({
-        where: { organizingCommunity: term ? { contains: term } : { not: '' }, deletedAt: null },
+        where: { organizingCommunity: term ? { contains: term } : { not: '' }, deletedAt: null, visibility: 'public', status: { not: 'draft' } },
         distinct: ['organizingCommunity'],
         select: { organizingCommunity: true },
         take: 30,
@@ -213,7 +213,7 @@ router.get('/api/fountain-progress', (req, res) => res.json(require('../services
 // Public, read-only API (v1): listed events, a series, an edition. Event data: <event address>/api.json.
 const publicApi = require('../services/publicApiService');
 const cors = (req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next(); };
-const pageOf = (req) => Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+const pageOf = require('../utils/text').pageParam;
 // The API's own index: what it offers.
 router.get('/api', cors, (req, res) => res.json({ name: 'Zury public API', version: 1, readOnly: true, endpoints: { events: '/api/v1/events?status=active&wiki=bnwiki&type=&page=1', series: '/api/v1/series/<series>', edition: '/api/v1/series/<series>/<edition>', event: '<event address>/api.json', entries: '<event address>/entries.json?page=1', results: '<event address>/results.json' }, rateLimit: '120 requests a minute' }));
 router.get('/api/v1/events', cors, (req, res, next) => publicApi.events({ status: String(req.query.status || ''), wiki: String(req.query.wiki || '').slice(0, 64), type: String(req.query.type || '').slice(0, 40), page: pageOf(req) }).then((b) => res.json(b)).catch(next));

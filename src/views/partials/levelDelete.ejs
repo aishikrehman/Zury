@@ -8,7 +8,7 @@
         <% inside.editions.forEach((e) => { %>
           <div class="list-group-item d-flex align-items-center gap-2">
             <i class="ti ti-calendar"></i><span class="fw-medium"><%= e.identifier || e.slug %></span><span class="text-secondary small"><%= e.title %> · <%= tn('{n} event', '{n} events', e._count.events) %></span>
-            <a class="btn btn-sm ms-auto" href="/series/<%= seriesSlug %>/<%= e.slug %>?tab=settings"><%= t('Manage edition') %></a>
+            <a class="btn btn-sm ms-auto" href="/series/<%= seriesSlug %>/<%= e.slug %>/settings"><%= t('Manage edition') %></a>
           </div>
         <% }) %>
         <% [...inside.directEvents.map((c) => [c, 'series']), ...inside.editionEvents.map((c) => [c, 'edition'])].forEach(([c, where]) => { %>

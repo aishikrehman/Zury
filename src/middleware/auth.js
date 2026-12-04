@@ -31,6 +31,8 @@ async function attachUser(req, res, next) {
     setGlobalScope(req, res, subject);
     // Review in the menu only for people on a jury somewhere.
     res.locals.onJury = (await prisma.contestMembership.count({ where: { userId, role: 'jury', status: 'active', contest: { deletedAt: null } }, take: 1 })) > 0;
+    // Administration in the menu shows how many requests wait for approval.
+    if (req.permissions.has('accessAdmin')) res.locals.approvalsWaiting = await require('../services/approvalService').countFor(req).catch(() => 0);
     next();
   } catch (err) {
     next(err);

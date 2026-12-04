@@ -3,7 +3,7 @@
 // script, and use Wikimedia's three colours.
 const WM = { blue: '#3366cc', green: '#339966', red: '#990000', dark: '#202122' };
 
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = require('../utils/text').escapeHtml;
 // A rough width for 11px sans text: wide enough for Latin, Bengali and the like.
 const textW = (s) => [...String(s)].reduce((w, ch) => w + (/[ঀ-෿ऀ-ॿ]/.test(ch) ? 8 : /[A-Z0-9MW]/.test(ch) ? 7.2 : /[　-鿿]/.test(ch) ? 11 : 6.2), 0);
 

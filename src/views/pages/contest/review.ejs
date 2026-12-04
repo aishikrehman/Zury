@@ -18,13 +18,10 @@
     <button class="btn<%= filtered ? ' btn-primary' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>" data-filter-btn><i class="ti ti-filter"></i><span class="z-tool-label"><%= t('Filter') %></span></button>
     <span class="z-head-acts">
     <div class="dropdown z-review-more"><button class="btn btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots-vertical"></i><span class="z-tool-label"><%= t('More') %></span></button><div class="dropdown-menu dropdown-menu-end">
-      <a class="dropdown-item" href="<%= base %>/review-stats"><i class="ti ti-chart-bar me-2"></i><%= t("Reviewers' progress") %></a>
       <a class="dropdown-item" href="<%= base %>/submissions?view=list&status=pending"><i class="ti ti-checkbox me-2"></i><%= t('Pick many') %></a>
-      <a class="dropdown-item" href="<%= base %>/review?mode=mine"><i class="ti ti-history me-2"></i><%= t('My reviews') %></a>
       <a class="dropdown-item" href="<%= base %>/review?held=1"><i class="ti ti-player-pause me-2"></i><%= t('Entries on hold') %></a>
       <a class="dropdown-item" href="<%= base %>/submissions"><i class="ti ti-list me-2"></i><%= t('All entries') %></a>
       <button type="button" class="dropdown-item" data-keys-open><i class="ti ti-keyboard me-2"></i><%= t('Keys') %> <kbd class="ms-auto">?</kbd></button>
-      <% if (can('manageEvent') || can('assignJury')) { %><div class="dropdown-divider"></div><a class="dropdown-item" href="<%= base %>/assignments"><i class="ti ti-arrows-split me-2"></i><%= t('Assignments') %></a><a class="dropdown-item" href="<%= base %>/review/others"><i class="ti ti-users me-2"></i><%= t('Other reviewers') %></a><% if (entry && can('manageEvent')) { %><form method="post" action="<%= base %>/submissions/remove" class="m-0" data-confirm="<%= t('Remove this entry from the event? It can be brought back from the entries list.') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ids" value="<%= entry.id %>"><input type="hidden" name="back" value="<%= base %>/review?after=<%= entry.id %>"><button type="submit" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i><%= t('Remove from the event') %></button></form><% } %><% } %>
     </div></div></span>
   </div>
 
@@ -105,6 +102,9 @@
           <div class="z-entry-tools" data-bar-slot></div>
         </div>
         </div>
+        <%# The copy check of this article (More → Copy check), above the article; copycheck.js fills it. %>
+        <% const copyOn = typeof features === 'undefined' || features.copyCheck !== false; %>
+        <% if (copyOn) { %><div class="z-copy-res is-entry" data-copy-res hidden></div><% } %>
         <%# The queue as a list (phones), outside the sticky top. %>
         <div class="z-mf-nav">
           <%# Phones: the one queue list (below, aside.z-qside) is moved in here for the Queue tab. %>
@@ -158,7 +158,6 @@
       <span class="is-no" title="<%= t('Rejected') %>"><i class="ti ti-circle-x"></i><b><%= formatNumber(ms.rejected) %></b></span>
       <% if (ms.assigned) { %><span class="is-asg" title="<%= t('Assigned to me: {a} of {b} left', { a: formatNumber(ms.assignedLeft), b: formatNumber(ms.assigned) }) %>"><i class="ti ti-user-check"></i><b><%= formatNumber(ms.assignedLeft) %>/<%= formatNumber(ms.assigned) %></b></span><% } %>
     <% } %>
-    <a href="<%= base %>/review-stats" title="<%= t('Review statistics') %>" aria-label="<%= t('Review statistics') %>"><i class="ti ti-chart-bar"></i></a>
   </div>
   <div class="z-qside-head">
     <nav class="z-qside-tabs">
@@ -223,12 +222,12 @@
         <% } %>
         <% if (blocked) { %>
         <div class="card z-review-panel"><div class="card-body">
-          <div class="d-flex gap-2 text-secondary"><i class="ti ti-lock mt-1"></i><div><%= t(blocked) %> <%= t('It cannot be reviewed from here.') %></div></div>
+          <div class="d-flex gap-2 text-secondary"><i class="ti ti-lock mt-1"></i><div><%= typeof blocked === 'string' ? t(blocked) : t(blocked.text, { name: blocked.name }) %> <%= t('It cannot be reviewed from here.') %></div></div>
           <a class="btn w-100 mt-3" href="<%= base %>/review?<%= fq({ after: entry.id }) %>"><i class="ti ti-player-skip-forward me-1"></i><%= t('Next entry') %></a>
         </div></div>
         <% } else { %>
         <%# Common problems in the article, just above the decision (filled in by the browser once the article has loaded). %>
-        <% if (entry.entryType === 'article') { %><div class="z-issues" data-issues hidden></div><% } %>
+        <% if (entry.entryType === 'article') { %><div class="z-issues" data-issues<% if (typeof features === 'undefined' || features.copyCheck !== false) { %> data-copy-wiki="<%= entry.wiki %>" data-copy-title="<%= entry.title %>"<% } %> data-words="<%= entry.wordCount != null ? entry.wordCount : (meta && meta.wordCount != null ? meta.wordCount : '') %>" data-min-words="<%= typeof minWords !== 'undefined' ? minWords : 0 %>" hidden></div><% } %>
         <form method="post" action="<%= base %>/review/<%= entry.id %>" class="card z-review-panel" data-review-form data-entry-status="<%= entry ? entry.status : '' %>">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="filters" value="<%= fq() %>">

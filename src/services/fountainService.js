@@ -103,8 +103,9 @@ async function pageIds(wiki, titles) {
     cur.push(t); len += n;
   }
   if (cur.length) batches.push(cur);
-  for (const batch of batches) {
-    const data = await wikiApi.get(wiki, { action: 'query', titles: batch.join('|'), redirects: '1' });
+  const all = [];
+  for (let i = 0; i < batches.length; i += 4) all.push(...await Promise.all(batches.slice(i, i + 4).map((batch) => wikiApi.get(wiki, { action: 'query', titles: batch.join('|'), redirects: '1' }))));
+  for (const data of all) {
     const q = data.query || {};
     const back = new Map([...(q.normalized || []), ...(q.redirects || [])].map((r) => [r.to, r.from]));
     for (const p of q.pages || []) {
@@ -409,5 +410,5 @@ async function syncAll() {
   return rows.length;
 }
 
-module.exports = { pageIds, wordCounts, trackedStats,
+module.exports = { pageIds, wordCounts, finalCounts, trackedStats,
   mergeRepeats, ensureMember, progressOf, FountainError, parseCode, fetchEditathon, decision, reviewOf, wikiOf, importEvent, link, unlink, sync, syncAll };

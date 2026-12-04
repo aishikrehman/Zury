@@ -211,7 +211,7 @@ function initReviewPicker() {
   if (!el || !window.TomSelect) return;
   const go = el.dataset.go;
   const url = (q, page) => `${el.dataset.url}&search=${encodeURIComponent(q)}&page=${page}`.replace('?&', '?');
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = window.zEsc;
   // Pages per search: the next page loads when the list is scrolled near its end.
   const state = { query: '', next: null, busy: false, loaded: false };
   const ts = new window.TomSelect(el, {
@@ -497,7 +497,7 @@ function initQueueList() {
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';
   const cur = box.dataset.current;
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = window.zEsc;
   const st = { next: 1, busy: false, q: '' };
   const row = (it) => '<a class="z-qrow' + (String(it.value) === cur ? ' is-current' : '') + '" href="' + box.dataset.go + (/[?&]$/.test(box.dataset.go) ? '' : '&') + 'entry=' + it.value + '" data-id="' + it.value + '"><span class="z-qrow-t">' + esc(it.text) + '</span><span class="z-qrow-p">' + esc(it.participant || '') + (it.lockedBy ? ' <i class="ti ti-lock text-orange"></i>' : '') + '</span></a>';
   async function more() {
@@ -553,7 +553,7 @@ document.addEventListener('zury:review-swapped', armUndo);
   let timer = null;
   const fmt = (n) => { try { return Number(n).toLocaleString(document.documentElement.lang === 'bn' ? 'bn-BD' : undefined); } catch { return String(n); } };
   async function tick() {
-    const box = document.querySelector('[data-live]');
+    const box = document.querySelector('[data-live]:not([data-chat])');
     if (!box || document.hidden) return;
     // The open entry, read afresh (moving to another entry swaps only the card).
     const form = document.querySelector('[data-review-form]');
@@ -581,7 +581,7 @@ document.addEventListener('zury:review-swapped', armUndo);
     box.innerHTML = msg;
     box.hidden = !msg;
   }
-  function start() { clearInterval(timer); const box = document.querySelector('[data-live]'); if (!box) return; box.dataset.remaining = ''; tick(); timer = setInterval(tick, 8000); }
+  function start() { clearInterval(timer); const box = document.querySelector('[data-live]:not([data-chat])'); if (!box) return; box.dataset.remaining = ''; tick(); timer = setInterval(tick, 8000); }
   document.addEventListener('click', (e) => {
     if (!e.target.closest || !e.target.closest('[data-live-next]')) return;
     e.preventDefault();
@@ -899,7 +899,7 @@ document.addEventListener('click', (e) => {
 // empty sections, bare links as sources, no categories, few links to other articles. Clicking one shows
 // the next of them in the article; "+" adds it to the comment.
 (function () {
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.zEsc;
   let found = [];
   const latin = (s) => { const l = (s.match(/[A-Za-z]/g) || []).length; const all = (s.match(/\p{L}/gu) || []).length; return all ? l / all : 0; };
   const check = (doc, wikitext, wk) => {
@@ -957,6 +957,11 @@ document.addEventListener('click', (e) => {
     // From the wiki itself (works in every language).
     if (wk.wip && wk.wip.length) out.unshift({ id: 'wip', icon: 'barrier-block', label: zt('Marked as work in progress ({name})', { name: wk.wip.join(', ') }), els: [...root.querySelectorAll('.ambox, .mbox-small')].slice(0, 1), tone: 'bad' });
     if (wk.categories === 0) add('nocat', 'category', 'No categories', true, 'info');
+    // What a good article usually has: an infobox, a picture, a Wikidata item; and the event's word minimum.
+    if (!root.querySelector('.infobox, table.infobox, .infobox_v2, .infobox-full-data')) add('noinfobox', 'layout-sidebar-right', 'No infobox', true, 'info');
+    if (![...root.querySelectorAll('img')].some((i) => (i.width || Number(i.getAttribute('width')) || 0) >= 60 && !i.closest('.navbox, .ambox, .mbox-small, .noprint'))) add('nopic', 'photo-off', 'No picture', true, 'info');
+    if (wk.wikidata === false) add('nowd', 'database-off', 'No Wikidata item', true, 'info');
+    if (wk.minWords > 0 && wk.words != null && wk.words < wk.minWords) out.unshift({ id: 'words', icon: 'abc', label: zt('Fewer words than the minimum: {n}/{min}', { n: wk.words, min: wk.minWords }), els: [], tone: 'bad' });
     (wk.tracked || []).forEach((t) => {
       if (t.kind === 'cite-tracking-category-cite-error' && out.some((o) => o.id === 'referr')) return;
       out.push({ id: 'trk-' + t.kind, icon: t.kind.startsWith('broken-file') ? 'photo-off' : 'flag', label: t.name, els: t.kind.startsWith('broken-file') ? [...root.querySelectorAll('a.new[href*="File"], a.new[href*="%3A"], .mw-file-element.mw-broken-media, .mw-broken-media')].slice(0, 5) : [], tone: 'bad' });
@@ -985,10 +990,24 @@ document.addEventListener('click', (e) => {
     place(box);
     box.hidden = false;
     box._doc = doc;
+    const real = found.filter((f) => !f.quiet).length;
     if (!found.length) { setTimeout(() => document.dispatchEvent(new Event('zury:issues')), 0); box.innerHTML = `<div class="z-issues-ok" title="${esc(zt('No common problems found'))}"><i class="ti ti-circle-check" aria-label="${esc(zt('No common problems found'))}"></i></div>`; return; }
     const addT = esc(zt('Add to the comment'));
-    box.innerHTML = `<div class="z-issues-head" title="${esc(zt('Problems in the article'))}"><i class="ti ti-stethoscope" data-issues-ico></i><span>${esc(zt('Problems in the article'))}</span><b>${found.length}</b><button type="button" class="z-issues-fold" data-issues-fold aria-label="${esc(zt('Close'))}"><i class="ti ti-chevron-down"></i></button></div><div class="z-issues-list" data-title="${esc(zt('Problems in the article'))}">` +
-      found.map((f, i) => `<div class="z-issue is-${f.tone}"><button type="button" class="z-issue-go" data-issue="${i}"${f.els.length ? '' : ' disabled'}><i class="ti ti-${f.icon}"></i><span>${esc(f.label)}</span></button><button type="button" class="z-issue-add" data-issue-add="${i}" title="${addT}" aria-label="${addT}"><i class="ti ti-plus"></i></button></div>`).join('') + '</div>';
+    // The copy check's answer stays in sight beside the 🩺 button, even with the list folded or closed;
+    // a tap opens the whole check.
+    const copies = found.filter((f) => f.act === 'copy');
+    let copyPill = '';
+    if (copies.length) {
+      const hits = copies.filter((f) => !f.quiet);
+      const n = (x) => Number(x).toLocaleString(window.zuryLocale || undefined);
+      const web = hits.find((f) => f.id === 'copy-web');
+      const pct = web && /(\d+)%/.exec(web.label);
+      const tone = copies[0].busy ? 'busy' : hits.some((f) => f.tone === 'bad') ? 'bad' : hits.length ? 'warn' : copies[0].tone === 'ok' ? 'ok' : 'info';
+      const short = copies[0].busy ? zt('Checking for copying…') : pct ? zt('{n}% copied', { n: n(pct[1]) }) : hits.length ? zt('{n} copy matches', { n: n(hits.length) }) : tone === 'ok' ? zt('No copying found') : zt('Copy check');
+      copyPill = `<button type="button" class="z-issues-copy is-${tone}" data-copycheck data-wiki="${esc(box.dataset.copyWiki || '')}" data-title="${esc(box.dataset.copyTitle || '')}" title="${esc(hits.map((f) => f.label).join('\n') || short)}" aria-label="${esc(short)}"><i class="ti ti-${tone === 'busy' ? 'loader-2' : 'copy-check'}"></i>${hits.length ? `<b>${n(hits.length)}</b>` : ''}</button>`;
+    }
+    box.innerHTML = `<div class="z-issues-head" title="${esc(zt('Problems in the article'))}"><i class="ti ti-stethoscope" data-issues-ico></i><span>${esc(zt('Problems in the article'))}</span><b>${real}</b><button type="button" class="z-issues-fold" data-issues-fold aria-label="${esc(zt('Close'))}"><i class="ti ti-chevron-down"></i></button></div>${copyPill}<div class="z-issues-list" data-title="${esc(zt('Problems in the article'))}">` +
+      found.map((f, i) => `<div class="z-issue is-${f.tone}${f.quiet ? ' is-quiet' : ''}"><button type="button" class="z-issue-go" ${f.act === 'copy' ? `data-copycheck data-wiki="${esc(box.dataset.copyWiki || '')}" data-title="${esc(box.dataset.copyTitle || '')}"` : `data-issue="${i}"${f.els.length ? '' : ' disabled'}`}><i class="ti ti-${f.icon}"></i><span>${esc(f.label)}</span></button>${f.quiet ? '' : `<button type="button" class="z-issue-add" data-issue-add="${i}" title="${addT}" aria-label="${addT}"><i class="ti ti-plus"></i></button>`}</div>`).join('') + '</div>';
     icon(box);
     try { if (localStorage.getItem('zury.issuesFolded')) box.classList.add('is-folded'); } catch { /* none */ }
     document.dispatchEvent(new Event('zury:issues'));
@@ -1011,8 +1030,43 @@ document.addEventListener('click', (e) => {
     }
     wk = await wkP;
     if (box !== document.querySelector('[data-issues]')) return;
+    if (box.dataset.words !== '') wk = { ...wk, words: Number(box.dataset.words), minWords: Number(box.dataset.minWords) || 0 };
     // A check that failed shows nothing (never a false "no problems").
     try { found = check(doc, wikitext, wk); } catch { box.hidden = true; return; }
+    // The copy check runs only when asked for (a tap on its button); until then the button just offers it.
+    if (box.dataset.copyTitle) found.unshift({ id: 'copy', icon: 'copy-check', label: zt('Copy check'), els: [], tone: 'idle', act: 'copy', quiet: true });
+    render(box, doc);
+  };
+  // Copying, through Earwig's copy check (the web) and the wiki's own search (its other articles): only when
+  // the reviewer taps the copy button. Its answer then shows on the button and in the list.
+  const copyBusy = () => {
+    setTimeout(() => {
+      const box = document.querySelector('[data-issues]');
+      const res = document.querySelector('[data-copy-res]');
+      const row = found.find((x) => x.id === 'copy');
+      if (!box || !box._doc || !row || !res || res.hidden || row.tone !== 'idle') return;
+      row.busy = true; row.label = zt('Checking for copying…');
+      render(box, box._doc);
+    }, 0);
+  };
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.z-issues [data-copycheck]')) copyBusy(); });
+  document.addEventListener('zury:copy-done', (e) => {
+    const box = document.querySelector('[data-issues]');
+    if (!box || !box._doc || !e.detail || !e.detail.q || e.detail.q.title !== box.dataset.copyTitle) return;
+    copyAnswer(box, box._doc, e.detail.v);
+  });
+  const copyAnswer = (box, doc, v) => {
+    const row = found.find((x) => x.id === 'copy');
+    if (!v) { if (row) { row.label = zt('Copy check'); row.busy = false; render(box, doc); } return; }
+    const items = [];
+    if (v.web) items.push({ id: 'copy-web', icon: 'copy', label: zt('{n}% match on the web', { n: v.web.pct }) + ': ' + v.web.host, els: [], tone: v.web.tone === 'red' ? 'bad' : 'warn', act: 'copy' });
+    (v.wiki || []).slice(0, 2).forEach((p) => items.push({ id: 'copy-wiki', icon: 'files', label: zt('Same sentences as «{title}» ({n}/{all})', { title: p.title, n: p.n, all: v.checked }), els: [], tone: p.n > 1 ? 'bad' : 'info', act: 'copy' }));
+    // The copy row: what Earwig said, or "probably fine"; one tap opens the whole check.
+    const top = v.web || null;
+    const okRow = { id: 'copy', icon: 'copy-check', label: v.failed ? zt('Copy check') : zt('Copy check') + ': ' + zt('Probably fine'), els: [], tone: v.failed ? 'info' : 'ok', act: 'copy', quiet: true };
+    found = found.filter((x) => x.act !== 'copy');
+    if (top) items[0].label = zt('{n}% match on the web', { n: top.pct }) + ': ' + top.host;
+    found.unshift(...(items.length ? items : [okRow]));
     render(box, doc);
   };
   document.addEventListener('click', (e) => {

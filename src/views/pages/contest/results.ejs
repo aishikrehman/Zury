@@ -43,7 +43,7 @@
     <div class="card">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-list-numbers me-2"></i><%= t('Leaderboard') %></h3><% if (can('manageEvent') || can('exportData')) { %><div class="card-actions"><%- include('../../partials/exportMenu', { dataset: 'results', btn: '' }) %></div><% } %></div>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table z-lb" data-sortable>
+        <table class="table table-vcenter card-table z-lb" data-sortable<%- showNames ? ` data-rank-key="${contest.id}"` : '' %>>
           <% const th = (label, cls = '') => `<th class="${cls}" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>${h(label)}<i class="ti ti-selector"></i></button></th>`; %>
           <thead><tr>
             <%- th(t('Rank'), 'w-1') %><%- th(t('Participant')) %><%- th(t('Submitted'), 'text-end') %><%- th(t('Accepted'), 'text-end') %>
@@ -53,7 +53,7 @@
           <tbody>
             <% rows.forEach((r) => { %>
               <tr>
-                <td class="z-lb-rank" data-v="<%= r.rank %>"><span class="z-rank<%= medal[r.rank] ? ' z-' + medal[r.rank] : '' %>"><%= formatNumber(r.rank) %></span></td>
+                <td class="z-lb-rank" data-v="<%= r.rank %>"<%- showNames ? ` data-rank-user="${h(r.username)}" data-rank="${r.rank}"` : '' %>><span class="z-rank<%= medal[r.rank] ? ' z-' + medal[r.rank] : '' %>"><%= formatNumber(r.rank) %></span></td>
                 <td class="z-lb-name" data-v="<%= showNames ? r.username : '' %>"><% if (showNames) { %><a href="/users/<%= encodeURIComponent(r.username) %>"><%= r.username %></a><% } else { %><span class="text-secondary"><%= t('Participant') %></span><% } %></td>
                 <td class="text-end text-secondary z-lb-stat" data-v="<%= r.submitted ?? r.entries %>" data-label="<%= t('Submitted') %>"><%= formatNumber(r.submitted ?? r.entries) %></td>
                 <td class="text-end z-lb-stat" data-v="<%= r.entries %>" data-label="<%= t('Accepted') %>"><%= formatNumber(r.entries) %></td>

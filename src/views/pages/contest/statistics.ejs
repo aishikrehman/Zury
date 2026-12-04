@@ -56,7 +56,6 @@
   <div class="row row-cards">
     <div class="col-12">
       <% if (stats) { %>
-        <%- include('../../partials/trackers', { trackers: typeof trackers !== 'undefined' ? trackers : [], trackAction: null }) %>
         <% if (typeof fountainTracked !== 'undefined' && fountainTracked.length) { %><%- include('../../partials/fountainTracked') %><% } %>
         <% if (typeof compare !== 'undefined' && compare) { %><%- include('../../partials/compareEdition', { compare }) %><% } %>
         <% if (stats.kinds && stats.kinds.improved.count) { const K = stats.kinds; const tot = K.new.count + K.improved.count; %>
@@ -69,6 +68,7 @@
           </div>
         </div></div>
         <% } %>
+        <%- include('../../partials/impactCard', { src: base + '/statistics/impact' }) %>
         <%- include('../../partials/survival', { sv: stats.survival }) %>
         <%- include('../../partials/eventStats', { stats }) %>
         <%- include('../../partials/reviewStats', { stats }) %>

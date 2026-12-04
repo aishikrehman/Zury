@@ -45,7 +45,7 @@ function labelTables(code) {
   return tables[code];
 }
 
-const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { escapeHtml } = require('../utils/text');
 
 /**
  * th('Type {code} to confirm', { code: '<code>x</code>' }) for sentences that hold

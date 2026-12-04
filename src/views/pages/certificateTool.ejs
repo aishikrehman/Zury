@@ -67,7 +67,7 @@
       </div>
       <div class="col-lg-7">
         <div class="card z-ctool-preview">
-          <div class="card-header py-2"><i class="ti ti-eye me-2 text-secondary"></i><span class="text-secondary small"><%= t('Preview, with your name and sample numbers') %></span><span class="spinner-border spinner-border-sm ms-auto" hidden data-ctool-busy></span></div>
+          <div class="card-header py-2"><i class="ti ti-eye me-2 text-secondary"></i><span class="text-secondary small"><%= t('Preview, with your name and sample numbers') %></span><span class="spinner-border spinner-border-sm ms-auto" hidden data-ctool-busy></span><button type="button" class="btn btn-sm btn-ghost-secondary ms-2" data-ctool-refresh title="<%= t('Refresh') %>"><i class="ti ti-refresh me-1"></i><%= t('Refresh') %></button></div>
           <div class="card-body p-2">
             <img class="z-ctool-img" alt="<%= t('Preview') %>" data-ctool-img>
             <pre class="z-ctool-wiki" hidden data-ctool-text></pre>

@@ -3,15 +3,16 @@
   // The navigation bar under the header.
   // Personal pages (profile, preferences) are in the account menu.
   const navItems = [
-    // Home for everyone (people who are logged in reach it at /?home=1), then their dashboard.
-    { href: currentUser ? '/?home=1' : '/', icon: 'home', label: t('Home'), active: isActive('/', true) },
+    // Home for everyone (people who are logged in reach it at /home), then their dashboard.
+    { href: currentUser ? '/home' : '/', icon: 'home', label: t('Home'), active: isActive('/', true) || isActive('/home', true) },
     ...(currentUser ? [{ href: '/dashboard', icon: 'layout-dashboard', label: t('Dashboard'), active: isActive('/dashboard') }] : []),
     {
-      icon: 'calendar-event', label: t('Events'), active: isActive('/events') || currentPath === '/series',
+      icon: 'calendar-event', label: t('Events'), active: isActive('/events') || currentPath === '/series' || currentPath.startsWith('/organizers'),
       children: [
         { href: '/events', icon: 'list', label: t('All events'), active: currentPath === '/events' },
         { href: '/events/active', icon: 'player-play', label: t('Active'), active: isActive('/events/active') },
         { href: '/series', icon: 'stack-2', label: t('Series'), active: currentPath === '/series' },
+        { href: '/organizers', icon: 'users-group', label: t('Organizers'), active: currentPath.startsWith('/organizers') },
       ],
     },
   ];
@@ -21,15 +22,17 @@
   // Tools: work that is not about one event (mass messages; lists later).
   const toolKids = [];
   toolKids.push({ href: '/tools/tracking', icon: 'radar', label: t('Tracking'), active: currentPath.startsWith('/tools/tracking') });
-  toolKids.push({ href: '/tools/words', icon: 'abc', label: t('Word count'), active: currentPath === '/tools/words' });
+  if (typeof features === 'undefined' || features.copyCheck !== false) toolKids.push({ href: '/tools/copy', icon: 'copy-check', label: t('Copy check'), active: currentPath.startsWith('/tools/copy') });
   if (currentUser && (typeof features === 'undefined' || features.certificateTool !== false)) toolKids.push({ href: '/tools/certificates', icon: 'certificate', label: t('Certificate tool'), active: currentPath.startsWith('/tools/certificates') });
+  // Anyone can check that a certificate is real.
+  toolKids.push({ href: '/verify', icon: 'rosette-discount-check', label: t('Check a certificate'), active: currentPath.startsWith('/verify') });
   if (currentUser && can('accessAdmin')) toolKids.push({ href: '/tools/mass', icon: 'speakerphone', label: t('Mass message'), active: isActive('/tools/mass') });
   if (toolKids.length) navItems.push({ icon: 'tools', label: t('Tools'), active: toolKids.some((k) => k.active), children: toolKids });
   if (can('createEvent')) {
     navItems.push({ href: '/create/event', icon: 'plus', label: t('Organize'), active: isActive('/create/event') || isActive('/create/import') || isActive('/create/series') });
   }
   if (can('accessAdmin')) {
-    navItems.push({ href: '/admin', icon: 'shield-lock', label: t('Administration'), active: isActive('/admin') });
+    navItems.push({ href: '/admin', icon: 'shield-lock', label: t('Administration'), active: isActive('/admin'), count: typeof approvalsWaiting === 'number' ? approvalsWaiting : 0, countTitle: t('Waiting for approval') });
   }
   const htmlClasses = uiClasses;
 %>
@@ -43,7 +46,8 @@
   <title><%= typeof title !== 'undefined' ? (String(title).includes(' — ') ? String(title).split(' — ') : [String(title), 'Zury']).map((part) => t(part)).join(' — ') : 'Zury' %></title>
 <%- include('partials/seo') %>
   <link rel="icon" type="image/svg+xml" href="/images/logo.svg?v=2">
-  <link rel="apple-touch-icon" href="/images/logo.svg?v=2">
+  <link rel="apple-touch-icon" href="/images/apple-touch.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/icons/icons.css?v=<%= assetV %>">
 </head>

@@ -2,7 +2,7 @@
 <%# Settings: a section menu on the left (a strip on phones), each section a card of rows: what it is on the
     left, the control on the right. %>
 <% const me = currentUser; const noMass = (() => { try { return !!JSON.parse(me.uiPrefs || '{}').noMass; } catch (e) { return false; } })();
-   const sections = [['account', 'user-circle', t('Account')], ['display', 'accessible', t('Display and accessibility')], ['messages', 'mail', t('Messages')], ['calendar', 'calendar-plus', t('Calendar')]]; %>
+   const sections = [['account', 'user-circle', t('Account')], ['display', 'accessible', t('Display and accessibility')], ['messages', 'mail', t('Messages')], ['app', 'device-mobile', t('App')], ['calendar', 'calendar-plus', t('Calendar')]]; %>
 <div class="col-12">
   <div class="z-set">
     <nav class="z-set-nav" aria-label="<%= t('Settings') %>">
@@ -53,6 +53,18 @@
             <div class="z-set-ctl d-flex gap-2"><select class="form-select" id="noMass" name="noMass"><option value=""><%= t('Yes') %></option><option value="on"<%= noMass ? ' selected' : '' %>><%= t('No mass messages') %></option></select><button class="btn" type="submit" title="<%= t('Save') %>" aria-label="<%= t('Save') %>"><i class="ti ti-check"></i></button></div>
           </div>
         </form>
+      </section>
+
+      <section class="z-set-card" id="app" data-pwa data-csrf="<%= csrfToken %>">
+        <div class="z-set-head"><i class="ti ti-device-mobile"></i><%= t('App') %></div>
+        <div class="z-set-row">
+          <div class="z-set-what"><label><i class="ti ti-download"></i><%= t('Install Zury') %></label><small data-pwa-state><%= t('Opens like an app, from the home screen.') %></small></div>
+          <div class="z-set-ctl"><button class="btn" type="button" data-pwa-install hidden><i class="ti ti-download me-1"></i><%= t('Install') %></button></div>
+        </div>
+        <div class="z-set-row">
+          <div class="z-set-what"><label for="push-on"><i class="ti ti-bell-ringing"></i><%= t('Notifications on this device') %></label><small data-push-note><%= t('Even when Zury is closed.') %></small></div>
+          <div class="z-set-ctl"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" id="push-on" data-push></label></div>
+        </div>
       </section>
 
       <section class="z-set-card" id="calendar">
