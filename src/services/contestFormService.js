@@ -262,12 +262,16 @@ function parse(rawBody, { type, wikiAllowed, catalog = PERMISSIVE }) {
   if (namespaces.some((n) => !Number.isInteger(n) || n < 0 || n > 9999)) errors.eligibleNamespaces = 'Use namespace numbers such as 0 or 6.';
   settings.eligibleNamespaces = JSON.stringify(namespaces.filter(Number.isInteger));
 
-  // Tracking: hashtags in edit summaries and categories pages are added to.
-  const summaryText = String(body.trackHashtags || '').slice(0, 1000);
-  settings.editSummary = summaryText.trim();
-  const hashtags = [...summaryText.matchAll(/#([p{L}p{N}_-]{2,50})/gu)].map((m) => m[1]).slice(0, 10);
-  if (hashtags.some((h) => !/^[\p{L}\p{N}_-]{2,50}$/u.test(h))) errors.trackHashtags = 'Use hashtags of letters, numbers, - and _ such as wam2026.';
-  else if (hashtags.length > 10) errors.trackHashtags = 'At most 10 hashtags.';
+  // The edit summary: what Zury's edits on submit say (left empty: the event's name and link).
+  settings.editSummary = String(body.editSummary || '').slice(0, 1000).trim();
+  // Tracking: hashtags have their own field (a hashtag-only event gives them beside "who takes part"),
+  // and categories pages are added to.
+  const tagField = body.participation_who === 'hashtag' ? 'participation_hashtags' : 'trackHashtags';
+  // Letters with their vowel signs (\p{M}: Bangla and other scripts), digits, - and _; the "#" is optional.
+  const hashtags = String(body[tagField] || '').split(/[\s,]+/).map((x) => x.replace(/^#+/, '')).filter(Boolean);
+  if (hashtags.some((x) => !/^[\p{L}\p{M}\p{N}_-]{2,50}$/u.test(x))) errors[tagField] = 'Use hashtags of letters, numbers, - and _ such as wam2026.';
+  else if (hashtags.length > 10) errors[tagField] = 'At most 10 hashtags.';
+  else if (!hashtags.length && body.participation_who === 'hashtag') errors[tagField] = 'Enter the event’s hashtag, such as #WPWP.';
   const categories = lines(body.trackCategories).map((c) => c.replace(/^Category:/i, '').trim());
   if (categories.some((c) => c.length > 200 || /[#<>[\]{}|]/.test(c))) errors.trackCategories = 'Enter category names without the "Category:" prefix.';
   else if (categories.length > 10) errors.trackCategories = 'At most 10 categories.';
@@ -409,13 +413,15 @@ function toForm(contest, settings) {
     bulkReviewEnabled: s.bulkReviewEnabled !== false,
     juryStatsEnabled: s.juryStatsEnabled !== false,
     wordCountMethod: s.wordCountMethod || 'auto',
-    trackHashtags: s.editSummary != null && s.editSummary !== '' ? s.editSummary : JSON.parse(s.trackHashtags || '[]').map((h) => `#${h}`).join(' '),
+    editSummary: s.editSummary || '',
+    trackHashtags: JSON.parse(s.trackHashtags || '[]').map((h) => `#${h}`).join(' '),
+    participation_hashtags: JSON.parse(s.trackHashtags || '[]').map((h) => `#${h}`).join(' '),
     trackCategories: JSON.parse(s.trackCategories || '[]').join('\n'),
   });
   for (const [key] of FEATURE_FIELDS) form[key] = s[key];
   const pp = require('./participationService').read(s);
   Object.assign(form, require('./extrasService').toForm(settings));
-  Object.assign(form, { participation_who: pp.who, participation_reg: pp.reg, participation_regWindow: pp.regWindow, participation_createdAfter: pp.createdAfter, participation_createdBefore: pp.createdBefore, participation_group: pp.group, ...Object.fromEntries(Object.entries(pp.rules).map(([k, x]) => ['rule_' + k, x == null ? '' : String(x)])), participation_mode: pp.mode, participation_ask: pp.ask, participation_page: pp.page, participation_users: pp.users.join(String.fromCharCode(10)), participation_checklist: require('./participationService').checklistText(pp.checklist), participation_outsiders: pp.outsiders, eligible_source: pp.eligible.source, eligible_value: pp.eligible.value, eligible_depth: String(pp.eligible.depth) });
+  Object.assign(form, { participation_who: pp.who, participation_reg: pp.reg, participation_regWindow: pp.regWindow, participation_createdAfter: pp.createdAfter, participation_createdBefore: pp.createdBefore, participation_group: pp.group, ...Object.fromEntries(Object.entries(pp.rules).map(([k, x]) => ['rule_' + k, x == null ? '' : String(x)])), participation_mode: pp.mode, participation_ask: pp.ask, participation_page: pp.page, participation_event: pp.event, participation_users: pp.users.join(String.fromCharCode(10)), participation_checklist: require('./participationService').checklistText(pp.checklist), participation_outsiders: pp.outsiders, eligible_source: pp.eligible.source, eligible_value: pp.eligible.value, eligible_depth: String(pp.eligible.depth) });
   const typeConfig = readTypeConfig(contest.type, s.typeConfig);
   for (const [key, value] of Object.entries(typeConfig)) form[`type_${key}`] = Array.isArray(value) ? value : value;
   return form;

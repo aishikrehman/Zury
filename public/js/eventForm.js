@@ -209,8 +209,8 @@
     form.querySelectorAll('[data-show-when], [data-show-for]').forEach((el) => {
       let on = null;
       if (el.dataset.showWhen) {
-        const [name, values] = el.dataset.showWhen.split(':');
-        on = values.split(',').includes(picked(name));
+        // Several conditions, all needed: "a:x,y;b:z".
+        on = el.dataset.showWhen.split(';').every((cond) => { const [name, values] = cond.split(':'); return values.split(',').includes(picked(name)); });
       }
       if (el.dataset.showFor && rule && !rule.closest('[hidden]')) on = on || el.dataset.showFor === rule.value;
       el.hidden = !on;

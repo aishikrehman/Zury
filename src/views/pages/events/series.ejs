@@ -92,14 +92,52 @@
              if (SRC.slice(1).filter(([k]) => srcN(k)).length > 1) { %>
           <nav class="z-msg-chips z-src-chips mb-3" aria-label="<%= t('Source') %>" data-src-filter="#sr-eds, #sr-evs"><% SRC.forEach(([k, icon, label], i) => { const n = srcN(k); if (k !== 'all' && !n) return; %><button type="button" class="<%= i ? '' : 'is-on' %>" data-src-k="<%= k %>"><%- icon %><%= t(label) %><b><%= formatNumber(n) %></b></button><% }) %></nav>
         <% } } %>
-        <% if (others.length > 3) { %><%- include('../../partials/listFilter', { target: '#sr-eds', fields: [], sorts: [['', 'Sort'], ['date:desc', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']] }) %><% } %>
-        <% if (!summary.length) { %><div class="text-secondary"><%= t('No editions yet') %></div><% } else if (others.length) { %>
-          <%# Editions as cards: the same card as an event, with the edition's totals. %>
-          <div class="row row-cards" id="sr-eds">
-            <% others.forEach((e) => { const ev0 = e.events[0] || {}; const nW = new Set(e.wikis.map((w) => w.wiki)).size || 1;
-                 const card = { id: 'e' + e.id, title: e.title, path: edHref(e), status: e.status, startDate: e.startDate || ev0.startDate, endDate: e.endDate || ev0.endDate, primaryWiki: (e.wikis[0] && e.wikis[0].wiki) || '', wikis: e.wikis, type: ev0.type || '', logoUrl: e.logoUrl || series.logoUrl || null, description: e.description || series.shortDescription || '', visibility: e.visibility || 'public', _count: { memberships: e.participants || 0 } }; %>
-              <% card._umb = e.featherCode; const edKinds = e.featherCode ? ['umbrella'] : [...new Set((e.events || []).map((ev) => evSync(ev).kind))]; %>
-              <div class="col-md-6 col-xl-4" data-src="<%= edKinds.join(' ') || 'zury' %>"<%- lfEv(card) %>><%- include('../../partials/contestCard', { c: card, roles: [], sub: tn('{n} event', '{n} events', e.events.length), stats: { e: e.entries || 0, a: e.approved || 0 }, communityCount: nW, noStats: true }) %></div>
+        <% if (others.length) { %><%- include('../../partials/listFilter', { target: '#sr-eds', views: true, fields: [], sorts: [['', 'Sort'], ['date:desc', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']] }) %><% } %>
+        <% if (!summary.length) { %><div class="text-secondary"><%= t('No editions yet') %></div><% } else if (others.length && asTable) { %>
+          <%# Editions as a table: name, dates, events, wikis, numbers, status. %>
+          <% const sth = (label, cls = '', ic = '') => `<th class="${cls}"${ic ? ` data-ic="${ic}"` : ''} aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>${h(label)}<i class="ti ti-selector"></i></button></th>`; %>
+          <div class="card"><div class="table-responsive"><table class="table table-vcenter card-table z-ed-table" data-sortable>
+            <thead><tr><%- sth(t('Edition')) %><%- sth(t('Dates'), '', 'calendar') %><%- sth(t('Events'), 'text-end', 'calendar-event') %><%- sth(t('Wikis'), 'text-end', 'world') %><%- sth(t('Participants'), 'text-end', 'users') %><%- sth(t('Entries'), 'text-end', 'files') %><%- sth(t('Accepted'), 'text-end', 'circle-check') %><%- sth(t('Status'), 'text-end', '-') %></tr></thead>
+            <tbody id="sr-eds">
+            <% others.forEach((e) => { const ev0 = e.events[0] || {}; const sd = e.startDate || ev0.startDate; const ed = e.endDate || ev0.endDate; const nW = new Set(e.wikis.map((w) => w.wiki)).size;
+                 const kinds = e.featherCode ? ['umbrella'] : [...new Set((e.events || []).map((ev) => evSync(ev).kind))]; const st = CONTEST_STATUSES[e.status] || { label: e.status, badge: 'secondary' };
+                 const sh = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', year: 'numeric' }); %>
+              <tr class="st-<%= e.status %>" data-src="<%= kinds.join(' ') || 'zury' %>"<%- lfEv({ title: e.title, startDate: sd, status: e.status, wikis: e.wikis, type: ev0.type || '' }) %>>
+                <td><a href="<%= edHref(e) %>"><%= e.title || edName(e) %></a></td>
+                <td class="text-nowrap text-secondary small" data-v="<%= sd ? new Date(sd).getTime() : 0 %>"><%= sd ? sh(sd) : '' %><%= ed ? ' – ' + sh(ed) : '' %></td>
+                <td class="text-end z-ed-n"><%= formatNumber(e.events.length) %></td>
+                <td class="text-end z-ed-n"><%= formatNumber(nW) %></td>
+                <td class="text-end z-ed-n" data-v="<%= e.participants || 0 %>"><%= formatNumber(e.participants || 0) %></td>
+                <td class="text-end z-ed-n" data-v="<%= e.entries || 0 %>"><%= formatNumber(e.entries || 0) %></td>
+                <td class="text-end z-ed-n text-green" data-v="<%= e.approved || 0 %>"><%= formatNumber(e.approved || 0) %></td>
+                <td class="text-end"><span class="badge bg-<%= st.badge === 'dark' || st.badge === 'light' ? 'secondary' : st.badge %>-lt"><%= t(st.label) %></span></td>
+              </tr>
+            <% }) %>
+            </tbody>
+          </table></div></div>
+        <% } else if (others.length) { %>
+          <%# Editions as tiles: the edition's name large (২০২৬), its full name under it, its numbers as icons. %>
+          <div class="z-ed-tiles" id="sr-eds">
+            <% others.forEach((e) => { const ev0 = e.events[0] || {}; const sd = e.startDate || ev0.startDate; const nW = new Set(e.wikis.map((w) => w.wiki)).size;
+                 const kinds = e.featherCode ? ['umbrella'] : [...new Set((e.events || []).map((ev) => evSync(ev).kind))]; const st = CONTEST_STATUSES[e.status] || { label: e.status, badge: 'secondary' };
+                 // Its name in the reader's language: the title of its event on that language's wiki, when it has one.
+                 const own = (e.events || []).find((ev) => (ev.wikis || []).some((w) => String(w.wiki || '').replace(/_/g, '-') === lang.code + 'wiki'));
+                 const ownTitle = own && own.title !== e.title ? own.title : ''; %>
+              <a class="z-ed-tile is-<%= st.badge === 'dark' || st.badge === 'light' ? 'secondary' : st.badge %>" href="<%= edHref(e) %>" data-src="<%= kinds.join(' ') || 'zury' %>"<%- lfEv({ title: e.title, startDate: sd, status: e.status, wikis: e.wikis, type: ev0.type || '' }) %>>
+                <span class="z-ed-tile-dot" title="<%= t(st.label) %>"></span>
+                <b class="z-ed-tile-name"><%= edName(e) %></b>
+                <% if (ownTitle) { %><span class="z-ed-tile-own" title="<%= ownTitle %>"><%= ownTitle %></span><% } %>
+                <span class="z-ed-tile-title" title="<%= e.title %>"><%= e.title %></span>
+                <% const ed = e.endDate || ev0.endDate; const sh = (d) => new Date(d).toLocaleDateString(lang.locale || 'en', { day: 'numeric', month: 'short', year: 'numeric' }); %>
+                <% if (sd) { %><span class="z-ed-tile-when"><i class="ti ti-calendar"></i><%= sh(sd) %><%= ed ? ' – ' + sh(ed) : '' %></span><% } %>
+                <span class="z-ed-tile-figs">
+                  <span title="<%= t('Events') %>"><i class="ti ti-calendar-event"></i><%= formatNumber(e.events.length) %></span>
+                  <% if (nW > 1) { %><span title="<%= t('Wikis') %>"><i class="ti ti-world"></i><%= formatNumber(nW) %></span><% } %>
+                  <span title="<%= t('Participants') %>"><i class="ti ti-users"></i><%= formatNumber(e.participants || 0) %></span>
+                  <span title="<%= t('Entries') %>"><i class="ti ti-files"></i><%= formatNumber(e.entries || 0) %></span>
+                  <span title="<%= t('Accepted') %>" class="text-green"><i class="ti ti-circle-check"></i><%= formatNumber(e.approved || 0) %></span>
+                </span>
+              </a>
             <% }) %>
           </div>
         <% } %>

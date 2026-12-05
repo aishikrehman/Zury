@@ -7,7 +7,24 @@
 <div class="page-body"><div class="container-xl">
   <% if (!list.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No series yet.') }) %></div><% } else { %>
     <% const srOrgs = (sr) => orgEntries(sr.organizingCommunity).map((e) => e.name); const allOrgs = [...new Set(list.flatMap(srOrgs))].sort(); %>
-    <% if (list.length > 3) { %><%- include('../../partials/listFilter', { target: '#sr-list', fields: allOrgs.length > 1 ? [{ key: 'org', icon: 'users-group', label: 'Organizers', all: 'All organizers', opts: allOrgs.map((n) => [n, n]) }] : [], sorts: [['', 'Sort'], ['entries:desc', 'Most entries'], ['title:asc', 'Title']] }) %><% } %>
+    <%- include('../../partials/listFilter', { target: '#sr-list', views: true, fields: allOrgs.length > 1 ? [{ key: 'org', icon: 'users-group', label: 'Organizers', all: 'All organizers', opts: allOrgs.map((n) => [n, n]) }] : [], sorts: [['', 'Sort'], ['entries:desc', 'Most entries'], ['title:asc', 'Title']] }) %>
+    <% if (asTable) { %>
+    <% const sth = (label, cls = '', ic = '') => `<th class="${cls}"${ic ? ` data-ic="${ic}"` : ''} aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>${h(label)}<i class="ti ti-selector"></i></button></th>`; %>
+    <div class="card"><div class="table-responsive"><table class="table table-vcenter card-table" data-sortable>
+      <thead><tr><%- sth(t('Series')) %><%- sth(t('Editions'), '', 'calendar') %><%- sth(t('Organizers'), '', 'users-group') %><%- sth(t('Entries'), 'text-end', 'files') %><%- sth(t('Participants'), 'text-end', 'users') %></tr></thead>
+      <tbody id="sr-list">
+      <% list.forEach((sr) => { const href = '/' + sr.slug; %>
+        <tr data-lf-text="<%= [sr.title, sr.shortDescription || '', ...srOrgs(sr)].join(' ').toLowerCase() %>" data-lf-org="|<%= srOrgs(sr).join('|') %>|" data-lf-title="<%= sr.title.toLowerCase() %>" data-lf-entries="<%= sr.entries || 0 %>">
+          <td><a href="<%= href %>"><%= sr.title %></a><% if (manager && (sr.status === 'draft' || sr.visibility !== 'public')) { %> <span class="badge bg-secondary-lt"><%= t(sr.status === 'draft' ? 'Draft' : sr.visibility === 'private' ? 'Members only' : 'Link only') %></span><% } %></td>
+          <td><span class="z-org-eds m-0"><% [...sr.years].reverse().forEach((y) => { %><a class="is-<%= y.state %>" href="<%= href %>/<%= y.slug %>"><%= digits(y.label) %></a><% }) %><% if (sr.moreYears) { %><a class="is-more" href="<%= href %>">+<%= digits(String(sr.moreYears)) %></a><% } %></span></td>
+          <td class="small text-secondary"><%= srOrgs(sr).join(', ') %></td>
+          <td class="text-end z-ed-n" data-v="<%= sr.entries || 0 %>"><%= formatNumber(sr.entries || 0) %></td>
+          <td class="text-end z-ed-n" data-v="<%= sr.people || 0 %>"><%= formatNumber(sr.people || 0) %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table></div></div>
+    <% } else { %>
     <div class="row row-cards" id="sr-list">
       <% list.forEach((sr) => { const href = '/' + sr.slug; %>
         <div class="col-md-6 col-lg-4" data-lf-text="<%= [sr.title, sr.shortDescription || '', ...srOrgs(sr)].join(' ').toLowerCase() %>" data-lf-org="|<%= srOrgs(sr).join('|') %>|" data-lf-title="<%= sr.title.toLowerCase() %>" data-lf-entries="<%= sr.entries || 0 %>">
@@ -47,5 +64,6 @@
         </div>
       <% }) %>
     </div>
+    <% } %>
   <% } %>
 </div></div>

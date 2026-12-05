@@ -655,12 +655,6 @@ async function editionTabs(req, res, next) {
     if (!entry || !entry.editionId) return next(); // a direct event of the series, or nothing
     const edition = await prisma.edition.findFirst({ where: { id: entry.editionId, deletedAt: null } });
     if (!edition) return next();
-    // Cards or a table: the choice is remembered on this device, the address stays clean.
-    if (['cards', 'table'].includes(req.query.view)) {
-      res.cookie('zury_ed_view', req.query.view, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
-      return res.redirect(req.path);
-    }
-    res.locals.edAsTable = /(?:^|;\s*)zury_ed_view=table/.test(String(req.headers.cookie || ''));
     // A draft edition (and its series) with a published event in it is active.
     if (edition.status === 'draft' && (await prisma.contest.count({ where: { deletedAt: null, editionId: edition.id, status: { notIn: ['draft'] } } }))) {
       await prisma.edition.update({ where: { id: edition.id }, data: { status: 'active' } }); edition.status = 'active';

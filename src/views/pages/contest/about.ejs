@@ -146,7 +146,7 @@
           <%
             const joinSteps = [
               { icon: 'brand-wikipedia', title: t('Log in with your Wikimedia account'), note: currentUser ? t('You are logged in.') : '', done: !!currentUser },
-              ...(signUp && signUp.url ? [{ icon: 'list-check', title: signUp.onwiki ? t('Sign up on the event page on the wiki') : t('Add your name to the event page on the wiki'), note: '', link: signUp.url }] : []),
+              ...(signUp && signUp.url ? [{ icon: 'list-check', title: signUp.campaign ? t('Register for the event on Wikimedia') : signUp.onwiki ? t('Sign up on the event page on the wiki') : t('Add your name to the event page on the wiki'), note: '', link: signUp.url }] : []),
               ...(settings.registrationRequired ? [{ icon: 'user-plus', title: t('Join the event here'), note: isParticipant ? t('You have joined.') : '', done: isParticipant }] : []),
             ];
           %>

@@ -141,7 +141,7 @@
            // Kept in step: Review and Submit open the event on its source, after a warning.
            const syncUrl = typeof syncSourceUrl !== 'undefined' ? syncSourceUrl : null;
            const syncAsk = syncName ? t('This event is run on {name}. Open it there?', { name: syncName }) : ''; %>
-        <% if (canReview) { %>
+        <% if (canReview && !['completed', 'archived', 'cancelled'].includes(contest.status)) { %>
           <% if (syncFrom) { %><a href="<%= syncUrl %>" class="btn z-btn-soft" target="_blank" rel="noopener" title="<%= syncTip %>" data-confirm="<%= syncAsk %>"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a>
           <% } else { %><a href="<%= base %>/review" class="btn z-btn-soft"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a><% } %>
         <% } %>
@@ -190,7 +190,7 @@
             <div class="dropdown-menu dropdown-menu-end">
               <% const amode = settings.reviewAssignment || 'open'; %>
               <% moreItems.forEach((m) => { if (!m) { %><div class="dropdown-divider"></div><% return; } const [path, icon, label] = m; %>
-                <% if (path === '/assignments' && !wikiScope) { %>
+                <% if (path === '/assignments' && !wikiScope && !['completed', 'archived', 'cancelled'].includes(contest.status)) { %>
                   <div class="z-dd-assign">
                     <a class="dropdown-item" href="<%= base %>/assignments"><i class="ti ti-<%= icon %> me-2"></i><%= t(label) %></a>
                     <form method="post" action="<%= base %>/assignments/mode" class="z-seg z-assign-mode is-sm" role="group" aria-label="<%= t('Who reviews which entry') %>">

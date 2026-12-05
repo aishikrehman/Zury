@@ -195,9 +195,12 @@ document.addEventListener('click', (e) => {
   } else {
     const on = sw.getAttribute('aria-checked') !== 'true';
     html.classList.toggle(sw.dataset.uiClass, on);
-    sw.setAttribute('aria-checked', String(on));
-    const box = sw.querySelector('input');
-    if (box) box.checked = on;
+    // The menu's icon and the settings switch are the same choice: keep both in step.
+    document.querySelectorAll(`[data-ui-switch="${sw.dataset.uiSwitch}"]`).forEach((b) => {
+      b.setAttribute('aria-checked', String(on));
+      const box = b.querySelector('input');
+      if (box) box.checked = on;
+    });
     query = `${sw.dataset.uiSwitch}=${on ? 1 : 0}`;
   }
   fetch(`/preferences/display?${query}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
@@ -321,9 +324,10 @@ document.querySelectorAll('form').forEach((form) => {
 
 (() => {
   // Lists that refresh themselves (not a chat: its own script brings new messages, and its box keeps what is typed).
-  const live = document.querySelector('[data-live]:not([data-chat])');
+  const live = document.querySelector('[data-live=""]');
   if (!live) return;
   let busy = false;
+  let lastHtml = null; // the list as the server last gave it
   // A quiet refresh keeps what the reader set: which groups are open or folded, and the people's order.
   const keep = () => {
     const folded = new Map([...live.querySelectorAll('[data-group-toggle]')].map((r) => [r.dataset.groupToggle, r.classList.contains('is-folded')]));
@@ -352,8 +356,12 @@ document.querySelectorAll('form').forEach((form) => {
     try {
       const res = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-      const fresh = doc.querySelector('[data-live]:not([data-chat])');
-      if (fresh) {
+      const fresh = doc.querySelector('[data-live=""]');
+      // A quiet refresh changes nothing on screen unless the list itself changed since it was last read.
+      const html = fresh && fresh.innerHTML;
+      const same = !push && html === lastHtml;
+      if (fresh) lastHtml = html;
+      if (fresh && !same) {
         const was = push ? null : keep();
         // A quiet refresh redraws the list: no opening animation for what was already open.
         if (!push) { live.classList.add('z-no-anim'); setTimeout(() => live.classList.remove('z-no-anim'), 3000); }
@@ -362,6 +370,7 @@ document.querySelectorAll('form').forEach((form) => {
         // Open groups first, then tell the page: the open people's entries are loaded again on that signal.
         if (was) restore(was);
         live.dispatchEvent(new CustomEvent('zury:refreshed', { bubbles: true }));
+        if (window.zuryCharts) window.zuryCharts(live);
       }
     } catch { /* keep the list as it is */ }
     busy = false;
@@ -377,10 +386,24 @@ document.querySelectorAll('form').forEach((form) => {
     // Other forms (withdraw, remove, review) go the normal way: their confirmation and message show.
   }, true);
   window.addEventListener('popstate', () => load(location.href, false));
-  setInterval(() => {
+  // No timer of its own: the list is read again when the reader comes back to it (from the review tab,
+  // another window, or Back), and redrawn only if it changed. "Live" keeps it updating every 20 seconds.
+  let liveTimer = null;
+  const quiet = () => {
+    if (!live.isConnected) { clearInterval(liveTimer); return; } // left for another page
     if (document.hidden || live.querySelector('input[type=checkbox]:checked') || live.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     load(location.href, false);
-  }, 20000);
+  };
+  // On leaving, the list as it stands is read once, so the first return redraws only if something changed.
+  const note = () => { if (lastHtml !== null || busy || !live.isConnected) return; fetch(location.href, { headers: { 'X-Requested-With': 'fetch' } }).then((r) => r.text()).then((t) => { const f = new DOMParser().parseFromString(t, 'text/html').querySelector('[data-live=""]'); if (f && lastHtml === null) lastHtml = f.innerHTML; }).catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) note(); else quiet(); });
+  window.addEventListener('blur', note);
+  window.addEventListener('focus', quiet);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) quiet(); });
+  // "Live updates" (display menu): while on, the list is read again every 20 seconds.
+  const setTimer = () => { clearInterval(liveTimer); let on = false; try { on = localStorage.getItem('zury.live') === '1'; } catch { /* off */ } liveTimer = on ? setInterval(quiet, 20000) : null; };
+  document.addEventListener('zury:live', () => { setTimer(); if (liveTimer) quiet(); });
+  setTimer();
 
 })();
 
@@ -1111,7 +1134,7 @@ document.addEventListener('click', (e) => {
   if (!rows.length) return;
   const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
   const put = (tpl, n) => tpl.replace('{n}', nf.format(n));
-  const tick = () => rows.forEach((el) => {
+  const tick = () => document.querySelectorAll('[data-countdown]').forEach((el) => {
     const ms = new Date(el.dataset.countdown).getTime() - Date.now();
     if (ms <= 0) { el.textContent = '—'; return; }
     const d = Math.floor(ms / 86400000); const h = Math.floor((ms % 86400000) / 3600000); const m = Math.floor((ms % 3600000) / 60000);
@@ -1147,18 +1170,26 @@ document.addEventListener('click', (e) => {
 
 // Dashboard: "Worth improving" asks for quick checks on one's accepted articles (shown only if something is found).
 (function () {
-  const box = document.querySelector('[data-hints]');
-  if (!box) return;
+  if (!document.querySelector('[data-hints]')) return;
+  let got = null; // read once; a live update of the page puts the same list back
+  const show = (box, j) => {
   const L = JSON.parse(box.dataset.labels || '{}');
   const esc = window.zEsc;
   const nf = new Intl.NumberFormat(document.documentElement.lang || undefined);
-  fetch(box.dataset.hints, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => {
     if (!j.items || !j.items.length) return;
     box.querySelector('[data-hints-list]').innerHTML = j.items.map((x) => '<div class="list-group-item z-hint-row"><span class="min-w-0 flex-fill"><a class="d-block text-truncate fw-medium" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a><span class="z-hint-tags">'
       + x.issues.map((i) => '<span>' + esc(i.startsWith('lint:') ? L.lint.replace('{n}', nf.format(Number(i.slice(5)))) : L[i]) + '</span>').join('') + '</span></span>'
       + '<a class="btn btn-sm btn-ghost-primary" href="' + esc(x.edit) + '" target="_blank" rel="noopener" title="' + esc(L.edit) + '"><i class="ti ti-pencil"></i></a></div>').join('');
     box.hidden = false;
-  }).catch(() => {});
+  };
+  const run = () => {
+    const box = document.querySelector('[data-hints]');
+    if (!box) return;
+    if (got) return show(box, got);
+    fetch(box.dataset.hints, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => { got = j; show(box, j); }).catch(() => {});
+  };
+  run();
+  document.addEventListener('zury:refreshed', run);
 })();
 
 // Recognition designs: the chosen SVG file goes into the form as text; only the criteria that fit
@@ -1527,6 +1558,32 @@ document.addEventListener('click', (e) => {
   });
 });
 
+// Long lists: [data-clip="8"] shows its first 8 (visible) items and a "Show N more" button under it
+// ([data-clip-label] with {n}); the button opens the rest in place, nothing reloads. A chip filter re-counts.
+(function () {
+  const fmt = (n) => { try { return new Intl.NumberFormat(document.documentElement.lang || 'en').format(n); } catch (e) { return String(n); } };
+  const run = (box) => {
+    const n = Number(box.dataset.clip) || 8;
+    const kids = [...box.children];
+    kids.forEach((x) => x.classList.remove('is-clipped'));
+    const shown = kids.filter((x) => !x.hidden);
+    const more = box.classList.contains('is-open') ? 0 : shown.length - n;
+    if (more > 0) shown.slice(n).forEach((x) => x.classList.add('is-clipped'));
+    let btn = box.zClipBtn;
+    if (more > 0 && !btn) {
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'z-clip-more';
+      btn.addEventListener('click', () => { box.classList.add('is-open'); run(box); });
+      (box.closest('.table-responsive') || box.closest('table') || box).after(btn);
+      box.zClipBtn = btn;
+    }
+    if (btn) { btn.hidden = more <= 0; btn.innerHTML = '<i class="ti ti-chevron-down"></i>' + (box.dataset.clipLabel || '+{n}').replace('{n}', fmt(more)); }
+  };
+  document.querySelectorAll('[data-clip]').forEach(run);
+  document.addEventListener('zury:refreshed', () => document.querySelectorAll('[data-clip]').forEach(run));
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-chip-filter] [data-chip]')) setTimeout(() => document.querySelectorAll('[data-clip]').forEach(run)); });
+})();
+
 // Ticking rows for one form: <input data-check-all="f"> ticks every visible box of form f; [data-check-count="f"]
 // shows how many are ticked; [data-needs-check="f"] buttons wait until one is.
 (() => {
@@ -1568,7 +1625,8 @@ document.addEventListener('click', (e) => {
     pill.classList.add('is-locked');
   };
   const tip = (s) => { const o = s.selectedOptions[0]; s.title = o && s.selectedIndex > 0 ? o.text : ''; };
-  document.querySelectorAll('.z-pill > select, .z-ttf > select').forEach((s) => { lock(s); tip(s); });
+  // Measured once the page's fonts are in (Bangla measured in a fallback font comes out too narrow).
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => document.querySelectorAll('.z-pill > select, .z-ttf > select').forEach((s) => { lock(s); tip(s); }));
   document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.z-pill > select, .z-ttf > select')) tip(e.target); });
 })();
 
@@ -1904,8 +1962,30 @@ document.addEventListener('click', (e) => {
     if (heads.length < 3) return;
     const label = (th) => (th.textContent.trim() || th.getAttribute('title') || (th.querySelector('[title]') || {}).title || '');
     tb.querySelectorAll('tbody tr').forEach((tr) => {
-      [...tr.children].forEach((td, i) => { if (i && heads[i]) td.setAttribute('data-label', label(heads[i])); });
+      // A heading with data-ic shows as that icon instead of its words; "-" (a badge that says enough): nothing.
+      [...tr.children].forEach((td, i) => {
+        if (!i || !heads[i] || td.querySelector(':scope > .z-rt-ic')) return;
+        const ic = heads[i].dataset.ic;
+        if (!ic) return td.setAttribute('data-label', label(heads[i]));
+        if (ic === '-') return;
+        const el = document.createElement('i');
+        el.className = 'ti ti-' + ic + ' z-rt-ic'; el.title = label(heads[i]); el.setAttribute('aria-label', el.title);
+        td.prepend(el);
+      });
     });
     tb.classList.add('z-rtable');
+  });
+})();
+
+// Display menu: "Live updates", kept in this browser; lists that can update themselves follow it.
+(function () {
+  const on = () => { try { return localStorage.getItem('zury.live') === '1'; } catch { return false; } };
+  document.querySelectorAll('[data-live-toggle]').forEach((c) => { c.checked = on(); });
+  document.addEventListener('change', (e) => {
+    const c = e.target.closest && e.target.closest('[data-live-toggle]');
+    if (!c) return;
+    try { localStorage.setItem('zury.live', c.checked ? '1' : '0'); } catch { /* not kept */ }
+    document.querySelectorAll('[data-live-toggle]').forEach((x) => { x.checked = c.checked; });
+    document.dispatchEvent(new CustomEvent('zury:live'));
   });
 })();

@@ -273,7 +273,8 @@ async function index(req, res, next) {
     const ps = require('../services/participationService');
     const pp = ps.read(req.settings);
     const joinedNow = req.user ? (await membershipService.activeRoles(req.contest.id, req.user.id)).includes('participant') : false;
-    const showSignUp = req.user && pp.page && (pp.mode === 'onwiki' ? !joinedNow : joinedNow);
+    const elsewhere = pp.mode === 'onwiki' || pp.mode === 'campaign';
+    const showSignUp = req.user && (pp.mode === 'campaign' ? !!pp.event : pp.page) && (elsewhere ? !joinedNow : joinedNow);
     if (result.items && result.items.length) submissionService.fillMissingDetails(result.items, req.contest);
     res.render('pages/contest/submissions', {
       rowsMode: !!rowsFor,
@@ -281,10 +282,10 @@ async function index(req, res, next) {
       keyStats: personPage || rowsFor || hidden ? null : (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').keyStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
       intro: personPage || rowsFor ? undefined : {
         myEntries: req.user ? await submissionService.myEntries(req.user.id, req.contest.id).then((m) => (hidden && m ? submissionService.maskMine(m) : m)) : null,
-        signUp: showSignUp ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: pp.mode === 'onwiki' } : null,
+        signUp: showSignUp ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: elsewhere, campaign: pp.mode === 'campaign' } : null,
       },
       templateLink,
-      canWithdraw: (s) => req.user?.id === s.participantId && submissionService.WITHDRAWABLE.includes(s.status) && ['participant', 'both'].includes(require('../services/participationService').read(req.settings).rules.withdraw),
+      canWithdraw: (s) => req.user?.id === s.participantId && !['completed', 'archived', 'cancelled'].includes(req.contest.status) && submissionService.WITHDRAWABLE.includes(s.status) && ['participant', 'both'].includes(require('../services/participationService').read(req.settings).rules.withdraw),
       canAppealRow: (s) => reviewService.canAppeal({ submission: s, contest: req.effective.contest, settings: req.settings, user: req.user }),
       title: personPage ? `${personPage.username} — ${req.contest.title}` : `Submissions — ${req.contest.title}`,
       result,
@@ -393,7 +394,7 @@ async function destroy(req, res, next) {
 async function destroyReview(req, res, next) {
   try {
     const review = require('../services/reviewService');
-    if (review.archivedFor(req.effective ? req.effective.contest : req.contest, req.permissions)) { req.flash('danger', req.t('This event is archived.')); return res.redirect(`${req.base}/review?entry=${req.params.submissionId}`); }
+    if (review.archivedFor(req.effective ? req.effective.contest : req.contest, req.permissions)) { req.flash('danger', req.t('This event is over: it can no longer change.')); return res.redirect(`${req.base}/review?entry=${req.params.submissionId}`); }
     const r = await prisma.review.findFirst({ where: { id: Number(req.params.reviewId), submissionId: Number(req.params.submissionId), contestId: req.contest.id }, include: { juror: { select: { username: true } } } });
     if (r) {
       await prisma.review.delete({ where: { id: r.id } });

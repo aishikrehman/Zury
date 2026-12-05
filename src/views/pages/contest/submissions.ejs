@@ -25,7 +25,10 @@
     return `<th class="${cls}"${on ? ` aria-sort="${filters.dir === 'asc' ? 'ascending' : 'descending'}"` : ''}><a class="z-sort${on ? ' active' : ''}" href="${h(qs({ sort: key, dir, page: null }))}">${h(label)} <i class="ti ti-${icon}"></i></a></th>`;
   };
   const canManage = can('manageEvent');
-  const canReview = (s) => reviewWikis === null || (reviewWikis || []).includes(s.wiki);
+  // A finished, archived or cancelled event is over: no reviewing, ticking or re-checking here.
+  const closed = ['completed', 'archived', 'cancelled'].includes(contest.status);
+  const tickMgr = canManage && !closed;
+  const canReview = (s) => !closed && (reviewWikis === null || (reviewWikis || []).includes(s.wiki));
   // Quick review beside the review button (on unless the event turns it off).
   let pRules = {}; try { pRules = (JSON.parse(settings.participation || '{}') || {}).rules || {}; } catch (e) { pRules = {}; }
   const quickHere = pRules.quickOnEntries !== 'off';
@@ -45,16 +48,17 @@
     feather: '<svg class="z-rv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4M2 13h4M4 17h3"/><path d="M10.5 19.5l9-9M19.5 10.5c.8 3.6-2 7.4-6.3 8M19.5 10.5c-3.6-.8-7.4 2-8 6.3M12.6 17.4h3M12.6 17.4v-3"/></svg>',
   };
   // Reviewers accept, reject or clear many entries right here (each review made so is tagged "bulk").
-  const bulk = !!currentUser && reviewWikis !== undefined && (reviewWikis === null || reviewWikis.length > 0);
+  const bulk = !closed && !!currentUser && reviewWikis !== undefined && (reviewWikis === null || reviewWikis.length > 0);
   // Reviewers' notes this person may read (the entry's own participant and organizers once decided; reviewers as the event allows).
   const notesOf = (s) => { const decided = ['approved', 'rejected', 'disqualified'].includes(s.status); return (s.reviews || []).filter((rv) => rv.comment && currentUser && (((s.participantId === currentUser.id || canManage) && decided) || (typeof reviewerSees !== 'undefined' && reviewerSees && (typeof secretReviews === 'undefined' || !secretReviews || decided)))); };
+  // The tick column only when some row on this page can be ticked (else it is an empty strip on the left).
+  const showTick = !linkedName && (bulk || tickMgr) && ((typeof lazyRows !== 'undefined' && lazyRows) || result.items.some((s) => tickMgr || (bulk && reviewable(s))));
   const hidden = `<input type="hidden" name="_csrf" value="${h(csrfToken)}"><input type="hidden" name="back" value="${h(back)}">`;
 %>
 <%- include('../../partials/contestHeader', { active: 'submissions' }) %>
 <div class="page-body"><div class="container-xl">
   <% if (typeof intro !== 'undefined') { %>
-    <% if (intro.signUp && intro.signUp.url) { %><div class="alert alert-info d-flex align-items-center gap-2"><i class="ti ti-list-check"></i><div class="flex-fill"><%= intro.signUp.onwiki ? t('Sign up on the event page on the wiki, then join here.') : t('Add your name to the event page on the wiki.') %></div><a class="btn btn-sm btn-primary" href="<%= intro.signUp.url %>" target="_blank" rel="noopener"><%= t('Open') %></a></div><% } %>
-    <% if (contest.description) { %><details class="z-intro2 mb-3"><summary><i class="ti ti-info-circle"></i><%= t('About this event') %><i class="ti ti-chevron-down z-intro2-caret"></i></summary><div class="z-intro-full"><%= contest.description %></div></details><% } %>
+    <% if (intro.signUp && intro.signUp.url) { %><div class="alert alert-info d-flex align-items-center gap-2"><i class="ti ti-list-check"></i><div class="flex-fill"><%= intro.signUp.campaign ? t('Register for the event on Wikimedia, then join here.') : intro.signUp.onwiki ? t('Sign up on the event page on the wiki, then join here.') : t('Add your name to the event page on the wiki.') %></div><a class="btn btn-sm btn-primary" href="<%= intro.signUp.url %>" target="_blank" rel="noopener"><%= t('Open') %></a></div><% } %>
     <% if (typeof keyStats !== 'undefined' && keyStats && keyStats.total) { const k = keyStats; const st = k.status || {}; const pendN = (st.pending || 0) + (st.validated || 0) + (st.under_review || 0) + (st.appealed || 0); const rejN = (st.rejected || 0) + (st.disqualified || 0) + (st.invalid || 0); const w = k.wordStats; %>
       <div class="z-keystats z-ks2 mb-3">
         <% const wOn = settings.wordCountEnabled && w; const totW = wOn ? (w.all.words || 0) : 0; const totN = k.total || 0;
@@ -118,7 +122,7 @@
           <div class="dropdown-menu dropdown-menu-end">
             <a class="dropdown-item<%= filters.view === 'reviewers' ? ' active' : '' %>" href="<%= qs({ view: filters.view === 'reviewers' ? 'list' : 'reviewers', page: null }) %>"><i class="ti ti-grid-scan me-2"></i><%= t('By reviewer') %></a>
             <div class="dropdown-divider"></div>
-            <% if (canManage) { %>
+            <% if (canManage && !closed) { %>
               <form method="post" action="<%= base %>/submissions/revalidate-all"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="dropdown-item" type="submit"><i class="ti ti-refresh me-2"></i><%= t('Check all again') %><% if (allWikis && allWikis.some((w) => w.fountainCode)) { %> <span class="text-secondary small ms-1">+ Fountain</span><% } %></button></form>
             <% } %>
             <% if (can('manageEvent') || can('exportData')) { %>
@@ -132,7 +136,7 @@
     </div>
 
     <div class="z-table-tools">
-      <% if ((bulk || canManage) && result.items.length && !linkedName) { %><label class="z-tt-all"><input class="form-check-input m-0" type="checkbox" data-check-all="bulk-ids"><span><%= t('Select all') %></span></label><% } %>
+      <% if (showTick) { %><label class="z-tt-all"><input class="form-check-input m-0" type="checkbox" data-check-all="bulk-ids"><span><%= t('Select all') %></span></label><% } %>
       <% if (filters.view === 'people' && result.items.length) { %><button type="button" class="z-pexpand" data-pexpand aria-pressed="false"><i class="ti ti-chevrons-down"></i><span data-pexpand-label><%= t('Open all') %></span></button><% } %>
       <span class="z-tt-filters">
       <% const ttOpen = (icon, on) => `<label class="z-ttf${on ? ' is-on' : ''}"><i class="ti ti-${icon}"></i>`; const ttBadge = (n) => (n == null ? '' : `<span class="z-ttf-n">${h(formatNumber(n))}</span>`); %>
@@ -147,6 +151,7 @@
       <% if (awards.length) { %><%- ttOpen('award', !!filters.award) %><select form="subs-filters" class="form-select form-select-sm" name="award" aria-label="<%= t('Award category') %>" data-autosubmit><option value=""><%= t('All categories') %></option><% awards.forEach((a) => { %><option value="<%= a.name %>"<%= filters.award === a.name ? ' selected' : '' %>><%= a.name %></option><% }) %><option value="-"<%= filters.award === '-' ? ' selected' : '' %>><%= t('No award category') %></option></select><%- filters.award ? ttBadge(result.total) : '' %></label><% } %>
       <% if (currentUser && (canManage || juryOn || reviewWikis === null || (reviewWikis || []).length)) { %><%- ttOpen('grid-scan', !!filters.reviewed) %><select form="subs-filters" class="form-select form-select-sm" name="reviewed" aria-label="<%= t('Reviewed') %>" data-autosubmit><option value=""><%= t('Reviewed or not') %></option><option value="none"<%= filters.reviewed === 'none' ? ' selected' : '' %>><%= t('Not reviewed yet') %></option><option value="notmine"<%= filters.reviewed === 'notmine' ? ' selected' : '' %>><%= t('Not reviewed by me') %></option><option value="mine"<%= filters.reviewed === 'mine' ? ' selected' : '' %>><%= t('Reviewed by me') %></option></select><%- filters.reviewed ? ttBadge(result.total) : '' %></label><% } %>
       <% if (filters.status || filters.participant || filters.mine || filters.others || filters.kind || filters.award || filters.reviewed || filters.q) { %><a class="z-tt-reset" href="<%= qs({ status: null, participant: null, mine: null, kind: null, award: null, reviewed: null, q: null, page: null }) %>" title="<%= t('Reset filters') %>" aria-label="<%= t('Reset filters') %>"><i class="ti ti-filter-off"></i></a><% } %>
+      <% const perTop = typeof perChoices !== 'undefined' ? perChoices : []; if (perTop.length && result.perPage <= perTop[perTop.length - 1] && result.total > perTop[0]) { %><label class="z-ttf" title="<%= t('Per page') %>"><i class="ti ti-list-numbers"></i><select class="form-select form-select-sm" data-nav-select aria-label="<%= t('Per page') %>"><% perTop.forEach((n) => { %><option value="<%= qs({ per: n, page: null }) %>"<%= n === result.perPage ? ' selected' : '' %>><%= formatNumber(n) %></option><% }) %></select></label><% } %>
       </span>
       <span class="z-bulk-slot"></span>
       <% if (filters.view === 'people' && settings.wordCountEnabled) { %><div class="z-show-pick"><span><%= t('Show') %></span><div class="btn-group z-seg" role="group" aria-label="<%= t('Show') %>">
@@ -172,13 +177,13 @@
             </select>
           <% }) %>
           <input type="hidden" name="comment">
-          <% if (currentUser && (bulk || canManage)) { %><button class="btn btn-sm btn-icon btn-primary" type="button" data-review-selected="<%= base %>/review" title="<%= t('Review') %>" aria-label="<%= t('Review') %>"><i class="ti ti-grid-scan"></i></button><% } %>
+          <% if (currentUser && bulk) { %><button class="btn btn-sm btn-icon btn-primary" type="button" data-review-selected="<%= base %>/review" title="<%= t('Review') %>" aria-label="<%= t('Review') %>"><i class="ti ti-grid-scan"></i></button><% } %>
           <% if (bulk) { %>
             <button class="btn btn-sm btn-icon btn-success" type="submit" name="decision" value="accept" title="<%= t('Accept selected') %>" aria-label="<%= t('Accept selected') %>"><i class="ti ti-check"></i></button>
             <button class="btn btn-sm btn-icon btn-danger" type="submit" name="decision" value="reject" data-ask="comment" data-ask-text="<%= t('Why are they not accepted?') %>" title="<%= t('Reject selected') %>" aria-label="<%= t('Reject selected') %>"><i class="ti ti-x"></i></button>
             <button class="btn btn-sm btn-icon btn-ghost-warning" type="submit" formaction="<%= base %>/review/bulk-delete" data-confirm="<%= t('Delete the reviews of the selected entries? Reviewers delete only their own.') %>" title="<%= t('Delete reviews') %>" aria-label="<%= t('Delete reviews') %>"><i class="ti ti-eraser"></i></button>
           <% } %>
-          <% if (canManage) { %><button class="btn btn-sm btn-icon btn-ghost-danger" type="submit" formaction="<%= base %>/submissions/remove" data-confirm="<%= t('Remove the selected entries from the event?') %>" title="<%= t('Remove selected') %>" aria-label="<%= t('Remove selected') %>"><i class="ti ti-trash"></i></button><% } %>
+          <% if (tickMgr) { %><button class="btn btn-sm btn-icon btn-ghost-danger" type="submit" formaction="<%= base %>/submissions/remove" data-confirm="<%= t('Remove the selected entries from the event?') %>" title="<%= t('Remove selected') %>" aria-label="<%= t('Remove selected') %>"><i class="ti ti-trash"></i></button><% } %>
         </form>
       <% if (filters.view === 'gallery') { %>
       <%# Photos: a grid of pictures; a click opens the review window (reviewers) or the file on Commons. %>
@@ -191,7 +196,7 @@
             <a class="z-gal-img" href="<%= toReview ? base + '/review?entry=' + s.id : entryUrl(s) %>"<%- toReview ? '' : ' target="_blank" rel="noopener"' %> title="<%= s.title.replace(/^[^:]+:/, '') %>">
               <% if (f.thumbUrl) { %><img src="<%= f.thumbUrl %>" alt="<%= f.description || s.title %>" loading="lazy" referrerpolicy="no-referrer"><% } else { %><i class="ti ti-photo-off"></i><% } %>
             </a>
-            <% if ((bulk || canManage) && (canManage || (bulk && reviewable(s)))) { %><input class="form-check-input z-gal-tick" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %>
+            <% if (showTick && (tickMgr || (bulk && reviewable(s)))) { %><input class="form-check-input z-gal-tick" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %>
             <span class="z-gal-status"><%- include('../../partials/submissionStatus', { s: s.status }) %></span>
             <figcaption>
               <span class="text-truncate"><% if (who && s.participant) { %><i class="ti ti-user"></i><%= s.participant.username %><% } else { %><span class="text-secondary"><%= t('Anonymous') %></span><% } %></span>
@@ -236,7 +241,7 @@
       <% } else { %>
       <div class="table-responsive">
         <table class="table table-vcenter card-table z-subs-table<%= filters.view === 'people' ? ' is-people' : '' %>"<%- typeof lazyRows !== 'undefined' && lazyRows ? ` data-rows-src="${h(base + '/submissions' + qs({ page: null }))}"` : '' %><%- filters.view === 'people' ? ` data-show="${settings.wordCountEnabled ? 'b' : 'n'}"` : '' %>>
-          <thead><tr><% if (bulk || canManage) { %><th class="w-1 z-c-tick"></th><% } %><%- sortHead('title', t('Entry')) %><%- sortHead('participant', t('Participant')) %><%- sortHead('submitted', t('Date'), 'z-c-date') %><%- sortHead('status', t('Status')) %><% if (showReviewers) { %><%- sortHead('reviewers', t('Reviewers')) %><% } %><% if (settings.wordCountEnabled) { %><%- sortHead('words', t('Words'), 'text-end') %><% } %><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
+          <thead><tr><% if (showTick) { %><th class="w-1 z-c-tick"></th><% } %><%- sortHead('title', t('Entry')) %><%- sortHead('participant', t('Participant')) %><%- sortHead('submitted', t('Date'), 'z-c-date') %><%- sortHead('status', t('Status')) %><% if (showReviewers) { %><%- sortHead('reviewers', t('Reviewers')) %><% } %><% if (settings.wordCountEnabled) { %><%- sortHead('words', t('Words'), 'text-end') %><% } %><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
           <tbody>
             <% let lastPerson = null; let pAlt = false; let pSeen = 0; const personOf = Object.fromEntries(result.participants.map((pp) => [pp.id, pp])); %>
             <% let rows = result.items.map((s) => ({ s, group: null })); %>
@@ -270,7 +275,7 @@
               <% } %>
               <% if (!(filters.view === 'people' && typeof lazyRows !== 'undefined' && lazyRows)) { %>
               <tr<%- filters.view === 'people' ? ` data-group="${s.participantId}" data-st="${s.status === 'approved' ? 'is-ok' : ['rejected', 'disqualified', 'invalid'].includes(s.status) ? 'is-bad' : s.status === 'withdrawn' ? '' : 'is-wait'}" hidden class="${[pAlt && 'is-alt', (!rows[ri + 1] || rows[ri + 1].s.participantId !== s.participantId) && 'is-last'].filter(Boolean).join(' ')}"` : filters.view === 'reviewers' ? ` data-group="r-${group || 'none'}"` : '' %>>
-                <% if (bulk || canManage) { %><td class="z-c-tick"><% if (!linkedName && (canManage || (bulk && reviewable(s)))) { %><input class="form-check-input m-0" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %></td><% } %>
+                <% if (showTick) { %><td class="z-c-tick"><% if (tickMgr || (bulk && reviewable(s))) { %><input class="form-check-input m-0" type="checkbox" name="ids" value="<%= s.id %>" form="bulk-review" data-check="bulk-ids" aria-label="<%= t('Select') %> <%= s.title %>"><% } %></td><% } %>
                 <td class="z-c-title">
                   <div class="d-flex align-items-center">
                     <% if (meta.file && meta.file.thumbUrl) { %>
@@ -331,13 +336,10 @@
       <% if (bulk || canManage) { %>
       <% } %>
       <% const perList = typeof perChoices !== 'undefined' ? perChoices : []; %>
-      <% if (perList.length && result.perPage <= perList[perList.length - 1] && (pages > 1 || result.total > perList[0])) { %>
+      <% if (perList.length && result.perPage <= perList[perList.length - 1] && pages > 1) { %>
         <% const cur = result.page; const shown = [...new Set([1, cur - 1, cur, cur + 1, pages])].filter((i) => i >= 1 && i <= pages).sort((a, b) => a - b); %>
         <div class="card-footer z-pager">
           <span class="z-pager-sum text-secondary"><%= formatNumber(Math.min(result.total, (cur - 1) * result.perPage + 1)) %>–<%= formatNumber(Math.min(result.total, cur * result.perPage)) %> / <%= tn('{n} entry', '{n} entries', result.total) %></span>
-          <label class="z-pager-per" title="<%= t('Per page') %>"><i class="ti ti-list-numbers" aria-hidden="true"></i><span class="visually-hidden"><%= t('Per page') %></span>
-            <select class="form-select form-select-sm" data-nav-select aria-label="<%= t('Per page') %>"><% perList.forEach((n) => { %><option value="<%= qs({ per: n, page: null }) %>"<%= n === result.perPage ? ' selected' : '' %>><%= formatNumber(n) %></option><% }) %></select>
-          </label>
           <% if (pages > 1) { %><ul class="pagination m-0">
             <li class="page-item<%= cur === 1 ? ' disabled' : '' %>"><a class="page-link" href="<%= qs({ page: cur - 1 }) %>" aria-label="<%= t('Previous') %>"><i class="ti ti-chevron-left"></i></a></li>
             <% shown.forEach((i, k) => { %><% if (k && i - shown[k - 1] > 1) { %><li class="page-item disabled"><span class="page-link">…</span></li><% } %><li class="page-item<%= i === cur ? ' active' : '' %>"><a class="page-link" href="<%= qs({ page: i }) %>"><%= formatNumber(i) %></a></li><% }) %>

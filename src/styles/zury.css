@@ -3122,7 +3122,7 @@ body:has(.z-review-wrap) .gh-footer { display: none; }
 .z-ev-done > .z-ev-row.is-more { display: none; }
 .z-ev-done.is-open > .z-ev-row.is-more { display: flex; }
 .z-ev-done > .z-ev-more { grid-column: 1 / -1; }
-.z-ev-logo { overflow: hidden; background: var(--z-hover) !important; }
+.z-ev-logo { overflow: hidden; background-color: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
 .z-ev-logo img { width: 100%; height: 100%; object-fit: cover; }
 /* Quick look pop-up */
 .z-qlook { width: min(56rem, 96vw); height: min(44rem, 92vh); padding: 0; border: 0; border-radius: 1rem; box-shadow: 0 20px 60px rgba(0,0,0,.3); overflow: hidden; }
@@ -3396,7 +3396,7 @@ a.z-link-row:hover { background: var(--tblr-bg-surface-secondary, #f6f8fb); colo
 .z-camp-actions { border-top: 1px solid var(--z-border); padding-top: .7rem; margin-top: .15rem; }
 .z-camp-actions .btn-dark { padding: .3rem .75rem; font-size: .8125rem; }
 .z-camp-head { display: flex; align-items: center; gap: .7rem; margin-top: .2rem; }
-.z-camp-logo { width: 2.6rem; height: 2.6rem; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--tblr-bg-surface-secondary, #f3f5f8); font-size: 1.3rem; overflow: hidden; }
+.z-camp-logo { width: 2.6rem; height: 2.6rem; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 0; background: transparent; font-size: 1.3rem; overflow: hidden; }
 .z-camp-logo img { max-width: 80%; max-height: 80%; object-fit: contain; }
 .z-camp-head .z-camp-title { margin: 0; }
 /* Edition page: its numbers at the top (a link to its statistics), the surviving articles beside them */
@@ -5549,9 +5549,9 @@ html.z-theme-dark.z-pal-mono { --z-green: #aab2bf; --z-red: #aab2bf; --z-wait: #
 .z-camp-cuts .z-camp-cut > span { display: inline; }
 
 /* No logo of its own: the project's logo (Wikipedia, Wiktionary, Wikivoyage…), on a quiet tile. */
-.z-evhead-logo.is-proj { background-size: 72% !important; background-position: center; background-repeat: no-repeat; background-color: var(--z-hover) !important; border-radius: 18px; }
+.z-evhead-logo.is-proj { background-size: contain !important; background-position: center; background-repeat: no-repeat; background-color: transparent !important; border-radius: 0; }
 .z-camp-logo img.is-proj { max-width: 72%; max-height: 72%; }
-.z-ev-logo { background: var(--z-hover); }
+.z-ev-logo { background-color: transparent; }
 .z-ev-logo img { width: 78%; height: 78%; object-fit: contain; }
 /* A long description: two lines, then "…" (the whole text on hover). */
 .z-camp-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -5643,8 +5643,7 @@ html.z-pal-mono .card .avatar.bg-purple-lt[class*="-lt"][class*="bg-"], html.z-p
 .z-dash-sep-ic { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 10px; background: color-mix(in srgb, var(--z-brand) 10%, var(--tblr-bg-surface)); color: var(--z-brand); font-size: 1.05rem; flex: none; }
 .z-dash-sep-t { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--z-fg-muted); white-space: nowrap; }
 .z-dash-sep + .z-dash-trio, .z-dash-sep + .z-mine-stats { margin-top: 0; }
-.z-mine-stats + .z-glance, .z-mine-stats { margin-bottom: 0 !important; }
-.z-mine-stats + .z-glance { margin-top: 1rem; }
+.z-mine-stats { margin-bottom: 1rem !important; }
 /* Dashboard: the hello sits where the page title would be. */
 .z-dash-hello { gap: .6rem; min-width: 0; }
 .z-dash-hello .z-spot { flex: none; width: 3rem; height: auto; margin: 0; }
@@ -7275,3 +7274,176 @@ html body .z-set-control.is-stack > input[type="datetime-local"].form-control { 
 /* Any row with a text box: the box under its name, full width. */
 html body .z-set-row:has(> .z-set-control textarea:not([hidden])) { grid-template-columns: 1fr !important; gap: .4rem !important; }
 html body .z-set-row:has(> .z-set-control textarea:not([hidden])) > .z-set-control { width: 100% !important; }
+
+/* Settings (config and new event): compact. Each setting's name sits small above its field, and the
+   settings flow side by side in columns; a switch stays on its name's line. Headings, text boxes,
+   card choices and wide rows take the full width. */
+html body .z-config .z-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); column-gap: 1.25rem; padding: 0 1.1rem .9rem; }
+html body .z-config .z-set-list > .z-set-head { grid-column: 1 / -1; margin: 0 -1.1rem .1rem; }
+html body .z-config .z-set-list > .z-set-head ~ .z-set-head { margin-top: .6rem; }
+html body .z-config .z-set-list > .z-set-row { grid-template-columns: 1fr !important; gap: .3rem !important; padding: .6rem 0 0 !important; min-height: 0; border: 0 !important; align-content: start; }
+html body .z-config .z-set-list > .z-set-row[hidden] { display: none !important; }
+html body .z-config .z-set-list > .z-set-row > .z-set-label { font-size: .8125rem !important; font-weight: 600 !important; color: var(--z-fg-muted); }
+html body .z-config .z-set-list > .z-set-row > .z-set-label small { font-size: .75rem; }
+html body .z-config .z-set-list > .z-set-row > .z-set-control { width: 100% !important; max-width: none; }
+html body .z-config .z-set-list > .z-set-row > .z-set-control > .form-select,
+html body .z-config .z-set-list > .z-set-row > .z-set-control > .form-control,
+html body .z-config .z-set-list > .z-set-row > .z-set-control.is-stack > input[type="datetime-local"].form-control { max-width: none !important; margin: 0; }
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .z-switch:only-child),
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .form-switch:only-child) { grid-template-columns: 1fr auto !important; align-items: center; }
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .z-switch:only-child) > .z-set-control,
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .form-switch:only-child) > .z-set-control { width: auto !important; }
+html body .z-config .z-set-list > .z-set-row.is-wide,
+html body .z-config .z-set-list > .z-set-row:has(textarea:not([hidden])),
+html body .z-config .z-set-list > .z-set-row:has(.z-choices.is-rich),
+html body .z-config .z-set-list > .z-set-row:has(.form-selectgroup),
+html body .z-config .z-set-list > .z-set-row:has(input[name="submissionOpensAt"]),
+html body .z-config .z-set-list > .z-set-row:has(.z-set-inline) { grid-column: 1 / -1; }
+html body .z-config .z-set-list > .z-set-row:has(.z-choices.is-rich) > .z-set-label:empty { display: none; }
+html body .z-config .z-set-list > .z-set-row:has(input[type="datetime-local"]) { grid-template-columns: 1fr !important; }
+html body .z-config .z-set-list > .z-set-row:has(input[type="datetime-local"]) > .z-set-control { width: 100% !important; }
+html body .z-config .z-set-list > .z-set-row:has(input[type="datetime-local"]) input[type="datetime-local"].form-control { width: 100% !important; max-width: none !important; flex: 1 1 0 !important; }
+html body .z-config .z-set-list > .z-set-row > .z-set-control { justify-content: flex-start !important; justify-self: stretch !important; }
+/* The filter bar's cards / table switch sits beside the search. */
+html body .z-lf > .z-ed-view { order: 1; }
+/* Phone: each choice fills its cell, so its words show whole. */
+@media (max-width: 767.98px) {
+  html body .z-lf .z-events-pills > .z-pill:not(.is-reset) { width: 100%; }
+  html body .z-lf .z-pill > .form-select { flex: 1 1 auto; min-width: 0; max-width: none; width: 100%; }
+}
+/* A phone card's cells: an icon for the column (its name on hover), shown only when the table is cards. */
+.z-rt-ic { display: none; }
+@media (max-width: 767.98px) {
+  html body .z-rtable td > .z-rt-ic { display: inline-block; color: var(--z-fg-muted); font-size: .95rem; align-self: center; }
+}
+/* A series' editions as tiles: the edition's name large, its full name, a few numbers. */
+.z-ed-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 1rem; }
+.z-ed-tile { position: relative; display: flex; flex-direction: column; gap: .3rem; min-height: 11rem; padding: 1.25rem 1.35rem 1.1rem; border: 1px solid var(--tblr-border-color); border-radius: 16px; background: #fff; color: var(--tblr-body-color); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.z-ed-tile:hover { border-color: var(--z-brand, var(--tblr-primary)); box-shadow: 0 2px 10px rgba(0,0,0,.06); text-decoration: none; color: var(--tblr-body-color); }
+.z-ed-tile-name { font-size: 2.6rem; line-height: 1.1; font-weight: 700; color: var(--z-brand, var(--tblr-primary)); }
+.z-ed-tile-own { font-size: 1.05rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-ed-tile-title { font-size: .9rem; color: var(--z-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-ed-tile-figs { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: auto; padding-top: .6rem; font-size: .92rem; font-weight: 600; }
+.z-ed-tile-figs > span { display: inline-flex; align-items: center; gap: .25rem; }
+.z-ed-tile-figs .ti { font-size: 1.1rem; color: var(--z-fg-muted); }
+.z-ed-tile-figs .text-green .ti { color: inherit; }
+.z-ed-tile-dot { position: absolute; top: .85rem; inset-inline-end: .9rem; width: .55rem; height: .55rem; border-radius: 50%; background: var(--tblr-secondary); }
+.z-ed-tile.is-success .z-ed-tile-dot, .z-ed-tile.is-green .z-ed-tile-dot { background: var(--tblr-green); }
+.z-ed-tile.is-info .z-ed-tile-dot, .z-ed-tile.is-azure .z-ed-tile-dot, .z-ed-tile.is-blue .z-ed-tile-dot { background: var(--tblr-blue); }
+.z-ed-tile.is-warning .z-ed-tile-dot, .z-ed-tile.is-yellow .z-ed-tile-dot { background: var(--tblr-yellow); }
+/* The list filter bar: one line — search, choices, sort, then cards / table — all the same rounded height. */
+html body .z-events-toolbar.z-lf { flex-wrap: nowrap; gap: .45rem; padding: .35rem; border: 1px solid var(--tblr-border-color); border-radius: 999px; box-shadow: none; background: #fff; }
+html body .z-lf > .z-events-search { order: 0; flex: 1 1 10rem; }
+html body .z-lf > .z-events-search > .form-control { height: 2.1rem; border: 0; border-radius: 999px; box-shadow: none; background: var(--tblr-bg-surface-secondary, #f6f8fb); }
+html body .z-lf > .z-events-pills { order: 1; flex: 0 1 auto; width: auto; min-width: 0; }
+html body .z-lf .z-pill { height: 2.1rem; }
+html body .z-lf > .z-ed-view { order: 2; padding-inline-start: .35rem; border-inline-start: 1px solid var(--tblr-border-color); }
+html body .z-lf > .z-ed-view a { width: 2.1rem; height: 2.1rem; }
+@media (max-width: 767.98px) {
+  html body .z-events-toolbar.z-lf { flex-wrap: wrap; border-radius: 14px; }
+  html body .z-lf > .z-events-pills { order: 2; flex: 1 1 100%; }
+  html body .z-lf > .z-ed-view { order: 1; }
+}
+@media (min-width: 768px) {
+  html body .z-lf .z-events-pills > .z-pill { flex: 0 0 auto; }
+  html body .z-lf > .z-events-search { min-width: 8rem; }
+}
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .form-switch:only-child) > .z-set-control { justify-self: end !important; width: auto !important; }
+/* Review hub: the events to review fill the row; goal and the last 30 days side by side under them. */
+.z-rv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: 1rem; }
+.z-rv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1rem; align-items: stretch; }
+.z-rv-pair > .card { margin: 0 !important; height: 100%; }
+html body .z-rv-card { border-radius: 16px; box-shadow: none; border: 1px solid var(--tblr-border-color); border-top: 3px solid var(--tblr-primary); }
+.z-rv-card .card-body { display: flex; flex-direction: column; gap: .85rem; padding: 1.1rem 1.2rem; }
+.z-rv-card-top { display: flex; align-items: center; gap: .7rem; }
+.z-rv-card-title { display: block; font-size: 1.05rem; font-weight: 700; color: var(--tblr-body-color); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-rv-card-title:hover { color: var(--tblr-primary); }
+.z-rv-left { margin-inline-start: auto; display: inline-flex; align-items: center; gap: .2rem; padding: .15rem .55rem; border-radius: 999px; background: var(--tblr-bg-surface-secondary, #f4f6fa); color: var(--z-fg-muted); font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.z-rv-card-mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.z-rv-wait { display: flex; flex-direction: column; line-height: 1.1; }
+.z-rv-wait b { font-size: 2.4rem; font-weight: 800; }
+.z-rv-wait.is-on b { color: var(--tblr-primary); }
+.z-rv-wait.is-done b { color: var(--tblr-green); }
+.z-rv-wait span { font-size: .82rem; color: var(--z-fg-muted); }
+.z-rv-mine { display: flex; gap: .8rem; font-size: .9rem; font-weight: 600; }
+.z-rv-mine > span { display: inline-flex; align-items: center; gap: .2rem; }
+.z-rv-mine > span:first-child { color: var(--z-fg-muted); }
+.z-rv-prog { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: var(--z-fg-muted); white-space: nowrap; }
+.z-rv-prog .progress { flex: 1 1 auto; margin: 0; }
+.z-rv-acts { display: flex; gap: .5rem; margin-top: auto; }
+.z-rv-tile { border-radius: 14px !important; }
+@media (max-width: 767.98px) {
+  html body .z-lf .z-events-pills > label.z-pill { width: 100% !important; }
+  html body .z-lf .z-events-pills > label.z-pill:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
+}
+html body .z-rv-acts { align-items: center; gap: .4rem; }
+.z-ed-tile-when { display: inline-flex; align-items: center; gap: .3rem; font-size: .82rem; color: var(--z-fg-muted); }
+/* Long lists cut to their first few ([data-clip], ui.js): the rest open in place. */
+html body .is-clipped { display: none !important; }
+.z-clip-more { display: flex; align-items: center; justify-content: center; gap: .3rem; width: 100%; padding: .55rem; border: 0; border-top: 1px solid var(--tblr-border-color); background: #fff; color: var(--tblr-primary); font-size: .85rem; font-weight: 600; cursor: pointer; border-radius: 0 0 var(--tblr-card-border-radius, 12px) var(--tblr-card-border-radius, 12px); }
+.z-clip-more:hover { background: var(--tblr-bg-surface-secondary, #f6f8fb); }
+/* Dashboard: tighter rows, so more fits before the fold. */
+html body #my-events .z-prof-table td { padding-top: .45rem; padding-bottom: .45rem; }
+html body .z-glance .list-group-item { padding-top: .45rem; padding-bottom: .45rem; }
+html body .z-glance .list-group-item small { font-size: .75rem; }
+/* Dashboard: my entries in an event, in its row. */
+.z-my-n { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; text-decoration: none; }
+.z-my-n .text-green { display: inline-flex; align-items: center; gap: .1rem; font-weight: 500; }
+/* Dashboard hero: hello, numbers and actions on the left, a line drawing on the right; plain white, full width. */
+.z-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); align-items: center; gap: 1.5rem; padding: 1.6rem 1.8rem; border: 1px solid var(--tblr-border-color); border-radius: 20px; background: #fff; overflow: hidden; }
+.z-hero-hello { margin: 0 0 .9rem; font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
+.z-hero-figs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
+.z-hero-figs a { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .8rem; border: 1px solid var(--tblr-border-color); border-radius: 999px; color: var(--tblr-body-color); text-decoration: none; font-size: .88rem; }
+.z-hero-figs a:hover { border-color: var(--tblr-primary); color: var(--tblr-primary); }
+.z-hero-figs .ti { color: var(--tblr-primary); font-size: 1.05rem; }
+.z-hero-figs b { font-weight: 700; }
+.z-hero-figs span { color: var(--z-fg-muted); }
+.z-hero-acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.z-hero-art { width: 100%; height: auto; max-height: 13rem; }
+.z-account-bar:has(> nav:first-child) { justify-content: flex-end; }
+@media (max-width: 767.98px) {
+  .z-hero { grid-template-columns: 1fr; gap: .6rem; padding: 1.1rem; border-radius: 16px; }
+  .z-hero-art { order: -1; max-height: 8.5rem; }
+  .z-hero-hello { font-size: 1.35rem; text-align: center; }
+  .z-hero-figs, .z-hero-acts { justify-content: center; }
+  .z-hero-acts .btn { flex: 1 1 0; }
+}
+@media (max-width: 767.98px) {
+  html body .z-prof-table td.z-pt-n .ti { display: inline-block !important; margin-inline-end: .2rem; color: var(--z-fg-muted); }
+}
+
+/* Profile and settings: no sticky bars (the site bar and the settings tabs scroll away). */
+body:has(.z-prof-hero) .z-navbar, body:has(.z-set-nav) .z-navbar { position: relative; }
+.z-set-nav { position: static !important; }
+/* Profile hero: the person on the left, a drawing of medals on the right (as the dashboard's). */
+.z-prof-who { display: flex; align-items: center; gap: 1rem; margin-bottom: .9rem; }
+.z-prof-who .z-hero-hello { margin: 0 0 .3rem; }
+.z-prof-hero .z-prof-facts { margin: 0; gap: .3rem 1rem; font-size: .85rem; }
+.z-prof-hero .z-prof-facts a { color: inherit; }
+.z-prof-hero .z-prof-roles { margin-top: .2rem; }
+.z-prof-hero .z-hero-figs { margin-bottom: .6rem; }
+#prof-events > .z-dash-sep:first-child, .col-12 > .z-dash-sep:first-child { margin-top: .75rem; }
+@media (max-width: 767.98px) {
+  .z-prof-who { flex-direction: column; text-align: center; gap: .5rem; }
+  .z-prof-hero .z-prof-facts { justify-content: center; }
+  .z-prof-hero .z-prof-roles, .z-prof-hero .z-prof-roles .z-role-list { justify-content: center; }
+}
+.z-prof-hero .z-prof-roles:not(:has(*)) { display: none; }
+.z-prof-hero.mb-3 { margin-bottom: 0 !important; }
+/* Display menu: the other accessibility switches, icons only. */
+html .z-dpick-a11y > .z-dpick-seg { width: 100% !important; height: auto !important; flex: 1 1 auto; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+html .z-dpick-a11y > .z-dpick-seg > a { width: auto; height: 1.85rem; }
+.z-dpick-seg > a[aria-checked="true"] { background: var(--z-brand); color: #fff; }
+/* A row that takes the whole width of the settings grid (long multi-pickers such as namespaces). */
+html body .z-config .z-set-list > .z-set-row.z-set-wide { grid-column: 1 / -1; }
+/* Settings grid: a row that is only a switch sits as a field of its own (a box as tall as an input,
+   level with the inputs beside it), not a label floating above an empty space. */
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .z-switch:only-child),
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .form-switch:only-child) { align-self: end; margin-top: .6rem; padding: 0 .75rem !important; min-height: calc(1.4285em + .875rem + 2px); border: 1px solid var(--tblr-border-color) !important; border-radius: var(--tblr-border-radius, 6px); background: var(--tblr-bg-surface); }
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .z-switch:only-child) > .z-set-label,
+html body .z-config .z-set-list > .z-set-row:has(> .z-set-control > .form-switch:only-child) > .z-set-label { color: var(--tblr-body-color) !important; font-weight: 500 !important; }
+/* A full-width switch row (participation toggles): a plain line of its own, one under another, no box. */
+html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) { grid-template-columns: auto 1fr !important; column-gap: .6rem !important; align-items: center; padding: .5rem 0 0 !important; min-height: 0; margin: 0; border: 0 !important; background: none; }
+html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) > .z-set-control { grid-column: 1; grid-row: 1; justify-self: start !important; width: auto !important; }
+html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) > .z-set-control > .z-switch { justify-content: flex-start; width: auto; }
+html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) > .z-set-label { grid-column: 2; grid-row: 1; margin: 0; }

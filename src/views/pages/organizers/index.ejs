@@ -7,7 +7,24 @@
 </div></div>
 <div class="page-body"><div class="container-xl">
   <% if (!list.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No organizers yet. Name them in an event’s settings.') }) %></div><% } else { %>
-  <% if (list.length > 3) { %><%- include('../../partials/listFilter', { target: '#org-list', fields: kinds.length > 1 ? [{ key: 'kind', icon: 'category', label: 'Kind', all: 'All', opts: kinds.map((k) => [k, t(kindName[k])]) }] : [], sorts: [['', 'Most events'], ['entries:desc', 'Most entries'], ['name:asc', 'Name']] }) %><% } %>
+  <%- include('../../partials/listFilter', { target: '#org-list', views: true, fields: kinds.length > 1 ? [{ key: 'kind', icon: 'category', label: 'Kind', all: 'All', opts: kinds.map((k) => [k, t(kindName[k])]) }] : [], sorts: [['', 'Most events'], ['entries:desc', 'Most entries'], ['name:asc', 'Name']] }) %>
+  <% if (asTable) { %>
+  <% const sth = (label, cls = '', ic = '') => `<th class="${cls}"${ic ? ` data-ic="${ic}"` : ''} aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>${h(label)}<i class="ti ti-selector"></i></button></th>`; %>
+  <div class="card"><div class="table-responsive"><table class="table table-vcenter card-table" data-sortable>
+    <thead><tr><%- sth(t('Name')) %><%- sth(t('Kind'), '', '-') %><%- sth(t('Events'), 'text-end', 'calendar-event') %><%- sth(t('Entries'), 'text-end', 'files') %><%- sth(t('Participants'), 'text-end', 'users') %></tr></thead>
+    <tbody id="org-list">
+    <% list.forEach((o) => { const p = o.profile || {}; const local = p.localName && p.localName !== o.name ? p.localName : ''; const href = '/organizers/' + encodeURIComponent(o.slug); %>
+      <tr data-lf-text="<%= [o.name, local].join(' ').toLowerCase() %>" data-lf-kind="<%= p.kind || '' %>" data-lf-entries="<%= o.entries %>" data-lf-name="<%= o.name.toLowerCase() %>">
+        <td><a href="<%= href %>"><%= o.name %></a><% if (local) { %><span class="d-block text-secondary small fw-normal"><%= local %></span><% } %></td>
+        <td class="text-secondary small"><% if (p.kind) { %><i class="ti ti-<%= kindIcon[p.kind] || 'users-group' %> me-1"></i><%= t(kindName[p.kind]) %><% } %></td>
+        <td class="text-end z-ed-n"><%= formatNumber(o.events) %></td>
+        <td class="text-end z-ed-n" data-v="<%= o.entries %>"><%= formatNumber(o.entries) %></td>
+        <td class="text-end z-ed-n" data-v="<%= o.people %>"><%= formatNumber(o.people) %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div></div>
+  <% } else { %>
   <div class="row row-cards" id="org-list">
     <% list.forEach((o) => { const p = o.profile || {}; const local = p.localName && p.localName !== o.name ? p.localName : ''; const href = '/organizers/' + encodeURIComponent(o.slug); %>
       <div class="col-md-6 col-lg-4" data-lf-text="<%= [o.name, local].join(' ').toLowerCase() %>" data-lf-kind="<%= p.kind || '' %>" data-lf-entries="<%= o.entries %>" data-lf-name="<%= o.name.toLowerCase() %>">
@@ -43,5 +60,6 @@
       </div>
     <% }) %>
   </div>
+  <% } %>
   <% } %>
 </div></div>

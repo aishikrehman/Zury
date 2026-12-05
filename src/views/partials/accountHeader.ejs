@@ -12,32 +12,12 @@
     <div class="row g-4">
       <div class="col-12">
         <div class="z-account-bar mb-3">
-          <%# On the dashboard the hello takes the title's place (the tabs already say where you are). %>
-          <% if (tab !== 'dashboard') { %><h1 class="z-account-title"><% if (current) { %><i class="ti ti-<%= current[2] %>"></i><%= current[3] %><% } %></h1><% } else { %><h1 class="z-account-title z-dash-hello"><%- include('./spot', { kind: 'welcome', size: 48 }) %><%= t('Welcome back, {name}', { name: me.username }) %></h1><% } %>
+          <%# On the dashboard the hello is in the hero under this bar (the tabs already say where you are). %>
+          <% if (tab !== 'dashboard') { %><h1 class="z-account-title"><% if (current) { %><i class="ti ti-<%= current[2] %>"></i><%= current[3] %><% } %></h1><% } %>
           <nav class="z-seg ms-auto" aria-label="<%= t('Account') %>">
             <% tabs.forEach(([key, href, icon, label]) => { %><a href="<%= href %>" class="<%= key === tab ? 'active' : '' %>"<%- key === tab ? ' aria-current="page"' : '' %>><i class="ti ti-<%= icon %>"></i><%= label %></a><% }) %>
           </nav>
           <% if (typeof actions !== 'undefined' && actions) { %><div class="btn-list"><%- actions %></div><% } %>
         </div>
       </div>
-      <% if (tab === 'profile') { const mine = typeof prefs !== 'undefined' && prefs; %>
-        <%# Profile, full width: the person across the top; roles and preferences side by side below. %>
-        <div class="col-12">
-          <div class="card z-prof-head"><div class="card-body">
-            <div class="z-prof-avatar">
-              <%- include('./avatar', { u: me, size: 'xl' }) %>
-            </div>
-            <div class="z-prof-main">
-              <div class="z-prof-name"><%= me.username %> <span><%= me.homeWiki ? wikiLocal(me.homeWiki) : 'Wikimedia' %></span></div>
-              <div class="z-account-facts z-prof-facts">
-              <% if (me.wikimediaRegisteredAt) { %><div title="<%= t('Wikimedia account since') %>"><i class="ti ti-world"></i><%= formatDate(me.wikimediaRegisteredAt) %></div><% } %>
-              <div title="<%= t('Joined Zury') %>"><i class="ti ti-user-plus"></i><%= formatDate(me.createdAt) %></div>
-              <% if (typeof eventCount !== 'undefined') { %><div title="<%= t('Events') %>"><i class="ti ti-calendar-event"></i><%= tn('{n} event', '{n} events', eventCount) %></div><% } %>
-              <a href="https://meta.wikimedia.org/wiki/Special:CentralAuth/<%= encodeURIComponent(me.username.replace(/ /g, '_')) %>" rel="noopener" target="_blank"><i class="ti ti-external-link"></i><%= t('Wikimedia account') %></a>
-              </div>
-              <% if (typeof subject !== 'undefined' && subject) { %><div class="z-prof-roles"><%- include('./accessSummary', { s: subject }) %></div><% } %>
-            </div>
-          </div></div>
-        </div>
-      <% } %>
-      <div class="col-12">
+      <div class="col-12"<%- tab === 'dashboard' ? ' data-live' : '' %>>

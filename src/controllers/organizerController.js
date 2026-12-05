@@ -37,7 +37,12 @@ async function show(req, res, next) {
     // The team first, then the events' organizers who are not in it.
     const inTeam = new Set(members.map((m) => m.user.id));
     const team = [...members.map((m) => ({ username: m.user.username, role: m.role === 'admin' ? 'Administrator' : 'Member' })), ...people.filter((u) => !inTeam.has(u.id)).map((u) => ({ username: u.username, role: 'Organizer' }))];
-    res.render('pages/organizers/show', { ...v, title: `${found.name} — Zury`, tab: 'overview', events, totals, team });
+    const entryCounts = {};
+    if (events.length) {
+      const rows = await prisma.submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: events.map((c) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } });
+      for (const r of rows) { const c = entryCounts[r.contestId] || (entryCounts[r.contestId] = { entries: 0, accepted: 0 }); c.entries += r._count._all; if (r.status === 'approved') c.accepted += r._count._all; }
+    }
+    res.render('pages/organizers/show', { ...v, title: `${found.name} — Zury`, tab: 'overview', events, totals, team, entryCounts });
   } catch (err) { next(err); }
 }
 

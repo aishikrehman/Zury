@@ -110,8 +110,9 @@ async function show(req, res, next, view = 'pages/contest/show') {
         const ps = require('../services/participationService');
         const pp = ps.read(req.settings);
         const joined = roles.includes('participant');
-        const show = req.user && pp.page && (pp.mode === 'onwiki' ? !joined : joined);
-        return { signUp: show ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: pp.mode === 'onwiki' } : null };
+        const elsewhere = pp.mode === 'onwiki' || pp.mode === 'campaign';
+        const show = req.user && (pp.mode === 'campaign' ? !!pp.event : pp.page) && (elsewhere ? !joined : joined);
+        return { signUp: show ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: elsewhere, campaign: pp.mode === 'campaign' } : null };
       })(),
       eligibility,
       typeDef: EVENT_TYPES[req.contest.type],
@@ -368,7 +369,7 @@ async function peopleData(req) {
   return {
     progress,
     fromWikis,
-    importable: (pp.mode === 'onwiki' && !!pp.page) || pp.mode === 'list',
+    importable: (pp.mode === 'onwiki' && !!pp.page) || (pp.mode === 'campaign' && !!pp.event) || pp.mode === 'list',
     blocks,
     canBlock: (req.wikiScope || req.eventWikis.length > 1 ? req.scope.global : req.permissions).has('manageParticipants'),
     members: (wiki ? members.filter((m) => !m.wiki || m.wiki === wiki) : members).filter((m) => staff || !(req.settings.anonymousParticipants && m.role === 'participant')),
@@ -407,8 +408,8 @@ async function juryHubData(req) {
   return {
     jury: { progress: jp, activity },
     roleOf,
-    canRebalance: assignedMode && (req.permissions.has('assignJury') || req.permissions.has('manageAssignments')),
-    canReviewHere: req.permissions.has('reviewEvent') && req.contest.status !== 'archived',
+    canRebalance: assignedMode && !['completed', 'archived', 'cancelled'].includes(req.contest.status) && (req.permissions.has('assignJury') || req.permissions.has('manageAssignments')),
+    canReviewHere: req.permissions.has('reviewEvent') && !['completed', 'archived', 'cancelled'].includes(req.contest.status),
   };
 }
 

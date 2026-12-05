@@ -113,6 +113,14 @@ app.use((req, res, next) => {
   res.locals.ui = require('./config/displayOptions').read({});
   res.locals.uiClasses = '';
   res.locals.DISPLAY_SWITCHES = require('./config/displayOptions').SWITCHES;
+  // Lists as cards or as a table (the filter bar's switch): one choice for every list, kept on this device.
+  if (req.method === 'GET' && ['cards', 'table'].includes(req.query.view)) {
+    res.cookie('zury_view', req.query.view, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+    const rest = new URLSearchParams(req.query); rest.delete('view');
+    return res.redirect(req.path + (rest.toString() ? '?' + rest : ''));
+  }
+  const viewCk = String(req.headers.cookie || '').match(/(?:^|;\s*)zury_view=(\w+)/) || String(req.headers.cookie || '').match(/(?:^|;\s*)zury_ed_view=(\w+)/);
+  res.locals.asTable = !!viewCk && viewCk[1] === 'table';
   next();
 });
 

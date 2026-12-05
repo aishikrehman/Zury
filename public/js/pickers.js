@@ -64,6 +64,8 @@
       chip.append(h, x);
       box.insertBefore(chip, input);
     };
+    // The text box first: chosen names go in front of it (a saved name used to fail here, leaving the bare list).
+    box.append(input, list);
     [...el.selectedOptions].forEach((o) => add(o.value));
     input.name = '';
     input.required = false;
@@ -72,7 +74,6 @@
     input.addEventListener('change', () => { if (rows.has(input.value.trim())) { add(input.value); input.value = ''; } });
     input.addEventListener('blur', () => { if (input.value.trim()) { add(input.value); input.value = ''; } });
     el.replaceWith(box);
-    box.append(input, list);
   }
 
   // Wiki: two plain dropdowns — the language (or Commons, Wikidata…), then that language's wikis.

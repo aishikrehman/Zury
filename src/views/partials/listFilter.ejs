@@ -1,7 +1,8 @@
 <%# One filter bar for a list on the page (events, editions, organizers), filtered in the browser (listfilter.js).
     Locals: target (the list's selector), fields [{ key, icon, label, all, opts: [[value, label]] }] (only those
     with a choice), sorts [[value, label]] (value "attr:asc|desc"; the first is the list's own order). Each item
-    in the list carries data-lf-text and one data-lf-<key> per field ("|a|b|" for several). %>
+    in the list carries data-lf-text and one data-lf-<key> per field ("|a|b|" for several).
+    views: true adds the cards / table switch (asTable, from the zury_view cookie). %>
 <div class="z-events-toolbar z-lf" data-lf="<%= target %>">
   <div class="input-icon z-events-search"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input type="search" class="form-control form-control-sm" data-lf-q placeholder="<%= t('Search') %>" aria-label="<%= t('Search') %>"></div>
   <div class="z-events-pills">
@@ -9,5 +10,6 @@
     <% if (locals.sorts && sorts.length > 1) { %><label class="z-pill" title="<%= t('Sort') %>"><i class="ti ti-sort-descending" aria-hidden="true"></i><select class="form-select form-select-sm" data-lf-sort aria-label="<%= t('Sort') %>"><% sorts.forEach(([v, l]) => { %><option value="<%= v %>"><%= t(l) %></option><% }) %></select></label><% } %>
     <button type="button" class="z-pill is-reset" data-lf-reset hidden title="<%= t('Reset') %>" aria-label="<%= t('Reset') %>"><i class="ti ti-x"></i></button>
   </div>
+  <% if (locals.views) { %><span class="z-ed-view" role="group" aria-label="<%= t('View') %>"><% [['cards', 'layout-grid', 'Cards', !asTable], ['table', 'table', 'Table', asTable]].forEach(([v, ic, l, on]) => { %><a class="<%= on ? 'is-on' : '' %>" href="?view=<%= v %>" title="<%= t(l) %>" aria-label="<%= t(l) %>"<%- on ? ' aria-current="true"' : '' %>><i class="ti ti-<%= ic %>"></i></a><% }) %></span><% } %>
 </div>
 <div class="text-secondary text-center py-4" data-lf-none hidden><%= t('No matches') %></div>

@@ -12,7 +12,7 @@
   const pts = items.filter((it) => it.lat != null && it.lon != null).map((it) => ({ a: it.lat, o: it.lon, t: it.name, th: thumb(it.image), v: '', u: itemUrl(it), s: it.entries.length ? 'approved' : 'todo' }));
 %>
 <%- include('../../partials/contestHeader', { active: 'list' }) %>
-<div class="page-body"><div class="container-xl">
+<div class="page-body"><div class="container-xl" data-live>
   <% if (items.length) { %>
     <div class="z-wl-head">
       <span class="z-wl-n"><b><%= formatNumber(covered) %></b> / <%= formatNumber(items.length) %></span>
@@ -44,7 +44,7 @@
                     <a class="z-wl-done" href="<%= done === 1 ? base + '/submissions/' + it.entries[0].id : base + '/submissions?q=' + encodeURIComponent(photos ? it.cat : it.article) %>"><i class="ti ti-circle-check"></i><%= formatNumber(done) %></a>
                   <% } else if (photos) { %>
                     <a class="btn btn-sm z-btn-soft" href="<%= uploadUrl(it) %>" target="_blank" rel="noopener" title="<%= t('Upload on Commons') %>"><i class="ti ti-cloud-upload"></i></a>
-                  <% } else if (it.article && currentUser) { %>
+                  <% } else if (it.article && currentUser && contest.status === 'active') { %>
                     <a class="btn btn-sm z-btn-soft" href="<%= base %>/submit?entry=<%= encodeURIComponent(it.article) %>" title="<%= t('Submit entries') %>"><i class="ti ti-upload"></i></a>
                   <% } else { %><span class="text-secondary">—</span><% } %>
                 </td>

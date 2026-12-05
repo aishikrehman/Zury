@@ -2,7 +2,7 @@
 <%# Settings: a section menu on the left (a strip on phones), each section a card of rows: what it is on the
     left, the control on the right. %>
 <% const me = currentUser; const noMass = (() => { try { return !!JSON.parse(me.uiPrefs || '{}').noMass; } catch (e) { return false; } })();
-   const sections = [['account', 'user-circle', t('Account')], ['display', 'accessible', t('Display and accessibility')], ['messages', 'mail', t('Messages')], ['app', 'device-mobile', t('App')], ['calendar', 'calendar-plus', t('Calendar')]]; %>
+   const sections = [['account', 'user-circle', t('Account')], ['messages', 'mail', t('Messages')], ['app', 'device-mobile', t('App')], ['calendar', 'calendar-plus', t('Calendar')]]; %>
 <div class="col-12">
   <div class="z-set">
     <nav class="z-set-nav" aria-label="<%= t('Settings') %>">
@@ -41,8 +41,6 @@
           </div>
         </form>
       </section>
-
-      <section id="display" class="z-set-a11y"><%- include('../../partials/a11y', { displayNext: '/user/settings#display' }) %></section>
 
       <section class="z-set-card" id="messages">
         <div class="z-set-head"><i class="ti ti-mail"></i><%= t('Messages') %></div>

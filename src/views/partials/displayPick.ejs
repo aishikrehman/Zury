@@ -27,4 +27,18 @@
       <% }) %>
     </div>
   </div>
+  <% if (typeof langItems !== 'undefined' && langItems) { %>
+  <div class="z-dpick-row">
+    <span class="z-dpick-k"><i class="ti ti-broadcast"></i><%= t('Live updates') %></span>
+    <label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" data-live-toggle aria-label="<%= t('Live updates') %>"></label>
+  </div>
+  <%# The other accessibility switches, as icons only (the name is in each icon's tip). %>
+  <div class="z-dpick-row z-dpick-a11y">
+    <div class="z-dpick-seg z-dpick-sw-row" role="group" aria-label="<%= t('Accessibility') %>">
+      <% Object.entries(DISPLAY_SWITCHES).forEach(([key, o]) => { %>
+        <a href="/preferences/display?<%= key %>=<%= ui[key] ? 0 : 1 %>&next=<%= dpBack %>" role="switch" aria-checked="<%= ui[key] %>" data-ui-switch="<%= key %>" data-ui-class="<%= o.cls %>" title="<%= t(o.label) %>" aria-label="<%= t(o.label) %>"><i class="ti ti-<%= o.icon %>"></i></a>
+      <% }) %>
+    </div>
+  </div>
+  <% } %>
 </div>

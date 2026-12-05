@@ -60,13 +60,13 @@
     </div>
     <% } %>
 
-    <div data-live>
+    <div>
 
 
     <% if (!groups.length) { %>
       <div class="card"><div class="card-body text-secondary"><%= t('Nothing matches these filters') %></div></div>
     <% } %>
-    <% groups.forEach((g) => { const st = CONTEST_STATUSES[g.contest.status] || { label: g.contest.status, badge: 'secondary' }; const path = eventPath(g.contest); const words = (g.contest.settings && (g.contest.settings.wordCountEnabled || ['words', 'both'].includes(g.contest.settings.rankBy))) ; %>
+    <% groups.filter((g) => !(locals.except || []).includes(g.contest.id)).forEach((g) => { const st = CONTEST_STATUSES[g.contest.status] || { label: g.contest.status, badge: 'secondary' }; const path = eventPath(g.contest); const words = (g.contest.settings && (g.contest.settings.wordCountEnabled || ['words', 'both'].includes(g.contest.settings.rankBy))) ; %>
       <div class="card mb-3">
         <div class="card-header flex-wrap gap-2">
           <div class="min-w-0 me-auto">
@@ -84,7 +84,7 @@
         <div class="table-responsive">
           <table class="table table-vcenter card-table z-mine-table">
             <thead><tr><th><%= t('Entry') %></th><th><%= t('Status') %></th><% if (words) { %><th class="text-end"><%= t('Words') %></th><% } %><th><%= t('Submitted') %></th><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
-            <tbody>
+            <tbody data-clip="5" data-clip-label="<%= t('Show {n} more') %>">
               <% g.items.forEach((s) => { %>
                 <tr>
                   <td class="min-w-0 z-m-title"><a href="<%= entryUrl(s) %>" target="_blank" rel="noopener"><%= s.title %></a>
@@ -96,7 +96,7 @@
                     <div class="z-row-actions">
                       
                       <a class="btn btn-sm btn-ghost-secondary btn-icon" href="<%= s.url %>" target="_blank" rel="noopener" title="<%= t('Open on wiki') %>" aria-label="<%= t('Open on wiki') %>"><i class="ti ti-world"></i></a>
-                      <% if (withdrawable.includes(s.status)) { %>
+                      <% if (withdrawable.includes(s.status) && !['completed', 'archived', 'cancelled'].includes(g.contest.status)) { %>
                         <form method="post" action="<%= path %>/submissions/<%= s.id %>/withdraw" data-confirm="<%= t('Withdraw this entry?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" title="<%= t('Withdraw') %>" aria-label="<%= t('Withdraw') %>"><i class="ti ti-arrow-back-up"></i></button>
                         </form>

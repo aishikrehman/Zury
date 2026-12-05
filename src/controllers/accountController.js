@@ -167,7 +167,7 @@ async function dashboard(req, res, next) {
     };
     const watch = require('../services/articleWatchService');
     const orgIds = myEvents.filter((e) => e.roles.includes('organizer')).map((e) => e.contest.id).slice(0, 30);
-    const brief = { select: { id: true, title: true, status: true, contest: { select: { id: true, title: true, path: true } } }, orderBy: { submittedAt: 'desc' }, take: 5 };
+    const brief = { select: { id: true, title: true, status: true, contest: { select: { id: true, title: true, path: true } } }, orderBy: { submittedAt: 'desc' }, take: 200 };
     const day = new Date(Date.now() - 86400000);
     // My events that are not over yet: everything not archived or cancelled (running, review or results still to do, waiting to be archived, drafts).
     const openEvents = myEvents.filter((e) => !['archived', 'cancelled'].includes(e.contest.status));
@@ -188,7 +188,7 @@ async function dashboard(req, res, next) {
       prisma.$queryRaw`SELECT COUNT(*) AS entries, COALESCE(SUM(status = 'approved'), 0) AS accepted, COALESCE(SUM(CASE WHEN status = 'approved' THEN wordCount ELSE 0 END), 0) AS words, COUNT(DISTINCT contestId) AS events FROM Submission WHERE participantId = ${req.user.id} AND status <> 'withdrawn'`,
       submissionService.listMine(req.user.id, mineFilters),
       Promise.all([
-        prisma.submission.findMany({ where: { participantId: req.user.id, status: { in: ['pending', 'validated', 'under_review'] }, contest: { deletedAt: null } }, ...brief }),
+        prisma.submission.findMany({ where: { participantId: req.user.id, status: { in: ['pending', 'validated', 'under_review', 'appealed'] }, contest: { deletedAt: null } }, ...brief }),
         prisma.submission.findMany({ where: { participantId: req.user.id, status: { in: ['rejected', 'disqualified', 'invalid'] }, contest: { deletedAt: null }, contestId: { notIn: hiddenIds } }, ...brief }),
       ]),
       runIds.length ? Promise.all([
@@ -230,18 +230,20 @@ async function dashboard(req, res, next) {
     const countOf = (rows, id) => (rows.find((r) => r.contestId === id) || { _count: { _all: 0 } })._count._all;
     const published = new Map(pubRows.map((r) => [r.id, r.resultsPublishedAt]));
     const LIVE = ['published', 'upcoming', 'active', 'submission_closed', 'paused'];
-    const ORDER = ['live', 'review', 'results', 'draft', 'archive'];
+    const ORDER = ['live', 'review', 'results', 'draft'];
     const running = openEvents.filter((e) => runIds.includes(e.contest.id)).map((e) => {
       const c = e.contest;
       const waiting = countOf(waitRows, c.id);
       const tags = [];
+      // Only what still needs one: running, a draft, entries waiting for one's review, results one has to publish.
+      // A finished event (completed) stays out: its reviews left are on /review, one's entries there under My entries.
+      const staff = e.roles.some((x) => x !== 'participant');
       if (LIVE.includes(c.status)) tags.push('live');
-      if (waiting || c.status === 'under_review') tags.push('review');
-      if (c.status !== 'draft' && !published.get(c.id)) tags.push('results');
+      if (staff && (waiting || c.status === 'under_review')) tags.push('review');
+      if (staff && !['draft', 'completed'].includes(c.status) && !published.get(c.id)) tags.push('results');
       if (c.status === 'draft') tags.push('draft');
-      if (c.status === 'completed') tags.push('archive');
       return { contest: c, roles: e.roles, tags, today: countOf(todayRows, c.id), waiting, people: countOf(peopleRows, c.id) };
-    }).sort((a, b) => Math.min(...a.tags.map((x) => ORDER.indexOf(x)), 9) - Math.min(...b.tags.map((x) => ORDER.indexOf(x)), 9) || new Date(b.contest.endDate || 0) - new Date(a.contest.endDate || 0));
+    }).filter((r) => r.tags.length && r.contest.status !== 'completed').sort((a, b) => Math.min(...a.tags.map((x) => ORDER.indexOf(x)), 9) - Math.min(...b.tags.map((x) => ORDER.indexOf(x)), 9) || new Date(b.contest.endDate || 0) - new Date(a.contest.endDate || 0));
     res.render('pages/account/dashboard', {
       ...extra,
       running,

@@ -290,7 +290,7 @@ async function entryForReview(contestId, submissionId) {
 // Someone who already reviewed it can always correct their review.
 // Organizers may change any decision; reviewers may change their own at any time.
 async function reviewBlock(settings, submission, actorId, { contest = null, permissions = null } = {}) {
-  if (contest && archivedFor(contest, permissions)) return 'This event is archived.';
+  if (contest && archivedFor(contest, permissions)) return 'This event is over: it can no longer change.';
   if (submission.reviews.some((r) => r.jurorId === actorId)) return null;
   const organizer = permissions && (permissions.has('manageEvent') || permissions.has('manageAppeals'));
   if (!REVIEWABLE.includes(submission.status) && !organizer) return 'This entry has already been decided.';
@@ -566,9 +566,9 @@ function resultsOpen(contest, settings) {
   return mode === 'afterReview' && ['completed', 'archived'].includes(contest.status);
 }
 
-// An archived event cannot change any more, except by a superuser.
+// A finished, archived or cancelled event cannot change any more, except by a superuser.
 function archivedFor(contest, permissions) {
-  return contest.status === 'archived' && !(permissions && permissions.has('deleteAnything'));
+  return ['completed', 'archived', 'cancelled'].includes(contest.status) && !(permissions && permissions.has('deleteAnything'));
 }
 
 async function setResultsPublished({ actor, contest, published }) {
@@ -861,6 +861,7 @@ const APPEALABLE = ['rejected', 'disqualified'];
 
 function canAppeal({ submission, contest, settings, user, now = new Date() }) {
   if (!user || submission.participantId !== user.id) return false;
+  if (['completed', 'archived', 'cancelled'].includes(contest.status)) return false;
   // Hidden until results: nothing to appeal against before the results are out.
   if (hiddenMode(settings) && !contest.resultsPublishedAt) return false;
   if (!settings.appealsEnabled || !APPEALABLE.includes(submission.status)) return false;
@@ -905,7 +906,7 @@ async function appealRights({ actor, permissions, appeal }) {
 // accept: the entry is accepted; uphold: back to the reviewers; dismiss: the decision stands.
 async function resolveAppeal({ actor, contest, appealId, action, response, permissions = null, settings = null }) {
   if (!['uphold', 'dismiss', 'accept'].includes(action)) throw new ReviewError('Unknown action.');
-  if (archivedFor(contest, permissions)) throw new ReviewError('This event is archived.');
+  if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
   const found = await prisma.appeal.findFirst({ where: { id: appealId, contestId: contest.id } });
   if (found && permissions) {
     const rights = await appealRights({ actor, permissions, appeal: found });

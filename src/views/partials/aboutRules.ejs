@@ -11,7 +11,7 @@
   if (settings.minEditCount) who.push(['edit', t('At least {n} edits across Wikimedia projects', { n: n(settings.minEditCount) })]);
   if (settings.participantLimit) who.push(['users', t('Up to {n} participants', { n: n(settings.participantLimit) })]);
   if (settings.participationMode && settings.participationMode !== 'individual') who.push(['users-group', PARTICIPATION_MODES[settings.participationMode]]);
-  if (pp.mode === 'onwiki' && pp.outsiders) who.push(['door-enter', t('Others may join too')]);
+  if (['onwiki', 'campaign', 'list'].includes(pp.mode) && pp.outsiders) who.push(['door-enter', t('Others may join too')]);
   if (D('registrationClosesAt')) who.push(['calendar-x', t('Joining closes on {d}', { d: D('registrationClosesAt') })]);
   const blindNow = !contest.resultsPublishedAt && (rules.blind === 'on' || ((rules.blind || 'auto') === 'auto' && ['photo', 'photowalk'].includes(contest.type)));
   who.push([settings.anonymousParticipants || blindNow ? 'eye-off' : 'eye', settings.anonymousParticipants || blindNow ? t('Participants stay anonymous until the results') : t('Participants are shown by name')]);
@@ -70,7 +70,7 @@
 <div class="card mb-3 z-rules">
   <div class="card-header"><h3 class="card-title"><i class="ti ti-list-check me-2"></i><%= t('Rules') %></h3></div>
   <div class="card-body">
-    <% const whoLine = [['users', 'Anyone'], ['list', 'People on the list'], ['user-check', pp.mode === 'onwiki' ? 'Signed up on the wiki page' : 'Joined the event']][level] || ['users', 'Anyone']; %>
+    <% const whoLine = [['users', 'Anyone'], ['list', 'People on the list'], ['user-check', pp.mode === 'onwiki' ? 'Signed up on the wiki page' : pp.mode === 'campaign' ? 'Registered for the Wikimedia event' : pp.mode === 'hashtag' ? 'Anyone who uses the hashtag' : 'Joined the event']][level] || ['users', 'Anyone']; %>
     <div class="z-rule-who"><i class="ti ti-<%= whoLine[0] %>"></i><span><%= t('Who can take part') %>:</span><b><%= t(whoLine[1]) %></b></div>
     <% [['Who can take part', 'user-question', who], ['What to submit', 'file-description', what], ['How it is judged', 'grid-scan', judge]].forEach(([title, icon, list]) => { if (!list.length) return; %>
       <div class="z-rule-group">

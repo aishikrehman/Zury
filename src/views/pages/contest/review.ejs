@@ -1,6 +1,6 @@
 <%# Secret judging of photos: file names (which often carry the photographer's name) show as "Photo #id". %>
 <% const noNames = typeof hideNames !== 'undefined' && hideNames; const nm = (x, short) => (noNames ? t('Photo #{n}', { n: digits(String(x.id)) }) : (short ? String(x.title).replace(/^[^:]+:/, '') : x.title)); %>
-<% const orgTools = typeof entry !== 'undefined' && entry && (can('manageEvent') || can('deleteAnything')) && contest.status !== 'archived'; %>
+<% const orgTools = typeof entry !== 'undefined' && entry && (can('manageEvent') || can('deleteAnything')) && !['completed', 'archived', 'cancelled'].includes(contest.status); %>
 <%
   const total = progress.waiting + progress.decided;
   const done = total ? Math.round((progress.decided / total) * 100) : 0;

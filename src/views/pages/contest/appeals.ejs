@@ -1,6 +1,8 @@
+<%# On an archived or cancelled event appeals and patrol are read-only (a superuser may still act). %>
+<% const over = ['completed', 'archived', 'cancelled'].includes(contest.status) && !can('deleteAnything'); %>
 <% const statusColor = { open: 'yellow', upheld: 'green', dismissed: 'secondary' }; const statusLabel = { open: t('Open'), upheld: t('Upheld'), dismissed: t('Dismissed') }; %>
 <%- include('../../partials/contestHeader', { active: 'appeals' }) %>
-<div class="page-body"><div class="container-xl">
+<div class="page-body"><div class="container-xl" data-live>
 <%
     const FLAGS = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] };
     // Photos have no text to shrink, grow or lack sections.
@@ -46,7 +48,7 @@
     <% if (!extra.needed.length) { %><div class="card"><div class="card-body text-secondary"><%= t('No required sections are set for this event.') %> <a href="<%= base %>/config#submission"><%= t('Settings') %> →</a></div></div>
     <% } else { %>
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="text-secondary small"><%= t('Required') %>:</span><% extra.needed.forEach((h) => { %><span class="badge bg-blue-lt"><%= h %></span><% }) %>
-        <% if (can('manageEvent')) { %><form method="post" action="<%= base %>/submissions/revalidate-all" class="ms-auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit" title="<%= t('Check every waiting entry again') %>"><i class="ti ti-refresh me-1"></i><%= t('Check again') %></button></form><% } %></div>
+        <% if (can('manageEvent') && !over) { %><form method="post" action="<%= base %>/submissions/revalidate-all" class="ms-auto"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit" title="<%= t('Check every waiting entry again') %>"><i class="ti ti-refresh me-1"></i><%= t('Check again') %></button></form><% } %></div>
       <div class="card"><div class="list-group list-group-flush">
         <% if (!extra.rows.length) { %><div class="list-group-item text-secondary"><%= t('Every waiting entry has them.') %></div><% } %>
         <% extra.rows.forEach((s) => { %><a class="list-group-item list-group-item-action z-prow" href="<%= base %>/review?entry=<%= s.id %>"><span class="text-truncate"><%= s.title %></span><span class="small text-secondary text-truncate"><%= s.participant ? s.participant.username : '' %></span><span class="small text-nowrap"><% if (s.missing) { %><% s.missing.forEach((m) => { %><span class="badge bg-red-lt ms-1"><%= m %></span><% }) %><% } else { %><span class="text-secondary"><%= t('Not checked yet') %></span><% } %></span></a><% }) %>
@@ -74,7 +76,7 @@
           </div>
           <p class="mb-1 mt-1" style="white-space: pre-line"><%= a.reason %></p>
           <% if (a.submission.reviews && a.submission.reviews.length) { %><div class="small text-secondary"><% a.submission.reviews.forEach((rv, i) => { %><%= i ? ' · ' : '' %><i class="ti ti-<%= rv.decision === 'accept' ? 'check text-green' : 'x text-red' %>"></i> <%= rv.juror ? rv.juror.username : '' %><%= rv.comment ? ': ' + rv.comment : '' %><% }) %></div><% } %>
-          <% if (r.accept || r.uphold || r.dismiss) { %>
+          <% if (!over && (r.accept || r.uphold || r.dismiss)) { %>
             <form method="post" class="z-appeal-act" action="<%= base %>/appeals/<%= a.id %>/dismiss">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input class="form-control form-control-sm" name="response" maxlength="2000" placeholder="<%= t('Reply to the participant (optional)') %>">
@@ -108,7 +110,7 @@
     <aside class="col-lg-4 d-flex flex-column gap-3">
       <div class="card">
         <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-search me-2"></i><%= t('Patrol') %></h3>
-          <div class="card-actions"><form method="post" action="<%= base %>/patrol/check"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-icon" type="submit" title="<%= t('Check all articles now') %>" aria-label="<%= t('Check all articles now') %>"><i class="ti ti-refresh"></i></button></form></div>
+          <% if (!over) { %><div class="card-actions"><form method="post" action="<%= base %>/patrol/check"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-icon" type="submit" title="<%= t('Check all articles now') %>" aria-label="<%= t('Check all articles now') %>"><i class="ti ti-refresh"></i></button></form></div><% } %>
         </div>
         <div class="card-body z-flag-grid">
           <% Object.keys(FLAGS).forEach((k) => { const [label, icon, color] = FLAGS[k]; const n = countOf(k); %>
@@ -145,7 +147,7 @@
                   <a class="btn btn-sm btn-icon" href="<%= entryUrl(r) %>" target="_blank" rel="noopener" title="<%= t('Open on the wiki') %>" aria-label="<%= t('Open on the wiki') %>"><i class="ti ti-world"></i></a>
                   <% if (r.flags.includes('shrunk') && r.revId) { %><a class="btn btn-sm btn-icon" href="<%= entryUrl(r).replace(/\/wiki\/.*$/, '') %>/w/index.php?diff=cur&oldid=<%= r.revId %>" target="_blank" rel="noopener" title="<%= t('Changes since the reviewed revision') %>" aria-label="<%= t('Changes since the reviewed revision') %>"><i class="ti ti-file-diff"></i></a><% } %>
                   <% if (r.flags.includes('deleted')) { %><a class="btn btn-sm btn-icon" href="<%= entryUrl(r).replace(/\/wiki\/.*$/, '') %>/w/index.php?title=Special:Log&type=delete&page=<%= encodeURIComponent(r.title) %>" target="_blank" rel="noopener" title="<%= t('Deletion log') %>" aria-label="<%= t('Deletion log') %>"><i class="ti ti-list-search"></i></a><% } %>
-                  <% const act = (a, icon, label, cls, confirm, flag) => `<form method="post" action="${base}/patrol/${r.id}/${a}"${confirm ? ` data-confirm="${h(confirm)}"` : ''}><input type="hidden" name="_csrf" value="${csrfToken}"><input type="hidden" name="show" value="${show}">${flag ? `<input type="hidden" name="flag" value="${flag}">` : ''}<button class="btn btn-sm ${cls}" type="submit" title="${h(label)}"><i class="ti ti-${icon} me-1"></i>${h(label)}</button></form>`; %>
+                  <% const act = (a, icon, label, cls, confirm, flag) => over ? '' : `<form method="post" action="${base}/patrol/${r.id}/${a}"${confirm ? ` data-confirm="${h(confirm)}"` : ''}><input type="hidden" name="_csrf" value="${csrfToken}"><input type="hidden" name="show" value="${show}">${flag ? `<input type="hidden" name="flag" value="${flag}">` : ''}<button class="btn btn-sm ${cls}" type="submit" title="${h(label)}"><i class="ti ti-${icon} me-1"></i>${h(label)}</button></form>`; %>
                   <% if (!r.flags.includes('deleted')) { %><%- act('refresh', 'refresh', t('Update'), '', '') %><% } %>
                   <% if ((can('manageEvent') || can('manageAppeals')) && ['approved', 'rejected', 'disqualified'].includes(r.status)) { %><%- act('reopen', 'arrow-back-up', t('Review again'), '', t('Clear its reviews and send it back to the reviewers?')) %><% } %>
                   <% if (can('manageEvent')) { %><%- act('withdraw', 'circle-minus', t('Remove'), 'btn-ghost-danger', t('Remove this entry from the event?')) %><% } %>

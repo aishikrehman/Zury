@@ -9,23 +9,20 @@
   const list = pick.items.filter(({ contest: c }) => when === 'all' || (when === 'running' ? RUNNING.includes(c.status) : !RUNNING.includes(c.status)));
   const allIds = new Set([...organized, ...judged, ...participated].map((e) => e.contest.id));
   const q = (o) => '?' + new URLSearchParams({ show: o.show || pick.key, ...(o.when && o.when !== 'all' ? { when: o.when } : {}) }).toString();
-  const tiles = [['calendar-event', allIds.size, t('Events'), 'blue'], ['files', numbers.entries, t('Entries'), 'azure'], ['circle-check', numbers.accepted, t('Accepted'), 'green'], ['letter-case', numbers.words, t('Words'), 'purple'], ['grid-scan', numbers.reviews, t('Reviews'), 'orange']];
+  const figs = [['calendar-event', allIds.size, t('Events'), q({ show: pick.key, when: 'all' }) + '#prof-events'], ['files', numbers.entries, t('Entries'), q({ show: 'participated', when: 'all' }) + '#prof-events'], ['circle-check', numbers.accepted, t('Accepted'), q({ show: 'participated', when: 'all' }) + '#prof-events'], ['letter-case', numbers.words, t('Words'), q({ show: 'participated', when: 'all' }) + '#prof-events'], ['grid-scan', numbers.reviews, t('Reviews'), q({ show: 'reviewer', when: 'all' }) + '#prof-events']];
+  const sep = (icon, label) => `<div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-${icon}"></i></span><span class="z-dash-sep-t">${String(label).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])}</span></div>`;
+  const pUser = isOwnProfile ? currentUser : profileUser;
+  const pSubj = typeof profileSubject !== 'undefined' ? profileSubject : null;
 %>
-<% if (isOwnProfile) { %><%- include('../../partials/accountHeader', { tab: 'profile', eventCount: allIds.size }) %><% } else { %>
+<% if (isOwnProfile) { %><%- include('../../partials/accountHeader', { tab: 'profile' }) %><% } else { %>
 <div class="page-body"><div class="container-xl"><div class="row g-4">
-  <div class="col-12"><div class="card z-prof-head"><div class="card-body">
-    <div class="z-prof-avatar"><%- include('../../partials/avatar', { u: profileUser, size: 'xl' }) %></div>
-    <div class="z-prof-main"><div class="z-prof-name"><%= profileUser.username %> <span><%= profileUser.homeWiki ? wikiLocal(profileUser.homeWiki) : 'Wikimedia' %></span></div>
-      <div class="z-prof-roles"><%- include('../../partials/accessSummary', { s: profileSubject }) %></div></div>
-  </div></div></div>
 <% } %>
     <div class="col-12">
-      <div class="z-prof-tiles">
-        <% tiles.forEach(([icon, n, label, color]) => { %><div class="z-prof-tile"><span class="bg-<%= color %>-lt text-<%= color %>"><i class="ti ti-<%= icon %>"></i></span><div><b><%= formatNumber(n) %></b><small><%= label %></small></div></div><% }) %>
-      </div>
+      <%- include('../../partials/profileHero', { u: pUser, subj: pSubj, figs }) %>
     </div>
     <% if (typeof badgeInfo !== 'undefined') { const B = badgeInfo; %>
     <div class="col-12">
+      <%- sep('medal', t('Badges')) %>
       <div class="card z-badges">
         <div class="card-header">
           <span class="z-level" title="<%= t('{n} of {m} steps', { n: formatNumber(B.steps), m: formatNumber(B.all) }) %>"><i class="ti ti-crown"></i><%= t('Level {n}', { n: formatNumber(B.level) }) %></span>
@@ -46,13 +43,14 @@
     <%# The teams they are in: groups, series, editions (their role under each name). %>
     <% if (typeof teams !== 'undefined' && teams.length) { %>
     <div class="col-12">
+      <%- sep('users-group', t('Team')) %>
       <div class="z-org-people" aria-label="<%= t('Team') %>">
-        <i class="ti ti-users" title="<%= t('Team') %>"></i>
         <% teams.forEach((x) => { %><a href="<%= x.href %>" title="<%= x.name %> · <%= t(x.role) %>"><span class="z-org-av"><% if (x.logo) { %><img src="<%= x.logo %>" alt="" loading="lazy"><% } else { %><i class="ti ti-<%= x.icon %>"></i><% } %></span><span class="z-org-pn"><%= x.name %><small><%= t(x.role) %></small></span></a><% }) %>
       </div>
     </div>
     <% } %>
-    <div class="col-12">
+    <div class="col-12" id="prof-events">
+      <%- sep('calendar-event', t('Events')) %>
       <div class="z-prof-filter" role="group" aria-label="<%= t('Events') %>">
         <% groups.forEach((g) => { %><a class="z-chip<%= g.key === pick.key ? ' is-on' : '' %>" href="<%= q({ show: g.key, when }) %>"><%= g.heading %> <b><%= formatNumber(g.items.length) %></b></a><% }) %>
         <select class="form-select form-select-sm w-auto ms-auto" aria-label="<%= t('Status') %>" data-nav-select><% [['all', t('All')], ['running', t('Running')], ['done', t('Finished')]].forEach(([k, label]) => { %><option value="<%= q({ when: k }) %>"<%= when === k ? ' selected' : '' %>><%= label %></option><% }) %></select>
@@ -68,7 +66,7 @@
             <% } else if (pick.key === 'reviewer') { %><th class="text-end"><%= t('Reviews') %></th>
             <% } else { %><th class="text-end"><%= t('Participants') %></th><% } %>
           </tr></thead>
-          <tbody>
+          <tbody data-clip="10" data-clip-label="<%= t('Show {n} more') %>">
           <% list.forEach(({ contest: c }) => { const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; const m = mine[c.id] || { entries: 0, accepted: 0, reviews: 0 }; %>
             <tr>
               <td class="z-pt-title" data-v="<%= c.title %>"><a class="fw-medium" href="<%= eventPath(c) %>"><%= c.title %></a><div class="text-secondary small text-truncate"><%= t(CONTEST_TYPES[c.type]) %> · <%= wikiLocal(c.primaryWiki) %><% if (c.series) { %> · <%= c.series.title %><% } %></div></td>

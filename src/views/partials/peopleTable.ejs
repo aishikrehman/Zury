@@ -20,7 +20,9 @@
   // Which people: 'participants' (the Participants tab) or 'staff' (organizers, reviewers… on the overview).
   const peopleOnly = locals.only || '';
   const inList = (p) => peopleOnly === 'staff' ? p.roles.some((m) => m.role !== 'participant') : peopleOnly === 'participants' ? (!p.roles.length || p.roles.some((m) => m.role === 'participant')) : true;
-  const roleOpts = roleOptions.filter(([key]) => peopleOnly === 'staff' ? key !== 'participant' : peopleOnly === 'participants' ? key === 'participant' : true);
+  // A finished, archived or cancelled event takes in nobody new.
+  const peopleClosed = ['completed', 'archived', 'cancelled'].includes(contest.status);
+  const roleOpts = peopleClosed ? [] : roleOptions.filter(([key]) => peopleOnly === 'staff' ? key !== 'participant' : peopleOnly === 'participants' ? key === 'participant' : true);
   const rows = [...people.values()].filter(inList).sort((a, b) => rank(a) - rank(b) || a.user.username.localeCompare(b.user.username));
 
   const show = ['blocked', ...roleOrder].includes(query.show) ? query.show : '';
@@ -57,7 +59,7 @@
           <span class="input-icon-addon"><i class="ti ti-search"></i></span>
           <input class="form-control" type="search" name="q" value="<%= query.q || '' %>" placeholder="<%= t('Find a person') %>" aria-label="<%= t('Find a person') %>">
         </form><% } %>
-        <% if (peopleOnly !== 'staff' && can('manageParticipants') && importable) { %><form method="post" action="<%= base %>/participants/import"><%- csrf %><button class="btn btn-outline-primary" type="submit"><i class="ti ti-download me-1"></i><%= t('Import from the wiki page') %></button></form><% } %>
+        <% if (peopleOnly !== 'staff' && can('manageParticipants') && importable && !peopleClosed) { %><form method="post" action="<%= base %>/participants/import"><%- csrf %><button class="btn btn-outline-primary" type="submit"><i class="ti ti-download me-1"></i><%= t('Import from the wiki page') %></button></form><% } %>
         <% if (can('sendNotifications')) { %><a href="<%= base %>/message" class="btn btn-outline-primary"><i class="ti ti-mail me-1"></i><%= t('Message') %></a><% } %>
         <% if (roleOpts.length) { %><button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#add-person" aria-expanded="false" aria-controls="add-person"><i class="ti ti-user-plus me-1"></i><%= t('Add person') %></button><% } %>
       </div>

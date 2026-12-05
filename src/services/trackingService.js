@@ -149,8 +149,24 @@ async function refresh({ contest, settings, eventWikis = [], now = new Date() })
   if (fresh.length) {
     await prisma.contribution.createMany({ data: fresh.map((c) => ({ ...c, contestId: contest.id, userId: idOf[c.username] ?? null })) });
   }
+  // A hashtag-only event (such as #WPWP): whoever used the hashtag is a participant.
+  if (require('./participationService').read(settings).mode === 'hashtag') {
+    const taggers = [...new Set(fresh.filter((c) => c.source === 'hashtag' && c.username).map((c) => c.username))];
+    if (taggers.length) await joinTaggers({ contest, settings, names: taggers }).catch((e) => errors.push(e.message));
+  }
   await prisma.contestSettings.updateMany({ where: { contestId: contest.id }, data: { trackedAt: now } });
   return { added: fresh.length, errors };
+}
+
+async function joinTaggers({ contest, settings, names }) {
+  const directory = require('./userDirectoryService');
+  const membership = require('./membershipService');
+  for (const name of names.slice(0, 2000)) {
+    const user = await directory.findOrImport(name).catch(() => null);
+    if (!user) continue;
+    if ((await membership.activeRoles(contest.id, user.id)).includes('participant')) continue;
+    await membership.addMember({ actorId: null, contest, settings, user, role: 'participant' }).catch(() => null);
+  }
 }
 
 // Totals for the tracking page; wiki limits to one wiki of the event.

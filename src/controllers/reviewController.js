@@ -583,9 +583,10 @@ async function resolve(req, res, next) {
 
 // /review: every event where this person is on the jury, with what's waiting.
 // Every event where this person is on the jury, with what is left for them to review.
+// Events one reviews, with what is left; archived or cancelled ones are over and left out.
 async function juryEventsFor(userId) {
   const memberships = await prisma.contestMembership.findMany({
-    where: { userId, role: 'jury', status: 'active', contest: { deletedAt: null } },
+    where: { userId, role: 'jury', status: 'active', contest: { deletedAt: null, status: { notIn: ['completed', 'archived', 'cancelled'] } } },
     include: { contest: { include: { series: true, wikis: true, settings: true } } },
   });
   // Reviewers given at a series or edition (for the events below it) review those events too.
@@ -594,7 +595,7 @@ async function juryEventsFor(userId) {
     const seriesIds = scoped.map((s) => s.seriesId).filter(Boolean);
     const editionIds = scoped.map((s) => s.editionId).filter(Boolean);
     const below = await prisma.contest.findMany({
-      where: { deletedAt: null, OR: [{ editionId: { in: editionIds } }, { seriesId: { in: seriesIds } }, { editionOf: { seriesId: { in: seriesIds } } }] },
+      where: { deletedAt: null, status: { notIn: ['completed', 'archived', 'cancelled'] }, OR: [{ editionId: { in: editionIds } }, { seriesId: { in: seriesIds } }, { editionOf: { seriesId: { in: seriesIds } } }] },
       include: { series: true, wikis: true, settings: true },
     });
     const have = new Set(memberships.map((m) => m.contestId));
@@ -777,7 +778,7 @@ async function patrolAction(req, res, next) {
   const back = req.body.back === 'review' ? `${req.base}/review?entry=${req.params.submissionId}` : `${req.base}/patrol${req.body.show ? `?show=${encodeURIComponent(req.body.show)}` : ''}`;
   try {
     if (!patrolStaff(req)) { const e = new Error("You don't have permission to do that."); e.status = 403; return next(e); }
-    if (reviewService.archivedFor(req.effective.contest, req.permissions)) throw new ReviewError('This event is archived.');
+    if (reviewService.archivedFor(req.effective.contest, req.permissions)) throw new ReviewError('This event is over: it can no longer change.');
     const s1 = await prisma.submission.findFirst({ where: { id: Number(req.params.submissionId), contestId: req.contest.id } });
     if (!s1) return next();
     const watch = require('../services/articleWatchService');

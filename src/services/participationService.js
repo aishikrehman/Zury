@@ -5,9 +5,14 @@
 //             register — they join on Zury first
 //             onwiki   — those who signed up on an on-wiki page
 //             list     — a fixed list of usernames, added as participants
+//             hashtag  — anyone whose edit summary carries the event's hashtag (e.g. #WPWP); nobody joins,
+//                        those the hashtag tracking finds are added as participants
+//             campaign — those registered for the event on Wikimedia's own event registration
+//                        (Special:RegisterForEvent; read through the CampaignEvents REST API)
 //   ask       details asked when joining: email, legalName, phone (none: just the username)
 //   page      the on-wiki page (sign-up page for onwiki; else where participants list themselves)
 //   users     the fixed list (mode list)
+//   event     the Wikimedia event (mode campaign): its page link, Event: title or registration number
 //   outsiders others may join too (modes onwiki and list)
 //   eligible  { source: none|page|list|category|wikidata, value, depth }
 const prisma = require('../config/prisma');
@@ -20,7 +25,11 @@ const MODES = {
   register: 'Participants join on Zury first',
   onwiki: 'Those who signed up on an on-wiki page',
   list: 'A fixed list of participants',
+  campaign: 'Those registered for the Wikimedia event',
+  hashtag: 'Anyone who uses the hashtag',
 };
+// The form's "who takes part" choices and the mode each one is.
+const WHO = { anyone: null, members: 'list', onwiki: 'onwiki', campaign: 'campaign', hashtag: 'hashtag' };
 const ASK = { email: 'Email', phone: 'Phone', legalName: 'Legal name', nameEn: 'Name in English' };
 // The event's rules set on the Review tab (kept with participation).
 const RULES = {
@@ -46,7 +55,7 @@ function read(settings) {
   const e = p.eligible || {};
   return {
     mode,
-    who: mode === 'list' ? 'members' : 'anyone',
+    who: mode === 'list' ? 'members' : ['onwiki', 'campaign', 'hashtag'].includes(mode) ? mode : 'anyone',
     reg: mode === 'register' ? 'required' : 'auto',
     regWindow: p.regWindow === 'event' ? 'event' : 'any',
     createdAfter: p.createdAfter || '',
@@ -56,6 +65,7 @@ function read(settings) {
     ask: (Array.isArray(p.ask) ? p.ask : []).filter((k) => ASK[k]),
     page: String(p.page || ''),
     users: Array.isArray(p.users) ? p.users : [],
+    event: String(p.event || ''),
     outsiders: !!p.outsiders,
     checklist: Array.isArray(p.checklist) ? p.checklist : [],
     eligible: { source: SOURCES[e.source] ? e.source : 'none', value: String(e.value || ''), depth: Math.min(Math.max(Number(e.depth) || 0, 0), 5) },
@@ -77,7 +87,7 @@ const checklistText = (list) => (list || []).map((c) => c.q + (c.reject === 'yes
 // From the settings form. Also sets the older registration switches the rest of Zury reads.
 function parse(body, errors) {
   // The form's choices: anyone or chosen members; registration automatic or required first.
-  const mode = body.participation_who === 'members' ? 'list' : body.participation_reg === 'required' ? 'register' : body.participation_who ? 'submit' : MODES[body.participation_mode] ? body.participation_mode : 'submit';
+  const mode = WHO[body.participation_who] ? WHO[body.participation_who] : body.participation_reg === 'required' ? 'register' : body.participation_who ? 'submit' : MODES[body.participation_mode] ? body.participation_mode : 'submit';
   const day = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   const ruleIn = (k, list) => (list.includes(body['rule_' + k]) ? body['rule_' + k] : RULES[k]);
   const maxRev = Number.parseInt(body.rule_maxReviews, 10);
@@ -109,6 +119,8 @@ function parse(body, errors) {
   const users = [...new Set(lines(body.participation_users).map((u) => u.replace(/^(User|ব্যবহারকারী):/i, '').replace(/_/g, ' ').trim()).filter(Boolean))];
   if (mode === 'onwiki' && !page) errors.participation_page = 'Enter the on-wiki sign-up page.';
   if (body.eligible_source === 'page' && !String(body.eligible_value || '').trim()) errors.eligible_value = 'Enter the wiki page that lists the articles.';
+  const event = str(body.participation_event).slice(0, 400);
+  if (mode === 'campaign' && !campaignRef(event)) errors.participation_event = 'Enter the Wikimedia event page, its link or its number.';
   if (mode === 'list' && !users.length) errors.participation_users = 'Enter at least one username.';
   if (users.length > 5000) errors.participation_users = 'At most 5000 usernames.';
   const source = SOURCES[body.eligible_source] ? body.eligible_source : 'none';
@@ -116,7 +128,7 @@ function parse(body, errors) {
   if (source !== 'none' && !value) errors.eligible_value = 'Enter where the articles come from.';
   const participation = {
     checklist: parseChecklist(body.participation_checklist),
-    mode, ask, page, users, outsiders: body.participation_outsiders === 'on',
+    mode, ask, page, users, event: mode === 'campaign' ? event : '', outsiders: body.participation_outsiders === 'on',
     regWindow: body.participation_regWindow === 'event' ? 'event' : 'any',
     createdAfter: day(body.participation_createdAfter), createdBefore: day(body.participation_createdBefore),
     group: /^[a-z-]{2,40}$/.test(String(body.participation_group || '')) ? body.participation_group : '',
@@ -125,8 +137,8 @@ function parse(body, errors) {
   };
   return {
     participation: JSON.stringify(participation),
-    registrationRequired: mode !== 'submit',
-    registrationEnabled: mode === 'register' || ((mode === 'onwiki' || mode === 'list') && participation.outsiders) || mode === 'onwiki',
+    registrationRequired: mode !== 'submit' && mode !== 'hashtag',
+    registrationEnabled: mode === 'register' || mode === 'onwiki' || mode === 'campaign' || (mode === 'list' && participation.outsiders),
   };
 }
 
@@ -145,6 +157,81 @@ async function pageUsers(wiki, title) {
   return [...names];
 }
 
+// --- Wikimedia's event registration (CampaignEvents) --------------------------------
+
+// What the organizer typed: a number (on Meta), a link (Event: page, Special:EventDetails/N or
+// Special:RegisterForEvent/N, on any Wikimedia wiki) or an Event: page title (on Meta).
+function campaignRef(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return { host: 'meta.wikimedia.org', id: Number(v) };
+  let host = 'meta.wikimedia.org';
+  let rest = v;
+  const u = v.match(/^https?:\/\/([a-z0-9.-]+\.(?:wikipedia|wikimedia|wiktionary|wikibooks|wikiquote|wikisource|wikinews|wikiversity|wikivoyage|wikidata|mediawiki)\.org)(\/.*)$/i);
+  if (u) { host = u[1].toLowerCase(); rest = u[2]; } else if (/^https?:/i.test(v)) return null;
+  const n = rest.match(/(?:EventDetails|RegisterForEvent|CancelEventRegistration)\/(\d+)/i);
+  if (n) return { host, id: Number(n[1]) };
+  let title = rest;
+  const w = rest.match(/\/wiki\/([^?#]+)/) || rest.match(/[?&]title=([^&#]+)/);
+  if (w) title = decodeURIComponent(w[1]);
+  title = title.replace(/_/g, ' ').trim();
+  return title && !title.startsWith('/') ? { host, title } : null;
+}
+
+const campaignIds = new Map();
+// The registration number: given, or read from the Event: page (it carries wgCampaignEventsEventID).
+async function campaignTarget(raw) {
+  const ref = campaignRef(raw);
+  if (!ref) return null;
+  if (ref.id) return ref;
+  const key = ref.host + '|' + ref.title;
+  const hit = campaignIds.get(key);
+  if (hit && hit.at > Date.now() - 3600 * 1000) return { host: ref.host, id: hit.id };
+  const res = await fetch(`https://${ref.host}/wiki/${encodeURIComponent(ref.title.replace(/ /g, '_'))}`, { headers: { 'User-Agent': env.userAgent }, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) return null;
+  const m = (await res.text()).match(/"wgCampaignEventsEventID":(\d+)/);
+  if (!m) return null;
+  campaignIds.set(key, { id: Number(m[1]), at: Date.now() });
+  return { host: ref.host, id: Number(m[1]) };
+}
+
+async function campaignGet(target, path, params = {}) {
+  const q = new URLSearchParams(params);
+  const res = await fetch(`https://${target.host}/w/rest.php/campaignevents/v0/event_registration/${target.id}${path}?${q}`, { headers: { 'User-Agent': env.userAgent, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`Event registration answered ${res.status}`);
+  return res.json();
+}
+
+// Everyone registered publicly (the API gives 20 at a time; private registrations are not shown to others).
+async function campaignUsers(raw) {
+  const target = await campaignTarget(raw);
+  if (!target) throw new Error('No such Wikimedia event');
+  const names = [];
+  let last = null;
+  for (let i = 0; i < 250; i += 1) {
+    const page = await campaignGet(target, '/participants', { include_private: 'false', ...(last ? { last_participant_id: String(last) } : {}) });
+    if (!Array.isArray(page) || !page.length) break;
+    for (const r of page) if (r.user_name && !r.hidden) names.push(r.user_name);
+    last = page[page.length - 1].participant_id;
+    if (page.length < 20) break;
+  }
+  return names;
+}
+
+async function campaignHas(raw, username) {
+  const target = await campaignTarget(raw);
+  if (!target) throw new Error('No such Wikimedia event');
+  const page = await campaignGet(target, '/participants', { include_private: 'false', username_filter: username });
+  return Array.isArray(page) && page.some((r) => String(r.user_name || '').toLowerCase() === username.toLowerCase());
+}
+
+// Where people register: the registration form when the number is known, else the event page.
+function campaignUrl(raw) {
+  const ref = campaignRef(raw);
+  if (!ref) return null;
+  return ref.id ? `https://${ref.host}/wiki/Special:RegisterForEvent/${ref.id}` : `https://${ref.host}/wiki/${encodeURIComponent(ref.title.replace(/ /g, '_'))}`;
+}
+
 // May this user join? (Modes onwiki and list check the page or the list, unless others may join.)
 async function joinCheck({ user, contest, settings }) {
   const p = read(settings);
@@ -161,9 +248,16 @@ async function joinCheck({ user, contest, settings }) {
       if (Array.isArray(groups) && !groups.includes(p.group)) return 'You need the {group} right on the wiki.'.replace('{group}', p.group);
     } catch { /* the wiki didn't answer */ }
   }
-  if (p.mode === 'submit') return null;
+  if (p.mode === 'submit' || p.mode === 'hashtag') return null;
   if (p.outsiders || p.mode === 'register') return null;
   if (p.mode === 'list') return p.users.some((u) => u.toLowerCase() === user.username.toLowerCase()) ? null : 'Only the listed participants can take part.';
+  if (p.mode === 'campaign') {
+    try {
+      return (await campaignHas(p.event, user.username)) ? null : 'Register for the event on Wikimedia first.';
+    } catch {
+      return "The Wikimedia event registration couldn't be read. Try again later.";
+    }
+  }
   if (p.mode === 'onwiki') {
     try {
       const listed = await pageUsers(contest.primaryWiki, p.page);
@@ -178,16 +272,18 @@ async function joinCheck({ user, contest, settings }) {
 // A link that opens the on-wiki page with "* [[User:Name]]" added, ready to save.
 function signUpUrl(contest, settings, username) {
   const p = read(settings);
+  if (p.mode === 'campaign') return campaignUrl(p.event);
   const host = dbnameToHost(contest.primaryWiki);
   if (!p.page || !host || !username) return null;
   const q = new URLSearchParams({ title: p.page.replace(/ /g, '_'), action: 'edit', section: 'new', preloadtitle: username, preloadtext: `* [[User:${username}|${username}]] ~~~~`, summary: username });
   return `https://${host}/w/index.php?${q}`;
 }
 
-// Adds the listed users (mode list), or everyone signed up on the page (mode onwiki), as participants.
+// Adds the listed users (mode list), everyone signed up on the page (mode onwiki) or registered for the
+// Wikimedia event (mode campaign), as participants.
 async function importParticipants({ actorId, contest, settings }) {
   const p = read(settings);
-  const names = p.mode === 'list' ? p.users : p.mode === 'onwiki' && p.page ? await pageUsers(contest.primaryWiki, p.page) : [];
+  const names = p.mode === 'list' ? p.users : p.mode === 'onwiki' && p.page ? await pageUsers(contest.primaryWiki, p.page) : p.mode === 'campaign' && p.event ? await campaignUsers(p.event) : [];
   const directory = require('./userDirectoryService');
   const membership = require('./membershipService');
   let added = 0;
@@ -322,4 +418,4 @@ function teams(contestId) {
   return prisma.team.findMany({ where: { contestId }, orderBy: { name: 'asc' }, include: { members: { where: { status: 'active', role: 'participant' }, include: { user: { select: { id: true, username: true } } } } } });
 }
 
-module.exports = { parseChecklist, checklistText, RULES, MODES, ASK, SOURCES, read, parse, joinCheck, signUpUrl, importParticipants, resolveEligible, afterSave, eligibleSet, joinTeam, teams, pageUsers };
+module.exports = { campaignRef, campaignTarget, campaignUsers, campaignUrl, parseChecklist, checklistText, RULES, MODES, ASK, SOURCES, read, parse, joinCheck, signUpUrl, importParticipants, resolveEligible, afterSave, eligibleSet, joinTeam, teams, pageUsers };

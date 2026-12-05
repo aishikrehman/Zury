@@ -18,9 +18,13 @@
   <% if ((found.places || []).length) { %><div class="z-org-eds mb-3"><i class="ti ti-stack-2 text-secondary" title="<%= t('Series') %>"></i><% found.places.forEach((l) => { %><a href="<%= l.href %>" title="<%= l.title %>"><%= l.title %></a><% }) %></div><% } %>
   <h2 class="z-ev-section-head z-sr-head"><span class="z-ev-ico"><i class="ti ti-calendar-event"></i></span><span class="z-ev-ht"><span class="z-ev-title"><%= t('Events') %><span class="z-ev-count"><%= formatNumber(events.length) %></span></span></span><span class="z-ev-rule"></span></h2>
   <% if (!events.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No public events yet.') }) %></div><% } else { %>
-  <% if (events.length > 3) { %><%- include('../../partials/listFilter', { target: '#org-events', fields, sorts: [['', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']] }) %><% } %>
+  <%- include('../../partials/listFilter', { target: '#org-events', views: true, fields, sorts: [['', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']] }) %>
+  <% if (asTable) { %>
+  <%- include('../../partials/eventsTable', { events: events.map((c) => Object.assign(c, { _lfExtra: ' data-lf-role="|' + roleOf(c).join('|') + '|"' })), listId: 'org-events', stat: (c) => ({ participants: (c._count || {}).memberships, entries: (entryCounts[c.id] || {}).entries, approved: (entryCounts[c.id] || {}).accepted }) }) %>
+  <% } else { %>
   <div class="row row-cards" id="org-events">
     <% events.forEach((c) => { %><div class="col-md-6 col-xl-4"<%- lfEv(c) %> data-lf-role="|<%= roleOf(c).join('|') %>|"><%- include('../../partials/contestCard', { c, roles: [] }) %></div><% }) %>
   </div>
+  <% } %>
   <% } %>
 </div></div>

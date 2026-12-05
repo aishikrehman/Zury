@@ -1,5 +1,5 @@
 <%- include('../../partials/pageHeader', { pretitle: t('Reviewers'), heading: t('Review') }) %>
-<div class="page-body"><div class="container-xl">
+<div class="page-body"><div class="container-xl" data-live>
   <% if (!events.length) { %>
     <div class="card"><%- include('../../partials/emptyArt', { title: t('You are not on any reviewers'), text: t('Organizers add reviewers on the People page of their event.') }) %></div>
   <% } else { %>
@@ -14,51 +14,56 @@
       </div>
     </div>
 
-    <%- include('../../partials/dashPlus', { part: 'target', reviewing, today: stats.today }) %>
-
-    <% if (stats.perDay.some((d) => d.n)) { %>
-      <div class="card mb-3">
-        <div class="card-header"><h3 class="card-title"><%= t('My reviews, last 30 days') %></h3></div>
-        <div class="card-body py-2">
-          <%- include('../../partials/chart', { spec: { type: 'area', height: 150, series: [{ name: t('Reviews'), data: stats.perDay.map((d) => d.n) }], labels: stats.perDay.map((d) => d.at.toISOString().slice(0, 10)), colors: ['primary'] }, label: t('My reviews, last 30 days') }) %>
-        </div>
-      </div>
-    <% } %>
-
     <% const open = events.filter((e) => e.remaining || !e.finished); const done = events.filter((e) => !e.remaining && e.finished); %>
     <% const card = (e) => { const prog = e.total ? Math.round((e.decided / e.total) * 100) : 0; %>
-      <div class="col-md-6 col-lg-4">
-        <div class="card h-100 z-event-card z-rv-card" data-type-color="<%= TYPE_COLORS[e.contest.type] || 'blue' %>">
-          <div class="card-body d-flex flex-column">
-            <div class="d-flex align-items-center mb-2 gap-2">
-              <span class="avatar avatar-sm z-type-icon"><i class="ti ti-<%= TYPE_ICONS[e.contest.type] || 'calendar' %>"></i></span>
-              <div class="text-secondary small text-truncate"><%= CONTEST_TYPES[e.contest.type] %><%= e.wikis ? ' · ' + e.wikis.map(wikiLocal).join(', ') : '' %></div>
-              <% if (e.daysLeft != null) { %><span class="ms-auto text-secondary small text-nowrap"><i class="ti ti-clock me-1"></i><%= tn('{n} day left', '{n} days left', e.daysLeft) %></span><% } %>
-            </div>
-            <h3 class="card-title mb-3"><a href="<%= e.path %>" class="text-reset"><%= e.contest.title %></a></h3>
-            <div class="d-flex align-items-end mb-2">
-              <div>
-                <div class="h1 m-0 <%= e.remaining ? 'text-primary' : 'text-success' %>"><%= formatNumber(e.remaining) %></div>
-                <div class="text-secondary small"><%= t('waiting for you') %></div>
+        <div class="card z-rv-card" data-type-color="<%= TYPE_COLORS[e.contest.type] || 'blue' %>">
+          <div class="card-body">
+            <div class="z-rv-card-top">
+              <span class="avatar avatar-sm z-type-icon" title="<%= CONTEST_TYPES[e.contest.type] %>"><i class="ti ti-<%= TYPE_ICONS[e.contest.type] || 'calendar' %>"></i></span>
+              <div class="min-w-0">
+                <a href="<%= e.path %>" class="z-rv-card-title"><%= e.contest.title %></a>
+                <div class="text-secondary small text-truncate"><%= CONTEST_TYPES[e.contest.type] %><%= e.wikis ? ' · ' + e.wikis.map(wikiLocal).join(', ') : '' %></div>
               </div>
-              <div class="ms-auto text-end small">
-                <div class="text-secondary"><%= t('{n} reviewed by you', { n: formatNumber(e.reviewed) }) %></div>
-                <% if (e.mineAccept || e.mineReject) { %><div><span class="text-green">✓ <%= formatNumber(e.mineAccept) %></span> · <span class="text-red">✗ <%= formatNumber(e.mineReject) %></span></div><% } %>
+              <% if (e.daysLeft != null) { %><span class="z-rv-left" title="<%= tn('{n} day left', '{n} days left', e.daysLeft) %>"><i class="ti ti-clock"></i><%= formatNumber(e.daysLeft) %></span><% } %>
+            </div>
+            <div class="z-rv-card-mid">
+              <div class="z-rv-wait <%= e.remaining ? 'is-on' : 'is-done' %>"><b><%= formatNumber(e.remaining) %></b><span><%= t('waiting for you') %></span></div>
+              <div class="z-rv-mine">
+                <span title="<%= t('{n} reviewed by you', { n: formatNumber(e.reviewed) }) %>"><i class="ti ti-user-check"></i><%= formatNumber(e.reviewed) %></span>
+                <span class="text-green" title="<%= t('Accepted') %>"><i class="ti ti-check"></i><%= formatNumber(e.mineAccept || 0) %></span>
+                <span class="text-red" title="<%= t('Not accepted') %>"><i class="ti ti-x"></i><%= formatNumber(e.mineReject || 0) %></span>
               </div>
             </div>
-            <div class="d-flex justify-content-between small text-secondary mb-1"><span><%= t('Event decided') %></span><span><%= formatNumber(e.decided) %> / <%= formatNumber(e.total) %></span></div>
-            <div class="progress progress-sm mb-3"><div class="progress-bar bg-green" style="width: <%= prog %>%" role="progressbar" aria-valuenow="<%= prog %>" aria-valuemin="0" aria-valuemax="100" aria-label="<%= prog %>%"></div></div>
-            <div class="d-flex flex-wrap gap-2 mt-auto">
+            <div class="z-rv-prog" title="<%= t('Event decided') %>: <%= formatNumber(e.decided) %> / <%= formatNumber(e.total) %>">
+              <div class="progress progress-sm"><div class="progress-bar bg-green" style="width: <%= prog %>%" role="progressbar" aria-valuenow="<%= prog %>" aria-valuemin="0" aria-valuemax="100" aria-label="<%= t('Event decided') %> <%= prog %>%"></div></div>
+              <span><%= formatNumber(e.decided) %> / <%= formatNumber(e.total) %></span>
+            </div>
+            <div class="z-rv-acts">
               <a class="btn btn-sm <%= e.remaining ? 'btn-primary' : '' %>" href="<%= e.path %>/review"><i class="ti ti-grid-scan me-1"></i><%= e.remaining ? t('Start reviewing') : t('Open review') %></a>
-              <a class="btn btn-sm" href="<%= e.path %>/submissions"><i class="ti ti-list me-1"></i><%= t('Submissions') %></a>
-              <% if (e.appeals) { %><a class="btn btn-sm btn-outline-warning" href="<%= e.path %>/patrol?show=appeals"><i class="ti ti-message-exclamation me-1"></i><%= tn('{n} appeal', '{n} appeals', e.appeals) %></a><% } %>
+              <a class="btn btn-sm btn-icon" href="<%= e.path %>/submissions" title="<%= t('Submissions') %>" aria-label="<%= t('Submissions') %>"><i class="ti ti-list"></i></a>
+              <% if (e.appeals) { %><a class="btn btn-sm btn-outline-warning" href="<%= e.path %>/patrol?show=appeals" title="<%= tn('{n} appeal', '{n} appeals', e.appeals) %>"><i class="ti ti-scale me-1"></i><%= formatNumber(e.appeals) %></a><% } %>
             </div>
           </div>
         </div>
-      </div>
     <% } %>
 
-    <% if (open.length) { %><div class="row row-cards"><% open.forEach(card) %></div><% } %>
+    <% if (open.length) { %><div class="z-rv-grid"><% open.forEach(card) %></div><% } %>
+
+    <%# How you are doing: your goal beside your last 30 days. %>
+    <div class="z-rv-pair mt-3">
+      <%- include('../../partials/dashPlus', { part: 'target', reviewing, today: stats.today }) %>
+  
+      <% if (stats.perDay.some((d) => d.n)) { %>
+        <div class="card">
+          <div class="card-header"><h3 class="card-title"><%= t('My reviews, last 30 days') %></h3></div>
+          <div class="card-body py-2">
+            <%- include('../../partials/chart', { spec: { type: 'area', height: 150, series: [{ name: t('Reviews'), data: stats.perDay.map((d) => d.n) }], labels: stats.perDay.map((d) => d.at.toISOString().slice(0, 10)), colors: ['primary'] }, label: t('My reviews, last 30 days') }) %>
+          </div>
+        </div>
+      <% } %>
+  
+    </div>
+
 
     <%# A small Patrol room for all your events: what changed on the wikis, and open appeals. %>
     <% if (patrol.length || appealList.length) { const FL = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'] }; %>
@@ -81,7 +86,7 @@
     <% if (done.length) { %>
       <details class="mt-3 z-rv-done">
         <summary class="text-secondary"><%= tn('{n} finished event', '{n} finished events', done.length) %></summary>
-        <div class="row row-cards mt-1"><% done.forEach(card) %></div>
+        <div class="z-rv-grid mt-2"><% done.forEach(card) %></div>
       </details>
     <% } %>
   <% } %>

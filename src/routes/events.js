@@ -69,6 +69,18 @@ router.get('/review', requireAuth, reviewController.myQueue);
 // and one wiki's part of it (/wam/2026/bn); permissions follow the context.
 const contest = express.Router({ mergeParams: true });
 
+// A finished, archived or cancelled event is over: no reviewing, assigning, appealing, withdrawing, re-checking
+// or adding people (a superuser may still tidy up).
+const CLOSED_POST = /^\/(review|assignments|patrol|appeals)(\/|$)|^\/submissions\/(revalidate-all|\d+\/(appeal|withdraw|revalidate))$|^\/members$|^\/participants\/import/;
+contest.use((req, res, next) => {
+  if (req.method !== 'POST' || !CLOSED_POST.test(req.path)) return next();
+  const c = req.effective?.contest || req.contest;
+  if (!c || !['completed', 'archived', 'cancelled'].includes(c.status) || req.permissions?.has('deleteAnything')) return next();
+  if (req.get('X-Requested-With')) return res.status(409).json({ error: req.t('This event is over: it can no longer change.') });
+  req.flash('warning', req.t('This event is over: it can no longer change.'));
+  return res.redirect(`${req.base}/submissions`);
+});
+
 // The public, read-only API of an event (or one wiki of it): /wam/2026/bn/api.json, entries.json, results.json.
 const publicApi = require('../services/publicApiService');
 function apiOut(fn) {
