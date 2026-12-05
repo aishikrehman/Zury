@@ -29,6 +29,7 @@ const EVENT_TYPES = {
     defaultNamespaces: [0],
     defaults: { juryReviewEnabled: true },
     fields: [
+      { key: 'autoFind', label: "Find the participant's articles automatically", type: 'bool', default: true },
       { key: 'minWordCount', label: 'Minimum word count', type: 'int', min: 0, max: 100000, default: 300 },
       { key: 'minBytes', label: 'Minimum article size (bytes)', type: 'int', min: 0, max: 10000000, default: 3000 },
       { key: 'createdDuringEventOnly', label: 'Only articles created during the event', type: 'bool', default: true },
@@ -81,6 +82,7 @@ const EVENT_TYPES = {
     defaultNamespaces: [0],
     defaults: { juryReviewEnabled: false, contributionDiscoveryEnabled: true, registrationRequired: true },
     fields: [
+      { key: 'autoFind', label: "Find the participant's articles automatically", type: 'bool', default: true },
       { key: 'trackNewArticles', label: 'Count new articles', type: 'bool', default: true },
       { key: 'trackEdits', label: 'Count edits to existing pages', type: 'bool', default: true },
       { key: 'minBytesChanged', label: 'Minimum bytes changed per edit', type: 'int', min: 0, max: 1000000, default: 0 },

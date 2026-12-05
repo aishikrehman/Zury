@@ -22,11 +22,13 @@
   const bypass = can('maintainSite');
   const wikiList = eventWikis.length ? eventWikis.map((w) => w.wiki) : [contest.primaryWiki];
   const hosts = Object.fromEntries(wikiList.map((w) => [w, wikiHost(w)]));
-  const auto = ['writing', 'editathon'].includes(contest.type);
+  // Found automatically unless the event turned it off (then titles are written by hand).
+  const auto = ['writing', 'editathon'].includes(contest.type) && typeConfig.autoFind !== false;
   const fmtWhen = (d) => (d ? formatDate(d, contest.timezone) : '…');
   const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // Whose entries (organizers): one list, oneself first; empty means oneself.
-  const whoSel = () => { const oth = (typeof others !== 'undefined' && others) || []; const me = currentUser ? currentUser.username : ''; return '<select class="form-select form-select-sm z-who-sel" name="participant" data-behalf-name aria-label="' + esc(t('Participant')) + '"><option value="">' + esc(t('{name} (you)', { name: me })) + '</option>' + (participant && !oth.includes(participant) ? '<option selected>' + esc(participant) + '</option>' : '') + oth.filter((u) => u !== me).map((u) => '<option' + (u === participant ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select>'; };
+  // Any username can be typed (the list only suggests); left empty, the entries are one's own.
+  const whoSel = () => { const me = currentUser ? currentUser.username : ''; const isOther = !!(participant && participant !== me); return '<button type="button" class="z-who-other' + (isOther ? ' is-on' : '') + '" data-who-other aria-pressed="' + isOther + '" title="' + esc(t('For someone else')) + '"><i class="ti ti-users"></i><span>' + esc(t('For someone else')) + '</span></button><label class="z-who-field"><i class="ti ti-user-share" aria-hidden="true"></i><input class="form-control form-control-sm" name="participant" data-behalf-name data-user-host="' + esc(wikiHost(wikiList[0]) || 'meta.wikimedia.org') + '" autocomplete="off" spellcheck="false" value="' + esc(isOther ? participant : '') + '"' + (isOther ? '' : ' disabled') + ' data-ph-me="' + esc(me) + '" data-ph-other="' + esc(t('Username')) + '" placeholder="' + esc(isOther ? t('Username') : me) + '" aria-label="' + esc(t('Participant')) + '"><div class="z-suggest-list list-group" data-who-list hidden></div></label>'; };
   const kindOf = (i) => (i.meta && i.meta.kind === 'improved' ? 'improved' : i.meta && i.meta.kind === 'new' ? 'new' : null);
 %>
 <%- include('../../partials/contestHeader', { active: 'submit' }) %>
@@ -51,7 +53,7 @@
       </div>
 
       <% if (canOthers && !auto) { %>
-      <div class="z-sub2-behalf"><i class="ti ti-user-share text-secondary"></i><%- whoSel() %></div>
+      <div class="z-sub2-behalf"><%- whoSel() %></div>
       <% } %>
 
       <% if (auto) { %>
@@ -59,13 +61,16 @@
           a title or link that is not in it (Enter or +). Titles added by hand sit at the top, ticked. %>
       <div class="z-sub2-pane" data-sub2-pane="auto">
         <div class="z-auto-head">
-          <div class="min-w-0 flex-fill"><% if (canOthers) { %><div class="z-who"><i class="ti ti-user-share text-secondary"></i><%- whoSel() %></div><% } else { %><div class="fw-medium text-truncate" data-auto-who><%= currentUser ? currentUser.username : '' %></div><% } %><div class="small text-secondary"><i class="ti ti-calendar"></i> <%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></div></div>
-          <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-auto-reload title="<%= t('Find again') %>"><i class="ti ti-refresh"></i></button>
+          <div class="min-w-0 flex-fill"><% if (canOthers) { %><div class="z-who"><%- whoSel() %><button type="button" class="z-who-reload" data-auto-reload title="<%= t('Find again') %>" aria-label="<%= t('Find again') %>"><i class="ti ti-refresh"></i></button></div><% } else { %><div class="fw-medium text-truncate" data-auto-who><%= currentUser ? currentUser.username : '' %></div><% } %><div class="small text-secondary"><i class="ti ti-calendar"></i> <%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></div></div>
+          <% if (!canOthers) { %><button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-auto-reload title="<%= t('Find again') %>"><i class="ti ti-refresh"></i></button><% } %>
         </div>
+        <div class="z-add-row">
         <div class="z-submit-bar z-pick-bar">
-          <i class="ti ti-search z-submit-bar-icon" aria-hidden="true"></i>
-          <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Find or add a title') %>" placeholder="<%= t('Find in the list, or a title or link to add') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="0" data-write-add data-auto-q><div class="z-suggest-list list-group" hidden></div></div>
-          <button type="button" class="btn btn-sm btn-primary" data-write-plus title="<%= t('Add') %>" aria-label="<%= t('Add') %>"><i class="ti ti-plus"></i></button>
+          <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Find or add a title') %>" placeholder="<%= t('Title') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="0" data-write-add data-auto-q><div class="z-suggest-list list-group" hidden></div></div>
+        </div>
+          <button type="button" class="btn btn-primary z-add-btn" data-write-plus title="<%= t('Find or add') %>" aria-label="<%= t('Find or add') %>"><i class="ti ti-zoom-in"></i></button>
+          <button type="button" class="btn z-add-btn z-bulk-btn" data-bulk-toggle aria-expanded="false" title="<%= t('Many at once') %>" aria-label="<%= t('Many at once') %>"><i class="ti ti-list-details"></i></button>
+          <div class="z-bulk" data-bulk hidden><textarea class="form-control" rows="4" spellcheck="false" placeholder="<%= t('One title per line') %>" data-bulk-text></textarea><button type="button" class="btn btn-primary btn-sm" data-bulk-add><i class="ti ti-plus"></i><%= t('Add all') %></button></div>
         </div>
         <div class="z-auto-tools" data-auto-tools hidden>
           <label class="z-tt-all"><input class="form-check-input m-0" type="checkbox" data-auto-all><span><%= t('Select all') %></span><b data-auto-count></b></label>
@@ -79,19 +84,20 @@
       </div>
       <% } else { %>
       <div class="z-sub2-pane" data-sub2-pane="write">
+        <div class="z-add-row">
         <div class="z-submit-bar">
-          <i class="ti ti-file-text z-submit-bar-icon" aria-hidden="true"></i>
-          <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Article title') %>" placeholder="<%= t('Title or link, Enter to add') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="<%= contest.type === 'photo' ? 6 : 0 %>" data-write-add><div class="z-suggest-list list-group" hidden></div></div>
-          <button type="button" class="btn btn-sm btn-primary" data-write-plus title="<%= t('Add') %>"><i class="ti ti-plus"></i></button>
+          <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Article title') %>" placeholder="<%= t('Title') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="<%= contest.type === 'photo' ? 6 : 0 %>" data-write-add><div class="z-suggest-list list-group" hidden></div></div>
         </div>
-        <textarea class="form-control z-sub2-lines" id="entries" name="entries" rows="5" spellcheck="false" placeholder="<%= t('One title or link per line') %>" data-write-lines><%= text %></textarea>
+          <button type="button" class="btn btn-primary z-add-btn" data-write-plus title="<%= t('Find or add') %>" aria-label="<%= t('Find or add') %>"><i class="ti ti-zoom-in"></i></button>
+        </div>
+        <textarea class="form-control z-sub2-lines" id="entries" name="entries" rows="5" spellcheck="false" placeholder="<%= t('One title per line') %>" data-write-lines><%= text %></textarea>
         <div class="small text-secondary mt-1"><i class="ti ti-link"></i> <%= t('Links and diff links become titles.') %></div>
       </div>
       <% } %>
 
       <div class="z-sub2-go">
         <span class="small text-secondary" data-sub2-sum></span>
-        <button class="btn btn-primary ms-auto" type="submit" data-sub2-check disabled><i class="ti ti-search me-1"></i><span data-sub2-check-label data-one="<%= t('Check {n} entry') %>" data-many="<%= t('Check {n} entries') %>"><%= t('Check entries') %></span></button>
+        <button class="btn btn-primary ms-auto" type="submit" data-sub2-check data-max="<%= locals.maxBatch || 50 %>" data-over="<%= t('At most {max} at a time · {n} picked') %>" disabled><i class="ti ti-search me-1"></i><span data-sub2-check-label data-one="<%= t('Check {n} entry') %>" data-many="<%= t('Check {n} entries') %>"><%= t('Check entries') %></span></button>
       </div>
       <div hidden data-check-steps data-title="<%= t('Checking the requirements…') %>"></div>
     </form>

@@ -7485,5 +7485,84 @@ html body .z-camp .z-camp-cuts { justify-content: flex-start; gap: .4rem; }
 html body .z-camp .z-camp-cuts > .z-camp-icons { margin-inline-start: 0; }
 html body .z-camp-go { padding-inline: .7rem .8rem; }
 /* Check: at the very end, under every article (not floating over the list); gone while nothing is picked. */
-html body .z-sub3 .z-sub2-go { position: static !important; box-shadow: none; }
+html body .z-sub3 .z-sub2-go { position: sticky !important; bottom: 0; z-index: 3; background: #fff; box-shadow: 0 -10px 18px -16px rgba(15, 23, 42, .35); border-radius: 0 0 20px 20px; }
 .z-sub2-go[hidden] { display: none !important; }
+
+/* Whose entries: the icon inside the box. */
+.z-who-field { position: relative; display: block; flex: 1 1 auto; min-width: 0; max-width: 22rem; margin: 0; }
+.z-who-field > .ti { position: absolute; inset-inline-start: .6rem; top: 50%; transform: translateY(-50%); color: var(--z-fg-muted); pointer-events: none; }
+.z-who-field > .form-control { padding-inline-start: 2rem; font-weight: 500; }
+
+/* Submit: the name box carries its refresh button inside, at the end. */
+.z-who { position: relative; max-width: none; }
+.z-who .z-who-field { max-width: none; }
+.z-who .z-who-field > .form-control { padding-inline-end: 2.1rem; }
+.z-who-reload { all: unset; position: absolute; inset-inline-end: .3rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px; color: var(--z-fg-muted); cursor: pointer; }
+.z-who-reload:hover { color: var(--z-brand); background: var(--z-hover); }
+/* The title box and its + side by side, the + a button of its own. */
+.z-add-row { display: flex; align-items: stretch; gap: .4rem; margin-bottom: .5rem; }
+.z-add-row > .z-submit-bar { flex: 1 1 auto; min-width: 0; margin: 0; padding: .1rem .5rem; }
+.z-add-row > .z-add-btn { flex: none; width: 2.4rem; padding: 0; border-radius: 10px; }
+.z-sub3 .z-auto-head { padding-bottom: .35rem; }
+@media (max-width: 575.98px) { .z-sub3 .z-cps { padding-inline: .7rem; } .z-sub3 .z-sub2-rules, .z-sub3 .z-sub2-go { margin-inline: -.7rem; padding-inline: .7rem; } .z-submit-input { font-size: .9rem; } }
+/* Room under the rules' dashed line before the name box. */
+.z-sub3 .z-sub2-rules + .z-sub2-pane, .z-sub3 .z-sub2-rules + .z-sub2-behalf { margin-top: .9rem !important; }
+
+/* Title box without an icon inside: the text starts near the edge. */
+.z-add-row > .z-submit-bar { padding-inline: .7rem .3rem; }
+/* Name box, title box and its button: one height. */
+.z-who-field > .form-control { height: 2.375rem; }
+.z-add-row > .z-submit-bar { height: 2.375rem; padding-block: 0; }
+.z-add-row > .z-submit-bar .z-submit-input { padding-block: 0; height: 100%; }
+.z-add-row > .z-add-btn { height: 2.375rem; width: 2.375rem; }
+
+/* Submit: [Me | Other] beside the name box; many titles at once. */
+.z-who, .z-sub3 .z-sub2-behalf { display: flex; align-items: center; gap: .4rem; }
+.z-who-field > .form-control:disabled { background: #fff; color: var(--z-fg); opacity: 1; }
+.z-who-field > .form-control:disabled::placeholder { color: var(--z-fg); }
+.z-bulk-btn { background: #fff; border: 1px solid var(--z-border); color: var(--z-fg-muted); }
+.z-bulk-btn.is-on, .z-bulk-btn:hover { color: var(--z-brand); border-color: var(--z-brand); }
+.z-bulk { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; margin-bottom: .6rem; }
+.z-bulk:not([hidden]) { animation: z-rise .2s ease both; }
+.z-bulk[hidden] { display: none; }
+.z-bulk textarea { width: 100%; }
+.z-bulk .btn .ti { margin-inline-end: .25rem; }
+
+/* Ticked rows stay apart: a small gap between rows and a brand line at the start of each ticked one. */
+.z-auto-rows { gap: 3px; }
+.z-auto-row { border-radius: 8px; }
+.z-auto-row:has(input:checked) { background: color-mix(in srgb, var(--z-brand) 6%, #fff); box-shadow: inset 3px 0 0 var(--z-brand); }
+
+.z-who-other { all: unset; flex: none; display: inline-flex; align-items: center; gap: .35rem; height: 2.375rem; padding: 0 .75rem; box-sizing: border-box; border: 1px solid var(--z-border); border-radius: 10px; background: #fff; font-size: .85rem; font-weight: 500; color: var(--z-fg-muted); cursor: pointer; white-space: nowrap; transition: color .15s, border-color .15s, background-color .15s; }
+.z-who-other:hover { color: var(--z-brand); border-color: var(--z-brand); }
+.z-who-other.is-on { color: #fff; background: var(--z-brand); border-color: var(--z-brand); }
+.z-who-other:focus-visible { outline: 2px solid var(--z-brand); outline-offset: 2px; }
+
+/* Steps: each line fills from the start when its step is reached; while checking, the next line runs. */
+.z-ssteps li + li::before { background: linear-gradient(var(--tblr-primary), var(--tblr-primary)) no-repeat 0 0 / 0% 100%, var(--z-border) !important; transition: background-size .6s ease; }
+.z-sub2:has(.z-checking, .z-sub2-items) .z-ssteps .is-check::before, .z-sub2:has(.z-sub2-confirm) .z-ssteps .is-send::before { background-size: 100% 100%, auto !important; }
+.z-sub2:has(.z-checking) .z-ssteps .is-send::before { background: repeating-linear-gradient(90deg, var(--tblr-primary) 0 6px, transparent 6px 12px) 0 0 / 24px 100%, var(--z-border) !important; animation: z-steps-run .6s linear infinite; }
+@keyframes z-steps-run { to { background-position: 24px 0, 0 0; } }
+.z-ssteps li > i { transition: background-color .3s, color .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.z-sub2:has(.z-checking, .z-sub2-items) .z-ssteps .is-check > i, .z-sub2:has(.z-sub2-confirm) .z-ssteps .is-send > i { transform: scale(1.08); }
+@media (prefers-reduced-motion: reduce) { .z-ssteps li + li::before { transition: none; animation: none !important; } }
+
+/* Phone: no cards. The pick part and the receipt sit flat on the page, split by one dashed line. */
+@media (max-width: 575.98px) {
+  .z-who-other > span { display: none; }
+  .z-who-other { padding: 0 .7rem; }
+  .z-sub3 { gap: .5rem; }
+  .z-sub3 .z-cps, .z-sub3 .z-rcpt { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  .z-sub3 .z-cps { padding-inline: 0; }
+  .z-sub3 .z-sub2-rules, .z-sub3 .z-sub2-go { margin-inline: 0; padding-inline: 0; }
+  .z-sub3 .z-rcpt { border-top: 1px dashed var(--z-border); }
+  .z-sub3 .z-rcpt > .z-ssteps { padding-inline: 0; border-bottom: 0; }
+}
+.z-sub2-go .btn.is-over:disabled { background: var(--tblr-red-lt, #fbe9e9); border-color: transparent; color: var(--tblr-red, #d63939); opacity: 1; }
+@media (max-width: 575.98px) { html body .z-sub3 .z-sub2-go { border: 0; border-top: 1px solid var(--z-border); border-radius: 0; margin-inline: 0; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); } }
+.z-add-row:has(> .z-bulk:not([hidden])) { align-items: flex-start; }
+.z-add-row:has(> .z-bulk:not([hidden])) > .z-submit-bar, .z-add-row:has(> .z-bulk:not([hidden])) > [data-write-plus] { display: none; }
+.z-add-row > .z-bulk { flex: 1 1 auto; min-width: 0; margin: 0; }
+.z-add-row > .z-bulk-btn { order: 2; }
+.z-who-field .z-suggest-list { top: calc(100% + 4px); }
+.z-who-field:focus-within { z-index: 1050; }

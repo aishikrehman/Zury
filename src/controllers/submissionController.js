@@ -50,8 +50,9 @@ async function resolveSubmitter(req) {
     const participant = await userDirectory.findOrImport(onBehalfName);
     if (!participant) throw new SubmissionError(`No Wikimedia user named “${onBehalfName}” was found.`);
     const roles = await membershipService.activeRoles(contest.id, participant.id);
-    if (!roles.includes('participant')) throw new SubmissionError(`${participant.username} is not a participant in this event. Add them first.`);
     await assertAllowed(req, participant);
+    // Someone not on the list yet joins as a participant with the entry.
+    if (!roles.includes('participant')) return { participant, ensureParticipant: (tx) => membershipService.joinInTx(tx, { user: participant, contest, wiki: req.contextWiki?.wiki || '' }) };
     return { participant, ensureParticipant: null };
   }
 
@@ -75,26 +76,15 @@ async function resolveSubmitter(req) {
 
 
 // Whose entry it can be: a plain list of the event's participants (no wiki-wide username search).
-async function othersList(req) {
-  if (!canSubmitOthers(req)) return [];
-  try {
-    const rows = await prisma.contestMembership.findMany({ where: { contestId: req.contest.id, role: 'participant', status: 'active', userId: { not: req.user.id } }, select: { user: { select: { username: true } } }, take: 3000 });
-    return [...new Set(rows.map((r) => r.user && r.user.username).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  } catch (e) {
-    return [];
-  }
-}
-
 async function renderForm(req, res, { text = '', participant = '', items = null, error = null, status = 200 }) {
-  const others = await othersList(req);
   res.status(status).render('pages/contest/submit', {
+    maxBatch: submissionService.MAX_BATCH,
     title: `Submit — ${req.contest.title}`,
     text,
     participant,
     items,
     error,
     canOthers: canSubmitOthers(req),
-    others,
     window: eventWindow(req),
     typeDef: EVENT_TYPES[req.contest.type],
     typeConfig: readTypeConfig(req.contest.type, req.settings.typeConfig),

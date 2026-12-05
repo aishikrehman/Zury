@@ -65,7 +65,7 @@ function activeCount(contestId, participantId, client = prisma) {
 async function prepare({ contest, settings, participantId, participantName = null, text, eventWikis, defaultWiki, lateAllowed = false, bypassRules = false }) {
   const lines = splitLines(text);
   if (!lines.length) throw new SubmissionError('Enter at least one URL or title.');
-  if (lines.length > MAX_BATCH) throw new SubmissionError(`At most ${MAX_BATCH} entries at a time.`);
+  if (lines.length > MAX_BATCH) throw new SubmissionError('At most 50 entries at a time.');
 
   const wikis = eventWikis && eventWikis.length ? eventWikis : [{ wiki: contest.primaryWiki, overrides: '{}', status: 'active' }];
   const byWiki = new Map(wikis.map((w) => [w.wiki, w]));

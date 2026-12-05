@@ -2847,7 +2847,7 @@
   "The participant made no edit that added text during the event.": "ইভেন্টের সময় অংশগ্রহণকারী লেখা যোগ করার মতো কোনো সম্পাদনা করেননি",
   "Found": "পাওয়া গেছে",
   "Write": "নিজে লিখুন",
-  "For someone else": "অন্যের পক্ষে",
+  "For someone else": "অন্যের জন্য",
   "Find their articles": "তাঁর নিবন্ধ খুঁজুন",
   "Find again": "আবার খুঁজুন",
   "Search…": "খুঁজুন…",
@@ -3616,5 +3616,13 @@
   "Said by the edits Zury makes when an entry is submitted.": "জমা দেওয়ার সময় জুরি যে সম্পাদনা করে, তার সারাংশ।",
   "Enter the event’s hashtag, such as #WPWP.": "ইভেন্টের হ্যাশট্যাগ দিন, যেমন #WPWP।",
   "Live updates": "লাইভ আপডেট",
-  "{name} (you)": "{name} (আপনি)"
+  "{name} (you)": "{name} (আপনি)",
+  "Find the participant's articles automatically": "অংশগ্রহণকারীর নিবন্ধ নিজে থেকে খুঁজুন",
+  "Title or link": "শিরোনাম বা লিংক",
+  "Find or add": "খুঁজুন বা যোগ করুন",
+  "Many at once": "একসাথে অনেকগুলো",
+  "One title per line": "প্রতি লাইনে একটি শিরোনাম",
+  "Add all": "সব যোগ করুন",
+  "At most 50 entries at a time.": "একবারে সর্বোচ্চ ৫০টি জমা।",
+  "At most {max} at a time · {n} picked": "একবারে সর্বোচ্চ {max}টি · বাছা {n}টি"
 }

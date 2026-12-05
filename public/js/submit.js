@@ -72,13 +72,64 @@
     const list = add.parentElement.querySelector('.z-suggest-list');
     if (list) list.addEventListener('mousedown', () => setTimeout(addLine, 0));
     $('[data-write-plus]')?.addEventListener('click', () => addLine());
+    const bulk = $('[data-bulk]'), bulkBtn = $('[data-bulk-toggle]');
+    if (bulk && bulkBtn) {
+      const bt = bulk.querySelector('[data-bulk-text]');
+      const show = (on) => { bulk.hidden = !on; bulkBtn.classList.toggle('is-on', on); bulkBtn.setAttribute('aria-expanded', on); if (on) bt.focus(); };
+      bulkBtn.addEventListener('click', () => show(bulk.hidden));
+      bulk.querySelector('[data-bulk-add]').addEventListener('click', () => { if (!bt.value.trim()) return bt.focus(); addLine(bt.value); bt.value = ''; show(false); });
+    }
   }
 
   // ── On someone else's behalf ──
   // One list picks whose entries: oneself (empty) or a participant.
   const behalfName = $('[data-behalf-name]');
-  if (behalfName) behalfName.addEventListener('change', () => load());
-  const who = () => (behalfName && behalfName.value.trim()) || '';
+  // A typed name loads when it is picked from the list or the box is left (Enter too).
+  let lastWho = behalfName ? behalfName.value.trim() : '';
+  const whoChanged = () => { const v = behalfName.value.trim(); if (v === lastWho) return; lastWho = v; load(); };
+  if (behalfName) {
+    // Wiki usernames that start with what is typed, in a list under the box; arrows and Enter to pick.
+    const host = behalfName.dataset.userHost;
+    const wl = $('[data-who-list]'); let act = -1, wt, wn = 0;
+    const hideW = () => { wl.hidden = true; act = -1; };
+    const showW = () => {
+      clearTimeout(wt);
+      const q = behalfName.value.trim().replace(/_/g, ' ');
+      if (!q || !host) return hideW();
+      wt = setTimeout(async () => {
+        const my = ++wn;
+        const pre = q.charAt(0).toUpperCase() + q.slice(1);
+        const r = await fetch(`https://${host}/w/api.php?action=query&list=allusers&auprefix=${encodeURIComponent(pre)}&aulimit=8&format=json&origin=*`).then((x) => x.json()).catch(() => null);
+        if (my !== wn) return;
+        const hits = ((r && r.query && r.query.allusers) || []).map((u) => u.name);
+        wl.innerHTML = hits.map((u) => `<button type="button" class="list-group-item list-group-item-action" data-name="${esc(u)}">${esc(u)}</button>`).join('');
+        wl.hidden = !hits.length || document.activeElement !== behalfName; act = -1;
+      }, 200);
+    };
+    const pick = (u) => { behalfName.value = u; hideW(); whoChanged(); };
+    wl.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-name]'); if (b) { e.preventDefault(); pick(b.dataset.name); } });
+    behalfName.addEventListener('input', showW);
+    behalfName.addEventListener('blur', () => setTimeout(hideW, 100));
+    behalfName.addEventListener('change', whoChanged);
+    behalfName.addEventListener('keydown', (e) => {
+      const els = wl.hidden ? [] : [...wl.children];
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && els.length) { e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length; els.forEach((x, i) => x.classList.toggle('active', i === act)); return; }
+      if (e.key === 'Escape') return hideW();
+      if (e.key === 'Enter') { e.preventDefault(); if (act >= 0 && els[act]) pick(els[act].dataset.name); else { hideW(); whoChanged(); } }
+    });
+  }
+  const who = () => (behalfName && !behalfName.disabled && behalfName.value.trim()) || '';
+  // "For someone else": on opens the name box for a username; off goes back to your own entries.
+  const otherBtn = $('[data-who-other]');
+  if (otherBtn) otherBtn.addEventListener('click', () => {
+    const other = !otherBtn.classList.contains('is-on');
+    otherBtn.classList.toggle('is-on', other); otherBtn.setAttribute('aria-pressed', other);
+    if (!behalfName) return;
+    behalfName.disabled = !other;
+    behalfName.placeholder = other ? behalfName.dataset.phOther : behalfName.dataset.phMe;
+    if (other) { behalfName.focus(); return; }
+    behalfName.value = ''; if (lastWho) { lastWho = ''; load(); }
+  });
 
   // ── Found automatically ──
   const body = $('[data-auto-body]');
@@ -152,9 +203,10 @@
     const all = $('[data-auto-all]');
     if (all) { const k = free.filter((c) => c.checked).length; all.checked = !!free.length && k === free.length; all.indeterminate = k > 0 && k < free.length; $('[data-auto-count]').textContent = free.length ? nf.format(k) + '/' + nf.format(free.length) : ''; }
     $$('[data-g]', body || form).forEach((g) => { const k = g.querySelectorAll('input[name=pick]:checked').length; g.querySelector('[data-g-sel]').textContent = k ? '✓ ' + nf.format(k) : ''; });
-    const btn = $('[data-sub2-check]'); btn.disabled = !n; btn.closest('.z-sub2-go').hidden = !n; // nothing picked: no Check bar
+    const btn = $('[data-sub2-check]'); const max = +btn.dataset.max || 50, over = n > max;
+    btn.disabled = !n || over; btn.closest('.z-sub2-go').hidden = !n; btn.classList.toggle('is-over', over); // nothing picked: no Check bar
     const lab = $('[data-sub2-check-label]');
-    const txt = (n === 1 ? lab.dataset.one : lab.dataset.many).replace('{n}', nf.format(n || 0));
+    const txt = over ? btn.dataset.over.replace('{max}', nf.format(max)).replace('{n}', nf.format(n)) : (n === 1 ? lab.dataset.one : lab.dataset.many).replace('{n}', nf.format(n || 0));
     if (lab.textContent && lab.textContent !== txt) { btn.classList.remove('is-bump'); void btn.offsetWidth; btn.classList.add('is-bump'); }
     lab.textContent = txt;
   }
