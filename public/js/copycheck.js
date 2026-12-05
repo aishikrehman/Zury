@@ -160,6 +160,7 @@
       </div>
       <div class="z-cv-acts">
         ${inline ? `<a class="btn btn-sm btn-ghost-secondary btn-icon" href="${esc(toolUrl(q))}" title="${esc(zt('Open in the copy tool'))}" aria-label="${esc(zt('Open in the copy tool'))}"><i class="ti ti-arrows-maximize"></i></a>` : ''}
+        ${!inline && (q.title || q.oldid) ? `<button type="button" class="btn btn-sm btn-ghost-secondary btn-icon" data-copy="${esc(location.origin + toolUrl(q))}" title="${esc(zt('Copy the link'))}" aria-label="${esc(zt('Copy the link'))}"><i class="ti ti-link"></i></button>` : ''}
         ${q.title || q.oldid ? `<a class="btn btn-sm btn-ghost-secondary btn-icon" href="${esc(reportUrl(q, q.mode === 'compare' ? q.url : ''))}" target="_blank" rel="noopener" title="Earwig" aria-label="Earwig"><i class="ti ti-report-search"></i></a>` : ''}
         ${busy ? '' : `<button type="button" class="btn btn-sm btn-ghost-secondary btn-icon" data-copy-again title="${esc(zt('Check again instead of using a kept result'))}" aria-label="${esc(zt('Check again instead of using a kept result'))}"><i class="ti ti-refresh"></i></button>`}
       </div>
@@ -252,6 +253,46 @@
     catch (e) { row.textContent = e.message || zt('Could not check.'); }
   }
 
+  // Many articles at once: one row each, filled as its check comes back (two at a time).
+  const refOf = (ref) => {
+    ref = String(ref || '').trim();
+    const oldid = /^\d+$/.test(ref) ? ref : (ref.match(/[?&]oldid=(\d+)/) || [])[1] || '';
+    let title = '';
+    if (!oldid) { title = ref.replace(/^https?:\/\/[^/]+\/wiki\//, '').split(/[?#]/)[0]; try { title = decodeURIComponent(title); } catch { /* as typed */ } title = title.replace(/_/g, ' '); }
+    return { title, oldid };
+  };
+  async function runMany(box, base, refs) {
+    box.hidden = false;
+    const token = {};
+    box.zQ = token;
+    const rows = refs.map((ref) => ({ q: { ...base, ...refOf(ref), mode: 'search' }, v: null }));
+    const label = (q) => (q.oldid ? `${zt('Revision')} ${q.oldid}` : q.title);
+    const cell = (r) => {
+      if (!r.v) return `<td colspan="2" class="text-secondary">${spinner}</td>`;
+      if (r.v.err) return `<td colspan="2" class="text-secondary">${esc(zt('Could not check.'))}</td>`;
+      const w = r.v.web; const k = (r.v.wiki || []).length;
+      const web = w ? `${bar(w.pct, w.tone)} <b>${w.pct}%</b> <a href="${esc(w.url)}" target="_blank" rel="noopener" class="text-secondary">${esc(w.host)}</a>` : (r.v.failed ? `<span class="text-secondary">—</span>` : `<span class="text-green"><i class="ti ti-circle-check"></i></span>`);
+      return `<td>${web}</td><td class="text-end">${k ? `<span class="badge bg-yellow-lt">${k}</span>` : '<span class="text-secondary">0</span>'}</td>`;
+    };
+    const count = (t) => rows.filter((r) => r.v && !r.v.err && r.v.web && r.v.web.tone === t).length;
+    const draw = () => {
+      if (box.zQ !== token) return;
+      const done = rows.filter((r) => r.v).length;
+      const sumUp = `<div class="z-copy-many-head"><b>${done}/${rows.length}</b><span class="text-red"><i class="ti ti-alert-triangle"></i> ${count('red')}</span><span class="text-yellow"><i class="ti ti-alert-circle"></i> ${count('yellow')}</span>${done < rows.length ? spinner : ''}</div>`;
+      box.innerHTML = `<div class="z-cv">${sumUp}<div class="table-responsive"><table class="table table-vcenter card-table z-copy-many-table"><thead><tr><th>${esc(zt('Article'))}</th><th>${esc(zt('Web'))}</th><th class="text-end">${esc(zt('Wiki'))}</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.v && r.v.web ? 'is-' + r.v.web.tone : ''}"><td class="text-truncate"><a href="${esc(toolUrl(r.q))}">${esc(label(r.q))}</a></td>${cell(r)}</tr>`).join('')}</tbody></table></div></div>`;
+    };
+    draw();
+    let next = 0;
+    const worker = async () => {
+      while (next < rows.length && box.zQ === token) {
+        const r = rows[next++];
+        try { r.v = await verdictOf(r.q); } catch (e) { r.v = { err: true }; }
+        draw();
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  }
+
   // --- the copy tool page -----------------------------------------------------------------------
   // What was checked lately, on this device: one tap checks it again (from the kept result).
   const RECENT = 'zury.copy.recent';
@@ -289,17 +330,27 @@
     const go = (fresh) => {
       const q = read();
       if (fresh) q.fresh = true;
+      const empty = document.querySelector('[data-copy-empty]');
+      if (q.mode === 'many') {
+        const refs = [...new Set(E.titles.value.split(/\n+/).map((x) => x.trim()).filter(Boolean))].slice(0, 50);
+        if (!refs.length) { E.titles.focus(); return; }
+        if (empty) empty.hidden = true;
+        runMany(document.querySelector('[data-copy-out]'), { db: q.db, engine: q.engine, links: q.links, noskip: q.noskip, fresh: q.fresh }, refs);
+        return;
+      }
       if (!q.title && !q.oldid && !q.text) { E.title.focus(); return; }
       if (q.mode === 'compare' && (!q.url || (!q.title && !q.oldid))) { (q.url ? E.title : E.url).focus(); return; }
       // The address holds the check, so it can be shared or kept as a bookmark.
       if (q.title || q.oldid) history.replaceState(history.state, '', toolUrl(q));
       remember(q);
       drawRecent(form);
+      if (empty) empty.hidden = true;
       run(document.querySelector('[data-copy-out]'), q);
     };
     form.zGo = go;
     form.addEventListener('submit', (e) => { e.preventDefault(); go(false); });
-    form.addEventListener('click', (e) => {
+    // The recent checks sit under the form (not in it): their clicks are caught on their own box.
+    (document.querySelector('[data-copy-recent]') || form).addEventListener('click', (e) => {
       const r = e.target.closest('[data-copy-recent-i]');
       if (r) {
         const x = form.zRecent[Number(r.dataset.copyRecentI)];

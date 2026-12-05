@@ -6,6 +6,17 @@
     window.__zSw = navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => null);
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__zInstall = e; document.querySelectorAll('[data-pwa-install]').forEach((b) => { b.hidden = false; }); });
   }
+  window.addEventListener('appinstalled', () => { window.__zInstall = null; document.querySelectorAll('[data-pwa-install]').forEach((b) => { b.hidden = true; }); });
+  document.addEventListener('click', async (e) => {
+      const b = e.target.closest && e.target.closest('[data-pwa-install]');
+      if (!b || b.closest('[data-pwa]') || !window.__zInstall) return;
+      window.__zInstall.prompt();
+      await window.__zInstall.userChoice.catch(() => null);
+      window.__zInstall = null;
+      document.querySelectorAll('[data-pwa-install]').forEach((x) => { x.hidden = true; });
+    });
+  // After a page change the footer is new: show its button again while the browser still offers it.
+  document.querySelectorAll('.z-ft [data-pwa-install]').forEach((b) => { b.hidden = !window.__zInstall; });
   const box = document.querySelector('[data-pwa]');
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';

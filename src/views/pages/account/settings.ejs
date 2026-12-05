@@ -2,7 +2,7 @@
 <%# Settings: a section menu on the left (a strip on phones), each section a card of rows: what it is on the
     left, the control on the right. %>
 <% const me = currentUser; const noMass = (() => { try { return !!JSON.parse(me.uiPrefs || '{}').noMass; } catch (e) { return false; } })();
-   const sections = [['account', 'user-circle', t('Account')], ['messages', 'mail', t('Messages')], ['app', 'device-mobile', t('App')], ['calendar', 'calendar-plus', t('Calendar')]]; %>
+   const sections = [['account', 'user-circle', t('Account')], ['messages', 'mail', t('Messages')], ['access', 'accessible', t('Accessibility')], ['app', 'device-mobile', t('App')], ['calendar', 'calendar-plus', t('Calendar')]]; %>
 <div class="col-12">
   <div class="z-set">
     <nav class="z-set-nav" aria-label="<%= t('Settings') %>">
@@ -51,6 +51,16 @@
             <div class="z-set-ctl d-flex gap-2"><select class="form-select" id="noMass" name="noMass"><option value=""><%= t('Yes') %></option><option value="on"<%= noMass ? ' selected' : '' %>><%= t('No mass messages') %></option></select><button class="btn" type="submit" title="<%= t('Save') %>" aria-label="<%= t('Save') %>"><i class="ti ti-check"></i></button></div>
           </div>
         </form>
+      </section>
+
+      <section class="z-set-card" id="access">
+        <div class="z-set-head"><i class="ti ti-accessible"></i><%= t('Accessibility') %></div>
+        <% Object.entries(DISPLAY_SWITCHES).forEach(([key, o]) => { %>
+        <div class="z-set-row">
+          <div class="z-set-what"><label for="ui-<%= key %>"><i class="ti ti-<%= o.icon %>"></i><%= t(o.label) %></label></div>
+          <div class="z-set-ctl"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="ui-<%= key %>" data-ui-set="<%= key %>" data-ui-class="<%= o.cls %>"<%= ui[key] ? ' checked' : '' %>></label></div>
+        </div>
+        <% }) %>
       </section>
 
       <section class="z-set-card" id="app" data-pwa data-csrf="<%= csrfToken %>">

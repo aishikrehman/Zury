@@ -18,6 +18,7 @@ const QRCode = require('qrcode');
 const prisma = require('../config/prisma');
 const env = require('../config/env');
 const { readTypeConfig } = require('../events/eventTypes');
+const { pageUrl } = require('../wiki/wikiUrls');
 
 const KINDS = { p: 'participant', j: 'reviewer', o: 'organizer', s: 'sessions' };
 const AUDIENCES = ['participant', 'winner', 'reviewer', 'organizer'];
@@ -137,6 +138,7 @@ async function earned(contest, user, kind) {
       words: rows.reduce((a, r) => a + (r._sum.wordCount || 0), 0),
       entries,
       rank,
+      of: (boards.get(contest.id) || { rows: [] }).rows.length,
     },
   };
 }
@@ -172,7 +174,7 @@ async function holders(contest) {
 
 // A certificate that was given out, as { ok, kind, letter, contest, user, facts, issuedAt }, or null.
 async function issued(contestId, userId, kind) {
-  const row = await prisma.certificateIssue.findUnique({ where: { contestId_userId_kind: { contestId, userId, kind } }, include: { user: { select: { id: true, username: true } } } });
+  const row = await prisma.certificateIssue.findUnique({ where: { contestId_userId_kind: { contestId, userId, kind } }, include: { user: { select: { id: true, username: true, avatarUrl: true, homeWiki: true, wikimediaRegisteredAt: true, globalEditCount: true } } } });
   if (!row) return null;
   const contest = await loadContest(contestId);
   if (!contest || contest.deletedAt) return null;
@@ -287,7 +289,181 @@ function cleanWiki(text) {
   return s;
 }
 
-const PLACEHOLDERS = ['NAME', 'NAME_EN', 'USERNAME', 'ROLE', 'EVENT', 'EDITION', 'SERIES', 'EVENT_DATES', 'START_DATE', 'END_DATE', 'WIKI', 'ACCEPTED_ARTICLES', 'ACCEPTED_WORDS', 'ENTRIES', 'IMPROVED_ARTICLES', 'RANK', 'REVIEWS', 'SESSIONS', 'ISSUE_DATE', 'CERT_ID', 'VERIFY_URL'];
+// Grouped for the tool's chips: the person, the event, the results, the certificate.
+const PLACEHOLDER_GROUPS = {
+  person: ['NAME', 'NAME_EN', 'USERNAME', 'ROLE', 'AVATAR', 'USER_PAGE_URL', 'HOME_WIKI', 'WIKI_SINCE', 'WIKI_YEARS', 'GLOBAL_EDITS'],
+  event: ['EVENT', 'EDITION', 'SERIES', 'COMMUNITY', 'EVENT_DATES', 'START_DATE', 'END_DATE', 'YEAR', 'DAYS', 'WIKI', 'EVENT_LANGUAGE', 'TIMEZONE', 'EVENT_URL', 'EVENT_LOGO', 'EVENT_BANNER'],
+  results: ['ACCEPTED_ARTICLES', 'ACCEPTED_WORDS', 'WORDS_PER_ARTICLE', 'ENTRIES', 'IMPROVED_ARTICLES', 'RANK', 'RANK_ORDINAL', 'TOTAL_PARTICIPANTS', 'REVIEWS', 'SESSIONS'],
+  certificate: ['ISSUE_DATE', 'ISSUE_TIME', 'ISSUE_YEAR', 'CERT_ID', 'VERIFY_URL'],
+};
+const PLACEHOLDERS = Object.values(PLACEHOLDER_GROUPS).flat();
+// Filters ({{NAME|upper}}) and image places (id="avatar"), for the tool's help.
+const FILTERS = ['upper', 'lower', 'title', 'capitalize', 'initials', 'word:1', 'truncate:20', 'slice:0:10', 'length', 'default:—', 'prefix:#', 'suffix:.', 'digits:latin', 'digits:bn', 'digits:deva', 'digits:arab', 'number:en', 'ordinal', 'roman', 'pad:3', 'plural:# article:# articles', 'date:full', 'date:long:en', 'date:long:bn:indian', 'date:year', 'date:weekday', 'date:iso', 'replace:/\\s+/_/g', 'match:/^\\S+/', 'remove:/[()]/g', 'url'];
+
+// Raw figures behind the shown ones (dates, the language): kept out of the {{KEY}} names.
+const RAW = Symbol('raw');
+
+// ── Digits in many scripts ──
+const DIGIT_ZEROS = { latin: 0x30, en: 0x30, bn: 0x9e6, as: 0x9e6, beng: 0x9e6, hi: 0x966, ne: 0x966, mr: 0x966, sa: 0x966, deva: 0x966, ar: 0x660, arab: 0x660, fa: 0x6f0, ur: 0x6f0, ps: 0x6f0, gu: 0xae6, gujr: 0xae6, pa: 0xa66, guru: 0xa66, or: 0xb66, orya: 0xb66, ta: 0xbe6, taml: 0xbe6, te: 0xc66, telu: 0xc66, kn: 0xce6, knda: 0xce6, ml: 0xd66, mlym: 0xd66, si: 0xde6, th: 0xe50, thai: 0xe50, lo: 0xed0, bo: 0xf20, tibt: 0xf20, my: 0x1040, mymr: 0x1040, km: 0x17e0, khmr: 0x17e0, mn: 0x1810, mong: 0x1810, sat: 0x1c50, olck: 0x1c50, mni: 0xabf0, mtei: 0xabf0, nko: 0x7c0, limb: 0x1946 };
+const ZEROS = [...new Set(Object.values(DIGIT_ZEROS))];
+const zeroOf = (ch) => { const c = ch.codePointAt(0); return ZEROS.find((z) => c >= z && c <= z + 9); };
+function toScript(s, script) {
+  const z = typeof script === 'number' ? script : DIGIT_ZEROS[String(script || '').toLowerCase()];
+  if (z == null) return String(s);
+  return String(s).replace(/\p{Nd}/gu, (ch) => { const from = zeroOf(ch); return from == null ? ch : String.fromCodePoint(z + ch.codePointAt(0) - from); });
+}
+const scriptOf = (s) => { const m = /\p{Nd}/u.exec(String(s)); return (m && zeroOf(m[0])) || 0x30; };
+const asNumber = (s) => {
+  const x = toScript(String(s == null ? '' : s), 'latin').replace(/[,\s\u066c\u00a0\u202f]/g, '').replace('\u066b', '.');
+  return /^-?\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
+};
+
+function ordinal(n, lang) {
+  const l = String(lang || '').toLowerCase().split('-')[0];
+  let s;
+  try { s = new Intl.NumberFormat(lang).format(n); } catch { s = String(n); }
+  if (l === 'bn') return s + ({ 1: 'ম', 2: 'য়', 3: 'য়', 4: 'র্থ', 5: 'ম', 6: 'ষ্ঠ', 7: 'ম', 8: 'ম', 9: 'ম', 10: 'ম' }[n] || 'তম');
+  if (l === 'en') return s + ({ one: 'st', two: 'nd', few: 'rd' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)] || 'th');
+  if (l === 'hi') return s + ({ 1: 'ला', 2: 'रा', 3: 'रा', 4: 'था' }[n] || 'वाँ');
+  if (l === 'fr') return s + (n === 1 ? 'er' : 'e');
+  if (['es', 'it', 'pt', 'gl', 'ca'].includes(l)) return s + 'º';
+  return s + '.';
+}
+function roman(n) {
+  if (!(n >= 1 && n < 4000)) return String(n);
+  let o = '';
+  for (const [v, r] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { o += r; n -= v; }
+  return o;
+}
+
+// /pattern/flags or /pattern/replacement/flags, written by an organizer: short, no nested repeats.
+function regexOf(arg, withRepl) {
+  arg = String(arg || '');
+  if (!arg.startsWith('/')) return null;
+  const parts = [];
+  let cur = '';
+  for (let i = 1; i < arg.length; i++) {
+    if (arg[i] === '\\' && arg[i + 1] === '/') { cur += '/'; i++; continue; }
+    if (arg[i] === '/') { parts.push(cur); cur = ''; continue; }
+    cur += arg[i];
+  }
+  parts.push(cur);
+  const pat = parts[0];
+  const repl = withRepl ? parts[1] || '' : '';
+  const flags = (withRepl ? parts[2] : parts[1]) || '';
+  if (!pat || pat.length > 200 || !/^[gimsu]*$/.test(flags)) return null;
+  if (/\([^)]*[+*}][^)]*\)\s*[+*{]/.test(pat) || /(\\[dws]|\.)[+*]\s*\1?[+*]/.test(pat)) return null;
+  try {
+    return { re: new RegExp(pat, flags + (flags.includes('u') ? '' : 'u')), repl };
+  } catch {
+    try { return { re: new RegExp(pat, flags), repl }; } catch { return null; }
+  }
+}
+
+const DATE_STYLES = {
+  short: { dateStyle: 'short' }, medium: { dateStyle: 'medium' }, long: { dateStyle: 'long' }, full: { dateStyle: 'full' },
+  time: { timeStyle: 'short' }, datetime: { dateStyle: 'long', timeStyle: 'short' }, year: { year: 'numeric' }, month: { month: 'long' },
+  monthyear: { month: 'long', year: 'numeric' }, day: { day: 'numeric' }, weekday: { weekday: 'long' }, daymonth: { day: 'numeric', month: 'long' },
+};
+
+// {{KEY|filter|filter:arg}}: each filter changes the shown text in turn; unknown ones are skipped.
+function applyFilters(value, raw, filters, ctx) {
+  let v = value == null ? '' : String(value).slice(0, 2000);
+  const lang = ctx.lang || 'bn';
+  for (const f of filters.slice(0, 12)) {
+    const i = f.indexOf(':');
+    const name = (i < 0 ? f : f.slice(0, i)).trim().toLowerCase();
+    const arg = i < 0 ? '' : f.slice(i + 1);
+    const args = arg.split(':');
+    const n = asNumber(v);
+    const words = () => v.trim().split(/\s+/).filter(Boolean);
+    try {
+      switch (name) {
+        case 'upper': v = v.toLocaleUpperCase(lang); break;
+        case 'lower': v = v.toLocaleLowerCase(lang); break;
+        case 'title': v = v.replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase(lang)); break;
+        case 'capitalize': v = v.replace(/\p{L}/u, (c) => c.toLocaleUpperCase(lang)); break;
+        case 'trim': v = v.trim(); break;
+        case 'initials': v = words().map((w) => Array.from(w)[0]).join(''); break;
+        case 'word': { const w = words(); const k = parseInt(args[0], 10) || 1; v = (k < 0 ? w[w.length + k] : w[k - 1]) || ''; break; }
+        case 'truncate': { const a = Array.from(v); const k = Math.max(1, parseInt(args[0], 10) || 20); if (a.length > k) v = a.slice(0, k).join('').trimEnd() + (args[1] != null ? args[1] : '…'); break; }
+        case 'slice': v = Array.from(v).slice(parseInt(args[0], 10) || 0, args[1] !== undefined && args[1] !== '' ? parseInt(args[1], 10) : undefined).join(''); break;
+        case 'length': v = new Intl.NumberFormat(lang).format(Array.from(v).length); break;
+        case 'default': case 'or': if (!v.trim()) v = arg; break;
+        case 'prefix': if (v) v = arg + v; break;
+        case 'suffix': if (v) v += arg; break;
+        case 'digits': v = toScript(v, args[0] || 'latin'); break;
+        case 'number': if (!Number.isNaN(n)) v = new Intl.NumberFormat(args[0] || lang, { maximumFractionDigits: 2, useGrouping: args[1] !== 'plain' }).format(n); break;
+        case 'plain': if (!Number.isNaN(n)) v = toScript(String(n), scriptOf(v)); break;
+        case 'ordinal': if (Number.isInteger(n)) v = ordinal(n, args[0] || lang); break;
+        case 'roman': if (Number.isInteger(n)) v = roman(n); break;
+        case 'pad': { const k = Math.min(20, parseInt(args[0], 10) || 2); const z = scriptOf(v); v = toScript(toScript(v, 'latin').padStart(k, '0'), z); break; }
+        case 'plural': if (!Number.isNaN(n)) v = (new Intl.PluralRules(lang).select(n) === 'one' ? args[0] : args[1] != null ? args[1] : args[0]).replace(/#/g, v); break;
+        case 'date': {
+          const d = raw != null && raw !== '' ? new Date(raw) : null;
+          if (!d || Number.isNaN(d.getTime())) break;
+          const style = (args[0] || 'long').toLowerCase();
+          if (style === 'iso') { v = d.toISOString().slice(0, 10); break; }
+          const loc = (args[1] || lang) + (args[2] && /^[a-z0-9]{3,12}$/i.test(args[2]) ? '-u-ca-' + args[2] : '');
+          v = new Intl.DateTimeFormat(loc, { ...(DATE_STYLES[style] || DATE_STYLES.long), timeZone: ctx.tz || 'UTC' }).format(d);
+          break;
+        }
+        case 'replace': case 'remove': { const r = regexOf(arg, name === 'replace'); if (r) v = v.replace(r.re, r.repl); break; }
+        case 'match': { const r = regexOf(arg, false); if (r) { const m = r.re.exec(v); v = m ? (m[1] != null ? m[1] : m[0]) : ''; } break; }
+        case 'url': v = encodeURIComponent(v); break;
+        default: break;
+      }
+    } catch {
+      /* a filter that can't apply leaves the text as it was */
+    }
+  }
+  return v;
+}
+
+const decodeXml = (s) => String(s).replace(/&(lt|gt|amp|quot|apos|#(\d+)|#x([0-9a-f]+));/gi, (m, e, d, h) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[e.toLowerCase()] || String.fromCodePoint(d ? Number(d) : parseInt(h, 16))));
+const keyOf = (key) => key.toUpperCase().replace(/[\s-]+/g, '_');
+
+// One condition: {{#if RANK}}, {{#if RANK <= 3}}, {{#if NAME ~ /^ক/}}, {{#unless WIKI == bnwiki}}.
+function holds(vals, key, op, rhs) {
+  const v = String(vals[keyOf(key)] == null ? '' : vals[keyOf(key)]);
+  if (!op) return v.trim() !== '' && asNumber(v) !== 0;
+  rhs = decodeXml(rhs || '').trim().replace(/^(["'])([\s\S]*)\1$/, '$2');
+  const o = { eq: '==', '=': '==', ne: '!=', gt: '>', ge: '>=', lt: '<', le: '<=', has: '~' }[op.toLowerCase()] || op;
+  if (o === '~') { const r = regexOf(rhs, false); return r ? r.re.test(v) : v.toLowerCase().includes(rhs.toLowerCase()); }
+  const a = asNumber(v);
+  const b = asNumber(rhs);
+  const cmp = !Number.isNaN(a) && !Number.isNaN(b) ? a - b : v.localeCompare(rhs);
+  return { '==': cmp === 0, '!=': cmp !== 0, '>': cmp > 0, '>=': cmp >= 0, '<': cmp < 0, '<=': cmp <= 0 }[o] || false;
+}
+
+// {{#if …}}…{{else}}…{{/if}} and {{#unless …}}, innermost first, so they can sit inside each other.
+const COND = /\{\{#(if|unless)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:(==|!=|>=|<=|&gt;=|&lt;=|>|<|&gt;|&lt;|~|=|eq|ne|gt|ge|lt|le|has)\s*((?:(?!\}\})[^\n])*?))?\s*\}\}((?:(?!\{\{#(?:if|unless)\s)[\s\S])*?)\{\{\/\1\s*\}\}/i;
+function conditions(text) {
+  return (vals) => {
+    let s = String(text);
+    for (let i = 0; i < 300; i++) {
+      const m = COND.exec(s);
+      if (!m) break;
+      const [yes, no = ''] = m[5].split(/\{\{\s*else\s*\}\}/i);
+      const ok = holds(vals, m[2], m[3] && decodeXml(m[3]), m[4]);
+      s = s.slice(0, m.index) + ((m[1].toLowerCase() === 'if') === ok ? yes : no) + s.slice(m.index + m[0].length);
+    }
+    return s;
+  };
+}
+
+const TAG = /\{\{\s*([A-Za-z_][A-Za-z0-9_ -]*?)\s*((?:\|(?:\\.|[^{}|\\])*)*)\}\}/g;
+// The text with the details in it: wrap() makes each safe where it goes (XML or wikitext).
+function fill(text, vals, { wrap, keepUnknown, decode = (x) => x }) {
+  const raw = vals[RAW] || {};
+  const ctx = { lang: raw.$lang, tz: raw.$tz };
+  return conditions(text)(vals).replace(TAG, (m, key, fl) => {
+    const k = keyOf(key);
+    if (!(k in vals)) return keepUnknown ? m : '';
+    const filters = fl ? fl.slice(1).split(/(?<!\\)\|/).map((x) => decode(x.replace(/\\\|/g, '|'))) : [];
+    return wrap(applyFilters(vals[k], raw[k], filters, ctx));
+  });
+}
 
 const xml = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
@@ -305,7 +481,33 @@ function values(r, { id, url, t = (s) => s }) {
     }
   };
   const roles = { participant: 'Participant', reviewer: 'Reviewer', organizer: 'Organizer', sessions: 'Participant' };
-  return {
+  const u = r.user || {};
+  const tz = c.timezone || 'UTC';
+  const part = (d, opts) => {
+    if (!d) return '';
+    try {
+      return new Intl.DateTimeFormat(lang, { ...opts, timeZone: tz }).format(new Date(d));
+    } catch {
+      return '';
+    }
+  };
+  let site = '';
+  try {
+    site = new URL(url).origin;
+  } catch {
+    /* no address */
+  }
+  const issuedAt = f.issued || new Date();
+  const days = c.startDate && c.endDate ? Math.max(1, Math.round((new Date(c.endDate) - new Date(c.startDate)) / 864e5) + 1) : null;
+  let langName = '';
+  try {
+    langName = c.language ? new Intl.DisplayNames([lang], { type: 'language' }).of(c.language) : '';
+  } catch {
+    langName = c.language || '';
+  }
+  const since = u.wikimediaRegisteredAt ? new Date(u.wikimediaRegisteredAt) : null;
+  const userWiki = c.primaryWiki || u.homeWiki || '';
+  const out = {
     NAME: f.legalName || r.user.username,
     NAME_EN: f.nameEn || r.user.username,
     USERNAME: r.user.username,
@@ -324,10 +526,97 @@ function values(r, { id, url, t = (s) => s }) {
     RANK: num(f.rank),
     REVIEWS: num(f.reviews),
     SESSIONS: num(f.sessions),
-    ISSUE_DATE: date(f.issued || new Date()),
+    ISSUE_DATE: date(issuedAt),
     CERT_ID: id,
     VERIFY_URL: url,
+    AVATAR: u.avatarUrl || '',
+    USER_PAGE_URL: (userWiki && pageUrl(userWiki, 'User:' + u.username)) || '',
+    HOME_WIKI: u.homeWiki || '',
+    WIKI_SINCE: date(since),
+    WIKI_YEARS: since ? num(Math.max(0, Math.floor((new Date(issuedAt) - since) / (365.25 * 864e5)))) : '',
+    GLOBAL_EDITS: num(u.globalEditCount),
+    COMMUNITY: String(c.organizingCommunity || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).join(', '),
+    YEAR: part(c.startDate, { year: 'numeric' }),
+    DAYS: num(days),
+    EVENT_LANGUAGE: langName,
+    TIMEZONE: tz,
+    EVENT_URL: c.id && site ? site + (c.path || '/contest/' + c.id) : '',
+    EVENT_LOGO: c.logoUrl || '',
+    EVENT_BANNER: c.bannerUrl || '',
+    WORDS_PER_ARTICLE: f.accepted ? num(Math.round((f.words || 0) / f.accepted)) : '',
+    RANK_ORDINAL: f.rank ? ordinal(f.rank, lang) : '',
+    TOTAL_PARTICIPANTS: num(f.of),
+    ISSUE_TIME: part(issuedAt, { timeStyle: 'short' }),
+    ISSUE_YEAR: part(issuedAt, { year: 'numeric' }),
   };
+  // Behind the shown text: the dates and figures themselves, for filters such as |date:full.
+  out[RAW] = {
+    $lang: lang, $tz: tz,
+    START_DATE: c.startDate, END_DATE: c.endDate, EVENT_DATES: c.startDate, YEAR: c.startDate,
+    ISSUE_DATE: issuedAt, ISSUE_TIME: issuedAt, ISSUE_YEAR: issuedAt, WIKI_SINCE: since,
+  };
+  return out;
+}
+
+// A picture from Wikimedia (a profile picture on Commons, an event logo), put inside the file so it
+// shows as an image too. Pictures from other sites are left out. Kept a while.
+const pictures = new Map();
+async function pictureData(url) {
+  let u;
+  try {
+    u = new URL(String(url || ''));
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || !/(^|\.)(wikimedia|wikipedia)\.org$/i.test(u.hostname)) return null;
+  const hit = pictures.get(u.href);
+  if (hit && Date.now() - hit.at < 6 * 3600e3) return hit.data;
+  let data = null;
+  try {
+    const res = await fetch(u.href, { headers: { 'User-Agent': env.userAgent }, signal: AbortSignal.timeout(8000), redirect: 'error' });
+    const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (res.ok && /^image\/(png|jpeg|gif|webp)$/.test(type)) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length <= 2 * 1024 * 1024) data = `data:${type};base64,${buf.toString('base64')}`;
+    }
+  } catch {
+    data = null;
+  }
+  if (pictures.size > 300) pictures.delete(pictures.keys().next().value);
+  pictures.set(u.href, { at: Date.now(), data });
+  return data;
+}
+
+// An element with id="avatar" (or "logo", "banner"): a rect (rounded with rx), a circle or an image
+// marking the place, filled with the picture, cut to that shape.
+async function placePicture(s, id, url, keepEmpty) {
+  const tag = new RegExp(`<(rect|circle|ellipse|image)\\b([^>]*\\bid\\s*=\\s*["']${id}["'][^>]*?)(\\/>|>([\\s\\S]*?)<\\/\\1>)`, 'i').exec(s);
+  if (!tag) return s;
+  const data = url ? await pictureData(url) : null;
+  // No picture: the preview shows the place in light grey; a real certificate leaves it out.
+  if (!data) return s.slice(0, tag.index) + (keepEmpty ? tag[0].replace(/^<\w+/, (m) => `${m} fill="#e6e8eb"`).replace(/\sfill\s*=\s*["'][^"']*["']/g, (m, i) => (i === tag[1].length + 1 ? m : '')) : '') + s.slice(tag.index + tag[0].length);
+  const attr = (n, d) => {
+    const m = new RegExp(`\\s${n}\\s*=\\s*["']([^"']*)["']`).exec(tag[2]);
+    const v = m ? parseFloat(m[1]) : NaN;
+    return Number.isNaN(v) ? d : v;
+  };
+  const kind = tag[1].toLowerCase();
+  let box;
+  let clip = '';
+  const cid = `zury-${id}-clip`;
+  if (kind === 'circle' || kind === 'ellipse') {
+    const cx = attr('cx', 50); const cy = attr('cy', 50);
+    const rx = kind === 'circle' ? attr('r', 50) : attr('rx', 50); const ry = kind === 'circle' ? rx : attr('ry', 50);
+    box = { x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2 };
+    clip = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+  } else {
+    box = { x: attr('x', 0), y: attr('y', 0), w: attr('width', 100), h: attr('height', 100) };
+    const rx = attr('rx', NaN); const ry = attr('ry', rx);
+    if (!Number.isNaN(rx)) clip = `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${rx}" ry="${Number.isNaN(ry) ? rx : ry}"/>`;
+  }
+  const fit = /\bpreserveAspectRatio\s*=\s*["']([\w\s]+)["']/.exec(tag[2]);
+  const img = `<image href="${data}" x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" preserveAspectRatio="${xml(fit ? fit[1] : 'xMidYMid slice')}"${clip ? ` clip-path="url(#${cid})"` : ''}/>`;
+  return s.slice(0, tag.index) + (clip ? `<defs><clipPath id="${cid}">${clip}</clipPath></defs>` : '') + img + s.slice(tag.index + tag[0].length);
 }
 
 // Fonts the design names are put inside the file (Bangla and Latin Google Sans), so it looks the same
@@ -351,11 +640,11 @@ function embeddedFonts() {
 // The design with the person's details in it: {{NAME}} and the rest; an element with id="qr"
 // (a rectangle marking the place) becomes the QR code.
 async function render(svg, vals, { keepUnknown = false } = {}) {
-  let s = String(svg).replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_ -]*?)\s*\}\}/g, (m, key) => {
-    const k = key.toUpperCase().replace(/[\s-]+/g, '_');
-    if (k in vals) return xml(vals[k]);
-    return keepUnknown ? m : '';
-  });
+  let s = fill(svg, vals, { wrap: xml, keepUnknown, decode: decodeXml });
+  s = sanitize(s);
+  s = await placePicture(s, 'avatar', vals.AVATAR, keepUnknown);
+  s = await placePicture(s, 'logo', vals.EVENT_LOGO, keepUnknown);
+  s = await placePicture(s, 'banner', vals.EVENT_BANNER, keepUnknown);
   const qrTag = /<(rect|image|g)\b([^>]*\bid\s*=\s*["']qr["'][^>]*?)(\/>|>([\s\S]*?)<\/\1>)/i.exec(s);
   if (qrTag && vals.VERIFY_URL) {
     const attr = (n) => {
@@ -380,10 +669,7 @@ function renderWiki(text, vals) {
     const x = String(v == null ? '' : v);
     return /[[\]{}|<>~'=]/.test(x) ? `<nowiki>${x.replace(/<\/?nowiki>/gi, '')}</nowiki>` : x;
   };
-  return String(text).replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_ -]*?)\s*\}\}/g, (m, key) => {
-    const k = key.toUpperCase().replace(/[\s-]+/g, '_');
-    return k in vals ? plain(vals[k]) : m;
-  });
+  return fill(text, vals, { wrap: plain, keepUnknown: true });
 }
 
 // Posts the medal on each certificate holder's talk page with the organizer's login, a batch at a
@@ -487,8 +773,8 @@ function sample(contest, user, audience) {
     letter,
     contest,
     user: user || { username: 'Example' },
-    facts: { accepted: 12, words: 9400, entries: 14, improved: 3, rank: audience === 'winner' ? 1 : 7, reviews: 85, sessions: 4, issued: new Date() },
+    facts: { accepted: 12, words: 9400, entries: 14, improved: 3, rank: audience === 'winner' ? 1 : 7, of: 48, reviews: 85, sessions: 4, issued: new Date() },
   };
 }
 
-module.exports = { defaultSvg, KINDS, AUDIENCES, TYPES, PLACEHOLDERS, idFor, parse, check, issued, publish, earned, holders, verifyUrl, origin, qrSvg, loadContest, designFor, list, levelsOf, sanitize, cleanWiki, render, renderWiki, sendMedals, values, sample };
+module.exports = { defaultSvg, KINDS, AUDIENCES, TYPES, PLACEHOLDERS, PLACEHOLDER_GROUPS, FILTERS, applyFilters, idFor, parse, check, issued, publish, earned, holders, verifyUrl, origin, qrSvg, loadContest, designFor, list, levelsOf, sanitize, cleanWiki, render, renderWiki, sendMedals, values, sample };

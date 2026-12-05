@@ -137,7 +137,7 @@
         <div class="card">
           <div class="card-body small">
             <div class="fw-medium mb-2"><i class="ti ti-braces me-1"></i><%= t('Placeholders') %> <span class="text-secondary fw-normal"><%= t('In the SVG text or the medal text') %></span></div>
-            <div class="z-recog-ph"><% placeholders.forEach((p) => { %><code data-copy="{{<%= p %>}}" title="<%= t('Copy') %>">{{<%= p %>}}</code><% }) %><code title="<%= t('A rectangle with id="qr" becomes the QR code') %>">id="qr"</code></div>
+            <div class="z-recog-ph"><% placeholders.forEach((p) => { %><code data-copy="{{<%= p %>}}" title="<%= t('Copy') %>">{{<%= p %>}}</code><% }) %><code title="<%= t('A rectangle with id="qr" becomes the QR code') %>">id="qr"</code><code data-copy='id="avatar"' title="<%= t('A shape with this id becomes the picture') %>">id="avatar"</code><code data-copy='id="logo"' title="<%= t('A shape with this id becomes the picture') %>">id="logo"</code></div>
           </div>
         </div>
       </div>

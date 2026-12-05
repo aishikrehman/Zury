@@ -5,7 +5,7 @@ document.addEventListener('click', (e) => {
 // A list loads in place: filters, search, page numbers, sorting and the view switch fetch the new list and swap
 // it in, with no page reload; while it comes, the old rows turn into grey placeholders (only if it takes a moment,
 // so a quick answer doesn't flash). A search box keeps its cursor; only the latest answer is shown.
-let zuryLiveSeq = 0;
+var zuryLiveSeq = 0;
 function zuryLiveLoad(card, url, opts = {}) {
   const pick = card.matches('[data-live]') ? '[data-live]:not([data-chat])' : 'main';
   if (card.matches('main')) card = document.querySelector('main');
@@ -30,7 +30,7 @@ function zuryLiveLoad(card, url, opts = {}) {
   }).catch(() => { clearTimeout(wait); location.href = url; });
 }
 // The live card a form sits in, or else the page's main area (for a search box on a page without one).
-const zuryLiveCard = (form) => form.closest('[data-live]:not([data-chat])') || ((form.method || 'get').toLowerCase() === 'get' && form.closest('main'));
+var zuryLiveCard = (form) => form.closest('[data-live]:not([data-chat])') || ((form.method || 'get').toLowerCase() === 'get' && form.closest('main'));
 function zuryLiveSubmit(form) {
   const card = zuryLiveCard(form);
   if (!card || !window.fetch) { form.submit(); return; }
@@ -44,7 +44,7 @@ document.addEventListener('change', (e) => {
 });
 // A search box searches as you type (a short pause after the last key); Enter or the phone's search key does the
 // same at once.
-let zuryLiveTimer;
+var zuryLiveTimer;
 document.addEventListener('input', (e) => {
   if (!e.target.matches('[data-live-search]')) return;
   clearTimeout(zuryLiveTimer);
@@ -260,6 +260,14 @@ document.addEventListener('click', (e) => {
     query = `${sw.dataset.uiSwitch}=${on ? 1 : 0}`;
   }
   fetch(`/preferences/display?${query}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
+});
+
+// Settings → Accessibility: each switch applies at once (class on <html>) and saves in the background.
+document.addEventListener('change', (e) => {
+  const box = e.target;
+  if (!(box instanceof HTMLInputElement) || !box.dataset.uiSet) return;
+  document.documentElement.classList.toggle(box.dataset.uiClass, box.checked);
+  fetch(`/preferences/display?${box.dataset.uiSet}=${box.checked ? 1 : 0}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
 });
 
 // Messages after an action float in a corner; good news fades by itself.
@@ -624,7 +632,7 @@ document.addEventListener('zury:refreshed', zuryStripe);
 
 // By participant: the page comes with the people only; a person's entries are fetched the first
 // time they are opened (ids: those people; null: everyone not loaded yet, in one request).
-const zuryRowsCache = new Map();
+var zuryRowsCache = window.zuryRowsCache || (window.zuryRowsCache = new Map());
 function zuryRowsFetch(src, which) {
   const k = src + '|' + which;
   if (!zuryRowsCache.has(k)) {
@@ -1377,6 +1385,108 @@ function zuryCertTool() {
     soon();
   });
   form.addEventListener('input', (e) => { if (e.target === wiki) soon(); });
+  // The place: typed into an empty box (the current one shows faintly), picked from Zury's own list.
+  const find = form.querySelector('[data-ctool-find]');
+  const forSel = form.querySelector('[data-ctool-for]');
+  const list = form.querySelector('[data-ctool-list]');
+  if (find && list) {
+    const all = [...forSel.options].map((o) => ({ value: o.value, label: o.textContent.trim(), group: o.dataset.group || '', icon: o.dataset.icon || 'calendar-event' }));
+    const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let shown = []; let at = -1;
+    const close = () => { list.hidden = true; find.setAttribute('aria-expanded', 'false'); at = -1; };
+    const mark = () => list.querySelectorAll('[role="option"]').forEach((el, i) => { el.classList.toggle('is-at', i === at); el.setAttribute('aria-selected', String(i === at)); if (i === at) el.scrollIntoView({ block: 'nearest' }); });
+    const open = () => {
+      const q = find.value.trim().toLowerCase();
+      const curLabel = (forSel.selectedOptions[0] && forSel.selectedOptions[0].textContent.trim().toLowerCase()) || '';
+      shown = (q && q !== curLabel ? all.filter((p) => p.label.toLowerCase().includes(q)) : all).slice(0, 60);
+      at = shown.length ? 0 : -1;
+      list.innerHTML = shown.length
+        ? shown.map((p, i) => `<div class="z-ctool-opt${p.value === forSel.value ? ' is-cur' : ''}" role="option" id="ctool-opt-${i}" data-i="${i}"><i class="ti ti-${escH(p.icon)}"></i><span class="text-truncate">${escH(p.label)}</span><small>${escH(p.group)}</small></div>`).join('')
+        : `<div class="z-ctool-none">${escH(list.dataset.none || '')}</div>`;
+      list.hidden = false;
+      find.setAttribute('aria-expanded', 'true');
+      mark();
+    };
+    const pick = (p) => {
+      if (!p) return;
+      const changed = forSel.value !== p.value;
+      forSel.value = p.value;
+      find.value = p.label;
+      find.blur();
+      const icon = form.querySelector('[data-ctool-find-icon]'); if (icon) icon.className = 'ti ti-' + p.icon;
+      close();
+      if (!changed) return;
+      target();
+      soon();
+    };
+    find.addEventListener('focus', () => { open(); setTimeout(() => find.select(), 0); });
+    find.addEventListener('mouseup', (e) => { if (find.selectionStart === 0 && find.selectionEnd === find.value.length) e.preventDefault(); });
+    find.addEventListener('input', open);
+    find.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) { open(); return; } if (shown.length) { at = (at + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length; mark(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && at >= 0) pick(shown[at]); }
+      else if (e.key === 'Escape') { find.blur(); }
+    });
+    // mousedown: picked before the box loses focus.
+    list.addEventListener('mousedown', (e) => { const el = e.target.closest('[data-i]'); if (!el) return; e.preventDefault(); pick(shown[Number(el.dataset.i)]); });
+    // Leaving the box: back to the chosen place's name.
+    find.addEventListener('blur', () => { find.value = (forSel.selectedOptions[0] && forSel.selectedOptions[0].textContent.trim()) || ''; close(); });
+  }
+  // The SVG code itself, to edit by hand.
+  const codeBtn = form.querySelector('[data-ctool-code]');
+  if (codeBtn) codeBtn.addEventListener('click', () => {
+    const show = svgBox.hidden;
+    svgBox.hidden = !show;
+    codeBtn.setAttribute('aria-pressed', String(show));
+    codeBtn.classList.toggle('active', show);
+    if (show && !svgBox.value.trim() && img.src.startsWith('data:image/svg+xml')) svgBox.value = decodeURIComponent(img.src.split(',').slice(1).join(','));
+    if (show) svgBox.focus();
+  });
+  svgBox.addEventListener('input', soon);
+  // An SVG dropped on the preview.
+  const drop = document.querySelector('[data-ctool-drop]');
+  if (drop) {
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('is-over');
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      if (file.size > 3 * 1024 * 1024) { err.hidden = false; err.textContent = err.dataset.big || '3 MB'; return; }
+      const certRadio = form.querySelector('[data-ctool-type][value="certificate"]');
+      if (certRadio && !certRadio.checked) { certRadio.checked = true; mode(); }
+      file.text().then((t) => { svgBox.value = t; draw(); });
+    });
+  }
+  // The preview as a file: SVG as it is, or PNG drawn at print size (A4 at 300 dpi).
+  const fileName = () => ((form.elements.name && form.elements.name.value.trim()) || 'certificate').replace(/[\/:*?"<>|]+/g, '-').slice(0, 80);
+  const saveAs = (blob, ext) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName() + '.' + ext; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  document.querySelectorAll('[data-ctool-dl]').forEach((b) => b.addEventListener('click', () => {
+    if (type() === 'medal') { saveAs(new Blob([text.textContent], { type: 'text/plain;charset=utf-8' }), 'txt'); return; }
+    if (!img.src.startsWith('data:image/svg+xml')) return;
+    const svg = decodeURIComponent(img.src.split(',').slice(1).join(','));
+    if (b.dataset.ctoolDl === 'svg') { saveAs(new Blob([svg], { type: 'image/svg+xml' }), 'svg'); return; }
+    const pic = new Image();
+    pic.onload = () => {
+      const w = 3508; const h = Math.round(w * (pic.naturalHeight || 210) / (pic.naturalWidth || 297));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(pic, 0, 0, w, h);
+      c.toBlob((bl) => { if (bl) saveAs(bl, 'png'); }, 'image/png');
+    };
+    pic.src = img.src;
+  }));
+  // A placeholder goes into the medal text where the cursor is; for a certificate it is copied.
+  document.querySelectorAll('[data-ctool-ph]').forEach((b) => b.addEventListener('click', (e) => {
+    const box = type() === 'medal' ? wiki : (!svgBox.hidden ? svgBox : null);
+    if (!box) return;
+    e.stopImmediatePropagation();
+    const s = box.selectionStart == null ? box.value.length : box.selectionStart;
+    box.setRangeText(b.dataset.ctoolPh, s, box.selectionEnd == null ? s : box.selectionEnd, 'end');
+    box.focus();
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    soon();
+  }, true));
   // Choosing the same file again still redraws.
   form.querySelectorAll('[data-recog-file]').forEach((f) => f.addEventListener('click', () => { f.value = ''; }));
   form.addEventListener('submit', (e) => {

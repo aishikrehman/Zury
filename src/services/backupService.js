@@ -23,26 +23,63 @@ const ORDER = [
 ];
 const delegate = (client, model) => client[model.charAt(0).toLowerCase() + model.slice(1)];
 
-// Each table read with plain SQL, as it is in the database right now: the backup before a
-// migration must work while the code already expects the columns the migration adds.
-async function exportAll(client = prisma) {
-  const data = {};
-  for (const model of ORDER) {
-    try {
-      data[model] = await client.$queryRawUnsafe('SELECT * FROM `' + model + '`');
-    } catch {
-      data[model] = []; // a table a migration has not created yet
-    }
+const PAGE = 2000;
+const json = (v) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? Number(x) : x));
+
+// One table's rows, a page at a time, read with plain SQL as it is in the database right now: the
+// backup before a migration must work while the code already expects the columns the migration adds.
+async function* rowsOf(client, model) {
+  let byId;
+  try {
+    // Paged only when the primary key is the id alone (WikiNamespace's id is a namespace number).
+    const keys = await client.$queryRawUnsafe('SHOW KEYS FROM `' + model + "` WHERE Key_name = 'PRIMARY'");
+    byId = keys.length === 1 && keys[0].Column_name === 'id';
+  } catch {
+    return; // a table a migration has not created yet
   }
-  return { zury: require('../../package.json').version, createdAt: new Date().toISOString(), data };
+  if (!byId) { yield await client.$queryRawUnsafe('SELECT * FROM `' + model + '`'); return; }
+  for (let last = Number.MIN_SAFE_INTEGER; ;) {
+    const rows = await client.$queryRawUnsafe('SELECT * FROM `' + model + '` WHERE id > ? ORDER BY id LIMIT ' + PAGE, last);
+    if (!rows.length) return;
+    yield rows;
+    last = Number(rows[rows.length - 1].id);
+    if (rows.length < PAGE) return;
+  }
 }
 
-// Writes one backup file and keeps only the newest ones. Returns its path.
-async function write(reason = 'daily') {
+// Writes one backup file and keeps only the newest ones. Returns its path. The file is streamed
+// table by table, a page at a time, so memory stays small however big the database grows; it is
+// the same JSON ({ zury, createdAt, data: { Table: [rows] } }) that restore reads.
+async function write(reason = 'daily', client = prisma) {
   fs.mkdirSync(DIR, { recursive: true });
-  const dump = await exportAll();
-  const file = path.join(DIR, `zury-${dump.createdAt.replace(/[:.]/g, '-')}-${reason}.json.gz`);
-  fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(dump, (k, v) => (typeof v === 'bigint' ? Number(v) : v))));
+  const createdAt = new Date().toISOString();
+  const file = path.join(DIR, `zury-${createdAt.replace(/[:.]/g, '-')}-${reason}.json.gz`);
+  const part = file + '.part';
+  const gz = zlib.createGzip();
+  const out = fs.createWriteStream(part);
+  const done = new Promise((resolve, reject) => { out.on('finish', resolve); out.on('error', reject); gz.on('error', reject); });
+  gz.pipe(out);
+  const put = (s) => new Promise((resolve) => { if (gz.write(s)) resolve(); else gz.once('drain', resolve); });
+  try {
+    await put(`{"zury":${json(require('../../package.json').version)},"createdAt":${json(createdAt)},"data":{`);
+    for (let i = 0; i < ORDER.length; i += 1) {
+      await put((i ? ',' : '') + json(ORDER[i]) + ':[');
+      let first = true;
+      for await (const rows of rowsOf(client, ORDER[i])) {
+        for (const row of rows) { await put((first ? '' : ',') + json(row)); first = false; }
+      }
+      await put(']');
+    }
+    await put('}}');
+    gz.end();
+    await done;
+    fs.renameSync(part, file);
+  } catch (err) {
+    gz.destroy();
+    out.destroy();
+    fs.rmSync(part, { force: true });
+    throw err;
+  }
   const old = fs.readdirSync(DIR).filter((f) => /^zury-.*\.json\.gz$/.test(f)).sort().reverse().slice(KEEP);
   for (const f of old) fs.rmSync(path.join(DIR, f), { force: true });
   return file;
@@ -82,4 +119,4 @@ function list() {
   return fs.readdirSync(DIR).filter((f) => /^zury-.*\.json\.gz$/.test(f)).sort().reverse().map((f) => ({ name: f, bytes: fs.statSync(path.join(DIR, f)).size }));
 }
 
-module.exports = { exportAll, write, restore, list, DIR, ORDER };
+module.exports = { write, restore, list, DIR, ORDER };

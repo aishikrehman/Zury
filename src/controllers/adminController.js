@@ -212,6 +212,7 @@ async function deleteUser(req, res, next) {
       const [entries, reviews] = await Promise.all([prisma.submission.count({ where: { participantId: id } }), prisma.review.count({ where: { jurorId: id } })]);
       await prisma.$executeRaw`UPDATE Submission SET submittedById = participantId WHERE submittedById = ${id} AND participantId <> ${id}`;
       await prisma.user.delete({ where: { id } });
+      await require('../services/maintenanceService').cleanOrphans().catch((err) => console.error('Orphan clean-up:', err.message));
       await require('../services/auditService').record({ actorId: req.user.id, action: 'user.deleted', entityType: 'User', entityId: id, details: { username: u.username, entries, reviews } });
       req.flash('success', req.t('Account {name} deleted.', { name: u.username }));
     }
@@ -298,6 +299,7 @@ async function purgeEvent(req, res, next) {
       await tx.contest.updateMany({ where: { mergedIntoId: cst.id }, data: { mergedIntoId: null } });
       await tx.contest.delete({ where: { id: cst.id } });
     });
+    await require('../services/maintenanceService').cleanOrphans().catch((err) => console.error('Orphan clean-up:', err.message));
     await require('../services/auditService').record({ actorId: req.user.id, action: 'contest.purged', entityType: 'Contest', entityId: cst.id, details: { title: cst.title, slug: cst.slug } });
     req.flash('success', req.t('Event deleted for good.'));
   } catch (err) {

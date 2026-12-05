@@ -17,14 +17,6 @@ const { loadContest, eventAddresses, requirePermission, requireEventWide } = req
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
-// Making series is for people who may create events.
-const requireCreate = (req, res, next) => {
-  if (req.permissions.has('createEvent')) return next();
-  const err = new Error("You don't have permission to do that.");
-  err.status = 403;
-  next(err);
-};
-
 // Some pages only exist for some event types.
 const notFound = (res) => res.status(404).render('pages/404', { title: 'Page Not Found' });
 const entriesOnly = (req, res, next) => (takesEntries(req.contest.type) ? next() : notFound(res));

@@ -831,7 +831,21 @@ module.exports = { assignmentMode, rebalance, addConflict, removeConflict, patro
 // Higher levels clear an appeal from the log.
 async function deleteAppeal(req, res, next) {
   try {
-    await require('../config/prisma').appeal.deleteMany({ where: { id: Number(req.params.appealId), contestId: req.contest.id } });
+    const prisma = require('../config/prisma');
+    const id = Number(req.params.appealId);
+    const appeal = Number.isSafeInteger(id) ? await prisma.appeal.findFirst({ where: { id, contestId: req.contest.id }, select: { id: true, status: true, submissionId: true } }) : null;
+    if (appeal) {
+      await prisma.$transaction(async (tx) => {
+        await tx.appeal.delete({ where: { id: appeal.id } });
+        // An open appeal taken away: the entry goes back to where it was before the appeal.
+        if (appeal.status === 'open' && !(await tx.appeal.count({ where: { submissionId: appeal.submissionId, status: 'open' } }))) {
+          const h = await tx.submissionHistory.findFirst({ where: { submissionId: appeal.submissionId, action: 'appealed' }, orderBy: { id: 'desc' }, select: { previousValue: true } });
+          const back = (h && h.previousValue) || 'rejected';
+          const moved = await tx.submission.updateMany({ where: { id: appeal.submissionId, status: 'appealed' }, data: { status: back } });
+          if (moved.count) await tx.submissionHistory.create({ data: { submissionId: appeal.submissionId, actorId: req.user.id, action: 'appeal_deleted', previousValue: 'appealed', newValue: back } });
+        }
+      });
+    }
     req.flash('success', req.t('Appeal deleted.'));
   } catch (err) {
     return next(err);

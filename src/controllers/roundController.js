@@ -25,12 +25,25 @@ async function save(req, res, next) {
     const b = req.body || {};
     const arr = (k) => (Array.isArray(b[k]) ? b[k] : b[k] == null ? [] : [b[k]]);
     const names = arr('name');
+    const base = req.baseSettings || req.eventSettings;
+    // remove[] holds the form positions of later rounds (0 = round 2). A round that has begun stays.
+    const removed = new Set(arr('remove').map(Number).filter(Number.isInteger));
+    const cur = rounds.current(req.contest, base);
+    if ([...removed].some((i) => i + 2 <= cur)) {
+      req.flash('danger', req.t('A round that has begun cannot be removed.'));
+      return res.redirect(`${req.base}/rounds`);
+    }
     const list = names.map((name, i) => ({ name, method: arr('method')[i], requiredReviews: arr('requiredReviews')[i], advance: arr('advance')[i], top: arr('top')[i], minScore: arr('minScore')[i], scoreMin: arr('scoreMin')[i], scoreMax: arr('scoreMax')[i], due: arr('due')[i] }))
-      .filter((r, i) => arr('remove').indexOf(String(i)) === -1);
-    if (b.add) list.push({ name: '', method: list.length ? 'number' : 'stars', requiredReviews: 3, advance: 'top', top: 10 });
-    // Per round (1 first): directions, jurors (checkboxes jurors_<n>), paused as it was.
-    const old = rounds.meta(req.baseSettings || req.eventSettings, list.length + 1);
-    const metaList = Array.from({ length: list.length + 1 }, (_, i) => ({ note: String(b['note_' + (i + 1)] || ''), jurors: arr('jurors_' + (i + 1)), paused: (old[i] || {}).paused }));
+      .filter((r, i) => !removed.has(i));
+    // Per round (1 first), read by the form's own positions: directions, jurors (jurors_<n>), paused
+    // as it was; then the removed rounds' rows go with them, so the others keep theirs.
+    const old = rounds.meta(base, names.length + 1);
+    const metaList = Array.from({ length: names.length + 1 }, (_, i) => ({ note: String(b['note_' + (i + 1)] || ''), jurors: arr('jurors_' + (i + 1)), paused: (old[i] || {}).paused }))
+      .filter((m, i) => i === 0 || !removed.has(i - 1));
+    if (b.add) {
+      list.push({ name: '', method: list.length ? 'number' : 'stars', requiredReviews: 3, advance: 'top', top: 10 });
+      metaList.push({ note: '', jurors: [], paused: false });
+    }
     await rounds.save({ actor: req.user, contest: req.contest, list, round1Due: b.round1Due, metaList });
     req.flash('success', 'Rounds saved.');
     res.redirect(`${req.base}/rounds`);
@@ -95,7 +108,7 @@ async function rankPage(req, res, next) {
 async function rankSave(req, res, next) {
   try {
     if (!req.permissions.has('reviewEvent') || req.settings.reviewMethod !== 'rank') { const e = new Error("You don't have permission to do that."); e.status = 403; throw e; }
-    const r = await rounds.saveRanking({ actor: req.user, contest: req.contest, settings: req.settings, order: req.body.order });
+    const r = await rounds.saveRanking({ actor: req.user, contest: req.contest, settings: req.settings, order: req.body.order, permissions: req.permissions });
     req.flash('success', req.t('Your order of {n} photos is saved.', { n: r.ranked }));
   } catch (err) {
     if (!err.status) return next(err);
@@ -138,7 +151,7 @@ async function fave(req, res, next) {
     const s = await prisma.submission.findFirst({ where: { id, contestId: req.contest.id }, select: { id: true } });
     if (!s || !req.permissions.has('reviewEvent')) return res.status(404).json({ ok: false });
     const on = req.body.on === '1';
-    if (on) await prisma.fave.upsert({ where: { userId_submissionId: { userId: req.user.id, submissionId: id } }, update: {}, create: { contestId: req.contest.id, userId: req.user.id, submissionId: id } });
+    if (on) await prisma.fave.createMany({ data: [{ contestId: req.contest.id, userId: req.user.id, submissionId: id }], skipDuplicates: true }); // a double click adds it once
     else await prisma.fave.deleteMany({ where: { userId: req.user.id, submissionId: id } });
     res.json({ ok: true, on });
   } catch (err) {

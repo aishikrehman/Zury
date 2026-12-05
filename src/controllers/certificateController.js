@@ -346,7 +346,7 @@ async function tool(req, res, next) {
   try {
     const list = await places(req);
     const pick = list.find((p) => p.value === req.query.for) || null;
-    res.render('pages/certificateTool', { title: req.t('Certificate tool'), places: list, pick, placeholders: cert.PLACEHOLDERS, audiences: cert.AUDIENCES });
+    res.render('pages/certificateTool', { title: req.t('Certificate tool'), places: list, pick, placeholders: cert.PLACEHOLDERS, groups: cert.PLACEHOLDER_GROUPS, filters: cert.FILTERS, audiences: cert.AUDIENCES });
   } catch (err) {
     next(err);
   }

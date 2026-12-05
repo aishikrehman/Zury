@@ -107,6 +107,8 @@ async function ensurePeople(contestId, wiki, c, person, actorId) {
 }
 
 async function syncReviews(contestId, submissionId, a, person, ensureJury) {
+  if (!(a.reviews || []).length) return;
+  const had = new Map((await prisma.review.findMany({ where: { submissionId }, select: { jurorId: true, decision: true, comment: true, source: true } })).map((x) => [x.jurorId, x]));
   for (const r of a.reviews || []) {
     if (!r || !r.reviewer_username || !['accepted', 'rejected'].includes(r.status)) continue;
     const juror = await person(r.reviewer_username);
@@ -114,6 +116,8 @@ async function syncReviews(contestId, submissionId, a, person, ensureJury) {
     await ensureJury(juror.id);
     const decision = r.status === 'accepted' ? 'accept' : 'reject';
     const comment = String(r.comment || '').slice(0, 2000);
+    const old = had.get(juror.id);
+    if (old && old.decision === decision && (old.comment || '') === comment && old.source === 'feather') continue;
     await prisma.review.upsert({
       where: { submissionId_jurorId: { submissionId, jurorId: juror.id } },
       update: { decision, points: decision === 'accept' ? 1 : 0, comment, source: 'feather' },

@@ -372,6 +372,7 @@ async function destroy(req, res, next) {
     const s = await prisma.submission.findFirst({ where: { id: Number(req.params.submissionId), contestId: req.contest.id } });
     if (!s) return res.redirect(`${req.base}/submissions`);
     await prisma.submission.delete({ where: { id: s.id } });
+    await require('../services/maintenanceService').cleanOrphans().catch((err) => console.error('Orphan clean-up:', err.message));
     await require('../services/auditService').record({ actorId: req.user.id, contestId: req.contest.id, action: 'submission.deleted', entityType: 'Submission', entityId: s.id, details: { title: s.title, wiki: s.wiki, participantId: s.participantId } });
     req.flash('success', req.t('Entry deleted.'));
     res.redirect(`${req.base}/submissions`);

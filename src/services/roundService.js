@@ -194,6 +194,7 @@ async function reopen({ actor, contest, settings }) {
       await tx.submission.update({ where: { id }, data: { round: prev, status: (rs[0] && rs[0].status) || 'approved', score: rs[0] ? rs[0].score : null } });
     }
     if (ids.length) {
+      await tx.reviewAssignment.deleteMany({ where: { submissionId: { in: ids } } });
       await tx.roundReview.deleteMany({ where: { submissionId: { in: ids }, round: prev } });
       await tx.submissionHistory.createMany({ data: ids.map((id) => ({ submissionId: id, actorId: actor.id, action: 'round_reopened', previousValue: String(ov.current), newValue: String(prev) })) });
     }
@@ -215,11 +216,13 @@ async function votes(contest, settings, n) {
 // A ranking round: the photos one juror ranks (all of the round's, not their own), in their order so far.
 async function rankBoard(contest, settings, user) {
   const n = current(contest, settings);
+  const conflicted = (await prisma.reviewConflict.findMany({ where: { contestId: contest.id, jurorId: user.id }, select: { participantId: true } })).map((c) => c.participantId);
+  const banned = (await prisma.eventBlock.findMany({ where: { contestId: contest.id, liftedAt: null }, select: { userId: true } })).map((b) => b.userId);
+  const keepOut = [...new Set([...conflicted, ...banned, ...(!settings.selfReview ? [user.id] : [])])];
   const entries = await prisma.submission.findMany({
-    where: { contestId: contest.id, round: n, status: { notIn: ['withdrawn', 'disqualified', 'rejected'] }, ...(!settings.selfReview && { participantId: { not: user.id } }) },
+    where: { contestId: contest.id, round: n, status: { notIn: ['withdrawn', 'disqualified', 'rejected'] }, ...(keepOut.length && { participantId: { notIn: keepOut } }) },
     select: { id: true, title: true, metadata: true, reviews: { where: { jurorId: user.id }, select: { points: true } } },
     orderBy: { id: 'asc' },
-    take: 200,
   });
   const mine = entries.some((e) => e.reviews.length);
   entries.sort((a, b) => ((b.reviews[0] || {}).points || 0) - ((a.reviews[0] || {}).points || 0) || a.id - b.id);
@@ -227,7 +230,12 @@ async function rankBoard(contest, settings, user) {
 }
 
 // Saves one juror's order: first place gets N points, the last 1. Each photo's score is the average.
-async function saveRanking({ actor, contest, settings, order }) {
+async function saveRanking({ actor, contest, settings, order, permissions = null }) {
+  const rs = require('./reviewService');
+  const organizer = !!(permissions && (permissions.has('manageEvent') || permissions.has('manageAppeals')));
+  if (rs.archivedFor(contest, permissions)) throw Object.assign(new Error('This event is over: it can no longer change.'), { status: 400 });
+  if (settings.roundPaused && !organizer) throw Object.assign(new Error('This round is paused.'), { status: 400 });
+  if (settings.roundJurors && !organizer && !settings.roundJurors.includes(actor.id)) throw Object.assign(new Error('You are not on the jury of this round.'), { status: 403 });
   const board = await rankBoard(contest, settings, actor);
   const ids = board.entries.map((e) => e.id);
   const seen = new Set();

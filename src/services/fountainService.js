@@ -77,6 +77,8 @@ function reviewOf(mark, marksConfig = {}) {
 }
 
 async function syncReviews(contestId, submissionId, article, marksConfig, person, ensureJury) {
+  if (!(article.marks || []).length) return;
+  const had = new Map((await prisma.review.findMany({ where: { submissionId }, select: { jurorId: true, decision: true, points: true, comment: true, source: true } })).map((r) => [r.jurorId, r]));
   for (const m of article.marks || []) {
     const name = m && (m.user || m.username || m.juror);
     if (!name || !m.marks || !Object.keys(m.marks).length) continue;
@@ -84,6 +86,8 @@ async function syncReviews(contestId, submissionId, article, marksConfig, person
     if (!juror) continue;
     await ensureJury(juror.id);
     const r = reviewOf(m, marksConfig);
+    const old = had.get(juror.id);
+    if (old && old.decision === r.decision && Number(old.points) === Number(r.points) && (old.comment || '') === (r.comment || '') && old.source === 'fountain') continue;
     await prisma.review.upsert({
       where: { submissionId_jurorId: { submissionId, jurorId: juror.id } },
       update: { decision: r.decision, points: r.points, comment: r.comment, source: 'fountain' },

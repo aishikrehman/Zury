@@ -38,8 +38,10 @@ app.set('views', path.join(__dirname, 'views'));
 app.use(expressLayouts);
 app.set('layout', 'layout');
 
-// Toolforge (and most hosts) put one proxy in front of the app; needed for secure cookies and client IPs.
-if (env.nodeEnv === 'production') app.set('trust proxy', 1);
+// Toolforge puts its proxies (the front proxy, then the cluster ingress) in front of the app, all on
+// private networks: trusting private addresses, however many hops, gives the visitor's own address
+// (rate limits per person) and secure cookies; a visitor can't fake it, as their own hop is public.
+if (env.nodeEnv === 'production') app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
 app.use(securityHeaders);
 

@@ -947,9 +947,14 @@ async function acceptOnAppeal({ actor, contest, appealId, response, settings }) 
     const sid = appeal.submissionId;
     const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: 'upheld', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
     if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
+    // A reject turned accept gets an accept's points: 1 in Yes/No, at least the pass mark for a score.
+    const method = settings.reviewMethod;
+    const acceptPoints = (old) => (method === 'yesno' ? 1 : ['stars', 'number'].includes(method) ? Math.max(Number(old) || 0, Number(settings.passScore) || 0) : Number(old) || 0);
     const mine = await tx.review.findUnique({ where: { submissionId_jurorId: { submissionId: sid, jurorId: actor.id } } });
-    if (!mine) await tx.review.create({ data: { contestId: contest.id, submissionId: sid, jurorId: actor.id, decision: 'accept', comment: '' } });
-    await tx.review.updateMany({ where: { submissionId: sid, decision: 'reject' }, data: { decision: 'accept' } });
+    if (!mine) await tx.review.create({ data: { contestId: contest.id, submissionId: sid, jurorId: actor.id, decision: 'accept', points: acceptPoints(0), comment: '' } });
+    for (const r of await tx.review.findMany({ where: { submissionId: sid, decision: 'reject' }, select: { id: true, points: true } })) {
+      await tx.review.update({ where: { id: r.id }, data: { decision: 'accept', points: acceptPoints(r.points) } });
+    }
     const reviews = await tx.review.findMany({ where: { submissionId: sid } });
     const { score } = decide(reviews, settings);
     await tx.submission.update({ where: { id: sid }, data: { status: 'approved', score, history: { create: { actorId: actor.id, action: 'appeal_accepted', previousValue: 'appealed', newValue: 'approved' } } } });

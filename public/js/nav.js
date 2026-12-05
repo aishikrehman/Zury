@@ -67,6 +67,8 @@
     const css = (d) => (d.querySelector('link[href*="/css/style.css"]') || {}).getAttribute?.('href');
     if (!doc.body || css(doc) !== css(document)) return false; // a new version of the site: load it whole
     const final = new URL(res.url || url, location.href);
+    // A fetched answer has no "#part": keep the one of the link, so the page opens at that place.
+    if (!final.hash) final.hash = new URL(url, location.href).hash;
     const keepPlace = how.keepPlace === 'always' || (how.keepPlace === true && final.pathname + final.search === shown);
     if (history.state && history.state.zNav) history.replaceState({ ...history.state, y: scrollY }, '');
     if (how.push === 'push' && !keepPlace) history.pushState({ zNav: 1 }, '', final.href);

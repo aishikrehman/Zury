@@ -81,11 +81,13 @@ async function upsertActive(tx, { contestId, userId, role, actorId, wiki = '' })
   if (role === 'participant') {
     await tx.contestMembership.updateMany({ where: { contestId, userId, role, status: 'active', wiki: { not: wiki } }, data: { status: 'removed' } });
   }
-  return tx.contestMembership.upsert({
+  const write = () => tx.contestMembership.upsert({
     where: { contestId_userId_role_wiki: { contestId, userId, role, wiki } },
     update: { status: 'active', assignedAt: new Date(), assignedById: actorId },
     create: { contestId, userId, role, wiki, assignedById: actorId },
   });
+  // Two joins at once: the second insert clashes on the unique key (P2002); the row is there now, so update it.
+  return write().catch((err) => { if (err && err.code === 'P2002') return write(); throw err; });
 }
 
 async function addMember({ actorId, contest, settings, user, role, wiki = '' }) {

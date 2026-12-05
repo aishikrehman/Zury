@@ -144,6 +144,9 @@ async function saveEntries({ actor, contest, settings, participant, items, ensur
   const valid = items.filter((i) => i.ok);
   if (!valid.length) throw new SubmissionError('None of these entries can be submitted.');
   return prisma.$transaction(async (tx) => {
+    // One save per event at a time: the event's row stays locked until this commits, so a second
+    // click (or two people at once) waits and then sees the first one's entries.
+    await tx.$queryRaw`SELECT id FROM Contest WHERE id = ${contest.id} FOR UPDATE`;
     if (ensureParticipant) await ensureParticipant(tx);
     // Re-check inside the transaction in case someone else submitted meanwhile.
     const keys = await activeKeys(contest.id, tx, valid.map((i) => pageKeyFor(i.meta)));
