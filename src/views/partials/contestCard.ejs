@@ -29,7 +29,6 @@
   <div class="card-body">
     <div class="z-camp-top">
       <span class="z-ev2-status is-<%= stColor %>"><i></i><%= t(st.label) %></span>
-      <% if (communities > 1) { %><span class="z-camp-multi" title="<%= t('Many communities, one campaign') %>"><i class="ti ti-world"></i><%= tn('{n} community', '{n} communities', communities) %></span><% } %>
       <%# A campaign across communities says so by its stacked border; no words for it. %>
       <% if (communities <= 1) { %><span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span><% } %>
       <%- evSrcBadge(c) %>
@@ -60,7 +59,7 @@
       <% } %>
     </div>
     <%# The way in: a link to the event on the left; its other pages as small icons on the right. %>
-    <div class="z-camp-cuts"><a class="z-camp-go" href="<%= href %>"><%= t('View event') %><i class="ti ti-arrow-right"></i></a><span class="z-camp-icons"><%- (isGroup ? cuts : cuts.slice(1)).map(([u, ic, lb]) => '<a class="z-camp-ico" href="' + u + '" title="' + h(lb) + '" aria-label="' + h(lb) + '"><i class="ti ti-' + ic + '"></i></a>').join('') %></span></div>
+    <div class="z-camp-cuts"><% if (communities > 1) { %><a class="z-camp-go is-multi" href="<%= href %>" title="<%= t('Many communities, one campaign') %>"><i class="ti ti-world"></i><%= tn('{n} community', '{n} communities', communities) %></a><% } else { %><a class="z-camp-go" href="<%= href %>"><i class="ti ti-calendar-event"></i><%= t('View event') %></a><% } %><%# The campaign's own event in the reader's language, a button of its own. %><% if (typeof localLink !== 'undefined' && localLink) { %><a class="z-camp-local" href="<%= localLink.href %>" title="<%= localLink.name %>"><i class="ti ti-language"></i><%= localLink.name %></a><% } %><span class="z-camp-icons"><%- (isGroup ? cuts : cuts.slice(1)).map(([u, ic, lb]) => '<a class="z-camp-ico" href="' + u + '" title="' + h(lb) + '" aria-label="' + h(lb) + '"><i class="ti ti-' + ic + '"></i></a>').join('') %></span></div>
     <% if (typeof roles !== 'undefined' && roles.length) { %>
       <div class="mt-2"><% roles.forEach((r) => { %><span class="badge bg-blue-lt me-1"><%= EVENT_ROLES[r] ? t(EVENT_ROLES[r].label) : r %></span><% }) %></div>
     <% } %>

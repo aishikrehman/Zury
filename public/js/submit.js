@@ -75,15 +75,10 @@
   }
 
   // ── On someone else's behalf ──
-  const behalfOn = $('[data-behalf-on]');
+  // One list picks whose entries: oneself (empty) or a participant.
   const behalfName = $('[data-behalf-name]');
-  if (behalfOn) behalfOn.addEventListener('change', () => {
-    $('[data-behalf-box]').hidden = !behalfOn.checked;
-    behalfName.disabled = !behalfOn.checked;
-    if (behalfOn.checked) behalfName.focus(); else { behalfName.value = ''; load(); }
-  });
   if (behalfName) behalfName.addEventListener('change', () => load());
-  const who = () => (behalfOn && behalfOn.checked && behalfName.value.trim()) || '';
+  const who = () => (behalfName && behalfName.value.trim()) || '';
 
   // ── Found automatically ──
   const body = $('[data-auto-body]');
@@ -119,7 +114,7 @@
     if (!body || !form.dataset.auto) return;
     body.innerHTML = `<div class="z-auto-empty"><span class="spinner-border spinner-border-sm me-2"></span></div>`;
     const u = who();
-    $('[data-auto-who]').textContent = u || form.dataset.me;
+    const whoEl = $('[data-auto-who]'); if (whoEl) whoEl.textContent = u || form.dataset.me;
     try {
       const r = await fetch(form.dataset.auto + '?all=1' + (u ? '&user=' + encodeURIComponent(u) : ''), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       const j = await r.json();

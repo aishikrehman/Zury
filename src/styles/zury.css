@@ -7447,3 +7447,40 @@ html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .
 html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) > .z-set-control { grid-column: 1; grid-row: 1; justify-self: start !important; width: auto !important; }
 html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) > .z-set-control > .z-switch { justify-content: flex-start; width: auto; }
 html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .z-switch:only-child) > .z-set-label { grid-column: 2; grid-row: 1; margin: 0; }
+
+/* Submit page. Whose entries: one list beside an icon, no switch. */
+.z-who { display: flex; align-items: center; gap: .45rem; max-width: 22rem; }
+.z-who .form-select, .z-sub2-behalf .z-who-sel { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+.z-sub3 .z-sub2-behalf { display: flex; align-items: center; gap: .45rem; border: 0; padding: 0; }
+/* The suggestions under the title box hang out of the card instead of being cut off. */
+.z-sub3 .z-cps { overflow: visible; }
+.z-sub3 .z-cps > .z-cps-head { border-radius: 20px 20px 0 0; }
+/* The title box: a plain field, as tall as the other inputs. */
+.z-submit-bar { padding: .2rem .25rem .2rem .7rem; border: 1px solid var(--z-border); border-radius: 10px; background: var(--tblr-bg-surface); box-shadow: none; }
+.z-submit-bar:focus-within { border-color: var(--z-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--z-brand) 12%, transparent); }
+.z-submit-bar-icon { font-size: 1.05rem; }
+.z-submit-input { font-size: .95rem; padding: .4rem 0; }
+.z-submit-bar .btn { min-height: 1.9rem; border-radius: 8px; }
+/* Steps: each name in full on every screen (the line between them gives way, not the words). */
+.z-ssteps li { flex: 0 0 auto !important; }
+.z-ssteps li + li { flex: 1 1 auto !important; }
+.z-ssteps li > span { display: inline !important; overflow: visible; text-overflow: clip; }
+@media (max-width: 575.98px) { .z-ssteps li > i { width: 1.5rem; height: 1.5rem; font-size: .85rem; } .z-ssteps li { gap: .25rem; padding-inline: .2rem; } .z-ssteps li + li::before { min-width: .35rem; margin-right: .2rem; } }
+/* Result cards keep a gap between them on phones too. */
+.z-sub3 .z-sub2-items { gap: .5rem !important; }
+
+/* Event card: the campaign's event in the reader's language, a pill beside the communities count. */
+.z-camp-local { display: inline-flex; align-items: center; gap: .2rem; padding: .05rem .5rem; border-radius: 1rem; font-size: .75rem; font-weight: 600; white-space: nowrap; color: var(--z-multi, var(--z-brand)); border: 1px solid currentColor; text-decoration: none; position: relative; z-index: 2; }
+.z-camp-local:hover { color: #fff; background: var(--z-multi, var(--z-brand)); border-color: var(--z-multi, var(--z-brand)); text-decoration: none; }
+
+/* A campaign's open button names its communities; the language button sits right after it. */
+
+.z-camp-cuts > .z-camp-local { order: 9; margin-inline-start: auto; padding: .2rem .6rem; font-size: .8rem; }
+/* The open suggestion list sits above the sticky Check bar under it. */
+.z-sub2-pick .z-submit-bar:focus-within { position: relative; z-index: 20; }
+.z-sub2-pane:focus-within { position: relative; z-index: 5; }
+/* A campaign: its communities button, language button and shortcuts sit together on the left. */
+/* Every card: the open button, then its shortcuts beside it (a campaign's language button at the end). */
+html body .z-camp .z-camp-cuts { justify-content: flex-start; gap: .4rem; }
+html body .z-camp .z-camp-cuts > .z-camp-icons { margin-inline-start: 0; }
+html body .z-camp-go { padding-inline: .7rem .8rem; }

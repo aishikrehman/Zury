@@ -24,6 +24,9 @@
   const hosts = Object.fromEntries(wikiList.map((w) => [w, wikiHost(w)]));
   const auto = ['writing', 'editathon'].includes(contest.type);
   const fmtWhen = (d) => (d ? formatDate(d, contest.timezone) : '…');
+  const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Whose entries (organizers): one list, oneself first; empty means oneself.
+  const whoSel = () => { const oth = (typeof others !== 'undefined' && others) || []; const me = currentUser ? currentUser.username : ''; return '<select class="form-select form-select-sm z-who-sel" name="participant" data-behalf-name aria-label="' + esc(t('Participant')) + '"><option value="">' + esc(t('{name} (you)', { name: me })) + '</option>' + (participant && !oth.includes(participant) ? '<option selected>' + esc(participant) + '</option>' : '') + oth.filter((u) => u !== me).map((u) => '<option' + (u === participant ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select>'; };
   const kindOf = (i) => (i.meta && i.meta.kind === 'improved' ? 'improved' : i.meta && i.meta.kind === 'new' ? 'new' : null);
 %>
 <%- include('../../partials/contestHeader', { active: 'submit' }) %>
@@ -47,13 +50,8 @@
         <% if (bypass) { %><span class="z-rule is-note" title="<%= t('As a superuser you can submit past any rule.') %>"><i class="ti ti-shield-check"></i><%= t('Superuser') %></span><% } %>
       </div>
 
-      <% if (canOthers) { %>
-      <div class="z-sub2-behalf">
-        <label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" data-behalf-on<%= participant ? ' checked' : '' %>><span class="form-check-label"><i class="ti ti-user-share"></i> <%= t('For someone else') %></span></label>
-        <div class="z-sub2-behalf-in" data-behalf-box<%= participant ? '' : ' hidden' %>>
-          <select class="form-select form-select-sm" name="participant" data-behalf-name<%= participant ? '' : ' disabled' %>><option value=""><%= t('Participant') %>…</option><% const oth = (typeof others !== 'undefined' && others) || []; if (participant && !oth.includes(participant)) { %><option selected><%= participant %></option><% } %><% oth.forEach((u) => { %><option<%= u === participant ? ' selected' : '' %>><%= u %></option><% }) %></select>
-        </div>
-      </div>
+      <% if (canOthers && !auto) { %>
+      <div class="z-sub2-behalf"><i class="ti ti-user-share text-secondary"></i><%- whoSel() %></div>
       <% } %>
 
       <% if (auto) { %>
@@ -61,7 +59,7 @@
           a title or link that is not in it (Enter or +). Titles added by hand sit at the top, ticked. %>
       <div class="z-sub2-pane" data-sub2-pane="auto">
         <div class="z-auto-head">
-          <div class="min-w-0"><div class="fw-medium text-truncate" data-auto-who><%= currentUser ? currentUser.username : '' %></div><div class="small text-secondary"><i class="ti ti-calendar"></i> <%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></div></div>
+          <div class="min-w-0 flex-fill"><% if (canOthers) { %><div class="z-who"><i class="ti ti-user-share text-secondary"></i><%- whoSel() %></div><% } else { %><div class="fw-medium text-truncate" data-auto-who><%= currentUser ? currentUser.username : '' %></div><% } %><div class="small text-secondary"><i class="ti ti-calendar"></i> <%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></div></div>
           <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-auto-reload title="<%= t('Find again') %>"><i class="ti ti-refresh"></i></button>
         </div>
         <div class="z-submit-bar z-pick-bar">
