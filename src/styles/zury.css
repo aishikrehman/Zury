@@ -7484,3 +7484,6 @@ html body .z-config .z-set-list > .z-set-row.z-set-wide:has(> .z-set-control > .
 html body .z-camp .z-camp-cuts { justify-content: flex-start; gap: .4rem; }
 html body .z-camp .z-camp-cuts > .z-camp-icons { margin-inline-start: 0; }
 html body .z-camp-go { padding-inline: .7rem .8rem; }
+/* Check: at the very end, under every article (not floating over the list); gone while nothing is picked. */
+html body .z-sub3 .z-sub2-go { position: static !important; box-shadow: none; }
+.z-sub2-go[hidden] { display: none !important; }

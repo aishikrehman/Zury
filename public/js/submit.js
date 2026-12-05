@@ -152,7 +152,7 @@
     const all = $('[data-auto-all]');
     if (all) { const k = free.filter((c) => c.checked).length; all.checked = !!free.length && k === free.length; all.indeterminate = k > 0 && k < free.length; $('[data-auto-count]').textContent = free.length ? nf.format(k) + '/' + nf.format(free.length) : ''; }
     $$('[data-g]', body || form).forEach((g) => { const k = g.querySelectorAll('input[name=pick]:checked').length; g.querySelector('[data-g-sel]').textContent = k ? '✓ ' + nf.format(k) : ''; });
-    const btn = $('[data-sub2-check]'); btn.disabled = !n;
+    const btn = $('[data-sub2-check]'); btn.disabled = !n; btn.closest('.z-sub2-go').hidden = !n; // nothing picked: no Check bar
     const lab = $('[data-sub2-check-label]');
     const txt = (n === 1 ? lab.dataset.one : lab.dataset.many).replace('{n}', nf.format(n || 0));
     if (lab.textContent && lab.textContent !== txt) { btn.classList.remove('is-bump'); void btn.offsetWidth; btn.classList.add('is-bump'); }
