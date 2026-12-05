@@ -229,7 +229,6 @@ contest.get('/certificates/issued', requirePermission('manageEvent'), certificat
 contest.get('/certificates/issued/:issueId(\\d+).svg', requirePermission('manageEvent'), certificateController.issuedSvg);
 contest.get('/certificates/:templateId(\\d+)/preview', requireAuth, certificateController.preview);
 contest.post('/certificates/:templateId(\\d+)/:action(update|delete)', requireAuth, certificateController.save);
-contest.get('/about', (req, res) => res.redirect(301, req.base || '/'));
 // The event's dates for one's calendar app (a file to open or save).
 contest.get('/calendar.ics', (req, res) => {
   const ics = require('../services/icsService');
@@ -280,7 +279,6 @@ contest.get('/chat/download', requireAuth, require('../controllers/chatControlle
 contest.post('/chat/clear', requireAuth, require('../controllers/chatController').eventClear);
 contest.post('/chat/send', requireAuth, require('../controllers/chatController').eventSend);
 contest.post('/chat/:id(\\d+)/hide', requireAuth, require('../controllers/chatController').eventHide);
-contest.get('/appeals', (req, res) => res.redirect(301, `${req.base}/patrol`));
 contest.post('/patrol/check', requireAuth, entriesOnly, reviewController.patrolCheck);
 contest.post('/patrol/:submissionId(\\d+)/:action(seen|refresh|reopen|withdraw)', requireAuth, entriesOnly, reviewController.patrolAction);
 contest.post('/appeals/:appealId(\\d+)/delete', requirePermission('deleteAnything'), reviewController.deleteAppeal);

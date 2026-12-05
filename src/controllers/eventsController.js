@@ -590,7 +590,6 @@ async function seriesPage(req, res, next) {
     // A draft or private series is only for those who run it.
     if (!canRun && (found.status === 'draft' || found.visibility === 'private')) return next();
     // The statistics have their own page (/wam/statistics); the old tab address leads there.
-    if (['statistics', 'settings'].includes(req.query.tab)) return res.redirect(301, `/${found.slug}/${req.query.tab}`);
     let tab = req.statsPage ? 'statistics' : req.settingsPage ? 'settings' : 'overview';
     if (!canRun && RUNNERS_ONLY.includes(tab)) tab = 'overview';
     // The series' chat button (signed in; not for drafts or archived series).
@@ -680,7 +679,6 @@ async function editionTabs(req, res, next) {
     if (!canSee && (edition.visibility === 'private' || (edition.status === 'draft' && !hasPublic))) return next();
     if (!canRun && RUNNERS_ONLY.includes(tab)) tab = 'overview';
     // Its statistics have their own page; the old tab address leads there.
-    if (['statistics', 'settings'].includes(req.query.tab)) return res.redirect(301, `/series/${sr.slug}/${edition.slug}/${req.query.tab}`);
     if (req.statsPage) tab = 'statistics';
     if (req.user && res.locals.features.levelChat && !['draft', 'archived'].includes(edition.status) && edition.visibility !== 'private') res.locals.levelChat = `x${edition.id}`;
     const events = await prisma.contest.findMany({
