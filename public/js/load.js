@@ -8,6 +8,8 @@
     document.body.appendChild(s);
   };
   const has = (sel) => document.querySelector(sel);
+  // A page with any of these is opened normally, never swapped in place: their scripts set up once, on load.
+  window.zuryHeavy = '[data-picker], form[data-sub2], [data-chart], [data-wizard], form[data-event-form], [data-review-form], [data-notifications], [data-level-setting], [data-chat], .z-msg2, [data-lf], [data-logo-preview], [data-src-nums], [data-src-filter], [data-src-go], .z-trk-form.is-first, [data-impact-src], [data-reach-src], [data-reach-row], [data-reach-many], [data-cert-bulk], [data-track], [data-track-dash], [data-track-form], [data-track-cw], [data-copycheck], [data-copy-form], [data-copy-res], [data-map], [data-qlook], [data-qlook-item]';
   // Pickers: plain dropdowns and typed fields with suggestions (no extra library).
   add('/js/pwa.js');
   add('/js/place.js');

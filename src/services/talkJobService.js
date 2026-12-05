@@ -58,7 +58,22 @@ async function queue({ actor, contest, settings }) {
 }
 
 // Runs up to `n` waiting jobs with this person's login. Returns the counts after.
-async function run({ contest, settings, token, url, n = 5 }) {
+
+// One run per event at a time: a second click (or a second organizer) while posts are going out
+// waits for nothing and posts nothing, so no one gets the same message twice.
+const busy_run = new Set();
+async function run(opts) {
+  const key = opts.contest.id;
+  if (busy_run.has(key)) return counts(opts.contest.id);
+  busy_run.add(key);
+  try {
+    return await runNow(opts);
+  } finally {
+    busy_run.delete(key);
+  }
+}
+
+async function runNow({ contest, settings, token, url, n = 5 }) {
   const { talkText, articleText } = textsOf(contest, settings);
   const summary = ets.summaryFor({ settings, contest, url });
   const jobs = await prisma.talkJob.findMany({ where: { contestId: contest.id, status: 'waiting' }, orderBy: { id: 'asc' }, take: n });

@@ -336,11 +336,12 @@ async function locksAmong(ids, userId) {
 }
 
 // Two saves of one review at once (a double click, two tabs): MariaDB says the row changed (1020,
-// Prisma P2034). The transaction is run again, a few times, before giving up.
+// Prisma P2034), or the first save of a review lands twice (P2002). The transaction is run again, a few
+// times, before giving up.
 async function txRetry(fn, opts) {
   for (let i = 0; ; i += 1) {
     try { return await prisma.$transaction(fn, opts); } catch (err) {
-      const clash = err && (err.code === 'P2034' || /1020|Record has changed since last read|deadlock/i.test(String(err.message)));
+      const clash = err && (err.code === 'P2034' || err.code === 'P2002' || /1020|Record has changed since last read|deadlock/i.test(String(err.message)));
       if (!clash || i >= 3) throw err;
       await new Promise((r) => setTimeout(r, 40 * (i + 1)));
     }
@@ -879,11 +880,10 @@ async function createAppeal({ user, contest, settings, submission, reason }) {
   // While the event runs, the page as it is now replaces the entry's revision; after the end the end-time revision stays.
   if (require('./articleWatchService').running(contest) && !resultsFinal(contest, settings)) await require('./submissionService').repin(submission).catch(() => null);
   return prisma.$transaction(async (tx) => {
+    const claimed = await tx.submission.updateMany({ where: { id: submission.id, status: submission.status }, data: { status: 'appealed' } });
+    if (claimed.count !== 1) throw new ReviewError('This entry cannot be appealed.');
     const appeal = await tx.appeal.create({ data: { contestId: contest.id, submissionId: submission.id, userId: user.id, reason } });
-    await tx.submission.update({
-      where: { id: submission.id },
-      data: { status: 'appealed', history: { create: { actorId: user.id, action: 'appealed', previousValue: submission.status, newValue: 'appealed', note: reason.slice(0, 500) } } },
-    });
+    await tx.submissionHistory.create({ data: { submissionId: submission.id, actorId: user.id, action: 'appealed', previousValue: submission.status, newValue: 'appealed', note: reason.slice(0, 500) } });
     await audit.record({ actorId: user.id, contestId: contest.id, action: 'appeal.created', entityType: 'Submission', entityId: submission.id, details: { title: submission.title } }, tx);
     const judges = await tx.review.findMany({ where: { submissionId: submission.id }, select: { jurorId: true } });
     for (const id of new Set(judges.map((j) => j.jurorId))) {
@@ -915,11 +915,12 @@ async function resolveAppeal({ actor, contest, appealId, action, response, permi
   if (action === 'accept') return acceptOnAppeal({ actor, contest, appealId, response, settings });
   return prisma.$transaction(async (tx) => {
     const appeal = await tx.appeal.findFirst({ where: { id: appealId, contestId: contest.id, status: 'open' }, include: { submission: true } });
-    if (!appeal) throw new ReviewError('That appeal is already closed.');
+    if (!appeal || appeal.submission.status !== 'appealed') throw new ReviewError('That appeal is already closed.');
     const upheld = action === 'uphold';
     const history = await tx.submissionHistory.findFirst({ where: { submissionId: appeal.submissionId, action: 'appealed' }, orderBy: { id: 'desc' } });
     const previous = history?.previousValue || 'rejected';
-    await tx.appeal.update({ where: { id: appeal.id }, data: { status: upheld ? 'upheld' : 'dismissed', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
+    const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: upheld ? 'upheld' : 'dismissed', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
+    if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
     if (upheld) await tx.review.deleteMany({ where: { submissionId: appeal.submissionId } });
     const status = upheld ? 'under_review' : previous;
     await tx.submission.update({
@@ -942,14 +943,15 @@ async function acceptOnAppeal({ actor, contest, appealId, response, settings }) 
   settings = settings || await prisma.contestSettings.findUnique({ where: { contestId: contest.id } });
   return prisma.$transaction(async (tx) => {
     const appeal = await tx.appeal.findFirst({ where: { id: appealId, contestId: contest.id, status: 'open' }, include: { submission: true } });
-    if (!appeal) throw new ReviewError('That appeal is already closed.');
+    if (!appeal || appeal.submission.status !== 'appealed') throw new ReviewError('That appeal is already closed.');
     const sid = appeal.submissionId;
+    const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: 'upheld', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
+    if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
     const mine = await tx.review.findUnique({ where: { submissionId_jurorId: { submissionId: sid, jurorId: actor.id } } });
     if (!mine) await tx.review.create({ data: { contestId: contest.id, submissionId: sid, jurorId: actor.id, decision: 'accept', comment: '' } });
     await tx.review.updateMany({ where: { submissionId: sid, decision: 'reject' }, data: { decision: 'accept' } });
     const reviews = await tx.review.findMany({ where: { submissionId: sid } });
     const { score } = decide(reviews, settings);
-    await tx.appeal.update({ where: { id: appeal.id }, data: { status: 'upheld', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
     await tx.submission.update({ where: { id: sid }, data: { status: 'approved', score, history: { create: { actorId: actor.id, action: 'appeal_accepted', previousValue: 'appealed', newValue: 'approved' } } } });
     await notifications.notify(appeal.submission.participantId, { kind: 'appeal.resolved', message: 'Your appeal for “{title}” was accepted: the entry is now accepted.', params: { title: appeal.submission.title }, link: `${pathOf(contest)}/submissions/${sid}`, contestId: contest.id }, tx);
     await audit.record({ actorId: actor.id, contestId: contest.id, action: 'appeal.accepted', entityType: 'Submission', entityId: sid, details: { title: appeal.submission.title } }, tx);

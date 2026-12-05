@@ -68,7 +68,22 @@ async function csrfToken(wiki, token) {
  * Sends one message to each recipient. Returns { sent, failed: [{ username, error }] }.
  * fallbackWiki is used for people whose role isn't tied to a wiki.
  */
-async function send({ actor, accessToken, contest, method, subject, body, people, fallbackWiki }) {
+
+// One run per event at a time: a second click (or a second organizer) while posts are going out
+// waits for nothing and posts nothing, so no one gets the same message twice.
+const busy_send = new Set();
+async function send(opts) {
+  const key = (opts.contest ? 'c' + opts.contest.id : 'u' + (opts.actor && opts.actor.id));
+  if (busy_send.has(key)) return { sent: 0, failed: [] };
+  busy_send.add(key);
+  try {
+    return await sendNow(opts);
+  } finally {
+    busy_send.delete(key);
+  }
+}
+
+async function sendNow({ actor, accessToken, contest, method, subject, body, people, fallbackWiki }) {
   if (!METHODS[method]) throw new MessageError('Choose how to send the message.');
   subject = String(subject || '').trim();
   body = String(body || '').trim();

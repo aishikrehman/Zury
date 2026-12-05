@@ -16,5 +16,5 @@ router.get('/chat/download', requireAuth, chatController.levelDownload);
 router.get('/inbox/*', requireAuth, require('../controllers/inboxController').page);
 router.post('/chat/send', requireAuth, chatController.sendGlobal);
 router.post('/chat/clear', requireAuth, chatController.clearGlobal);
-router.post('/chat/:id(\\d+)/hide', requireAuth, chatController.hideGlobal);
+router.post('/chat/:id(\\d{1,9})/hide', requireAuth, chatController.hideGlobal);
 module.exports = router;

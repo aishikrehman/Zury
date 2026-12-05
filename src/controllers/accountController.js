@@ -142,7 +142,7 @@ async function hints(req, res, next) {
 
 async function dashboard(req, res, next) {
   try {
-    const canSeePending = req.permissions.has('manageAnyEvent') || req.permissions.has('importEvents');
+    const canSeePending = req.permissions.has('manageAnyEvent');
     const [myEvents, submissionCount, activity, calendar, pendingWikis, myCounts] = await Promise.all([
       contestService.listForUser(req.user.id),
       prisma.submission.count({ where: { participantId: req.user.id, contest: { deletedAt: null } } }),

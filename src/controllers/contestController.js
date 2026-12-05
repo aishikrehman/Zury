@@ -175,6 +175,7 @@ async function renderConfig(req, res, { form, errors = {}, status = 200 }) {
   } catch (err) {
     return req.next(err);
   }
+  try {
   const inherited = await require('../services/inheritService').viewFor(req.contest, req.baseSettings || req.eventSettings).catch(() => []);
   const editionAdmin = req.edition && !req.wikiScope && (await require('../services/scopeRoleService').canRunEdition(req, req.edition)) ? `/series/${req.series.slug}/${req.edition.slug}` : null;
   const places = req.wikiScope || !req.scope.global.has('manageEvent') ? [] : await require('../services/scopeRoleService').placesFor(req);
@@ -191,6 +192,9 @@ async function renderConfig(req, res, { form, errors = {}, status = 200 }) {
     form,
     errors,
   });
+  } catch (err) {
+    return req.next(err);
+  }
 }
 
 async function config(req, res) {
@@ -589,7 +593,7 @@ async function statistics(req, res, next) {
   if (!canSeeStats(req) && !req.permissions.has('reviewEvent') && !req.permissions.has('manageEvent')) return res.status(404).render('pages/404', { title: 'Page Not Found' });
   res.locals.compare = await require('../services/seriesService').compareWithPrevious(req.contest).catch(() => null);
   // Wikis that only track a Fountain editathon: its numbers, read from Fountain now.
-  const trackedWikis = await require('../config/prisma').contestWiki.findMany({ where: { contestId: req.contest.id, fountainTrackOnly: true, fountainCode: { not: '' } }, select: { wiki: true, fountainCode: true } });
+  const trackedWikis = await require('../config/prisma').contestWiki.findMany({ where: { contestId: req.contest.id, fountainTrackOnly: true, fountainCode: { not: '' } }, select: { wiki: true, fountainCode: true } }).catch(() => []);
   res.locals.fountainTracked = (await Promise.all(trackedWikis.map((w) => require('../services/fountainService').trackedStats(w.fountainCode).then((s) => ({ ...s, wiki: w.wiki })).catch(() => null)))).filter(Boolean);
   res.locals.showTitle = `Statistics — ${req.contest.title}`;
   return show(req, res, next, 'pages/contest/statistics');

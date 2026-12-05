@@ -10,32 +10,31 @@
      ...others.map((u) => ({ u, sub: tn('{n} event', '{n} events', u.events), roles: [{ key: 'organizer', remove: '' }] })),
    ]; %>
 <div class="page-body"><div class="container-xl">
-  <div class="z-lvl-set">
-    <nav class="z-lvl-nav" aria-label="<%= t('Settings') %>">
-      <a href="#details" data-pane-link="details"><i class="ti ti-info-circle"></i><span><%= t('Details') %></span></a>
-      <% if (teamEditable) { %><a href="#people" data-pane-link="people"><i class="ti ti-users"></i><span><%= t('People') %></span></a><% } %>
-    </nav>
-    <div class="z-lvl-panes">
-      <section class="z-lvl-pane" data-pane="details">
-        <form method="post" action="<%= base %>" class="card">
-          <%- csrf %>
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-info-circle me-2"></i><%= t('Details') %></h3></div>
-          <div class="card-body"><div class="row g-3">
-            <div class="col-md-6"><label class="form-label" for="og-name"><%= t('Name in English') %></label><input class="form-control" id="og-name" name="name" value="<%= p.name || found.name %>" maxlength="200" required lang="en" dir="ltr"></div>
-            <div class="col-md-6"><label class="form-label" for="og-local"><%= t('Local name') %></label><input class="form-control" id="og-local" name="localName" value="<%= p.localName || '' %>" maxlength="200"></div>
-            <div class="col-md-6"><label class="form-label"><%= t('Address') %></label><div class="form-control-plaintext" dir="ltr">/organizers/<%= p.slug || '…' %></div></div>
-            <div class="col-md-6"><label class="form-label" for="og-kind"><%= t('Kind') %></label><select class="form-select" id="og-kind" name="kind"><option value="">—</option><% kinds.forEach((k) => { %><option value="<%= k %>"<%= p.kind === k ? ' selected' : '' %>><%= t(kindName[k]) %></option><% }) %></select></div>
-            <div class="col-md-6"><label class="form-label" for="og-logo"><%= t('Logo') %></label>
-              <div class="d-flex align-items-center gap-2"><span class="z-org-logo z-org-ico flex-none" data-logo-preview><% if (p.logoUrl) { %><img src="<%= p.logoUrl %>" alt=""><% } else { %><i class="ti ti-photo"></i><% } %></span>
-              <input class="form-control" id="og-logo" name="logoUrl" value="<%= fileOf(p.logoUrl) %>" placeholder="File:Logo.svg" dir="ltr"></div></div>
-            <div class="col-md-6"><label class="form-label" for="og-web"><%= t('Website') %></label><input class="form-control" id="og-web" name="website" type="url" value="<%= p.website || '' %>" placeholder="https://" dir="ltr"></div>
-            <div class="col-md-6"><label class="form-label" for="og-wiki"><%= t('Wiki page') %></label><input class="form-control" id="og-wiki" name="wikiPage" type="url" value="<%= p.wikiPage || '' %>" placeholder="https://meta.wikimedia.org/wiki/…" dir="ltr"></div>
-            <div class="col-12"><label class="form-label" for="og-about"><%= t('About') %></label><textarea class="form-control" id="og-about" name="description" rows="3" maxlength="5000"><%= p.description || '' %></textarea></div>
-            <div class="col-12"><button class="btn btn-primary" type="submit"><%= t('Save') %></button></div>
-          </div></div>
-        </form>
-      </section>
-      <% if (teamEditable) { %><section class="z-lvl-pane" data-pane="people">
+  <% const tabsOf = [['details', 'info-circle', 'Basic info'], ['links', 'link', 'Logo and links'], ...(teamEditable ? [['people', 'users', 'People']] : [])]; %>
+  <div class="card z-config z-side-tabs z-lvl-card">
+    <div class="card-header">
+      <ul class="nav nav-tabs card-header-tabs z-config-tabs" role="tablist">
+        <% tabsOf.forEach(([key, icon, label]) => { %><li class="nav-item step-item" role="presentation"><a href="#<%= key %>" class="nav-link" data-pane-link="<%= key %>"><span class="z-step-num"><i class="ti ti-<%= icon %>"></i></span><span class="z-step-label"><%= t(label) %></span></a></li><% }) %>
+      </ul>
+    </div>
+    <div class="card-body">
+      <form method="post" action="<%= base %>" class="z-lvl-form">
+        <%- csrf %>
+        <section data-pane="details"><div class="z-set-list">
+            <div class="z-set-row"><label class="z-set-label" for="og-name"><%= t('Name in English') %></label><div class="z-set-control is-stack"><input class="form-control" id="og-name" name="name" value="<%= p.name || found.name %>" maxlength="200" required lang="en" dir="ltr"></div></div>
+            <div class="z-set-row"><label class="z-set-label" for="og-local"><%= t('Local name') %></label><div class="z-set-control is-stack"><input class="form-control" id="og-local" name="localName" value="<%= p.localName || '' %>" maxlength="200"></div></div>
+            <div class="z-set-row"><span class="z-set-label"><%= t('Address') %></span><div class="z-set-control"><div class="form-control-plaintext" dir="ltr">/organizers/<%= p.slug || '…' %></div></div></div>
+            <div class="z-set-row"><label class="z-set-label" for="og-kind"><%= t('Kind') %></label><div class="z-set-control"><select class="form-select" id="og-kind" name="kind"><option value="">—</option><% kinds.forEach((k) => { %><option value="<%= k %>"<%= p.kind === k ? ' selected' : '' %>><%= t(kindName[k]) %></option><% }) %></select></div></div>
+            <div class="z-set-row is-wide"><label class="z-set-label" for="og-about"><%= t('About') %></label><div class="z-set-control is-stack"><textarea class="form-control" id="og-about" name="description" rows="3" maxlength="5000"><%= p.description || '' %></textarea></div></div>
+        </div></section>
+        <section data-pane="links"><div class="z-set-list">
+            <div class="z-set-row is-wide"><label class="z-set-label" for="og-logo"><%= t('Logo') %></label><div class="z-set-control is-stack"><div class="d-flex align-items-center gap-2"><span class="z-org-logo z-org-ico flex-none" data-logo-preview><% if (p.logoUrl) { %><img src="<%= p.logoUrl %>" alt=""><% } else { %><i class="ti ti-photo"></i><% } %></span><input class="form-control" id="og-logo" name="logoUrl" value="<%= fileOf(p.logoUrl) %>" placeholder="File:Logo.svg" dir="ltr"></div></div></div>
+            <div class="z-set-row"><label class="z-set-label" for="og-web"><%= t('Website') %></label><div class="z-set-control is-stack"><input class="form-control" id="og-web" name="website" type="url" value="<%= p.website || '' %>" placeholder="https://" dir="ltr"></div></div>
+            <div class="z-set-row"><label class="z-set-label" for="og-wiki"><%= t('Wiki page') %></label><div class="z-set-control is-stack"><input class="form-control" id="og-wiki" name="wikiPage" type="url" value="<%= p.wikiPage || '' %>" placeholder="https://meta.wikimedia.org/wiki/…" dir="ltr"></div></div>
+        </div></section>
+        <div class="z-lvl-save"><button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1"></i><%= t('Save') %></button></div>
+      </form>
+      <% if (teamEditable) { %><section data-pane="people">
         <%- include('../../partials/teamTable', {
           action: base + '/team', single: true, rows,
           roles: [['admin', 'Administrator', 'purple', 'shield-check'], ['member', 'Member', 'blue', 'user'], ['organizer', 'Organizer', 'teal', 'crown', true]].filter((r) => r[0] !== 'organizer' || others.length),

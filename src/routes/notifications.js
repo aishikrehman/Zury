@@ -57,13 +57,13 @@ router.get('/notifications.json', requireAuth, async (req, res, next) => {
 
 router.get('/notifications', requireAuth, require('../controllers/inboxController').page);
 
-router.get('/notifications/:id(\\d+)', requireAuth, async (req, res, next) => {
+router.get('/notifications/:id(\\d{1,9})', requireAuth, async (req, res, next) => {
   try {
     const n = await notifications.open(req.user.id, Number(req.params.id));
     let link = n && n.link;
     // Events can move (e.g. into a series), so an event's link is rebuilt on its address of today.
     if (link && n.contestId) {
-      const m = link.match(/\/(submissions|review|patrol|results|participants|statistics|about|appeals|chat)(?:[/?#].*)?$/);
+      const m = link.match(/\/(submissions|review|patrol|results|participants|statistics|certificate|submit|chat)(?:[/?#].*)?$/);
       const c = m && await require('../config/prisma').contest.findUnique({ where: { id: n.contestId }, select: { id: true, path: true } });
       if (c) link = (c.path || `/contest/${c.id}`) + m[0];
     }

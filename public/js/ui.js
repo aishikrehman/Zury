@@ -2,23 +2,79 @@
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-print]')) window.print();
 });
-document.addEventListener('change', (e) => {
-  if (!e.target.matches('[data-autosubmit]')) return;
-  const form = e.target.form;
-  const card = form.closest('[data-live]');
-  if (!card || !window.fetch) { form.submit(); return; }
-  // Filters in a live card: fetch the new list and swap it in, no page reload.
-  const url = location.pathname + '?' + new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== '')).toString();
-  // Dimmed only if the answer takes a moment, so a quick change does not flash.
-  const dim = setTimeout(() => { card.style.transition = 'opacity .2s'; card.style.opacity = '.6'; }, 350);
-  fetch(url, { headers: { Accept: 'text/html' } }).then((r) => r.text()).then((html) => {
-    clearTimeout(dim);
-    const next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-live]:not([data-chat])');
-    if (!next) { location.href = url; return; }
+// A list loads in place: filters, search, page numbers, sorting and the view switch fetch the new list and swap
+// it in, with no page reload; while it comes, the old rows turn into grey placeholders (only if it takes a moment,
+// so a quick answer doesn't flash). A search box keeps its cursor; only the latest answer is shown.
+let zuryLiveSeq = 0;
+function zuryLiveLoad(card, url, opts = {}) {
+  const pick = card.matches('[data-live]') ? '[data-live]:not([data-chat])' : 'main';
+  if (card.matches('main')) card = document.querySelector('main');
+  const seq = ++zuryLiveSeq;
+  const typing = opts.typing || null;
+  const wait = setTimeout(() => card.classList.add('is-loading'), 150);
+  return fetch(url, { headers: { Accept: 'text/html' } }).then((r) => r.text()).then((html) => {
+    clearTimeout(wait);
+    if (seq !== zuryLiveSeq) return;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const next = doc.querySelector(pick);
+    if (!next || (pick === 'main' && window.zuryHeavy && next.querySelector(window.zuryHeavy))) { location.href = url; return; }
+    if (pick === 'main' && doc.title) document.title = doc.title;
+    const q = typing ? typing.value : null, at = typing ? typing.selectionStart : 0;
     card.replaceWith(next);
-    history.replaceState(null, '', url);
-  }).catch(() => form.submit());
+    if (opts.push) history.pushState({ zNav: 1 }, '', url); else history.replaceState(history.state, '', url);
+    if (window.zuryNavShown) window.zuryNavShown();
+    next.dispatchEvent(new CustomEvent('zury:refreshed', { bubbles: true }));
+    if (typing) { const box = next.querySelector('[data-live-search][name="' + typing.name + '"]'); if (box) { box.value = q; box.focus(); try { box.setSelectionRange(at, at); } catch (_) {} } }
+    // A new page of the list: its top comes into view if it was scrolled away.
+    if (opts.push) { const top = next.getBoundingClientRect().top; if (top < 0) window.scrollBy({ top: top - 70, behavior: 'smooth' }); }
+  }).catch(() => { clearTimeout(wait); location.href = url; });
+}
+// The live card a form sits in, or else the page's main area (for a search box on a page without one).
+const zuryLiveCard = (form) => form.closest('[data-live]:not([data-chat])') || ((form.method || 'get').toLowerCase() === 'get' && form.closest('main'));
+function zuryLiveSubmit(form) {
+  const card = zuryLiveCard(form);
+  if (!card || !window.fetch) { form.submit(); return; }
+  const to = new URL(form.getAttribute('action') || location.pathname, location.href);
+  const url = to.pathname + '?' + new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== '')).toString() + to.hash;
+  const typing = document.activeElement && form.contains(document.activeElement) && document.activeElement.matches('[data-live-search]') ? document.activeElement : null;
+  zuryLiveLoad(card, url, { typing });
+}
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-autosubmit]')) zuryLiveSubmit(e.target.form);
 });
+// A search box searches as you type (a short pause after the last key); Enter or the phone's search key does the
+// same at once.
+let zuryLiveTimer;
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-live-search]')) return;
+  clearTimeout(zuryLiveTimer);
+  const form = e.target.form;
+  zuryLiveTimer = setTimeout(() => zuryLiveSubmit(form), 400);
+});
+document.addEventListener('submit', (e) => {
+  const box = e.target.querySelector && e.target.querySelector('[data-live-search]');
+  if (!box || !zuryLiveCard(e.target) || !window.fetch) return;
+  e.preventDefault(); clearTimeout(zuryLiveTimer); zuryLiveSubmit(e.target);
+});
+// Links inside a list that only change the list (page numbers, sorting, the view switch, reset) load it in place.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.fetch) return;
+  if ((a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-bs-toggle') || a.hasAttribute('data-no-live')) return;
+  if (a.origin !== location.origin || a.getAttribute('href').startsWith('#') || !a.closest('main, .z-evhead-tabs')) return;
+  if (/\.(csv|json|zip|pdf|xlsx?|txt)$|\/(export|download|login|auth|preferences)\b|^\/notifications\/\d/.test(a.pathname)) return;
+  const samePage = a.pathname === location.pathname;
+  const tab = a.closest('.z-evhead-tabs, .nav-tabs, [role="tablist"], .z-ptabs, .z-config-tabs, .z-set-nav');
+  if (!samePage && !tab) return;
+  if (samePage && a.search === location.search && a.hash) return;
+  // (Other pages and tabs: nav.js loads the whole page in place, when it is there.)
+  const card = (samePage && a.closest('[data-live]:not([data-chat])')) || (!window.__zNav && document.querySelector('main'));
+  if (!card) return;
+  e.preventDefault();
+  zuryLiveLoad(card, a.pathname + a.search + a.hash, { push: true });
+});
+// Back and forward after an in-place load: show that address's page.
+if (!window.__zNav) window.addEventListener('popstate', () => location.reload());
 
 // "/" jumps to the search box, as on GitHub (not while typing in a field).
 document.addEventListener('keydown', (e) => {
@@ -568,6 +624,22 @@ document.addEventListener('zury:refreshed', zuryStripe);
 
 // By participant: the page comes with the people only; a person's entries are fetched the first
 // time they are opened (ids: those people; null: everyone not loaded yet, in one request).
+const zuryRowsCache = new Map();
+function zuryRowsFetch(src, which) {
+  const k = src + '|' + which;
+  if (!zuryRowsCache.has(k)) {
+    zuryRowsCache.set(k, fetch(src + (src.includes('?') ? '&' : '?') + 'rows=' + encodeURIComponent(which), { credentials: 'same-origin' })
+      .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.text(); })
+      .catch((err) => { zuryRowsCache.delete(k); throw err; }));
+  }
+  return zuryRowsCache.get(k);
+}
+// A finger or pointer on a closed person starts fetching their entries, so the tap opens them at once.
+['pointerenter', 'touchstart', 'focusin'].forEach((ev) => document.addEventListener(ev, (e) => {
+  const head = e.target.closest && e.target.closest('tr.z-group-row[data-lazy="1"]');
+  const table = head && head.closest('.z-subs-table[data-rows-src]');
+  if (table) zuryRowsFetch(table.dataset.rowsSrc, head.dataset.groupToggle).catch(() => {});
+}, { capture: true, passive: true }));
 async function zuryPeopleRows(table, ids) {
   if (!table || !table.dataset.rowsSrc) return;
   const heads = [...table.querySelectorAll('tr.z-group-row[data-lazy="1"]')].filter((x) => !ids || ids.includes(x.dataset.groupToggle));
@@ -576,9 +648,7 @@ async function zuryPeopleRows(table, ids) {
   const src = table.dataset.rowsSrc;
   const which = heads.length === 1 ? heads[0].dataset.groupToggle : 'all';
   try {
-    const res = await fetch(src + (src.includes('?') ? '&' : '?') + 'rows=' + encodeURIComponent(which), { credentials: 'same-origin' });
-    if (!res.ok) throw new Error(String(res.status));
-    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const doc = new DOMParser().parseFromString(await zuryRowsFetch(src, which), 'text/html');
     const tick = !!table.querySelector('thead .z-c-tick');
     const byGroup = new Map();
     doc.querySelectorAll('.z-subs-table tbody tr[data-group]').forEach((r) => {
@@ -603,6 +673,7 @@ async function zuryPeopleRows(table, ids) {
 }
 // After a quiet refresh the list comes back without entries: load those of the people left open.
 document.addEventListener('zury:refreshed', () => {
+  zuryRowsCache.clear();
   document.querySelectorAll('.z-subs-table[data-rows-src]').forEach((table) => {
     const open = [...table.querySelectorAll('tr.z-group-row[data-lazy="1"]:not(.is-folded)')].map((x) => x.dataset.groupToggle);
     if (open.length) zuryPeopleRows(table, open);
@@ -738,6 +809,8 @@ document.addEventListener('click', (e) => {
   if (e.isTrusted) { try { localStorage.setItem('zury.psort', JSON.stringify({ i, dir: desc ? 'descending' : 'ascending' })); } catch (err) { /* fine */ } }
   const groups = [...body.querySelectorAll('tr.z-group-row')].map((row) => ({ row, rows: [...body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`)] }));
   const key = btn.dataset.key;
+  const seen = (r) => { const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; };
+  const keep = e.isTrusted && [...body.querySelectorAll('tr.z-group-row:not(.is-folded)')].find(seen);
   // The person's cells in heading order (name, rank, all, accepted, not accepted, pending); the row also holds
   // phone-only pieces, so cells are found by kind, not by place.
   const cellsOf = (row) => [...row.querySelectorAll('.z-pgrid > :is(.z-pg-name, [data-v], .z-pcell)')];
@@ -750,11 +823,12 @@ document.addEventListener('click', (e) => {
   groups.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'number' ? x - y : x.localeCompare(y); return desc ? -c : c; });
   groups.forEach((g) => { body.appendChild(g.row); g.rows.forEach((r) => body.appendChild(r)); });
   if (typeof zuryStripe === 'function') zuryStripe();
+  if (keep && !seen(keep)) { keep.scrollIntoView({ block: 'center', behavior: 'smooth' }); keep.classList.remove('is-flash'); void keep.offsetWidth; keep.classList.add('is-flash'); }
 });
 
 
 // A dropdown marked data-submit-on-change sends its form as soon as it changes.
-document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('select[data-submit-on-change]')) e.target.form.submit(); });
+document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('select[data-submit-on-change]')) zuryLiveSubmit(e.target.form); });
 
 // By participant: show words, articles, or both (remembered on this device); the column headings
 // sort by what is shown.
@@ -843,14 +917,9 @@ document.addEventListener('click', (e) => {
 // Busy states: a thin bar at the top while the next page loads, and a sent form's buttons are
 // switched off (with a spinner on the pressed one) so nothing is sent twice.
 (() => {
-  const bar = document.createElement('div');
-  bar.className = 'z-busy-bar';
-  document.body.appendChild(bar);
-  let timer = null;
-  const busy = () => { clearTimeout(timer); timer = setTimeout(() => bar.classList.add('is-on'), 120); };
+  const busy = () => {};
   const idle = () => {
-    clearTimeout(timer);
-    bar.classList.remove('is-on');
+    document.querySelectorAll('.is-going').forEach((a) => a.classList.remove('is-going'));
     document.querySelectorAll('.z-was-busy').forEach((b) => { b.disabled = false; b.classList.remove('btn-loading', 'z-was-busy'); });
   };
   document.addEventListener('submit', (e) => {
@@ -871,8 +940,27 @@ document.addEventListener('click', (e) => {
     if (a.target && a.target !== '_self') return;
     if (a.hasAttribute('download') || a.origin !== location.origin || a.getAttribute('href').startsWith('#')) return;
     if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
-    busy();
+    a.classList.add('is-going');
   });
+  // Fetch a page ahead: a pointer resting on its link for a moment, or a finger touching it.
+  const ahead = new Set();
+  const skip = /\.(csv|json|zip|pdf|xlsx?|txt)$|\/(export|download|login|logout|auth|preferences|api)\b|^\/notifications\/\d/;
+  const fetchAhead = (a) => {
+    if (!a || a.origin !== location.origin || a.hasAttribute('download') || a.hasAttribute('data-no-prefetch') || (a.target && a.target !== '_self')) return;
+    const u = a.pathname + a.search;
+    if (ahead.has(u) || u === location.pathname + location.search || skip.test(a.pathname) || ahead.size > 40) return;
+    ahead.add(u);
+    const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; l.as = 'document';
+    document.head.appendChild(l);
+  };
+  let restT;
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const a = e.target.closest && e.target.closest('a[href]');
+    clearTimeout(restT);
+    if (a) restT = setTimeout(() => fetchAhead(a), 80);
+  }, { passive: true });
+  document.addEventListener('touchstart', (e) => fetchAhead(e.target.closest && e.target.closest('a[href]')), { passive: true, capture: true });
   // back/forward from the cache: nothing is loading any more
   window.addEventListener('pageshow', idle);
 })();
@@ -1076,11 +1164,14 @@ document.addEventListener('click', async (e) => {
     }).filter(Boolean).join('\n');
   };
   box.addEventListener('input', sync);
+  const num = new Intl.NumberFormat(window.zuryLocale || 'en');
+  const renumber = () => box.querySelectorAll('[data-prize-n]').forEach((n, i) => { n.textContent = num.format(i + 1); });
   box.addEventListener('click', (e) => {
     const rm = e.target.closest('[data-prize-remove]');
     if (!rm) return;
     const rows = box.querySelectorAll('[data-prize-row]');
     if (rows.length > 1) rm.closest('[data-prize-row]').remove(); else rows[0].querySelectorAll('input').forEach((i) => { i.value = ''; });
+    renumber();
     sync();
   });
   const add = document.querySelector('[data-prize-add]');
@@ -1088,8 +1179,8 @@ document.addEventListener('click', async (e) => {
     const rows = box.querySelectorAll('[data-prize-row]');
     const copy = rows[rows.length - 1].cloneNode(true);
     copy.querySelectorAll('input').forEach((i) => { i.value = ''; });
-    const ic = copy.querySelector('.z-prize-n i'); if (ic) ic.className = 'ti ti-award';
     box.appendChild(copy);
+    renumber();
     copy.querySelector('input').focus();
   });
 })();
@@ -1478,9 +1569,12 @@ document.addEventListener('click', (e) => {
     if (!panes.length || ![...panes].some((p) => p.dataset.pane === key)) return false;
     panes.forEach((p) => { p.hidden = p.dataset.pane !== key; });
     document.querySelectorAll('[data-pane-link]').forEach((a) => {
-      const on = a.dataset.paneLink === key && a.closest('.z-evhead-tabs, .z-seg, .z-lvl-nav');
-      if (a.closest('.z-evhead-tabs, .z-seg, .z-lvl-nav')) { a.classList.toggle('active', Boolean(on)); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+      const bar = a.closest('.z-evhead-tabs, .z-seg, .z-lvl-nav, .z-config-tabs');
+      const on = a.dataset.paneLink === key && bar;
+      if (bar) { a.classList.toggle('active', Boolean(on)); a.closest('.step-item')?.classList.toggle('active', Boolean(on)); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     });
+    // Settings with side tabs: the tab open is kept for this page, so a save comes back to it.
+    if (document.querySelector('.z-lvl-card')) try { sessionStorage.setItem('zPane:' + location.pathname, key); } catch (_) { /* no storage */ }
     return true;
   }
   document.addEventListener('click', (e) => {
@@ -1491,7 +1585,14 @@ document.addEventListener('click', (e) => {
     if (!a.closest('.z-evhead-tabs')) document.querySelector('.z-evhead-tabs')?.scrollIntoView({ block: 'nearest' });
   });
   // The part named in the address (once the parts are there); series and edition settings open on their first part.
-  const fromHash = () => { const k = location.hash.slice(1); if (k && show(k)) return; const first = document.querySelector('.z-lvl-nav [data-pane-link]'); if (first) show(first.dataset.paneLink); };
+  const fromHash = () => {
+    const k = location.hash.slice(1); if (k && show(k)) return;
+    let kept = null; try { kept = sessionStorage.getItem('zPane:' + location.pathname); } catch (_) { /* no storage */ }
+    if (kept && document.querySelector('.z-lvl-card') && show(kept)) return;
+    const first = document.querySelector('.z-lvl-nav [data-pane-link], .z-lvl-card .z-config-tabs [data-pane-link]'); if (first) show(first.dataset.paneLink);
+  };
+  // A box that must be filled, in a tab not open: that tab opens, so the browser can point at it.
+  document.addEventListener('invalid', (e) => { const pane = e.target.closest && e.target.closest('[data-pane][hidden]'); if (pane) show(pane.dataset.pane); }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fromHash); else fromHash();
   window.addEventListener('load', fromHash);
 })();
@@ -1989,3 +2090,346 @@ document.addEventListener('click', (e) => {
     document.dispatchEvent(new CustomEvent('zury:live'));
   });
 })();
+
+// Side tabs (event config, series/edition/organizer settings): at the end of each tab, buttons to the
+// tab before and the one after, named after them. (Not while creating: that has its own Back/Next.)
+function zuryTabSteps() {
+  document.querySelectorAll('.card.z-side-tabs:is([data-wizard="tabs"], .z-lvl-card):not([data-tab-steps])').forEach((card) => {
+    card.dataset.tabSteps = '1';
+    const links = [...card.querySelectorAll('.z-config-tabs :is([data-step-link], [data-pane-link])')];
+    const paneOf = (a) => (a.dataset.paneLink ? card.querySelector(`[data-pane="${a.dataset.paneLink}"]`) : card.querySelector(a.getAttribute('href')));
+    const label = (a) => (a.querySelector('.z-step-label') || a).textContent.trim();
+    links.forEach((a, i) => {
+      const pane = paneOf(a);
+      if (!pane) return;
+      const go = (to, dir) => {
+        if (!to) return '';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-ghost-secondary z-tab-step is-' + dir;
+        b.innerHTML = dir === 'prev' ? '<i class="ti ti-chevron-left"></i><span></span>' : '<span></span><i class="ti ti-chevron-right"></i>';
+        b.querySelector('span').textContent = label(to);
+        b.addEventListener('click', () => { to.click(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+        return b;
+      };
+      const bar = document.createElement('div');
+      bar.className = 'z-tab-steps';
+      const p = go(links[i - 1], 'prev'); const n = go(links[i + 1], 'next');
+      if (p) bar.append(p); if (n) bar.append(n);
+      if (bar.children.length) pane.append(bar);
+    });
+  });
+}
+zuryTabSteps();
+document.addEventListener('zury:refreshed', zuryTabSteps);
+
+// Date picker: every date and date-time field opens Zury's own calendar panel instead of the browser's.
+// The field itself stays and carries the value (it is only hidden); a button in its place shows the
+// date in the page's language and opens the panel. A start and an end field side by side are a pair:
+// the panel shades the days between them, an end can't fall before its start, and the end's panel
+// offers lengths from the start (+7, +15, +30 days) and says how long the event runs.
+(function () {
+  const loc = window.zuryLocale || document.documentElement.lang || 'en-GB';
+  const T = (s, v) => (window.zt ? window.zt(s, v) : s.replace('{n}', v && v.n));
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = (v) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(v || '');
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : null;
+  };
+  const dayOnly = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const fmtDay = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtTime = new Intl.DateTimeFormat(loc, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
+  const period = (h) => (new Intl.DateTimeFormat(loc, { hour: 'numeric', hourCycle: 'h12' }).formatToParts(new Date(2026, 0, 1, h)).find((x) => x.type === 'dayPeriod') || { value: h < 12 ? 'AM' : 'PM' }).value;
+  const AMPM = [period(0), period(12)];
+  const fmtNum = new Intl.NumberFormat(loc);
+  const monthNames = [...Array(12)].map((_, i) => new Intl.DateTimeFormat(loc, { month: 'long' }).format(new Date(2026, i, 1)));
+  let weekStart = 0;
+  try { const wi = new Intl.Locale(loc); const info = wi.getWeekInfo ? wi.getWeekInfo() : wi.weekInfo; if (info) weekStart = info.firstDay % 7; } catch { /* Sunday */ }
+  const dayNames = [...Array(7)].map((_, i) => new Intl.DateTimeFormat(loc, { weekday: 'narrow' }).format(new Date(2026, 1, 1 + ((i + weekStart) % 7))));
+  const SELECTOR = 'input[type="date"], input[type="datetime-local"]';
+  const PAIRS = { startDate: 'endDate', startsAt: 'endsAt', from: 'to', start: 'end' };
+
+  // The other field of a start/end pair, and whether this one is the end.
+  function pairOf(input) {
+    const form = input.form || input.closest('form') || document;
+    const name = input.name || '';
+    for (const [a, b] of Object.entries(PAIRS)) {
+      const other = name.endsWith(a) ? name.slice(0, -a.length) + b : name.endsWith(b) ? name.slice(0, -b.length) + a : '';
+      if (other) {
+        const o = form.querySelector(`[name="${CSS.escape(other)}"]`);
+        if (o && o.matches(SELECTOR)) return { other: o, isEnd: name.endsWith(b) };
+      }
+    }
+    const box = input.closest('.z-set-control, .z-dp-pair');
+    const both = box ? [...box.querySelectorAll(SELECTOR)] : [];
+    if (both.length === 2) return { other: both[0] === input ? both[1] : both[0], isEnd: both[1] === input };
+    return { other: null, isEnd: false };
+  }
+
+  function label(input) {
+    const d = parse(input.value);
+    if (!d) return '';
+    return input.type === 'datetime-local' ? `${fmtDay.format(d)}, ${fmtTime.format(d)}` : fmtDay.format(d);
+  }
+
+  function refresh(input) {
+    const btn = input._zdp;
+    if (!btn) return;
+    const text = label(input);
+    btn.querySelector('span').textContent = text || '—';
+    btn.classList.toggle('is-empty', !text);
+    btn.classList.toggle('is-invalid', input.classList.contains('is-invalid'));
+    btn.disabled = input.disabled || input.readOnly;
+  }
+
+  function enhance(input) {
+    if (input._zdp || input.closest('[data-native-date]')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = [...input.classList].filter((c) => c !== 'z-dp-in').join(' ') + ' z-dp-btn';
+    if (!btn.classList.contains('form-control')) btn.classList.add('form-control');
+    btn.innerHTML = '<i class="ti ti-calendar"></i><span></span>';
+    const name = input.getAttribute('aria-label') || input.title;
+    if (name) { btn.title = name; btn.setAttribute('aria-label', name); }
+    btn.setAttribute('aria-haspopup', 'dialog');
+    input.classList.add('z-dp-in');
+    input.tabIndex = -1;
+    input.after(btn);
+    input._zdp = btn;
+    btn.addEventListener('click', () => open(input));
+    input.addEventListener('focus', () => btn.focus());
+    input.addEventListener('change', () => refresh(input));
+    input.addEventListener('invalid', () => btn.classList.add('is-invalid'));
+    refresh(input);
+  }
+
+  // The panel: one at a time, made fresh on each opening.
+  let panel = null;
+  let state = null;
+
+  function close(back) {
+    if (!panel) return;
+    panel.remove();
+    panel = null;
+    const inp = state && state.input;
+    state = null;
+    if (back && inp && inp._zdp) inp._zdp.focus();
+  }
+
+  function set(input, d, keepTime) {
+    const old = parse(input.value);
+    if (input.type === 'datetime-local') {
+      const { isEnd } = pairOf(input);
+      const h = keepTime && old ? old.getHours() : isEnd ? 23 : 0;
+      const m = keepTime && old ? old.getMinutes() : isEnd ? 59 : 0;
+      input.value = `${ymd(d)}T${pad(h)}:${pad(m)}`;
+    } else input.value = ymd(d);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function open(input) {
+    if (panel && state && state.input === input) return close(true);
+    close();
+    const sel = parse(input.value);
+    const today = dayOnly(new Date());
+    const view = sel || today;
+    state = { input, year: view.getFullYear(), month: view.getMonth(), focus: dayOnly(sel || today) };
+    panel = document.createElement('div');
+    panel.className = 'z-dp';
+    panel.setAttribute('role', 'dialog');
+    document.body.append(panel);
+    draw();
+    place();
+    const f = panel.querySelector('.z-dp-day.is-focus');
+    if (f) f.focus();
+  }
+
+  function place() {
+    if (!panel) return;
+    const btn = state.input._zdp;
+    const r = btn.getBoundingClientRect();
+    if (innerWidth < 576) { panel.classList.add('is-sheet'); panel.style.left = panel.style.top = ''; return; }
+    panel.classList.remove('is-sheet');
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
+    let left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+    let top = r.bottom + 6;
+    if (top + h > innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+  }
+
+  function draw() {
+    const { input, year, month, focus } = state;
+    const sel = parse(input.value);
+    const selDay = sel && dayOnly(sel);
+    const { other, isEnd } = pairOf(input);
+    const otherDay = other && parse(other.value) ? dayOnly(parse(other.value)) : null;
+    const rangeA = isEnd ? otherDay : selDay;
+    const rangeB = isEnd ? selDay : otherDay;
+    const minD = parse(input.min) ? dayOnly(parse(input.min)) : null;
+    const maxD = parse(input.max) ? dayOnly(parse(input.max)) : null;
+    const lo = [minD, isEnd ? otherDay : null].filter(Boolean).sort((a, b) => b - a)[0] || null;
+    const hi = maxD;
+    const today = dayOnly(new Date());
+    const first = new Date(year, month, 1);
+    const lead = (first.getDay() - weekStart + 7) % 7;
+    const start = new Date(year, month, 1 - lead);
+    const years = [];
+    for (let y = Math.min(year, today.getFullYear()) - 10; y <= Math.max(year, today.getFullYear()) + 10; y++) years.push(y);
+    let days = '';
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const t = +d;
+      const cls = ['z-dp-day'];
+      if (d.getMonth() !== month) cls.push('is-out');
+      if (t === +today) cls.push('is-today');
+      if (selDay && t === +selDay) cls.push('is-sel');
+      if (otherDay && t === +otherDay) cls.push('is-other');
+      if (rangeA && rangeB && t > +rangeA && t < +rangeB) cls.push('is-range');
+      if (t === +focus) cls.push('is-focus');
+      const off = (lo && t < +lo) || (hi && t > +hi);
+      days += `<button type="button" class="${cls.join(' ')}" data-day="${ymd(d)}" tabindex="${t === +focus ? 0 : -1}"${off ? ' disabled' : ''} aria-label="${fmtDay.format(d)}"${selDay && t === +selDay ? ' aria-pressed="true"' : ''}>${fmtNum.format(d.getDate())}</button>`;
+      if (i === 34 && new Date(start.getFullYear(), start.getMonth(), start.getDate() + 35).getMonth() !== month) break;
+    }
+    const isTime = input.type === 'datetime-local';
+    const time = sel ? `${pad(sel.getHours())}:${pad(sel.getMinutes())}` : '';
+    const lengths = isEnd && otherDay ? [7, 15, 30] : [];
+    const span = isEnd && otherDay && selDay ? Math.round((selDay - otherDay) / 864e5) + 1 : 0;
+    const two = (n) => fmtNum.format(100 + n).slice(-2);
+    const dis = sel ? '' : ' disabled';
+    const clear = input.required || !input.value ? '' : `<button type="button" class="z-dp-nav" data-clear title="${zEsc(T('Clear'))}"><i class="ti ti-x"></i></button>`;
+    const hh = sel ? sel.getHours() % 12 || 12 : 12;
+    const mm = sel ? sel.getMinutes() : 0;
+    panel.innerHTML = `
+      <div class="z-dp-head">
+        <button type="button" class="z-dp-nav" data-move="-1" title="${zEsc(T('Previous month'))}"><i class="ti ti-chevron-left"></i></button>
+        <select class="z-dp-month">${monthNames.map((m, i) => `<option value="${i}"${i === month ? ' selected' : ''}>${zEsc(m)}</option>`).join('')}</select>
+        <select class="z-dp-year">${years.map((y) => `<option value="${y}"${y === year ? ' selected' : ''}>${fmtNum.format(y).replace(/[,٬]/g, '')}</option>`).join('')}</select>
+        <button type="button" class="z-dp-nav" data-move="1" title="${zEsc(T('Next month'))}"><i class="ti ti-chevron-right"></i></button>
+        <button type="button" class="z-dp-today" data-today>${zEsc(T('Today'))}</button>
+      </div>
+      <div class="z-dp-grid">${dayNames.map((n) => `<span class="z-dp-wd">${zEsc(n)}</span>`).join('')}${days}</div>
+      ${lengths.length ? `<div class="z-dp-len">${span > 0 ? `<span class="z-dp-span">${zEsc(T('{n} days', { n: span }))}</span>` : ''}${lengths.map((n) => `<button type="button" class="z-dp-chip" data-len="${n}">+${fmtNum.format(n)}</button>`).join('')}</div>` : ''}
+      ${isTime ? `<div class="z-dp-foot">
+        <select class="z-dp-hm" data-hm="h" aria-label="hh"${dis}>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${i + 1 === hh ? ' selected' : ''}>${two(i + 1)}</option>`).join('')}</select><b>:</b><select class="z-dp-hm" data-hm="m" aria-label="mm"${dis}>${[...Array(60)].map((_, i) => `<option value="${i}"${i === mm ? ' selected' : ''}>${two(i)}</option>`).join('')}</select>
+        <span class="z-dp-ampm">${AMPM.map((x, i) => `<button type="button" data-ampm="${i}" class="${sel && (sel.getHours() >= 12) === !!i ? 'is-on' : ''}"${dis}>${zEsc(x)}</button>`).join('')}</span>
+        <span class="ms-auto"></span>${clear}
+        <button type="button" class="btn btn-primary btn-icon z-dp-ok" data-done title="${zEsc(T('Done'))}"><i class="ti ti-check"></i></button>
+      </div>` : clear ? `<div class="z-dp-foot"><span class="ms-auto"></span>${clear}</div>` : ''}`;
+  }
+
+  function go(d) {
+    state.focus = dayOnly(d);
+    state.year = d.getFullYear();
+    state.month = d.getMonth();
+    draw();
+    place();
+    const f = panel.querySelector('.z-dp-day.is-focus');
+    if (f) f.focus();
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!panel) return;
+    if (!panel.contains(e.target)) {
+      if (!state.input._zdp.contains(e.target)) close();
+      return;
+    }
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const inp = state.input;
+    if (b.dataset.day) {
+      set(inp, parse(b.dataset.day), true);
+      if (inp.type === 'date') return close(true);
+      state.focus = parse(b.dataset.day);
+      draw();
+    } else if (b.dataset.move) {
+      go(new Date(state.year, state.month + +b.dataset.move, Math.min(state.focus.getDate(), 28)));
+    } else if ('today' in b.dataset) {
+      go(dayOnly(new Date()));
+    } else if (b.dataset.len) {
+      const { other } = pairOf(inp);
+      const s = dayOnly(parse(other.value));
+      set(inp, new Date(s.getFullYear(), s.getMonth(), s.getDate() + +b.dataset.len - 1), true);
+      go(parse(inp.value));
+    } else if (b.dataset.time) {
+      const d = parse(inp.value);
+      inp.value = `${ymd(d)}T${b.dataset.time}`;
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      draw();
+    } else if (b.dataset.ampm) {
+      const d = parse(inp.value);
+      const h = (d.getHours() % 12) + (+b.dataset.ampm ? 12 : 0);
+      inp.value = `${ymd(d)}T${pad(h)}:${pad(d.getMinutes())}`;
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      draw();
+    } else if ('clear' in b.dataset) {
+      inp.value = '';
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      close(true);
+    } else if ('done' in b.dataset) close(true);
+  });
+
+  document.addEventListener('change', (e) => {
+    if (!panel || !panel.contains(e.target)) return;
+    const t = e.target;
+    if (t.matches('.z-dp-month, .z-dp-year')) {
+      go(new Date(+panel.querySelector('.z-dp-year').value, +panel.querySelector('.z-dp-month').value, Math.min(state.focus.getDate(), 28)));
+    } else if (t.dataset.hm) {
+      const d = parse(state.input.value);
+      const h12 = Math.min(12, Math.max(1, +panel.querySelector('[data-hm=h]').value || 12));
+      const h = (h12 % 12) + (d.getHours() >= 12 ? 12 : 0);
+      const m = Math.min(59, Math.max(0, +panel.querySelector('[data-hm=m]').value || 0));
+      state.input.value = `${ymd(d)}T${pad(h)}:${pad(m)}`;
+      state.input.dispatchEvent(new Event('change', { bubbles: true }));
+      draw();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!panel) return;
+    if (e.key === 'Escape') { e.preventDefault(); return close(true); }
+    if (!e.target.classList || !e.target.classList.contains('z-dp-day')) return;
+    const f = state.focus;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step) { e.preventDefault(); go(new Date(f.getFullYear(), f.getMonth(), f.getDate() + step)); }
+    else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); go(new Date(f.getFullYear(), f.getMonth() + (e.key === 'PageUp' ? -1 : 1), Math.min(f.getDate(), 28))); }
+  });
+
+  addEventListener('resize', place);
+  addEventListener('scroll', place, true);
+
+  const all = (root) => (root.querySelectorAll ? root.querySelectorAll(SELECTOR) : []).forEach(enhance);
+  all(document);
+  document.addEventListener('zury:refreshed', () => { close(); all(document); });
+  new MutationObserver((list) => {
+    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches(SELECTOR)) enhance(n); else all(n); }
+  }).observe(document.body, { childList: true, subtree: true });
+  // A value set by a script (copying dates, a form reset) shows on the button too.
+  document.addEventListener('reset', (e) => setTimeout(() => e.target.querySelectorAll(SELECTOR).forEach(refresh)));
+  window.zuryDateRefresh = (input) => refresh(input);
+})();
+
+// A new event's "Day starts" choice: the organizer's own zone, from this device.
+document.querySelectorAll('select[data-tz-auto]').forEach((sel) => {
+  let zone = '';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* none */ }
+  const off = String(-new Date().getTimezoneOffset());
+  const opt = [...sel.options].find((o) => o.value === zone) || [...sel.options].find((o) => o.dataset.off === off);
+  if (!opt) return;
+  if (zone && opt.value !== zone) opt.value = zone;
+  sel.value = opt.value;
+  sel.removeAttribute('data-tz-auto');
+});
+// Under the time zone: when the event's day starts, in UTC (from the chosen option).
+function zuryDayStart() {
+  document.querySelectorAll('[data-day-start]').forEach((out) => {
+    const sel = out.closest('.z-set-control')?.querySelector('select[name="timezone"]');
+    const opt = sel && sel.selectedOptions[0];
+    out.textContent = (opt && opt.dataset.start) || '';
+  });
+}
+zuryDayStart();
+document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('select[name="timezone"]')) zuryDayStart(); });

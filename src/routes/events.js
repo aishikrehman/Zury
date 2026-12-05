@@ -47,7 +47,7 @@ router.get('/tools/certificates', requireAuth, certTool, certificateController.t
 router.post('/tools/certificates/preview', requireAuth, certTool, certificateController.toolPreview);
 router.post('/tools/words', eventsController.wordTool);
 router.post('/tools/tracking', eventsController.trackingAdd);
-router.get('/tools/tracking/:id(\\d+)', eventsController.trackingOne);
+router.get('/tools/tracking/:id(\\d{1,9})', eventsController.trackingOne);
 router.get('/tools/tracking/open', eventsController.trackingOpen);
 // Copy check: runs in the browser (copycheck.js); the page is only the form.
 router.get('/tools/copy', (req, res, next) => (res.locals.features && res.locals.features.copyCheck === false ? next() : res.render('pages/tools/copy', { title: 'Copy check' })));
@@ -55,7 +55,7 @@ router.get('/tools/tracking/dashboard/:school/:course', eventsController.trackin
 router.get('/tools/tracking/:kind(fountain|feather|ftn|ftr)/:code', eventsController.trackingOne);
 router.get('/tools/tracking/:kind(fountain|feather|ftn|ftr)/:code/articles', eventsController.trackingArticles);
 router.get('/tools/tracking/campwiz/:id/info', eventsController.campwizInfo);
-router.post('/tools/tracking/:id(\\d+)/remove', requireAuth, eventsController.trackingRemove);
+router.post('/tools/tracking/:id(\\d{1,9})/remove', requireAuth, eventsController.trackingRemove);
 router.get('/create/event', requirePermission('createEvent'), eventsController.createForm);
 router.get('/create/import', requireAuth, fountainController.importForm);
 router.get('/create/series', requirePermission('importEvents'), eventsController.seriesForm);
@@ -151,8 +151,8 @@ contest.post('/move', requireEventWide('deleteAnything'), contestController.move
 // Wikis taking part. Requests are open to logged-in users; the rest is for global controllers.
 contest.post('/wikis/request', requireAuth, wikiController.request);
 contest.post('/wikis', requireEventWide('manageEvent'), wikiController.add);
-contest.post('/fountain', requirePermission('importEvents'), fountainController.link);
-contest.post('/fountain/:wikiId(\\d+)/import', requirePermission('importEvents'), require('../controllers/fountainController').importTracked);
+contest.post('/fountain', requireEventWide('manageEvent'), fountainController.link);
+contest.post('/fountain/:wikiId(\\d{1,9})/import', requireEventWide('manageEvent'), require('../controllers/fountainController').importTracked);
 // Import entries from a wiki page, a CSV or plain list, or Fountain (organizers).
 // One person's work in this event.
 contest.get('/user/:username', personController.event);
@@ -176,32 +176,32 @@ contest.post('/rounds/reopen', requireEventWide('manageEvent'), roundController.
 contest.get('/rounds/votes.csv', requireEventWide('manageEvent'), roundController.votesCsv);
 contest.get('/rounds/photos.csv', requireEventWide('manageEvent'), roundController.entriesCsv);
 contest.post('/rounds/pause', requireEventWide('manageEvent'), roundController.pause);
-contest.post('/fountain/:wikiId(\\d+)/:action(sync)', requireEventWide('manageEvent'), fountainController.sync);
-contest.post('/fountain/unlink-all', requirePermission('importEvents'), fountainController.unlinkAll);
-contest.post('/fountain/:wikiId(\\d+)/:action(unlink)', requirePermission('importEvents'), fountainController.unlink);
-contest.post('/fountain/:wikiId(\\d+)/auto', requirePermission('importEvents'), fountainController.setAuto);
+contest.post('/fountain/:wikiId(\\d{1,9})/:action(sync)', requireEventWide('manageEvent'), fountainController.sync);
+contest.post('/fountain/unlink-all', requireEventWide('manageEvent'), fountainController.unlinkAll);
+contest.post('/fountain/:wikiId(\\d{1,9})/:action(unlink)', requireEventWide('manageEvent'), fountainController.unlink);
+contest.post('/fountain/:wikiId(\\d{1,9})/auto', requireEventWide('manageEvent'), fountainController.setAuto);
 // Feather: link a wiki to a contest, update now, import a tracked one, unlink, hourly on or off.
 const featherController = require('../controllers/featherController');
-contest.post('/feather', requirePermission('importEvents'), featherController.link);
-contest.post('/feather/:wikiId(\\d+)/sync', requireEventWide('manageEvent'), featherController.sync);
-contest.post('/feather/:wikiId(\\d+)/import', requirePermission('importEvents'), featherController.importTracked);
-contest.post('/feather/:wikiId(\\d+)/unlink', requirePermission('importEvents'), featherController.unlink);
-contest.post('/feather/:wikiId(\\d+)/auto', requirePermission('importEvents'), featherController.setAuto);
-contest.post('/wikis/:wikiId(\\d+)/:action(approve|pause|resume)', requireEventWide('manageEvent'), wikiController.change);
-contest.post('/wikis/:wikiId(\\d+)/:action(remove)', requireEventWide('deleteAnything'), wikiController.change);
+contest.post('/feather', requireEventWide('manageEvent'), featherController.link);
+contest.post('/feather/:wikiId(\\d{1,9})/sync', requireEventWide('manageEvent'), featherController.sync);
+contest.post('/feather/:wikiId(\\d{1,9})/import', requireEventWide('manageEvent'), featherController.importTracked);
+contest.post('/feather/:wikiId(\\d{1,9})/unlink', requireEventWide('manageEvent'), featherController.unlink);
+contest.post('/feather/:wikiId(\\d{1,9})/auto', requireEventWide('manageEvent'), featherController.setAuto);
+contest.post('/wikis/:wikiId(\\d{1,9})/:action(approve|pause|resume)', requireEventWide('manageEvent'), wikiController.change);
+contest.post('/wikis/:wikiId(\\d{1,9})/:action(remove)', requireEventWide('deleteAnything'), wikiController.change);
 
 // Per-role permission checks happen in the controller/service.
 contest.get('/participants/jury.csv', contestController.juryCsv);
 contest.get('/participants', contestController.people);
 contest.post('/participants/import', requirePermission('manageParticipants'), contestController.importParticipants);
 contest.post('/members', requirePermission('manageParticipants', 'manageJury', 'manageEvent'), contestController.addMember);
-contest.post('/members/:membershipId(\\d+)/remove', requirePermission('manageParticipants', 'manageJury', 'manageEvent'), contestController.removeMember);
+contest.post('/members/:membershipId(\\d{1,9})/remove', requirePermission('manageParticipants', 'manageJury', 'manageEvent'), contestController.removeMember);
 contest.get('/message', requirePermission('sendNotifications'), messageController.form);
 contest.post('/message', requirePermission('sendNotifications'), messageController.send);
 contest.post('/blocks',requireEventWide('manageParticipants'), contestController.blockUser);
-contest.post('/blocks/:blockId(\\d+)/lift', requireEventWide('manageParticipants'), contestController.unblockUser);
+contest.post('/blocks/:blockId(\\d{1,9})/lift', requireEventWide('manageParticipants'), contestController.unblockUser);
 contest.post('/overrides', requireEventWide('manageEvent'), contestController.setOverride);
-contest.post('/overrides/:overrideId(\\d+)/remove', requireEventWide('manageEvent'), contestController.removeOverride);
+contest.post('/overrides/:overrideId(\\d{1,9})/remove', requireEventWide('manageEvent'), contestController.removeOverride);
 
 contest.get('/statistics', contestController.statistics);
 // The statistics' impact card asks for these after the page has loaded (readers, biographies, places).
@@ -238,9 +238,9 @@ contest.post('/certificates', requireAuth, certificateController.save);
 contest.post('/certificates/publish', requirePermission('manageEvent'), certificateController.publish);
 contest.post('/certificates/medals', requirePermission('manageEvent'), certificateController.medals);
 contest.get('/certificates/issued', requirePermission('manageEvent'), certificateController.issuedList);
-contest.get('/certificates/issued/:issueId(\\d+).svg', requirePermission('manageEvent'), certificateController.issuedSvg);
-contest.get('/certificates/:templateId(\\d+)/preview', requireAuth, certificateController.preview);
-contest.post('/certificates/:templateId(\\d+)/:action(update|delete)', requireAuth, certificateController.save);
+contest.get('/certificates/issued/:issueId(\\d{1,9}).svg', requirePermission('manageEvent'), certificateController.issuedSvg);
+contest.get('/certificates/:templateId(\\d{1,9})/preview', requireAuth, certificateController.preview);
+contest.post('/certificates/:templateId(\\d{1,9})/:action(update|delete)', requireAuth, certificateController.save);
 // The event's dates for one's calendar app (a file to open or save).
 contest.get('/calendar.ics', (req, res) => {
   const ics = require('../services/icsService');
@@ -252,36 +252,36 @@ contest.post('/tracking/refresh', requirePermission('manageEvent'), trackingCont
 
 // Jury review, results and appeals.
 contest.get('/review', entriesOnly, requireAuth, notLinked, reviewController.window);
-contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, reviewController.previewPage);
-contest.get('/review/:submissionId(\\d+)/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
-contest.get('/review/:submissionId(\\d+)/metadata', entriesOnly, requireAuth, reviewController.photoMetadata);
-contest.get('/review/:submissionId(\\d+)/checks', entriesOnly, requireAuth, reviewController.entryChecks);
+contest.get('/review/:submissionId(\\d{1,9})/preview', entriesOnly, requireAuth, reviewController.previewPage);
+contest.get('/review/:submissionId(\\d{1,9})/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
+contest.get('/review/:submissionId(\\d{1,9})/metadata', entriesOnly, requireAuth, reviewController.photoMetadata);
+contest.get('/review/:submissionId(\\d{1,9})/checks', entriesOnly, requireAuth, reviewController.entryChecks);
 // Bulk review happens on the entries list now; the old pages lead there.
 contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
 contest.post('/review/bulk', entriesOnly, requireAuth, notLinked, reviewController.bulkSave);
 contest.post('/review/rank', entriesOnly, requireAuth, notLinked, roundController.rankSave);
-contest.post('/review/:submissionId(\\d+)/fave', entriesOnly, requireAuth, roundController.fave);
-contest.post('/review/:submissionId(\\d+)/flag', entriesOnly, requireAuth, roundController.flag);
-contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, notLinked, reviewController.handOver);
+contest.post('/review/:submissionId(\\d{1,9})/fave', entriesOnly, requireAuth, roundController.fave);
+contest.post('/review/:submissionId(\\d{1,9})/flag', entriesOnly, requireAuth, roundController.flag);
+contest.post('/review/:submissionId(\\d{1,9})/handover', entriesOnly, requireAuth, notLinked, reviewController.handOver);
 contest.get('/review/entries', entriesOnly, requireAuth, reviewController.entries);
 contest.get('/review/live.json', entriesOnly, requireAuth, reviewController.liveStatus);
 contest.post('/review/undo', entriesOnly, requireAuth, notLinked, reviewController.undo);
-contest.post('/review/:submissionId(\\d+)/award', entriesOnly, requireAuth, notLinked, reviewController.setAward);
-contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, notLinked, reviewController.hold);
-contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, notLinked, reviewController.save);
+contest.post('/review/:submissionId(\\d{1,9})/award', entriesOnly, requireAuth, notLinked, reviewController.setAward);
+contest.post('/review/:submissionId(\\d{1,9})/hold', entriesOnly, requireAuth, notLinked, reviewController.hold);
+contest.post('/review/:submissionId(\\d{1,9})', entriesOnly, requireAuth, notLinked, reviewController.save);
 contest.get('/assignments', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignments);
 contest.post('/assignments/mode', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignmentMode);
 contest.post('/assignments/distribute', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.distribute);
 contest.post('/assignments/reassign', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.reassignInactive);
 contest.post('/assignments/rebalance', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.rebalance);
 contest.post('/assignments/conflicts', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.addConflict);
-contest.post('/assignments/conflicts/:conflictId(\\d+)/remove', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.removeConflict);
+contest.post('/assignments/conflicts/:conflictId(\\d{1,9})/remove', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.removeConflict);
 contest.post('/assignments/add', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.addAssignment);
-contest.post('/assignments/:assignmentId(\\d+)/remove', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.removeAssignment);
-contest.post('/assignments/release/:jurorId(\\d+)', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.releaseJuror);
+contest.post('/assignments/:assignmentId(\\d{1,9})/remove', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.removeAssignment);
+contest.post('/assignments/release/:jurorId(\\d{1,9})', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.releaseJuror);
 contest.get('/results', reviewController.results);
 contest.post('/results/publish', requireEventWide('publishResults'), reviewController.publish);
-contest.post('/submissions/:submissionId(\\d+)/appeal', entriesOnly, requireAuth, reviewController.appeal);
+contest.post('/submissions/:submissionId(\\d{1,9})/appeal', entriesOnly, requireAuth, reviewController.appeal);
 contest.get('/patrol', reviewController.appealsList);
 contest.get('/review-stats', requireAuth, entriesOnly, reviewController.reviewStats);
 contest.get('/chat', requireAuth, require('../controllers/chatController').eventPage);
@@ -290,20 +290,20 @@ contest.get('/chat/panel', requireAuth, require('../controllers/chatController')
 contest.get('/chat/download', requireAuth, require('../controllers/chatController').eventDownload);
 contest.post('/chat/clear', requireAuth, require('../controllers/chatController').eventClear);
 contest.post('/chat/send', requireAuth, require('../controllers/chatController').eventSend);
-contest.post('/chat/:id(\\d+)/hide', requireAuth, require('../controllers/chatController').eventHide);
+contest.post('/chat/:id(\\d{1,9})/hide', requireAuth, require('../controllers/chatController').eventHide);
 contest.post('/patrol/check', requireAuth, entriesOnly, reviewController.patrolCheck);
-contest.post('/patrol/:submissionId(\\d+)/:action(seen|refresh|reopen|withdraw)', requireAuth, entriesOnly, reviewController.patrolAction);
-contest.post('/appeals/:appealId(\\d+)/delete', requirePermission('deleteAnything'), reviewController.deleteAppeal);
-contest.post('/appeals/:appealId(\\d+)/:action(uphold|dismiss|accept)', requireAuth, reviewController.resolve);
+contest.post('/patrol/:submissionId(\\d{1,9})/:action(seen|refresh|reopen|withdraw)', requireAuth, entriesOnly, reviewController.patrolAction);
+contest.post('/appeals/:appealId(\\d{1,9})/delete', requirePermission('deleteAnything'), reviewController.deleteAppeal);
+contest.post('/appeals/:appealId(\\d{1,9})/:action(uphold|dismiss|accept)', requireAuth, reviewController.resolve);
 
 contest.get('/sessions', activityOnly, sessionController.index);
 contest.post('/sessions', activityOnly, requirePermission('manageEvent'), sessionController.create);
 contest.get('/sessions/certificate', activityOnly, requireAuth, (req, res, next) => certificateController.show(req, res, next, 's'));
-contest.get('/sessions/:sessionId(\\d+)', activityOnly, sessionController.show);
-contest.post('/sessions/:sessionId(\\d+)/register', activityOnly, requireAuth, sessionController.register);
-contest.post('/sessions/:sessionId(\\d+)/cancel', activityOnly, requireAuth, sessionController.cancel);
-contest.post('/sessions/:sessionId(\\d+)/attendance', activityOnly, requirePermission('manageEvent'), sessionController.attendance);
-contest.post('/sessions/:sessionId(\\d+)/update', activityOnly, requirePermission('manageEvent'), sessionController.update);
+contest.get('/sessions/:sessionId(\\d{1,9})', activityOnly, sessionController.show);
+contest.post('/sessions/:sessionId(\\d{1,9})/register', activityOnly, requireAuth, sessionController.register);
+contest.post('/sessions/:sessionId(\\d{1,9})/cancel', activityOnly, requireAuth, sessionController.cancel);
+contest.post('/sessions/:sessionId(\\d{1,9})/attendance', activityOnly, requirePermission('manageEvent'), sessionController.attendance);
+contest.post('/sessions/:sessionId(\\d{1,9})/update', activityOnly, requirePermission('manageEvent'), sessionController.update);
 
 // While Feather or Fountain keeps the event in step, entries and reviews are made there, not here.
 function notSynced(req, res, next) {
@@ -346,20 +346,20 @@ contest.post('/submit/preview', entriesOnly, notOver, requireAuth, notSynced, vi
 contest.post('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submit);
 contest.get('/submissions', entriesOnly, submissionController.index);
 // There is no page of its own for an entry: old links (dashboard, notifications) lead reviewers to the review window, others to the article on its wiki.
-contest.get('/submissions/:submissionId(\\d+)', entriesOnly, submissionController.open);
-contest.post('/submissions/:submissionId(\\d+)/withdraw', requireAuth, submissionController.withdraw);
+contest.get('/submissions/:submissionId(\\d{1,9})', entriesOnly, submissionController.open);
+contest.post('/submissions/:submissionId(\\d{1,9})/withdraw', requireAuth, submissionController.withdraw);
 // Superusers delete a single entry, or a single review (the entry is then decided again).
-contest.post('/submissions/:submissionId(\\d+)/delete', requireEventWide('deleteAnything'), submissionController.destroy);
-contest.post('/submissions/:submissionId(\\d+)/reviews/:reviewId(\\d+)/delete', requirePermission('manageEvent', 'deleteAnything'), submissionController.destroyReview);
-contest.post('/submissions/:submissionId(\\d+)/status', requirePermission('manageEvent'), submissionController.setStatus);
-contest.post('/submissions/:submissionId(\\d+)/latest', requireAuth, submissionController.useLatest);
-contest.post('/submissions/:submissionId(\\d+)/revision', requireAuth, submissionController.useRevision);
+contest.post('/submissions/:submissionId(\\d{1,9})/delete', requireEventWide('deleteAnything'), submissionController.destroy);
+contest.post('/submissions/:submissionId(\\d{1,9})/reviews/:reviewId(\\d{1,9})/delete', requirePermission('manageEvent', 'deleteAnything'), submissionController.destroyReview);
+contest.post('/submissions/:submissionId(\\d{1,9})/status', requirePermission('manageEvent'), submissionController.setStatus);
+contest.post('/submissions/:submissionId(\\d{1,9})/latest', requireAuth, submissionController.useLatest);
+contest.post('/submissions/:submissionId(\\d{1,9})/revision', requireAuth, submissionController.useRevision);
 contest.post('/submissions/revalidate-all', requirePermission('manageEvent'), submissionController.revalidateAll);
 contest.post('/review/bulk-delete', requireAuth, submissionController.bulkDeleteReviews);
 contest.post('/submissions/remove', requirePermission('manageEvent'), submissionController.removeMany);
-contest.post('/submissions/:submissionId(\\d+)/revalidate', requirePermission('manageEvent'), submissionController.revalidate);
+contest.post('/submissions/:submissionId(\\d{1,9})/revalidate', requirePermission('manageEvent'), submissionController.revalidate);
 
-router.use('/contest/:contestId(\\d+)', loadContest, contest);
+router.use('/contest/:contestId(\\d{1,9})', loadContest, contest);
 
 // Series addresses go last so they never shadow app pages.
 // No '*' here: Express 4 turns it into a wildcard that would swallow the wiki code.
@@ -379,8 +379,8 @@ router.get(`/series/:series(${SLUG})`, requireAuth, eventsController.manageOneSe
 for (const at of [`/series/:series(${SLUG})/certificates`, `/series/:series(${SLUG})/:edition(${SLUG})/certificates`]) {
   router.get(at, requireAuth, certificateController.page);
   router.post(at, requireAuth, certificateController.save);
-  router.get(`${at}/:templateId(\\d+)/preview`, requireAuth, certificateController.preview);
-  router.post(`${at}/:templateId(\\d+)/:action(update|delete)`, requireAuth, certificateController.save);
+  router.get(`${at}/:templateId(\\d{1,9})/preview`, requireAuth, certificateController.preview);
+  router.post(`${at}/:templateId(\\d{1,9})/:action(update|delete)`, requireAuth, certificateController.save);
 }
 router.get(`/series/:series(${SLUG})/:edition(${SLUG})/statistics`, eventsController.editionStatistics);
 router.get(`/series/:series(${SLUG})/:edition(${SLUG})/report`, eventsController.editionReport);
@@ -404,20 +404,20 @@ router.post(`/series/:series(${SLUG})/fountain-sync`, requireAuth, eventsControl
 router.get(`/series/:series(${SLUG})/track/numbers`, requireAuth, eventsController.trackNumbers);
 router.get(`/series/:series(${SLUG})/:edition(${SLUG})/track/numbers`, requireAuth, eventsController.trackNumbers);
 router.post(`/series/:series(${SLUG})/track`, requireAuth, eventsController.track);
-router.post(`/series/:series(${SLUG})/track/:id(\\d+)/remove`, requireAuth, eventsController.track);
-router.post(`/series/:series(${SLUG})/track/:id(\\d+)/import`, requireAuth, eventsController.track);
+router.post(`/series/:series(${SLUG})/track/:id(\\d{1,9})/remove`, requireAuth, eventsController.track);
+router.post(`/series/:series(${SLUG})/track/:id(\\d{1,9})/import`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track`, requireAuth, eventsController.track);
-router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d+)/remove`, requireAuth, eventsController.track);
-router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d+)/import`, requireAuth, eventsController.track);
+router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d{1,9})/remove`, requireAuth, eventsController.track);
+router.post(`/series/:series(${SLUG})/:edition(${SLUG})/track/:id(\\d{1,9})/import`, requireAuth, eventsController.track);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/fountain-sync`, requireAuth, eventsController.syncLevelFountain);
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/feather/:what(sync|auto|unlink)`, requireAuth, eventsController.editionFeather);
 router.post(`/series/:series(${SLUG})/detach`, requireAuth, eventsController.detachEvent);
 router.post(`/series/:series(${SLUG})/order`, requireAuth, eventsController.seriesOrder);
 router.post(`/series/:series(${SLUG})/first-edition`, requireAuth, eventsController.firstEdition);
 router.post(`/series/:series(${SLUG})/people`, requireAuth, eventsController.grantRole);
-router.post(`/series/:series(${SLUG})/people/:id(\\d+)/remove`, requireAuth, eventsController.revokeRole);
+router.post(`/series/:series(${SLUG})/people/:id(\\d{1,9})/remove`, requireAuth, eventsController.revokeRole);
 router.post(`/series/:series(${SLUG})/settings`, requireAuth, eventsController.setLevelSetting);
-router.post(`/series/:series(${SLUG})/settings/:id(\\d+)/remove`, requireAuth, eventsController.removeLevelSetting);
+router.post(`/series/:series(${SLUG})/settings/:id(\\d{1,9})/remove`, requireAuth, eventsController.removeLevelSetting);
 // Adding events to an edition from its page: from Fountain (importers only).
 router.post(`/series/:series(${SLUG})/:edition(${SLUG})/fountain`, requirePermission('importEvents'), eventsController.editionFountain);
 router.post(`/series/:series(${SLUG})/:action(archive|unarchive)`, requireAuth, eventsController.levelAction);

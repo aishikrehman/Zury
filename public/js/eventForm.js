@@ -237,18 +237,15 @@
 
 
 
-// Submission rules: the three-way choice takes the colour of its state.
-document.addEventListener('change', (e) => {
-  const el = e.target.closest && e.target.closest('[data-rule3]');
-  if (el) el.className = el.className.replace(/is-(off|on|warn)/, 'is-' + el.value);
-});
-
-// A rule that is off: its value box next to it is greyed out and locked (the value is kept for later).
+// A submission rule's toggle: off sends "off" and greys its card (the value is kept for later); on sends
+// "on", or "warn" for a rule that was a warning only.
 function syncRule3(el) {
   const box = el.closest('.z-set-control') || el.parentElement;
   if (!box) return;
-  box.querySelectorAll('input:not([type=hidden]), textarea').forEach((i) => {
-    const off = el.value === 'off';
+  const off = !el.checked;
+  const val = el.parentElement.querySelector('[data-rule3-val]');
+  if (val) val.value = off ? 'off' : el.dataset.on || 'on';
+  box.querySelectorAll('input:not([type=hidden]):not([data-rule3]), textarea').forEach((i) => {
     i.readOnly = off;
     i.classList.toggle('z-rule-off', off);
     i.tabIndex = off ? -1 : 0;

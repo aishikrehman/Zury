@@ -30,13 +30,8 @@
     kept.on = []; kept.timers = []; kept.streams = [];
   }
 
-  // A thin bar at the top while a page is on its way (only if it takes a moment).
-  let bar = null; let barTimer = null;
-  const busy = (on) => {
-    clearTimeout(barTimer);
-    if (on) barTimer = setTimeout(() => { if (!bar) { bar = document.createElement('div'); bar.className = 'z-loadbar'; document.documentElement.appendChild(bar); } bar.classList.add('is-on'); }, 120);
-    else if (bar) bar.classList.remove('is-on');
-  };
+  // No bar at the top while a page is on its way: the link pressed fades a little (ui.js), and that is all.
+  const busy = (on) => { if (!on) document.querySelectorAll('.is-going').forEach((a) => a.classList.remove('is-going')); };
 
   const SKIP = /^\/(auth|login|logout|oauth|api|preferences\/language)(\/|$)|\.(csv|tsv|json|xml|txt|pdf|png|jpe?g|svg|zip|ics)$|\/export(\/|$|\?)|\/download/i;
   const sameSite = (u) => u.origin === location.origin && !SKIP.test(u.pathname);
@@ -138,6 +133,7 @@
     if (!sameSite(u) || /[?&](uselang|setlang|lang)=/.test(u.search)) return;
     if (u.pathname + u.search === here() && u.hash) return; // a place on this page
     e.preventDefault();
+    a.classList.add('is-going');
     go(u.href, {}, { push: 'push' }, () => { location.href = u.href; });
   });
 
@@ -170,6 +166,9 @@
   });
   // form.submit() from scripts (selects that submit on change, and the like) goes the same way.
   HTMLFormElement.prototype.submit = function () { if (!document.contains(this) || !send(this, null)) nativeSubmit.call(this); };
+
+  // A list swapped in place by ui.js: its address is now the page on screen.
+  window.zuryNavShown = () => { shown = here(); };
 
   // The same page again (after work done in the background).
   window.zuryReload = () => go(location.href, {}, { push: false, keepPlace: 'always' }, () => location.reload());

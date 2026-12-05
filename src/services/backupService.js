@@ -10,12 +10,16 @@ const prisma = require('../config/prisma');
 const DIR = process.env.ZURY_BACKUP_DIR || path.join(__dirname, '..', '..', 'backups');
 const KEEP = 14;
 
-// Parents before children, so a restore finds every row a foreign key points at.
+// Every table but sign-in sessions; parents before children, so a restore finds every row a foreign key
+// points at. A new model must be added here, or backups leave it out.
 const ORDER = [
-  'User', 'EventSeries', 'WikiSite', 'Language', 'WikiNamespace', 'Contest', 'ContestSettings', 'ContestWiki',
-  'ContestMembership', 'ContestPermission', 'UserGlobalRole', 'UserWikiRole', 'EventBlock', 'EventSession',
-  'SessionAttendance', 'Submission', 'SubmissionHistory', 'Review', 'Appeal', 'ReviewAssignment', 'Contribution',
-  'AuditLog', 'RolePermissionChange',
+  'User', 'EventSeries', 'WikiSite', 'Language', 'WikiNamespace', 'Edition', 'Contest', 'ContestSettings',
+  'ContestWiki', 'Team', 'ContestMembership', 'ContestPermission', 'UserGlobalRole', 'UserWikiRole',
+  'EventBlock', 'EventSession', 'SessionAttendance', 'LocalEvent', 'Submission', 'SubmissionHistory',
+  'Review', 'Appeal', 'ReviewAssignment', 'Contribution', 'AuditLog', 'RolePermissionChange', 'SeriesSlug',
+  'RoundReview', 'ScopeRole', 'LevelSetting', 'Notification', 'ChatMessage', 'ChatRead', 'SiteSetting',
+  'Tracker', 'ReviewConflict', 'TalkJob', 'CertificateTemplate', 'CertificateIssue', 'Organizer',
+  'OrganizerMember', 'Fave',
 ];
 const delegate = (client, model) => client[model.charAt(0).toLowerCase() + model.slice(1)];
 

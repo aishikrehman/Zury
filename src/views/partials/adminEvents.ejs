@@ -4,10 +4,11 @@
     <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-event me-2"></i><%= t('All events') %> <span class="badge bg-blue-lt ms-1"><%= formatNumber(total) %></span></h3></div>
     <div class="card-body border-bottom py-2">
       <form method="get" action="/admin#events" class="d-flex flex-wrap gap-2 w-100">
-        <div class="input-icon flex-fill"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input class="form-control" type="search" name="q" value="<%= q %>" placeholder="<%= t('Search titles') %>"></div>
+        <div class="input-icon flex-fill"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input class="form-control" type="search" name="q" value="<%= q %>" data-live-search enterkeyhint="search" autocomplete="off" placeholder="<%= t('Search titles') %>"></div>
         <select class="form-select w-auto" name="status" data-autosubmit aria-label="<%= t('Status') %>"><option value=""><%= t('All statuses') %></option><% Object.entries(CONTEST_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>"<%= status === k ? ' selected' : '' %>><%= t(v.label) %></option><% }) %></select>
-        <input class="form-control w-auto" name="wiki" value="<%= wiki %>" placeholder="bnwiki" aria-label="<%= t('Wiki') %>" style="max-width:9rem">
+        <input class="form-control w-auto" name="wiki" value="<%= wiki %>" data-live-search enterkeyhint="search" autocomplete="off" placeholder="bnwiki" aria-label="<%= t('Wiki') %>" style="max-width:9rem">
         <label class="form-check form-switch m-0 align-self-center"><input class="form-check-input" type="checkbox" name="deleted" value="1"<%= deleted ? ' checked' : '' %> data-autosubmit><span class="form-check-label"><%= t('Deleted') %></span></label>
+        <% if (q || status || wiki || deleted) { %><a class="btn btn-sm btn-icon btn-ghost-danger z-f-reset" href="/admin#events" title="<%= t('Reset filters') %>" aria-label="<%= t('Reset filters') %>"><i class="ti ti-filter-off"></i></a><% } %>
         <select class="form-select w-auto" name="sort" data-autosubmit aria-label="<%= t('Sort') %>">
           <% [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['title', 'By name'], ['entries', 'Most entries']].forEach(([k, l]) => { %><option value="<%= k %>"<%= sort === k ? ' selected' : '' %>><%= t(l) %></option><% }) %>
         </select>

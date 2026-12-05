@@ -33,7 +33,7 @@
           </div>
           <div class="z-set-row">
             <div class="z-set-what"><label for="timezone"><i class="ti ti-clock"></i><%= t('Timezone') %></label><small><%= t('Dates and deadlines are shown in it') %></small></div>
-            <div class="z-set-ctl"><select id="timezone" name="timezone" class="form-select"><option value=""><%= t('Not set') %></option><% prefs.timezones.forEach((tz) => { %><option value="<%= tz %>"<%= prefs.values.timezone === tz ? ' selected' : '' %>><%= tz %></option><% }) %></select></div>
+            <div class="z-set-ctl"><select id="timezone" name="timezone" class="form-select"><option value=""><%= t('Not set') %></option><%# One choice per UTC offset in use now, each showing the time there now (as on an event's 'Day starts'). %><% const myTz = prefs.values.timezone; const tzOpts = dayStartOptions().map((o) => ({ ...o })); if (myTz) { const off = offsetOf(myTz); const m = tzOpts.find((o) => o.offset === off); if (m) m.zone = myTz; else tzOpts.push({ offset: off, zone: myTz }); tzOpts.sort((x, y) => x.offset - y.offset); } const tzTwo = new Intl.NumberFormat(lang.locale, { minimumIntegerDigits: 2 }); %><% tzOpts.forEach((o) => { const ab = Math.abs(o.offset); %><option value="<%= o.zone %>"<%= myTz === o.zone ? ' selected' : '' %>>UTC<%= o.offset < 0 ? '−' : '+' %><%= tzTwo.format(Math.floor(ab / 60)) %>:<%= tzTwo.format(ab % 60) %> · <%= new Intl.DateTimeFormat(lang.locale, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: o.zone }).format(new Date()) %></option><% }) %></select></div>
           </div>
           <div class="z-set-foot">
             <% if (prefs.saved) { %><span class="text-green small"><i class="ti ti-circle-check me-1"></i><%= t('Preferences saved.') %></span><% } %>

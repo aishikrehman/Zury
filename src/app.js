@@ -7,7 +7,7 @@ const env = require('./config/env');
 const format = require('./utils/format');
 const contestLabels = require('./utils/contestLabels');
 const { PLATFORM_ROLES, EVENT_ROLES } = require('./permissions/registry');
-const { TIMEZONES } = require('./utils/time');
+const { TIMEZONES, dayStartOptions, offsetOf } = require('./utils/time');
 const { FEATURE_FIELDS, DATE_FIELDS, PARTICIPATION_MODES, defaultSettings } = require('./services/contestFormService');
 const { EVENT_TYPES } = require('./events/eventTypes');
 
@@ -70,6 +70,8 @@ Object.assign(app.locals, format, contestLabels, { EVENT_TYPES, FEATURE_DEFAULTS
   PLATFORM_ROLES,
   EVENT_ROLES,
   TIMEZONES,
+  dayStartOptions,
+  offsetOf,
   FEATURE_FIELDS,
   DATE_FIELDS,
   PARTICIPATION_MODES,
@@ -117,7 +119,7 @@ app.use((req, res, next) => {
   if (req.method === 'GET' && ['cards', 'table'].includes(req.query.view)) {
     res.cookie('zury_view', req.query.view, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
     const rest = new URLSearchParams(req.query); rest.delete('view');
-    return res.redirect(req.path + (rest.toString() ? '?' + rest : ''));
+    return res.redirect(require('./utils/safePath').localOr(req.path, '/') + (rest.toString() ? '?' + rest : ''));
   }
   const viewCk = String(req.headers.cookie || '').match(/(?:^|;\s*)zury_view=(\w+)/) || String(req.headers.cookie || '').match(/(?:^|;\s*)zury_ed_view=(\w+)/);
   res.locals.asTable = !!viewCk && viewCk[1] === 'table';

@@ -953,7 +953,7 @@ async function seriesList(req, res, next) {
   try {
     const all = await require('../services/seriesService').listAll();
     // Everyone sees the public series; those who may make series also see the rest, with their tools.
-    const manager = req.permissions.has('importEvents');
+    const manager = req.permissions.has('manageAnyEvent');
     const shown = all.filter((sr) => manager || (sr.visibility === 'public' && sr.status !== 'draft'));
     // Each series' years in order, each with its state taken from its events (running, coming,
     // over), and the entries and people of all its years together.

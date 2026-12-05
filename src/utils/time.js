@@ -56,4 +56,24 @@ function isValidTimezone(tz) {
 
 const TIMEZONES = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 
-module.exports = { TIMEZONES, zonedLocalToUtc, utcToZonedLocal, isValidTimezone };
+// The choice of when an event's day starts: one zone for each UTC offset in use now (a short list
+// instead of every zone), each with its offset in minutes. The organizer's own zone is picked in the browser.
+const PREFERRED = ['UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Kathmandu', 'Asia/Karachi', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Asia/Dubai', 'Asia/Tokyo', 'Australia/Sydney'];
+let dayStartCache = { at: 0, list: [] };
+function dayStartOptions(now = new Date()) {
+  if (now - dayStartCache.at < 36e5) return dayStartCache.list;
+  const groups = new Map();
+  for (const tz of TIMEZONES) {
+    if (tz !== 'UTC' && !tz.includes('/') || tz.startsWith('Etc/')) continue;
+    const off = Math.round(offsetMs(now, tz) / 6e4);
+    const cur = groups.get(off);
+    const rank = (z) => { const i = PREFERRED.indexOf(z); return i < 0 ? 999 : i; };
+    if (!cur || rank(tz) < rank(cur)) groups.set(off, tz);
+  }
+  const list = [...groups].map(([offset, zone]) => ({ offset, zone })).sort((a, b) => a.offset - b.offset);
+  dayStartCache = { at: +now, list };
+  return list;
+}
+const offsetOf = (zone, now = new Date()) => Math.round(offsetMs(now, zone) / 6e4);
+
+module.exports = { TIMEZONES, zonedLocalToUtc, utcToZonedLocal, isValidTimezone, dayStartOptions, offsetOf };

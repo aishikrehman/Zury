@@ -13,13 +13,13 @@ router.post('/admin/approvals/bulk', adminController.bulkDecide);
 router.get('/admin/users', adminController.users);
 // Every kind of Zury address, the full list read from the routers.
 router.get('/admin/links', (req, res) => res.render('pages/admin/links', { title: 'Links — Zury', routeMap: require('../services/routeMapService').all() }));
-router.post('/admin/users/:userId(\\d+)/roles', requirePermission('managePlatformRoles'), adminController.grantRole);
-router.post('/admin/users/:userId(\\d+)/delete', requirePermission('deleteAnything'), adminController.deleteUser);
-router.post('/admin/users/:userId(\\d+)/roles/revoke', requirePermission('managePlatformRoles'), adminController.revokeRole);
+router.post('/admin/users/:userId(\\d{1,9})/roles', requirePermission('managePlatformRoles'), adminController.grantRole);
+router.post('/admin/users/:userId(\\d{1,9})/delete', requirePermission('deleteAnything'), adminController.deleteUser);
+router.post('/admin/users/:userId(\\d{1,9})/roles/revoke', requirePermission('managePlatformRoles'), adminController.revokeRole);
 router.get('/admin/events', adminController.events);
-router.post('/admin/events/:contestId(\\d+)/hold', requirePermission('deleteAnything'), adminController.holdEvent);
-router.post('/admin/events/:contestId(\\d+)/delete', requirePermission('deleteAnything'), adminController.deleteEvent);
-router.post('/admin/events/:contestId(\\d+)/purge', requirePermission('deleteAnything'), adminController.purgeEvent);
+router.post('/admin/events/:contestId(\\d{1,9})/hold', requirePermission('deleteAnything'), adminController.holdEvent);
+router.post('/admin/events/:contestId(\\d{1,9})/delete', requirePermission('deleteAnything'), adminController.deleteEvent);
+router.post('/admin/events/:contestId(\\d{1,9})/purge', requirePermission('deleteAnything'), adminController.purgeEvent);
 router.get('/admin/permissions', adminController.permissions);
 router.get('/admin/features', requirePermission('maintainSite'), (req, res) => res.render('pages/admin/features', { title: 'Features', saved: req.query.saved === '1', SWITCHES: require('../services/featureService').SWITCHES, NUMBERS: require('../services/featureService').NUMBERS }));
 router.post('/admin/features', requirePermission('maintainSite'), async (req, res, next) => {

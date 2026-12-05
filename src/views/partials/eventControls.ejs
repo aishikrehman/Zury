@@ -63,7 +63,7 @@
                 </span>
                 <span class="z-mg-src-acts">
                   <% if (!(k === 'feather' && track)) { %><form method="post" action="<%= act %>/sync"><%- backHere %><button class="z-mg-ico" type="submit" title="<%= t('Update now') %>" aria-label="<%= t('Update now') %>"><i class="ti ti-refresh"></i></button></form><% } %>
-                  <% if (can('importEvents')) { %>
+                  <% if (can('manageEvent')) { %>
                     <% if (track) { %><form method="post" action="<%= act %>/import"><%- backHere %><button class="z-mg-ico" type="submit" title="<%= t('Import') %>" aria-label="<%= t('Import') %>"><i class="ti ti-download"></i></button></form>
                     <% } else { %><form method="post" action="<%= act %>/auto"><%- backHere %><input type="hidden" name="auto" value="<%= auto ? 'off' : 'on' %>"><button class="z-mg-ico<%= auto ? ' is-on' : '' %>" type="submit" title="<%= auto ? t('Update only when asked') : t('Update every hour') %>" aria-label="<%= auto ? t('Update only when asked') : t('Update every hour') %>"><i class="ti <%= auto ? 'ti-clock-pause' : 'ti-clock-play' %>"></i></button></form><% } %>
                     <% if (linked) { %><form method="post" action="<%= act %>/unlink" data-confirm="<%= t('Stop following {name}? Entries already here stay.', { name }) %>"><%- backHere %><button class="z-mg-ico is-danger" type="submit" title="<%= t('Unlink') %>" aria-label="<%= t('Unlink') %>"><i class="ti ti-unlink"></i></button></form><% } %>

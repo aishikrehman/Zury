@@ -210,6 +210,7 @@ async function deleteUser(req, res, next) {
     const u = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true } });
     if (u) {
       const [entries, reviews] = await Promise.all([prisma.submission.count({ where: { participantId: id } }), prisma.review.count({ where: { jurorId: id } })]);
+      await prisma.$executeRaw`UPDATE Submission SET submittedById = participantId WHERE submittedById = ${id} AND participantId <> ${id}`;
       await prisma.user.delete({ where: { id } });
       await require('../services/auditService').record({ actorId: req.user.id, action: 'user.deleted', entityType: 'User', entityId: id, details: { username: u.username, entries, reviews } });
       req.flash('success', req.t('Account {name} deleted.', { name: u.username }));

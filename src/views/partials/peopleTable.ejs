@@ -57,8 +57,9 @@
         <% if (peopleOnly !== 'staff') { %><form method="get" class="input-icon" role="search">
           <% if (show) { %><input type="hidden" name="show" value="<%= show %>"><% } %>
           <span class="input-icon-addon"><i class="ti ti-search"></i></span>
-          <input class="form-control" type="search" name="q" value="<%= query.q || '' %>" placeholder="<%= t('Find a person') %>" aria-label="<%= t('Find a person') %>">
+          <input class="form-control" type="search" name="q" value="<%= query.q || '' %>" data-live-search enterkeyhint="search" autocomplete="off" placeholder="<%= t('Find a person') %>" aria-label="<%= t('Find a person') %>">
         </form><% } %>
+        <% if (query.q || show) { %><a class="btn btn-sm btn-icon btn-ghost-danger z-f-reset" href="?" title="<%= t('Reset filters') %>" aria-label="<%= t('Reset filters') %>"><i class="ti ti-filter-off"></i></a><% } %>
         <% if (peopleOnly !== 'staff' && can('manageParticipants') && importable && !peopleClosed) { %><form method="post" action="<%= base %>/participants/import"><%- csrf %><button class="btn btn-outline-primary" type="submit"><i class="ti ti-download me-1"></i><%= t('Import from the wiki page') %></button></form><% } %>
         <% if (can('sendNotifications')) { %><a href="<%= base %>/message" class="btn btn-outline-primary"><i class="ti ti-mail me-1"></i><%= t('Message') %></a><% } %>
         <% if (roleOpts.length) { %><button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#add-person" aria-expanded="false" aria-controls="add-person"><i class="ti ti-user-plus me-1"></i><%= t('Add person') %></button><% } %>

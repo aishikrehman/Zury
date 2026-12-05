@@ -196,7 +196,7 @@ async function saveEntries({ actor, contest, settings, participant, items, ensur
       );
     }
     return created;
-  });
+  }, { timeout: 60000, maxWait: 10000 }); // an import can save hundreds of entries; ToolsDB is remote
 }
 
 // Who can see which submissions in an event.
@@ -495,7 +495,7 @@ async function repin(submission) {
 async function pinRevision(submission, revId) {
   const host = require('../wiki/wikiUrls').dbnameToHost(submission.wiki);
   const q = new URLSearchParams({ action: 'query', prop: 'revisions', revids: String(revId), rvprop: 'ids|size|timestamp', format: 'json', formatversion: '2' });
-  const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'User-Agent': require('../config/env').userAgent } }).then((x) => x.json()).catch(() => null);
+  const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'User-Agent': require('../config/env').userAgent }, signal: AbortSignal.timeout(20000) }).then((x) => x.json()).catch(() => null);
   const page = r && r.query && r.query.pages && r.query.pages[0];
   const rev = page && page.revisions && page.revisions[0];
   if (!rev || (page.title && page.title.replace(/_/g, ' ') !== submission.title.replace(/_/g, ' '))) return null;

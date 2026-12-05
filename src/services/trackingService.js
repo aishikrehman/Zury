@@ -147,7 +147,7 @@ async function refresh({ contest, settings, eventWikis = [], now = new Date() })
   const users = await prisma.user.findMany({ where: { username: { in: names } }, select: { id: true, username: true } });
   const idOf = Object.fromEntries(users.map((u) => [u.username, u.id]));
   if (fresh.length) {
-    await prisma.contribution.createMany({ data: fresh.map((c) => ({ ...c, contestId: contest.id, userId: idOf[c.username] ?? null })) });
+    await prisma.contribution.createMany({ data: fresh.map((c) => ({ ...c, contestId: contest.id, userId: idOf[c.username] ?? null })), skipDuplicates: true });
   }
   // A hashtag-only event (such as #WPWP): whoever used the hashtag is a participant.
   if (require('./participationService').read(settings).mode === 'hashtag') {

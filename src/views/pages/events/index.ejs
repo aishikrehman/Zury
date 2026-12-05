@@ -29,7 +29,7 @@
     <div class="z-events-toolbar">
       <form method="get" action="<%= base %>" class="z-events-filters">
         <% if (filters.view !== 'series') { %><input type="hidden" name="view" value="<%= filters.view %>"><% } %><% if (filters.src) { %><input type="hidden" name="src" value="<%= filters.src %>"><% } %>
-        <div class="input-icon z-events-search"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input name="q" type="search" class="form-control form-control-sm" value="<%= filters.q %>" placeholder="<%= t('Title or community') %>" aria-label="<%= t('Search events') %>"></div>
+        <div class="input-icon z-events-search"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input name="q" type="search" class="form-control form-control-sm" value="<%= filters.q %>" data-live-search enterkeyhint="search" autocomplete="off" placeholder="<%= t('Title or community') %>" aria-label="<%= t('Search events') %>"></div>
         <div class="z-events-pills">
         <label class="z-pill<%= filters.group ? ' is-on' : '' %>" title="<%= t('Status') %>"><i class="ti ti-circle-dot" aria-hidden="true"></i><select class="form-select form-select-sm" aria-label="<%= t('Status') %>" data-nav-select>
           <option value="/events<%= qs({}) %>"<%= !filters.group ? ' selected' : '' %>><%= t('All') %></option>

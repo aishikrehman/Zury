@@ -1,12 +1,14 @@
-<%# The groups running a series or an edition: organizers, partners, sponsors, supporters (choose or type names).
-    Every edition and event under it counts as theirs too. Locals: text (its "role|Name" lines). %>
-<% const mine = orgEntries(text); %>
-<% [['organizer', 'Organizers', 'users-group'], ['partner', 'Partners', 'heart-handshake'], ['sponsor', 'Sponsors', 'coin'], ['supporter', 'Supported by', 'thumb-up']].forEach(([role, label, icon]) => { %>
-  <div class="col-md-6">
-    <label class="form-label" for="lvl_org_<%= role %>"><i class="ti ti-<%= icon %> me-1 text-secondary"></i><%= t(label) %></label>
+<%# The groups running a series or an edition: organizers, partners and sponsors (choose or type names; supporters, the same as partners, show and save as partners).
+    Every edition and event under it counts as theirs too. Locals: text (its "role|Name" lines); asRows: settings rows instead of columns. %>
+<% const mine = orgEntries(text); const asRows = typeof locals.asRows !== 'undefined' && locals.asRows; %>
+<% [['organizer', 'Organizers', 'users-group'], ['partner', 'Partners', 'heart-handshake'], ['sponsor', 'Sponsors', 'coin']].forEach(([role, label, icon]) => { %>
+  <div class="<%= asRows ? 'z-set-row' : 'col-md-6' %>">
+    <label class="<%= asRows ? 'z-set-label' : 'form-label' %>" for="lvl_org_<%= role %>"><% if (!asRows) { %><i class="ti ti-<%= icon %> me-1 text-secondary"></i><% } %><%= t(label) %></label>
+    <% if (asRows) { %><div class="z-set-control is-stack"><% } %>
     <input type="hidden" name="org_<%= role %>" value="">
     <select class="form-select" id="lvl_org_<%= role %>" name="org_<%= role %>" multiple data-picker="community" placeholder="<%= t('Choose or type a name…') %>">
-      <% mine.filter((e) => e.role === role).forEach((e) => { %><option value="<%= e.name %>" selected><%= e.name %></option><% }) %>
+      <% mine.filter((e) => e.role === role || (role === 'partner' && e.role === 'supporter')).forEach((e) => { %><option value="<%= e.name %>" selected><%= e.name %></option><% }) %>
     </select>
+    <% if (asRows) { %></div><% } %>
   </div>
 <% }) %>

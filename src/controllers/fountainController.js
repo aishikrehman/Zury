@@ -49,7 +49,7 @@ async function importEvent(req, res, next) {
     // and putting anything into a series or edition needs the right to run it.
     const importing = source !== 'campwiz' && !trackOnlyOf(req);
     if (importing && !req.permissions.has('importEvents')) throw new fountain.FountainError('Only organizers with the import right can import; track it instead.');
-    if (where && !req.permissions.has('importEvents')) throw new fountain.FountainError('Only those who run the series can add to it.');
+    if (where && !(await require('../services/scopeRoleService').mayPlace(req, where))) throw new fountain.FountainError('Only those who run the series can add to it.');
     if (where) {
       const sr = await prisma.eventSeries.findFirst({ where: { slug: where.slug, deletedAt: null } });
       if (!sr) throw new fountain.FountainError('Choose a series.');

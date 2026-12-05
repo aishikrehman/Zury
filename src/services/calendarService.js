@@ -2,7 +2,8 @@
 const prisma = require('../config/prisma');
 
 function monthOf(query) {
-  const m = /^(\d{4})-(\d{2})$/.exec(query || '');
+  let m = /^(\d{4})-(\d{2})$/.exec(query || '');
+  if (m && (+m[1] < 1970 || +m[1] > 9998 || +m[2] < 1 || +m[2] > 12)) m = null;
   const today = new Date();
   return { year: m ? Number(m[1]) : today.getUTCFullYear(), month: m ? Number(m[2]) - 1 : today.getUTCMonth() };
 }

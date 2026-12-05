@@ -388,7 +388,22 @@ function renderWiki(text, vals) {
 
 // Posts the medal on each certificate holder's talk page with the organizer's login, a batch at a
 // time; each certificate remembers whether its medal went out (or why not).
-async function sendMedals({ contest, actor, accessToken, site, t = (x) => x, limit = 100 }) {
+
+// One run per event at a time: a second click (or a second organizer) while posts are going out
+// waits for nothing and posts nothing, so no one gets the same message twice.
+const busy_sendMedals = new Set();
+async function sendMedals(opts) {
+  const key = opts.contest.id;
+  if (busy_sendMedals.has(key)) return { sent: 0, failed: [], none: 0, left: await prisma.certificateIssue.count({ where: { contestId: opts.contest.id, medalAt: null } }) };
+  busy_sendMedals.add(key);
+  try {
+    return await sendMedalsNow(opts);
+  } finally {
+    busy_sendMedals.delete(key);
+  }
+}
+
+async function sendMedalsNow({ contest, actor, accessToken, site, t = (x) => x, limit = 100 }) {
   const oauth = require('./wikimediaOAuthService');
   const rows = await prisma.certificateIssue.findMany({ where: { contestId: contest.id, medalAt: null }, orderBy: { id: 'asc' }, take: limit, include: { user: { select: { id: true, username: true } } } });
   const wiki = contest.primaryWiki;

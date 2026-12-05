@@ -10,8 +10,9 @@ async function main() {
   let hasData = false;
   try {
     hasData = (await prisma.user.count()) > 0;
-  } catch {
-    hasData = false; // no tables yet
+  } catch (err) {
+    if (err && err.code !== 'P2021') throw err; // P2021: no tables yet
+    hasData = false;
   }
   if (hasData) {
     const file = await require('../src/services/backupService').write('before-start');

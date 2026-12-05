@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/dashboard', requireAuth, accountController.dashboard);
 router.get('/dashboard/hints.json', requireAuth, accountController.hints);
-router.post('/approvals/:kind(event|series|edition)/:id(\\d+)/:action(approve|reject)', requireAuth, accountController.approval);
+router.post('/approvals/:kind(event|series|edition)/:id(\\d{1,9})/:action(approve|reject)', requireAuth, accountController.approval);
 router.get('/user/settings', requireAuth, accountController.showSettings);
 router.post('/user/settings', requireAuth, accountController.updateSettings);
 router.post('/user/settings/avatar', requireAuth, accountController.updateAvatar);

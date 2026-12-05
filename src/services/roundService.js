@@ -119,7 +119,7 @@ async function overview(contest, settings) {
     const c = counts[Math.min(rounds.length, Math.max(1, g.round)) - 1];
     if (!c) continue;
     c.total += g._count._all;
-    if (['pending', 'validated', 'under_review'].includes(g.status)) c.open += g._count._all;
+    if (['pending', 'validated', 'under_review', 'appealed'].includes(g.status)) c.open += g._count._all;
     else if (g.status === 'approved') c.approved += g._count._all;
     else c.rejected += g._count._all;
   }
@@ -152,6 +152,9 @@ async function close({ actor, contest, settings }) {
   const ids = going.map((e) => e.id);
   const reviews = ids.length ? await prisma.review.findMany({ where: { submissionId: { in: ids } }, include: { submission: { select: { status: true, score: true } } } }) : [];
   await prisma.$transaction(async (tx) => {
+    // Claim the close first: a second click finds the round already moved on.
+    const claimed = await tx.contestSettings.updateMany({ where: { contestId: contest.id, currentRound: ov.current }, data: { currentRound: ov.current + 1 } });
+    if (claimed.count !== 1) throw Object.assign(new Error('This round was already closed.'), { status: 409 });
     if (reviews.length) {
       await tx.roundReview.createMany({
         data: reviews.map((r) => ({ contestId: contest.id, submissionId: r.submissionId, jurorId: r.jurorId, round: ov.current, decision: r.decision, marks: r.marks || '{}', points: r.points || 0, comment: r.comment || '', status: r.submission.status, score: r.submission.score, createdAt: r.createdAt })),
@@ -163,7 +166,6 @@ async function close({ actor, contest, settings }) {
       await tx.submission.updateMany({ where: { id: { in: ids } }, data: { round: ov.current + 1, status: 'pending', score: null } });
       await tx.submissionHistory.createMany({ data: ids.map((id) => ({ submissionId: id, actorId: actor.id, action: 'round_advanced', previousValue: String(ov.current), newValue: String(ov.current + 1) })) });
     }
-    await tx.contestSettings.update({ where: { contestId: contest.id }, data: { currentRound: ov.current + 1 } });
   });
   if (ids.length) {
     const fresh = await prisma.contestSettings.findUnique({ where: { contestId: contest.id } });
@@ -182,6 +184,8 @@ async function reopen({ actor, contest, settings }) {
   const ids = moved.map((m) => m.id);
   const kept = ids.length ? await prisma.roundReview.findMany({ where: { submissionId: { in: ids }, round: prev } }) : [];
   await prisma.$transaction(async (tx) => {
+    const claimed = await tx.contestSettings.updateMany({ where: { contestId: contest.id, currentRound: ov.current }, data: { currentRound: prev } });
+    if (claimed.count !== 1) throw Object.assign(new Error('The round can no longer be reopened.'), { status: 409 });
     for (const id of ids) {
       const rs = kept.filter((k) => k.submissionId === id);
       if (rs.length) {
@@ -193,7 +197,6 @@ async function reopen({ actor, contest, settings }) {
       await tx.roundReview.deleteMany({ where: { submissionId: { in: ids }, round: prev } });
       await tx.submissionHistory.createMany({ data: ids.map((id) => ({ submissionId: id, actorId: actor.id, action: 'round_reopened', previousValue: String(ov.current), newValue: String(prev) })) });
     }
-    await tx.contestSettings.update({ where: { contestId: contest.id }, data: { currentRound: prev } });
   });
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'round.reopened', entityType: 'Contest', entityId: contest.id, details: { round: prev } });
   return { round: prev };

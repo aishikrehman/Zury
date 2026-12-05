@@ -265,12 +265,12 @@ async function publish(req, res, next) {
     const ids = [...new Set(fresh.map((h) => h.user.id))];
     let msg = req.t('Certificates published: {n} new.', { n: fresh.length });
     if (ids.length) {
-      await require('../services/notificationService').notify(ids, { kind: 'certificate.ready', message: '{event}: your certificate is ready', params: { event: contest.title }, link: `${contest.path}/certificate`, contestId: contest.id });
+      await require('../services/notificationService').notify(ids, { kind: 'certificate.ready', message: '{event}: your certificate is ready', params: { event: contest.title }, link: `${contest.path || '/contest/' + contest.id}/certificate`, contestId: contest.id });
       const method = ['email', 'talk'].includes(req.body.method) ? req.body.method : null;
       if (method) {
         const messages = require('../services/messageService');
         const people = [...new Map(fresh.map((h) => [h.user.id, { ...h.user, wiki: contest.primaryWiki }])).values()];
-        const link = `${cert.origin(req)}${contest.path}/certificate`;
+        const link = `${cert.origin(req)}${contest.path || '/contest/' + contest.id}/certificate`;
         try {
           const out = await messages.send({ actor: req.user, accessToken: req.session.wikimediaToken, contest, method, subject: req.t('Your certificate for {event}', { event: contest.title }), body: `${req.t('Your certificate is ready.')}\n${link}`, people, fallbackWiki: contest.primaryWiki });
           msg += ' ' + req.t('Sent to {n}.', { n: out.sent }) + (out.failed.length ? ' ' + req.t('Not sent: {names}', { names: out.failed.map((f) => f.username).join(', ') }) : '');
@@ -367,6 +367,7 @@ async function toolPreview(req, res, next) {
       const latest = await prisma.contest.findFirst({ where, orderBy: { startDate: 'desc' }, select: { id: true } });
       if (latest) contest = await cert.loadContest(latest.id);
     }
+    if (contest && !req.permissions.has('manageAnyEvent') && !(await prisma.contestMembership.findFirst({ where: { userId: req.user.id, contestId: contest.id, role: 'organizer', status: 'active' }, select: { id: true } }))) contest = null;
     if (!contest) contest = { id: 0, title: req.t('Example event'), language: req.lang, timezone: 'UTC', startDate: new Date(), endDate: new Date() };
     const r = cert.sample(contest, req.user, audience);
     const certId = cert.idFor(r.letter, contest.id || 1, req.user.id);

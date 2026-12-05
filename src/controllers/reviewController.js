@@ -706,6 +706,7 @@ function assignmentAction(fn) {
 
 // Inside one wiki's page, an organizer works on that wiki's entries only.
 async function entryInScope(req, submissionId) {
+  if (!Number.isSafeInteger(submissionId) || submissionId < 1) throw new ReviewError('That entry is not part of this event.');
   const entry = await prisma.submission.findFirst({ where: { id: submissionId, contestId: req.contest.id }, select: { wiki: true } });
   if (!entry || (req.wikiScope && entry.wiki !== req.wikiScope.wiki)) throw new ReviewError('That entry is not part of this wiki.');
 }
@@ -781,6 +782,7 @@ async function patrolAction(req, res, next) {
     if (reviewService.archivedFor(req.effective.contest, req.permissions)) throw new ReviewError('This event is over: it can no longer change.');
     const s1 = await prisma.submission.findFirst({ where: { id: Number(req.params.submissionId), contestId: req.contest.id } });
     if (!s1) return next();
+    if (!['manageEvent', 'manageAppeals', 'reviewAppeal'].some((p) => req.permissions.has(p)) && !canJudge(req, s1)) return next();
     const watch = require('../services/articleWatchService');
     const action = req.params.action;
     if (action === 'seen') {

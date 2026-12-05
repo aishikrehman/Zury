@@ -6,7 +6,7 @@
         <form method="get" action="/admin/users" class="d-flex flex-wrap gap-2 w-100">
           <div class="input-icon flex-fill" style="max-width: 18rem">
             <span class="input-icon-addon"><i class="ti ti-search"></i></span>
-            <input class="form-control form-control-sm" type="search" name="q" value="<%= q %>" placeholder="<%= t("Search usernames") %>" aria-label="<%= t("Search usernames") %>">
+            <input class="form-control form-control-sm" type="search" name="q" value="<%= q %>" data-live-search enterkeyhint="search" autocomplete="off" placeholder="<%= t("Search usernames") %>" aria-label="<%= t("Search usernames") %>">
           </div>
           <select class="form-select form-select-sm w-auto" name="login" aria-label="<%= t('Logged in') %>" data-autosubmit>
             <option value=""><%= t('Everyone') %></option>
@@ -18,6 +18,7 @@
             <option value=""><%= t('Everyone') %></option>
             <% Object.entries(PLATFORM_ROLES).forEach(([key, r]) => { %><option value="<%= key %>"<%= roleFilter === key ? ' selected' : '' %>><%= t(r.label) %></option><% }) %>
           </select>
+          <% if (q || login || roleFilter) { %><a class="btn btn-sm btn-icon btn-ghost-danger z-f-reset" href="/admin/users" title="<%= t('Reset filters') %>" aria-label="<%= t('Reset filters') %>"><i class="ti ti-filter-off"></i></a><% } %>
           <span class="ms-auto align-self-center text-secondary small"><%= tn('{n} user', '{n} users', total) %></span>
         </form>
       </div>
