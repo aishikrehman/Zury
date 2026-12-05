@@ -27,7 +27,8 @@
   const canManage = can('manageEvent');
   const canReview = (s) => reviewWikis === null || (reviewWikis || []).includes(s.wiki);
   // Quick review beside the review button (on unless the event turns it off).
-  const quickHere = ((JSON.parse(settings.participation || '{}').rules) || {}).quickOnEntries !== 'off';
+  let pRules = {}; try { pRules = (JSON.parse(settings.participation || '{}') || {}).rules || {}; } catch (e) { pRules = {}; }
+  const quickHere = pRules.quickOnEntries !== 'off';
   // Linked to Fountain or Feather (kept in step, or only tracked): entries are reviewed there, never here.
   const linkedKind = typeof linkedFrom !== 'undefined' ? linkedFrom : null;
   const linkedName = linkedKind === 'feather' ? 'Feather' : linkedKind === 'fountain' ? 'Fountain' : '';
@@ -158,7 +159,7 @@
       <div class="z-empty-line text-secondary small">
         <%= filters.mine ? t('You have no entries here') : (filters.status || filters.q || filters.participant) ? t('No entries') : t('No submissions yet') %>
         <% if (!currentUser && !filters.mine) { %> · <%= t('Log in to see your own entries.') %><% } %>
-        <% if (currentUser && contest.status === 'active' && (((JSON.parse(settings.participation || '{}') || {}).rules || {}).submitVia !== 'organizers' || can('manageEvent'))) { %> · <a href="<%= base %>/submit"><%= t('Submit entries') %></a><% } %>
+        <% if (currentUser && contest.status === 'active' && (pRules.submitVia !== 'organizers' || can('manageEvent'))) { %> · <a href="<%= base %>/submit"><%= t('Submit entries') %></a><% } %>
       </div>
     <% } else { %>
         <form method="post" action="<%= base %>/review/bulk" id="bulk-review" class="z-bulkbar" data-bulk-bar="bulk-ids" hidden>

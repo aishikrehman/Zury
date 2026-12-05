@@ -3592,5 +3592,9 @@
   "Automatic (on)": "স্বয়ংক্রিয় (চালু)",
   "Automatic (off)": "স্বয়ংক্রিয় (বন্ধ)",
   "Checks": "যাচাই",
-  "Account created": "অ্যাকাউন্ট খোলা হয়েছে"
+  "Account created": "অ্যাকাউন্ট খোলা হয়েছে",
+  "Images": "ছবি",
+  "Organizers, reviewers and participants": "আয়োজক, পর্যালোচক ও অংশগ্রহণকারী",
+  "One heading per line": "প্রতি লাইনে একটি শিরোনাম",
+  "E.g. বাংলা": "যেমন বাংলা"
 }

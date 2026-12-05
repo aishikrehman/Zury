@@ -338,47 +338,6 @@ async function open(req, res, next) {
   }
 }
 
-async function show(req, res, next) {
-  try {
-    const submission = await load(req);
-    if (!submission) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
-    const isOwner = req.user?.id === submission.participantId;
-    // Hidden until results: only one's own entries and those one reviewed, without their fate or others' reviews.
-    const hidden = reviewService.hiddenFor(req);
-    if (hidden) {
-      const reviewedIt = req.user && (await prisma.review.count({ where: { submissionId: submission.id, jurorId: req.user.id } })) > 0;
-      if (!isOwner && !reviewedIt) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
-      submission.status = submissionService.maskStatus(submission.status);
-      submission.history = [];
-    }
-    const tc2 = readTypeConfig(req.contest.type, req.settings.typeConfig);
-    res.render('pages/contest/submission', {
-      templateLink: tc2.entryTemplate ? require('../wiki/wikiUrls').templateEditUrl({ wiki: submission.wiki, title: submission.title, namespace: submission.entryType === 'article' ? 0 : -1 }, tc2.entryTemplate, tc2.entryTemplateOnTalk !== false) : null,
-      templateOnTalk: tc2.entryTemplateOnTalk !== false,
-      follow: submission.entryType === 'article' ? [['talk', tc2.talkText || (tc2.entryTemplateOnTalk !== false ? tc2.entryTemplate : '')], ['article', tc2.articleText || (tc2.entryTemplateOnTalk === false ? tc2.entryTemplate : '')]].filter((x) => x[1]).map(([where, text]) => ({ where, text, url: require('../wiki/wikiUrls').followEditUrl(submission, where) })) : [],
-      title: `${submission.title} — ${req.contest.title}`,
-      submission,
-      meta: JSON.parse(submission.metadata),
-      validation: JSON.parse(submission.validation),
-      isOwner,
-      canWithdraw: isOwner && submissionService.WITHDRAWABLE.includes(submission.status),
-      canAppeal: !hidden && reviewService.canAppeal({ submission, contest: req.effective.contest, settings: req.settings, user: req.user }),
-      // Jury verdicts: for the jury and organizers, and for the participant once results are out.
-      reviews: hidden ? (req.user ? await prisma.review.findMany({ where: { submissionId: submission.id, jurorId: req.user.id }, include: { juror: { select: { username: true } } } }) : []) :
-        // Organizers; reviewers of this wiki (unless reviews are secret while the entry waits); the author once results are open.
-        req.permissions.has('reviewEvent') || (isOwner && reviewService.resultsOpen(req.contest, req.settings)) ||
-        (((req.scope.eventRoles || []).includes('jury') || (req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').includes(submission.wiki))) &&
-          (!req.eventSettings.secretBallot || !['pending', 'validated', 'under_review'].includes(submission.status)))
-          ? await prisma.review.findMany({ where: { submissionId: submission.id }, include: { juror: { select: { username: true } } }, orderBy: { createdAt: 'asc' } })
-          : [],
-      showName: isOwner || !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions'),
-      statuses: submissionService.STATUSES,
-    });
-  } catch (err) {
-    next(err);
-  }
-}
-
 function action(fn, successMessage) {
   return async (req, res, next) => {
     try {
@@ -414,7 +373,7 @@ const revalidate = action(
 
 
 module.exports = {
-  open, submitForm, preview, submit, index, show, withdraw, setStatus, revalidate };
+  open, submitForm, preview, submit, index, withdraw, setStatus, revalidate };
 
 // Superusers: delete one entry for good (its reviews, assignments and history go with it).
 async function destroy(req, res, next) {

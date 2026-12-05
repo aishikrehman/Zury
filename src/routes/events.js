@@ -39,7 +39,8 @@ router.get('/organizers/:slug/statistics', organizerController.statistics);
 router.get('/organizers/:slug/settings', requireAuth, organizerController.settings);
 router.post('/organizers/:slug', requireAuth, organizerController.save);
 router.post('/organizers/:slug/team', requireAuth, organizerController.teamChange);
-router.post('/organizers/:slug/team/:id/remove', requireAuth, organizerController.teamChange);router.get('/tools/tracking', eventsController.trackingList);
+router.post('/organizers/:slug/team/:id/remove', requireAuth, organizerController.teamChange);
+router.get('/tools/tracking', eventsController.trackingList);
 router.get('/tools/words', eventsController.wordTool);
 const certTool = (req, res, next) => (res.locals.features && res.locals.features.certificateTool === false ? next('route') : next());
 router.get('/tools/certificates', requireAuth, certTool, certificateController.tool);
@@ -317,7 +318,7 @@ function notLinked(req, res, next) {
 
 // Submissions made on Fountain: the submit page sends participants there (organizers can still add here).
 function viaFountain(req, res, next) {
-  const rules = (JSON.parse((req.settings && req.settings.participation) || '{}').rules) || {};
+  const rules = require('../services/participationService').read(req.settings || {}).rules;
   // Entries only the organizers import: nobody else submits.
   if (rules.submitVia === 'organizers' && !(req.permissions && req.permissions.has('manageEvent'))) {
     req.flash('info', req.t('The organizers add the entries of this event.'));

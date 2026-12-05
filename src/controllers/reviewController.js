@@ -89,9 +89,10 @@ async function entries(req, res, next) {
     }
     const result = await reviewService.queuePage({ ids, q: typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '', page });
     const locks = await reviewService.locksAmong(result.items.map((r) => r.id), req.user.id);
+    const blind = reviewService.blindFor(req);
     res.json({
       ...result,
-      items: result.items.map((r) => ({ value: String(r.id), text: r.title, position: r.position, participant: r.participant.username, words: r.wordCount, status: r.status, lockedBy: locks.get(r.id) || null })),
+      items: result.items.map((r) => ({ value: String(r.id), text: r.title, position: r.position, participant: blind ? null : r.participant.username, words: r.wordCount, status: r.status, lockedBy: locks.get(r.id) || null })),
       next: result.more ? page + 1 : null,
     });
   } catch (err) {
@@ -977,6 +978,8 @@ module.exports.undo = undo;
 async function liveStatus(req, res, next) {
   try {
     const wikis = judgedWikis(req);
+    // Reviewers only: the review progress is theirs to follow.
+    if (wikis && !wikis.length) return res.status(403).json({});
     const filters = reviewFilters(req);
     const [q, progress] = await Promise.all([
       reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: req.user.id, wikis, filters }),

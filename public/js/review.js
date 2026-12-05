@@ -207,85 +207,6 @@
   });
 })();
 
-// The entry picker on the review page: the queue in order, searchable, a page at a time.
-function initReviewPicker() {
-  const el = document.querySelector('[data-review-picker]');
-  if (!el || !window.TomSelect) return;
-  const go = el.dataset.go;
-  const url = (q, page) => `${el.dataset.url}&search=${encodeURIComponent(q)}&page=${page}`.replace('?&', '?');
-  const esc = window.zEsc;
-  // Pages per search: the next page loads when the list is scrolled near its end.
-  const state = { query: '', next: null, busy: false, loaded: false };
-  const ts = new window.TomSelect(el, {
-    dropdownParent: 'body',
-    valueField: 'value',
-    labelField: 'text',
-    // The server searches; show what it sends, in the queue's order.
-    searchField: [],
-    score: () => () => 1,
-    sortField: [{ field: 'position' }],
-    maxOptions: null,
-    loadThrottle: 250,
-    // Load with an empty search too: the list is the whole queue.
-    shouldLoad: () => true,
-    load(query, callback) {
-      state.query = query;
-      state.busy = true;
-      fetch(url(query, 1), { headers: { Accept: 'application/json' } })
-        .then((r) => r.json())
-        .then((json) => {
-          state.next = json.next;
-          // A new search replaces the list (the chosen entry stays).
-          this.clearOptions((o) => this.items.includes(o.value));
-          callback(json.items);
-        })
-        .catch(() => callback())
-        .finally(() => {
-          state.busy = false;
-        });
-    },
-    onDropdownOpen() {
-      if (!state.loaded) {
-        state.loaded = true;
-        this.load('');
-      }
-    },
-    render: {
-      option: (it) => `<div class="d-flex gap-2"><span class="flex-fill min-w-0"><span class="d-block text-truncate">${esc(it.text)}</span><span class="d-block small text-secondary text-truncate">${esc(it.participant || '')}</span></span>${it.lockedBy ? `<span class="text-orange small text-nowrap" title="${esc(it.lockedBy)}"><i class="ti ti-lock"></i></span>` : ''}</div>`,
-      item: (it) => `<div class="text-truncate">${esc(it.text)}</div>`,
-      loading_more: () => `<div class="loading-more-results py-2 d-flex align-items-center"><div class="spinner-border spinner-border-sm me-2"></div>${esc(zt('Loading…'))}</div>`,
-      no_more_results: () => '',
-      no_results: () => `<div class="no-results">${esc(zt('No matches'))}</div>`,
-    },
-    onChange(value) {
-      if (value) { const to = `${go}&entry=${encodeURIComponent(value)}`.replace('?&', '?'); if (window.zuryReviewSwap) window.zuryReviewSwap(to); else location.href = to; }
-    },
-  });
-  ts.on('focus', () => ts.setTextboxValue(''));
-  // Fetched ahead (quietly, once the page is idle), so the list is there when it opens.
-  (window.requestIdleCallback || ((fn) => setTimeout(fn, 400)))(() => { if (!state.loaded) { state.loaded = true; ts.load(''); } });
-  ts.dropdown_content.addEventListener('scroll', () => {
-    const d = ts.dropdown_content;
-    if (state.busy || !state.next || d.scrollTop + d.clientHeight < d.scrollHeight - 80) return;
-    const query = state.query;
-    state.busy = true;
-    fetch(url(query, state.next), { headers: { Accept: 'application/json' } })
-      .then((r) => r.json())
-      .then((json) => {
-        if (query !== state.query) return;
-        ts.addOptions(json.items);
-        state.next = json.next;
-        ts.refreshOptions(false);
-      })
-      .catch(() => {})
-      .finally(() => {
-        state.busy = false;
-      });
-  });
-}
-initReviewPicker();
-document.addEventListener('zury:review-swapped', initReviewPicker);
-
 // Full screen: the review frame fills the window; the button again, or Esc, brings the page back.
 // Remembered on this device for the next entries.
 (function () {
@@ -464,11 +385,6 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.documentElement.classList.remove('z-note-open'); });
 
-// Phones: only the round list icon before the title opens the entry list; the title text itself is just a title.
-['mousedown', 'click', 'touchstart', 'focusin'].forEach((type) => document.addEventListener(type, (e) => {
-  if (window.innerWidth >= 768) return;
-  if (e.target.closest && e.target.closest('.z-entry-head .z-go .ts-control .item')) { e.stopPropagation(); if (type !== 'touchstart') e.preventDefault(); }
-}, true));
 
 // Phones: after filters are applied, the new entry shows (the filters page doesn't reopen by itself).
 document.addEventListener('zury:review-swapped', () => {

@@ -11,7 +11,9 @@ async function event(req, res, next) {
     if (!person) return notFound(res);
     const insider = req.permissions.has('viewAllSubmissions') || req.permissions.has('manageEvent');
     // Anonymous events: no names until the results are out (except for organizers and the person).
-    if (req.settings.anonymousParticipants && !insider && !require('../services/reviewService').resultsOpen(req.contest, req.settings) && req.user?.id !== person.id) return notFound(res);
+    const rs = require('../services/reviewService');
+    const namesHidden = (req.settings.anonymousParticipants && !rs.resultsOpen(req.contest, req.settings)) || rs.blindFor(req);
+    if (namesHidden && !insider && req.user?.id !== person.id) return notFound(res);
     const showNotes = req.user?.id === person.id || insider;
     const data = await personService.inEvent({ contest: req.contest, settings: req.eventSettings, person, showNotes });
     if (!data.entries.length && !data.roles.length && !data.reviews.accept && !data.reviews.reject) return notFound(res);
@@ -30,8 +32,10 @@ async function event(req, res, next) {
 async function group(req, res, next) {
   try {
     const series = await prisma.eventSeries.findUnique({ where: { slug: req.params.series } });
-    if (!series) return notFound(res);
-    const edition = req.params.edition ? await prisma.edition.findFirst({ where: { seriesId: series.id, slug: req.params.edition } }) : null;
+    if (!series || series.deletedAt) return notFound(res);
+    // A private or draft series: only for those who run it.
+    if ((series.visibility !== 'public' || series.status === 'draft') && !(await require('../services/scopeRoleService').canRunSeries(req, series.id))) return notFound(res);
+    const edition = req.params.edition ? await prisma.edition.findFirst({ where: { seriesId: series.id, slug: req.params.edition, deletedAt: null } }) : null;
     if (req.params.edition && !edition) return notFound(res);
     const person = await personService.findPerson(req.params.username);
     if (!person) return notFound(res);

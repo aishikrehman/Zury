@@ -27,8 +27,8 @@ const dynamicPrefixes = [...new Set([...text.matchAll(/([a-z][a-z0-9-]*-)(?:<%[=
 // Classes that Bootstrap's and Tabler's scripts add or need at run time.
 const RUNTIME = ['show', 'showing', 'hiding', 'collapsing', 'collapse', 'fade', 'active', 'disabled', 'dropdown-menu-end', 'dropdown-menu-start', 'dropstart', 'dropend', 'dropup',
   'modal', 'modal-open', 'modal-backdrop', 'modal-static', 'offcanvas', 'offcanvas-backdrop', 'tooltip', 'tooltip-inner', 'tooltip-arrow', 'bs-tooltip-auto', 'popover', 'is-invalid', 'is-valid', 'was-validated',
-  'focus', 'input-active', 'dropdown-active', 'has-items', 'single', 'multi', 'ts-wrapper', 'ts-control', 'ts-dropdown', 'form-select', 'form-control', 'plugin-remove_button', 'tab-pane', 'nav-link'];
-const runtimePrefixes = ['bs-', 'apexcharts', 'ts-', 'tooltip', 'popover', 'offcanvas', 'modal'];
+  'focus', 'form-select', 'form-control', 'tab-pane', 'nav-link'];
+const runtimePrefixes = ['bs-', 'apexcharts', 'tooltip', 'popover', 'offcanvas', 'modal'];
 const used = (cls) => (/^bg-(pattern|gradient)/.test(cls) ? words.has(cls) : true) && usedAny(cls);
 const usedAny = (cls) => words.has(cls) || RUNTIME.includes(cls) || dynamicPrefixes.some((p) => cls.startsWith(p)) || runtimePrefixes.some((p) => cls.startsWith(p));
 

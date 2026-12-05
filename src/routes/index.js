@@ -18,7 +18,7 @@ router.get('/sitemap.xml', async (req, res, next) => {
     const origin = `${req.protocol}://${req.get('host')}`;
     const [events, series] = await Promise.all([
       prisma.contest.findMany({ where: { deletedAt: null, visibility: 'public', status: { notIn: ['draft'] } }, select: { id: true, slug: true, path: true, updatedAt: true, series: { select: { slug: true } }, wikis: { where: { status: 'active' }, select: { code: true } } } }),
-      prisma.eventSeries.findMany({ select: { slug: true, createdAt: true } }),
+      prisma.eventSeries.findMany({ where: { deletedAt: null, visibility: 'public', status: { not: 'draft' } }, select: { slug: true, createdAt: true } }),
     ]);
     const url = (loc, at) => `<url><loc>${origin}${loc}</loc>${at ? `<lastmod>${new Date(at).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
     const urls = [url('/'), url('/events'), ...series.map((sr) => url(`/${sr.slug}`, sr.createdAt))];
@@ -64,6 +64,5 @@ router.get('/verify/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 // There is no About page any more; old links go home.
-router.get('/about', (req, res) => res.redirect(301, '/'));
 
 module.exports = router;

@@ -78,10 +78,16 @@
   // Wiki: two plain dropdowns — the language (or Commons, Wikidata…), then that language's wikis.
   function wiki(el) {
     const row = document.createElement('div');
-    row.className = 'row g-2';
-    row.innerHTML = '<div class="col-sm-6"><label class="form-label"></label></div><div class="col-sm-6"><label class="form-label"></label></div>';
-    row.querySelectorAll('label')[0].textContent = el.dataset.languageLabel || zt('Language');
-    row.querySelectorAll('label')[1].textContent = el.dataset.siteLabel || zt('Wiki');
+    // data-bare: in a settings row, whose own label names it; the two menus sit side by side.
+    if ('bare' in el.dataset) {
+      row.className = 'z-wiki-pair';
+      row.innerHTML = '<div></div><div></div>';
+    } else {
+      row.className = 'row g-2';
+      row.innerHTML = '<div class="col-sm-6"><label class="form-label"></label></div><div class="col-sm-6"><label class="form-label"></label></div>';
+      row.querySelectorAll('label')[0].textContent = el.dataset.languageLabel || zt('Language');
+      row.querySelectorAll('label')[1].textContent = el.dataset.siteLabel || zt('Wiki');
+    }
     el.parentNode.insertBefore(row, el);
     const lang = document.createElement('select');
     lang.className = 'form-select';

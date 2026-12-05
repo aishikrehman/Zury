@@ -1066,6 +1066,8 @@ module.exports.track = track;
 // /tracking: what is followed on Fountain or CampWiz — series, editions and events (public ones).
 async function trackingList(req, res, next) {
   try {
+    // Its form is for signed-out visitors too: they need a form token as well.
+    require('../middleware/csrf').ensureCsrfToken(req, res);
     const rows = await prisma.tracker.findMany({ orderBy: { id: 'desc' } });
     const ids = (lvl) => [...new Set(rows.filter((r) => r.level === lvl).map((r) => r.levelId))];
     const [series, editions, events] = await Promise.all([

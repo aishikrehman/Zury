@@ -229,7 +229,7 @@
     form.querySelectorAll(`[name="${name}"]`).forEach((el) => {
       el.disabled = true;
       el.title = zt('Locked by the series or edition');
-      const label = el.closest('.form-check, .mb-3, .col, [class*="col-"]')?.querySelector('label, .form-check-label');
+      const label = el.closest('.z-set-row, .form-check, .mb-3, .col, [class*="col-"]')?.querySelector('label, .form-check-label');
       if (label && !label.querySelector('.ti-lock')) label.insertAdjacentHTML('afterbegin', '<i class="ti ti-lock me-1"></i>');
     });
   }
@@ -256,3 +256,23 @@ function syncRule3(el) {
 }
 document.querySelectorAll('[data-rule3]').forEach(syncRule3);
 document.addEventListener('change', (e) => { const el = e.target.closest && e.target.closest('[data-rule3]'); if (el) syncRule3(el); });
+
+// Logo and banner: a small preview beside the address, kept up to date while typing.
+(function () {
+  document.querySelectorAll('[data-img-url]').forEach((input) => {
+    const box = input.parentElement.querySelector('.z-img-prev');
+    if (!box) return;
+    const draw = () => {
+      const url = input.value.trim();
+      box.replaceChildren();
+      if (/^https:\/\//.test(url)) {
+        const img = new Image();
+        img.alt = '';
+        img.onerror = () => box.replaceChildren(Object.assign(document.createElement('i'), { className: 'ti ti-photo-off' }));
+        img.src = url;
+        box.append(img);
+      } else box.append(Object.assign(document.createElement('i'), { className: 'ti ti-photo' }));
+    };
+    input.addEventListener('change', draw);
+  });
+})();

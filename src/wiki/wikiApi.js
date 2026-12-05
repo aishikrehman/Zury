@@ -38,8 +38,4 @@ async function get(wiki, params) {
   return data;
 }
 
-function clearCache() {
-  cache.clear();
-}
-
-module.exports = { WikiApiError, get, apiUrl, clearCache };
+module.exports = { WikiApiError, get, apiUrl };

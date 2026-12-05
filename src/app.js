@@ -93,7 +93,6 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 const vendor = (pkg) => express.static(path.join(__dirname, '..', 'node_modules', pkg, 'dist'), { maxAge: '30d' });
 app.use('/vendor/tabler', vendor('@tabler/core'));
 app.use('/vendor/apexcharts', vendor('apexcharts'));
-app.use('/vendor/tom-select', vendor('tom-select'));
 // Noto Serif Bengali, for article titles. The page font, Google Sans, is in public/fonts.
 app.use('/vendor/noto-bengali', express.static(path.join(__dirname, '..', 'node_modules', '@fontsource-variable', 'noto-serif-bengali'), { maxAge: '30d' }));
 

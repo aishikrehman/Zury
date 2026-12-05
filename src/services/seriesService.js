@@ -143,26 +143,6 @@ async function update({ actorId, series, title, description, ...more }) {
   return updated;
 }
 
-// Only an empty series can go: no editions and no events directly under it.
-async function remove({ actorId, series }) {
-  const [editions, events] = await Promise.all([
-    prisma.edition.count({ where: { seriesId: series.id, deletedAt: null } }),
-    prisma.contest.count({ where: { seriesId: series.id, deletedAt: null } }),
-  ]);
-  if (editions || events) throw new SeriesError('A series with editions or events cannot be deleted; delete or move them first.');
-  await prisma.$transaction([
-    prisma.seriesSlug.deleteMany({ where: { seriesId: series.id } }),
-    prisma.levelSetting.deleteMany({ where: { OR: [{ seriesId: series.id }, { edition: { seriesId: series.id } }] } }),
-    prisma.scopeRole.deleteMany({ where: { OR: [{ seriesId: series.id }, { edition: { seriesId: series.id } }] } }),
-    prisma.contest.updateMany({ where: { seriesId: series.id }, data: { seriesId: null } }),
-    // Deleted events may still point at its (deleted) editions.
-    prisma.contest.updateMany({ where: { editionOf: { seriesId: series.id } }, data: { editionId: null } }),
-    prisma.edition.deleteMany({ where: { seriesId: series.id } }),
-    prisma.eventSeries.delete({ where: { id: series.id } }),
-  ]);
-  await audit.record({ actorId, action: 'series.deleted', entityType: 'EventSeries', entityId: series.id, details: { slug: series.slug } });
-}
-
 // Across a series' editions (from summary(), any order): per edition, oldest first, how many
 // took part and how many of them were new to the series; everyone's totals over all editions
 // with the number of editions they took part in; and each finished edition's top three.
@@ -269,4 +249,4 @@ function currentOf(editions) {
 
 module.exports = {
   insights, currentOf, when, compareWithPrevious,
-  VISIBILITIES, SeriesError, create, summary, nextEdition, createEdition, listAll, update, remove };
+  VISIBILITIES, SeriesError, create, summary, nextEdition, createEdition, listAll, update };

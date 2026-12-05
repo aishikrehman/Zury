@@ -331,13 +331,14 @@ async function destroy(req, res, next) {
 async function juryCsv(req, res, next) {
   try {
     const reviews = require('../services/reviewService');
+    if (reviews.hiddenFor(req)) return res.status(404).send('Not found');
     const pp = require('../services/participationService').read(req.settings);
     const mine = req.user ? await membershipService.activeRoles(req.contest.id, req.user.id) : [];
     const hasReviews = req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0;
     const allowed = hasReviews && (pp.rules.stats === 'anyone' || mine.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p)));
     if (!allowed) return res.status(403).send('Forbidden');
     const rows = await reviews.juryActivity(req.contest.id, { wiki: req.wikiScope?.wiki });
-    const esc = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const esc = require('../services/eventDataService').csvCell;
     const lines = [['reviewer', 'assigned', 'remaining', 'reviews', 'accepted', 'not_accepted', 'agreement_percent', 'last_review'].join(',')]
       .concat(rows.map((j) => [j.username, j.assigned ?? '', j.remaining ?? '', j.reviews, j.accepted, j.rejected, j.agreement ?? '', j.lastAt ? new Date(j.lastAt).toISOString() : ''].map(esc).join(',')));
     res.set('Content-Type', 'text/csv; charset=utf-8');

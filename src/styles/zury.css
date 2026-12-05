@@ -491,7 +491,6 @@ html[lang="bn"] .datagrid-title { text-transform: none; letter-spacing: 0; font-
 .dropdown-item.active { background: var(--z-brand-soft); color: var(--z-brand-ink); font-weight: 600; }
 .dropdown-header { color: var(--z-fg-muted); padding: 6px 10px; font-size: 0.8125rem; }
 .dropdown-divider { border-color: var(--z-border); margin: 6px -6px; }
-.ts-wrapper.multi .ts-control > .item { background: var(--z-brand-soft); color: var(--z-brand-ink); border: 0; border-radius: 999px; padding: 1px 8px; }
 
 /* ── Flash messages ──────────────────────────────────────────────────────── */
 .flash, .alert {
@@ -634,9 +633,6 @@ kbd { font-size: 11px; padding: 1px 5px; border-radius: 4px; background: rgba(0,
 
 .z-bulkbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; position: sticky; bottom: 0; z-index: 2; background: var(--z-surface, #fff); box-shadow: 0 -6px 16px -10px rgba(0,0,0,.25); }
 
-/* Search pickers open on the page body: keep them above the sticky bars. */
-.ts-dropdown { z-index: 1060; }
-
 /* Review page: the entry's page in a frame that scrolls on its own, tools on the right.
    On phones the two stack: the page first, then the verdict. */
 .z-review-wrap { max-width: 1680px; }
@@ -693,16 +689,6 @@ kbd { font-size: 11px; padding: 1px 5px; border-radius: 4px; background: rgba(0,
 
 /* Long menus (wiki switcher, language list) scroll instead of running off the page. */
 .dropdown-menu { max-height: min(60vh, 28rem); overflow-y: auto; }
-/* Picker lists drawn on top of the page sit above modals' and headers' layers. */
-body > .ts-dropdown { z-index: 1060; }
-
-/* Single-choice pickers stay one line high: a long name is cut with "…" rather than
-   pushing the typing cursor onto a second line. */
-.ts-wrapper.single .ts-control { flex-wrap: nowrap; }
-.ts-wrapper.single .ts-control > .item { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ts-wrapper.single.has-items .ts-control > input { flex: 0 0 auto; width: 1px; min-width: 1px; }
-.ts-wrapper.single.input-active .ts-control > .item:not(:only-child) { display: none; }
-.ts-wrapper.single.input-active .ts-control > input { flex: 1 1 auto; width: auto; }
 
 /* Menus never underline on hover. */
 .z-navlink, .z-navlink:hover, .z-navlink:focus, .dropdown-item, .dropdown-item:hover, .dropdown-item:focus, .nav-link:hover, .z-brand:hover, .z-user-btn:hover { text-decoration: none; }
@@ -815,11 +801,6 @@ html.zury-still *, html.zury-still *::before, html.zury-still *::after { animati
 
 /* New event on one page: the sections one after the other, each with a line above. */
 form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--z-border); }
-
-/* New event: the sections as tabs down the side on large screens (across the top on small ones). */
-@media (min-width: 992px) {
-  /* Tabler's .step-item has a fixed height and its own lines; here each is a plain row. */
-}
 
 /* Settings as rows: the name (with a short hint) on the left, its dropdown or switch on the right. */
 .z-set-list { border: 1px solid var(--z-border); border-radius: 12px; overflow: hidden; }
@@ -1315,24 +1296,6 @@ form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding
   .z-list-filters > .input-icon, .z-list-filters > .form-select { flex: 1 1 12rem !important; min-width: 6rem !important; }
   .z-list-filters > .form-switch { flex: 0 0 auto !important; white-space: nowrap; }
 }
-/* "Only mine" as an icon toggle joined to the participant box. */
-/* Phones: the reviewer quiet and uniform — small grey text, like the participant. */
-/* Submissions: status as coloured text with its dot, no background. */
-/* Phones: reviewer and status on the same middle line. */
-@media (max-width: 767.98px) {
-/* Phones: with entries selected, the selection bar takes its own row on top. */
-}
-/* Bangla names look smaller than Latin at the same size: lift them a little. */
-/* Phones: line 1 title, line 2 participant · date, line 3 status then reviewers (from the left). */
-@media (max-width: 767.98px) {
-/* Phones: each reviewer's own decision as a small mark before their name. */
-/* One reviewer: the status already says it, no mark. */
-}
-/* Configuration steps: no tinted inset band; on phones all steps fit (3 per row), no sideways scroll. */
-@media (max-width: 767.98px) {
-/* Phones: steps as a one-line stepper; only the current step shows its name. */
-/* Phones: steps as light tabs — plain icons; the current one blue with its name and an underline. */
-}
 /* Configuration steps on wider screens: one row of tabs (icon + name), current one blue with an underline. */
 /* Phones: date-time pairs one under the other, full width. */
 @media (max-width: 767.98px) {
@@ -1443,9 +1406,6 @@ form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding
 .z-facts-list dt { color: var(--tblr-secondary); }
 .z-facts-list dt .ti { font-size: 1rem; vertical-align: -2px; }
 .z-facts-list dd { text-align: start !important; }
-@media (max-width: 767.98px) {
-/* Phones: key facts in one flowing line (words · kind · submitted · participant); the rest under "Details". */
-}
 /* The label's icon sits inside its value; the label itself is for screen readers. */
 .z-facts-list dt:has(> .visually-hidden:only-child) { display: none; }
 .z-facts-list { grid-template-columns: minmax(0, 1fr) !important; }
@@ -1476,9 +1436,6 @@ form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding
   .z-review-layout .z-review-bar .z-go { flex: 1 1 auto !important; min-width: 0; order: 0 !important; }
   .z-review-layout .z-review-bar .btn { border: 0 !important; background: transparent !important; color: var(--tblr-secondary); width: 1.9rem; height: 1.9rem; padding: 0; }
   .z-review-layout .z-review-bar .btn.btn-primary, .z-review-layout .z-review-bar .btn[aria-expanded="true"] { color: var(--tblr-primary); }
-  .z-review-layout .z-go .ts-control { border: 0 !important; background: transparent !important; box-shadow: none !important; min-height: 0; }
-  .z-review-layout .z-go .ts-control .item { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-family: "Noto Serif Bengali Variable", Georgia, serif; font-size: 1.3rem; font-weight: 500; line-height: 1.3; color: var(--tblr-body-color); }
-  .z-review-layout .z-go .ts-wrapper.single .ts-control::after { right: .2rem; }
 /* Phones: the title takes the whole line; the tools and wiki links sit in a small row under it, on the right. */
   .z-review-layout .z-entry-head > .z-entry-tools, .z-review-layout .z-entry-head .z-review-bar { display: contents !important; }
 }
@@ -1490,20 +1447,6 @@ form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding
   .z-review-layout .z-entry-head .z-review-bar > .btn:first-of-type { margin-left: 0 !important; }
 /* Phones: a small chevron right after the title shows it opens a list of entries. */
   .z-review-layout .z-go .ts-wrapper { background-image: none !important; padding: 0 !important; }
-  .z-review-layout .z-go .ts-control { display: inline-flex !important; width: auto !important; max-width: 100%; padding: .1rem 0 !important; }
-  .z-review-layout .z-go .ts-control::after { position: static !important; flex: none; width: .5rem !important; height: .5rem !important; margin: -.25rem 0 0 .55rem !important; border: 0 !important; border-right: 2px solid var(--tblr-secondary) !important; border-bottom: 2px solid var(--tblr-secondary) !important; transform: rotate(45deg); }
-  .z-review-layout .z-go .ts-wrapper.dropdown-active .ts-control::after { transform: rotate(-135deg); margin-top: .2rem !important; }
-/* Phones: the chevron before the title instead of after it. */
-  .z-review-layout .z-go .ts-control::after { display: none !important; content: none !important; }
-  .z-review-layout .z-go .ts-control::before { flex: none; border-right: 2px solid var(--tblr-secondary); border-bottom: 2px solid var(--tblr-secondary); transition: transform .15s; }
-  .z-review-layout .z-go .ts-control { align-items: flex-start !important; }
-  .z-review-layout .z-go .ts-control::before { margin-top: .55rem !important; }
-/* Phones: a small list icon in a soft circle before the title, showing it opens the list of entries. */
-  .z-review-layout .z-go .ts-control::before { content: "\eb6b" !important; font-family: "tabler-icons" !important; font-size: 1rem; line-height: 1; border: 0 !important; transform: none !important; width: 1.8rem !important; height: 1.8rem !important; margin: .1rem .55rem 0 0 !important; display: inline-flex !important; align-items: center; justify-content: center; border-radius: 50%; background: color-mix(in srgb, var(--tblr-primary) 10%, transparent); color: var(--tblr-primary); }
-  .z-review-layout .z-go .ts-wrapper.dropdown-active .ts-control::before { transform: none !important; margin-top: .1rem !important; background: var(--tblr-primary); color: #fff; }
-  .z-review-layout .z-go .ts-control { cursor: default !important; }
-  .z-review-layout .z-go .ts-control .item { cursor: text; user-select: text; }
-  .z-review-layout .z-go .ts-control::before { cursor: pointer; }
 /* Phones: filter beside the list icon before the title; full screen as a round floating button where the accessibility button sits (that one steps aside on this page). */
   .z-review-layout .z-entry-head .z-go { order: 1 !important; flex: 1 1 0 !important; width: auto !important; min-width: 0; }
   .z-review-layout .z-entry-head [data-bs-target="#review-filters"] { order: 0 !important; margin: .1rem .1rem 0 -.2rem !important; align-self: flex-start; width: 1.8rem !important; height: 1.8rem !important; border-radius: 50% !important; }
@@ -1519,9 +1462,6 @@ form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding
   .z-review-layout .z-entry-head .z-review-bar > .btn[data-bs-target="#review-filters"] i::before { content: "\eb6b"; }
   /* The picker inside the sheet: an ordinary search box. */
   .z-review-filters > .z-go { display: block; width: 100% !important; margin: 0 0 .75rem !important; }
-  .z-review-filters > .z-go .ts-control { display: flex !important; width: 100% !important; border: 1px solid var(--tblr-border-color) !important; background: var(--tblr-bg-surface) !important; padding: .45rem 2rem .45rem .65rem !important; border-radius: 8px; cursor: pointer !important; }
-  .z-review-filters > .z-go .ts-control::before { display: none !important; content: none !important; }
-  .z-review-filters > .z-go .ts-control .item { font-family: inherit !important; font-size: .9rem !important; font-weight: 400 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 }
 /* The links' words show only on phones (Minerva-style row); wide screens keep the icons. */
 .z-link-label { display: none; }
@@ -2369,7 +2309,6 @@ body:has(.z-review-layout) .z-navbar { position: relative; }
 .z-sv-bar i { display: block; height: 100%; } .z-sv-bar .is-ok { background: var(--z-green); } .z-sv-bar .is-bad { background: var(--z-red); } .z-sv-bar .is-wait { background: var(--z-wait-bar, #edab00); }
 @media (max-width: 767.98px) { .z-patrol .btn-list { justify-content: flex-start; width: 100%; } }
 
-
 .z-spark { display: flex; align-items: flex-end; gap: 2px; height: 3.5rem; margin-top: 1rem; }
 .z-spark i { flex: 1; background: var(--z-brand); opacity: .75; border-radius: 2px 2px 0 0; min-height: 2px; }
 
@@ -2469,7 +2408,6 @@ html.z-theme-dark .z-hero2-text h1 { color: #e8eefc; } html.z-theme-dark .z-hero
 .z-map-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(51,102,204,.6); animation: z-ping 2.4s ease-out infinite; }
 @keyframes z-ping { from { transform: scale(1); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
 .z-map { padding: 0; } .z-map-dot { transform: none; }
-@media (max-width: 991.98px) { }
 /* Ending soon. */
 .z-ending { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .6rem .75rem; border-radius: .75rem; background: var(--z-amber-soft); }
 .z-ending-label { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; color: var(--z-wait, #ac6600); margin-right: .25rem; }
@@ -3155,7 +3093,6 @@ a.z-uh:hover, .z-uh.is-on { color: var(--z-brand); }
 .z-life-actions .btn-ghost-danger { color: var(--z-red); border-color: color-mix(in srgb, var(--z-red) 35%, var(--z-border)) !important; }
 .z-life-actions .btn-ghost-danger:hover { background: color-mix(in srgb, var(--z-red) 7%, var(--z-surface)); color: var(--z-red); border-color: var(--z-red) !important; }
 .z-life-actions .btn-warning { color: var(--z-wait, #b35c00); border-color: color-mix(in srgb, var(--z-wait-bar, #edab00) 45%, var(--z-border)) !important; background: var(--z-surface); }
-@media (max-width: 400px) { }
 .z-life-danger { margin-top: 1rem; padding-top: .75rem; }
 .z-life:has(> li:nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
 /* About: contact card — one row per way to reach the event, then its organizers. */
@@ -3253,14 +3190,7 @@ a.z-ext::after { content: ''; display: inline-block; width: .7em; height: .7em; 
   .z-review-layout .z-entry-head .z-review-bar > .btn { justify-self: end; margin-right: 2.6rem; }
   .z-review-layout .z-entry-head .z-review-more { justify-self: end; }
   .z-review-layout .z-entry-head .z-review-bar > .btn, .z-review-layout .z-review-more > .btn { border: 0 !important; background: transparent !important; color: var(--z-fg-muted); width: 2.2rem; height: 2.2rem; padding: 0; }
-  .z-review-layout .z-go .ts-control { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: .1rem 1.8rem .1rem 0 !important; min-height: 0; }
-  .z-review-layout .z-go .ts-control .item, .z-review-layout .z-go .ts-control input { font-family: "Noto Serif Bengali Variable", Georgia, serif !important; font-size: 1.75rem !important; font-weight: 400; line-height: 1.3; color: var(--z-fg); }
-  .z-review-layout .z-go .ts-dropdown { min-width: min(30rem, 90vw); max-width: 90vw; }
 }
-/* The entry list opens wide enough to read, on every screen. */
-.z-go .ts-dropdown { min-width: min(26rem, 92vw) !important; }
-.z-go .ts-dropdown .option { white-space: normal; padding: .5rem .75rem; }
-.z-go .ts-dropdown-content { max-height: 60vh !important; }
 /* Review header: filter and ⋮ side by side in their own columns, plain icons (no box). */
 @media (min-width: 768px) {
   .z-review-layout .z-entry-head { grid-template-columns: minmax(0, 1fr) auto auto !important; grid-template-areas: "title title title" "links filter more" !important; column-gap: .15rem; }
@@ -3305,8 +3235,6 @@ a.z-ext::after { content: ''; display: inline-block; width: .7em; height: .7em; 
 .z-review-layout .z-entry-head > .z-entry-title { display: block !important; grid-area: title; font-family: "Noto Serif Bengali Variable", Georgia, serif !important; font-size: 1.6rem !important; font-weight: 400 !important; margin: 0 !important; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 767.98px) { .z-review-layout .z-entry-head > .z-entry-title { grid-column: 2 !important; grid-row: 1 !important; font-size: 1.3rem !important; } }
 .z-review-side .z-go-side { display: block !important; width: 100%; max-width: none !important; order: -2; }
-.z-review-side .z-go-side .ts-control { border: 1px solid var(--z-border) !important; border-radius: .6rem !important; background: var(--z-surface) !important; padding: .45rem 2rem .45rem .7rem !important; }
-.z-review-side .z-go-side .ts-control .item, .z-review-side .z-go-side .ts-control input { font-family: inherit !important; font-size: .9rem !important; }
 @media (max-width: 767.98px) { .z-review-side .z-go-side { order: 3 !important; } }
 /* Review header: solid, above the article (full screen too) — the article never shows through it. */
 .z-review-layout .z-entry-head { background: var(--tblr-bg-surface, #fff) !important; position: relative; z-index: 6; }
@@ -5381,10 +5309,6 @@ html body .z-subs-table.is-people tr[data-group]:not([hidden]), html body .z-sub
 .z-pexpand { width: auto !important; height: 1.75rem !important; padding: 0 .65rem 0 .5rem !important; gap: .3rem; font-size: .78rem; font-weight: 600; text-transform: none; letter-spacing: 0; white-space: nowrap; color: var(--z-brand) !important; border-color: color-mix(in srgb, var(--z-brand) 35%, var(--z-border)) !important; background: color-mix(in srgb, var(--z-brand) 5%, var(--tblr-bg-surface)); }
 .z-pexpand:hover, .z-pexpand[aria-pressed="true"] { background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)); border-color: var(--z-brand) !important; }
 .z-pexpand .ti { font-size: .95rem; }
-@media (min-width: 768px) {
-}
-@media (max-width: 767.98px) {
-}
 
 /* The row of table tools above the list: select all (over the rows' tick boxes), open all,
    the bulk actions once something is ticked, and (people view) words / articles / both. */
@@ -6219,7 +6143,6 @@ html .z-pill.is-locked > select.form-select { flex: 1 1 auto; min-width: 0; max-
 .z-pill.is-locked.is-on::after { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233366cc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M6 9l6 6l6 -6'/%3e%3c/svg%3e"); }
 html[dir="rtl"] .z-pill.is-locked > select.form-select { -webkit-mask-image: linear-gradient(to right, transparent 1.7rem, #000 2.6rem); mask-image: linear-gradient(to right, transparent 1.7rem, #000 2.6rem); }
 html .z-ttf.is-locked > select.form-select { flex: 1 1 auto; min-width: 0; max-width: none !important; width: auto !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 
 /* Photo events: the entries as a gallery. */
 .z-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: .75rem; padding: .9rem; }
@@ -7331,3 +7254,24 @@ html body .z-set-control .form-select:not([multiple]) { white-space: nowrap; pad
 .z-config[data-wizard="steps"]::before { content: ''; position: absolute; z-index: 2; top: 0; left: 0; height: 3px; width: var(--z-step-pct, 0%); background: var(--z-brand); border-radius: 0 3px 3px 0; transition: width .35s ease; }
 .z-config .step-item.is-done .z-step-num { color: var(--tblr-green); }
 .z-config .step-item.is-done .z-step-num .ti::before { content: "\ea5e"; }
+
+/* Basic info and Other: wide rows (title, address, description) put the field under its name. */
+html body .z-set-row.is-wide { grid-template-columns: 1fr !important; gap: .4rem !important; }
+html body .z-set-row.is-wide .z-set-control { width: 100% !important; }
+.z-set-label.required::after { content: " *"; color: var(--tblr-danger); }
+html body .z-set-control.is-stack > input { width: 100% !important; max-width: none !important; }
+.z-wiki-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; }
+.z-wiki-pair .form-select { width: 100%; }
+.z-img-field { display: flex; align-items: center; gap: .5rem; width: 100%; }
+.z-img-field .form-control { flex: 1 1 0; min-width: 0; }
+.z-img-prev { flex: none; width: 2.4rem; height: 2.4rem; border: 1px solid var(--z-border); border-radius: .5rem; display: grid; place-items: center; overflow: hidden; color: var(--z-fg-muted); background: var(--z-surface); }
+.z-img-prev.is-wide { width: 4.2rem; }
+.z-img-prev img { width: 100%; height: 100%; object-fit: cover; }
+/* A single date in a row: as wide as the other fields (the from–to pair keeps its own width). */
+html body .z-set-row:has(> .z-set-control.is-stack > input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr) 24rem !important; }
+html body .z-set-control.is-stack:has(> input[type="datetime-local"]) { width: 24rem !important; max-width: 100%; }
+@media (max-width: 767.98px) { html body .z-set-row:has(> .z-set-control.is-stack > input[type="datetime-local"]) { grid-template-columns: 1fr !important; } html body .z-set-control.is-stack:has(> input[type="datetime-local"]) { width: 100% !important; } }
+html body .z-set-control.is-stack > input[type="datetime-local"].form-control { width: 100% !important; max-width: 20rem !important; margin-inline-start: auto; }
+/* Any row with a text box: the box under its name, full width. */
+html body .z-set-row:has(> .z-set-control textarea:not([hidden])) { grid-template-columns: 1fr !important; gap: .4rem !important; }
+html body .z-set-row:has(> .z-set-control textarea:not([hidden])) > .z-set-control { width: 100% !important; }

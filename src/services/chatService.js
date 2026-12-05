@@ -13,7 +13,6 @@ const recent = new Map(); // userId → [{ at, body }]
 
 class ChatError extends Error {}
 
-const dm = (a, b) => `d${Math.min(a, b)}.${Math.max(a, b)}`;
 function parseChannel(c) {
   c = String(c || '');
   const d = c.match(/^d(\d+)\.(\d+)$/);
@@ -330,4 +329,4 @@ async function newsSince(userId, since) {
   return { notes, msgs: (await withUsers(msgs)).map((m) => ({ ...m, room: byChannel.get(m.channel) })) };
 }
 
-module.exports = { inLevel, chatHref, channelOfHref, unreadRoomList, newsSince, mayWrite, DIRECT_DAYS, myRooms, unreadRooms, exportText, pruneArchived, prune, clear, ChatError, dm, parseChannel, list, post, hide, markRead, stream };
+module.exports = { inLevel, chatHref, channelOfHref, unreadRoomList, newsSince, mayWrite, DIRECT_DAYS, myRooms, unreadRooms, exportText, pruneArchived, prune, clear, ChatError, parseChannel, list, post, hide, markRead, stream };

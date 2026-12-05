@@ -74,8 +74,9 @@ async function event(req) {
 
 // The entries: article, wiki, participant (unless anonymous), status, words, when.
 async function entries(req, { page = 1, perPage = 500 } = {}) {
+  const blind = !req.contest.resultsPublishedAt && require('./reviewService').blindOn(req.contest, req.settings);
   const c = req.contest; const wiki = req.wikiScope ? req.wikiScope.wiki : null;
-  const anonymous = !!req.settings.anonymousParticipants;
+  const anonymous = !!req.settings.anonymousParticipants || blind;
   const hidden = reviewService.hiddenMode(req.settings) && !c.resultsPublishedAt;
   const where = { contestId: c.id, status: { not: 'withdrawn' }, ...(wiki && { wiki }) };
   const [count, rows] = await Promise.all([

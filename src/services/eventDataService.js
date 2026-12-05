@@ -121,4 +121,7 @@ async function summary(contest, settings, format, { wiki, t = (x) => x } = {}) {
   return render({ columns: [t('Summary report'), contest.title], rows }, format, title);
 }
 
-module.exports = { DATASETS, FORMATS, table, render, summary };
+// One CSV cell, for any download: empty for nothing, dates as ISO.
+const csvCell = (v) => esc.csv(v == null ? '' : v instanceof Date ? v.toISOString() : v);
+
+module.exports = { DATASETS, FORMATS, table, render, summary, csvCell };

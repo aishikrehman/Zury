@@ -33,6 +33,8 @@ function hostToDbname(host) {
 
 function dbnameToHost(dbname) {
   if (SPECIAL_DBNAMES[dbname]) return SPECIAL_DBNAMES[dbname];
+  // Only plain wiki names (letters, digits, _): nothing else may turn into a host to fetch from.
+  if (typeof dbname !== 'string' || !/^[a-z0-9_]+$/.test(dbname)) return null;
   for (const [family, suffix] of Object.entries(FAMILIES).sort((a, b) => b[1].length - a[1].length)) {
     if (dbname.endsWith(suffix) && dbname.length > suffix.length) {
       return `${dbname.slice(0, -suffix.length).replace(/_/g, '-')}.${family}.org`;

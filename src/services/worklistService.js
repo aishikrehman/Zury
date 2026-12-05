@@ -19,12 +19,6 @@ function read(settings) {
   } catch { return { text: '', items: [], at: null, error: '' }; }
 }
 
-// How many items, without reading the whole list (the event's tabs ask on every page).
-function count(settings) {
-  const m = /^\{"n":(\d+)/.exec((settings && settings.worklist) || '');
-  return m ? Number(m[1]) : 0;
-}
-
 const isQuery = (text) => /\bSELECT\b/i.test(text);
 
 async function sparql(query) {
@@ -120,4 +114,4 @@ async function progress(contest, items) {
   });
 }
 
-module.exports = { read, count, save, progress, WorklistError };
+module.exports = { read, save, progress, WorklistError };

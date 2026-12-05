@@ -64,6 +64,11 @@ router.get('/api/series', async (req, res, next) => {
       where: { deletedAt: null, ...(term ? { OR: [{ slug: { contains: term.toLowerCase() } }, { title: { contains: term } }] } : {}) },
       include: { editionRecords: { where: { deletedAt: null }, orderBy: [{ year: 'desc' }, { slug: 'desc' }], take: 30, select: { slug: true, title: true, organizingCommunity: true, events: { where: { deletedAt: null }, select: { id: true }, take: 1 } } } },
     });
+    // Private and draft series only for those who run them.
+    const scope = require('../services/scopeRoleService');
+    const open = (r) => r.visibility === 'public' && r.status !== 'draft';
+    const ok = await Promise.all(rows.map((r) => (open(r) ? true : scope.canRunSeries(req, r.id))));
+    rows.splice(0, rows.length, ...rows.filter((r, i) => ok[i]));
     // Each one's organizing groups too: an event placed there is theirs (the form shows them).
     const groups = (text) => require('../services/organizerService').entriesOf(text).filter((e) => e.role === 'organizer').map((e) => e.name);
     res.json(rows.map((r) => ({ value: r.slug, text: r.title, latest: r.editionRecords[0]?.slug || null, groups: groups(r.organizingCommunity), editions: r.editionRecords.map((e) => e.slug), editionList: r.editionRecords.map((e) => ({ slug: e.slug, title: e.title, taken: e.events.length > 0, groups: groups(e.organizingCommunity) })) })));

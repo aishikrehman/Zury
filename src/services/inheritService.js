@@ -233,14 +233,6 @@ async function viewFor(contest, settings) {
   }));
 }
 
-function list({ seriesId, editionIds = [] }) {
-  return prisma.levelSetting.findMany({
-    where: { OR: [{ seriesId }, ...(editionIds.length ? [{ editionId: { in: editionIds } }] : [])] },
-    include: { edition: { select: { slug: true } } },
-    orderBy: [{ editionId: 'asc' }, { key: 'asc' }],
-  });
-}
-
 function history({ seriesId, editionIds = [] }) {
   return prisma.auditLog.findMany({
     where: {
@@ -253,4 +245,4 @@ function history({ seriesId, editionIds = [] }) {
   });
 }
 
-module.exports = { KEYS, MODES, InheritError, readValue, rulesFor, applyToEvent, setRule, removeRule, guardUpdate, follow, viewFor, list, history };
+module.exports = { KEYS, MODES, InheritError, readValue, rulesFor, applyToEvent, setRule, removeRule, guardUpdate, follow, viewFor, history };

@@ -230,19 +230,4 @@ function flagsOf(s) {
   return out;
 }
 
-// Of an event's accepted articles, how many still stand (as last checked).
-async function survival(contestIds) {
-  const rows = await prisma.submission.findMany({ where: { contestId: { in: contestIds }, status: 'approved', entryType: 'article' }, select: { metadata: true } });
-  let checked = 0; let stand = 0; let deleted = 0; let redirect = 0;
-  for (const r of rows) {
-    const w = parse(r.metadata).watch;
-    if (!w || !w.checkedAt) continue;
-    checked += 1;
-    if (w.state === 'deleted') deleted += 1;
-    else if (w.state === 'redirect') redirect += 1;
-    else stand += 1;
-  }
-  return { accepted: rows.length, checked, stand, deleted, redirect };
-}
-
-module.exports = { revisionAt, checkEvent, sweep, markSeen, flagsOf, survival, running, ruleOf, ownWordsDuring };
+module.exports = { revisionAt, checkEvent, sweep, markSeen, flagsOf, running, ruleOf, ownWordsDuring };

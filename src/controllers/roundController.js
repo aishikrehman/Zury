@@ -68,7 +68,7 @@ async function votesCsv(req, res, next) {
     const base = req.baseSettings || req.eventSettings;
     const n = Math.max(1, Number.parseInt(req.query.round, 10) || 1);
     const rows = await rounds.votes(req.contest, base, n);
-    const q = (v) => { const s = v instanceof Date ? v.toISOString() : String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const q = require('../services/eventDataService').csvCell;
     const head = ['round', 'file', 'photographer', 'juror', 'decision', 'points', 'comment', 'at'];
     res.set('Content-Type', 'text/csv; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="round-${n}-votes.csv"`);
@@ -120,7 +120,7 @@ async function entriesCsv(req, res, next) {
     if (!isPhoto(req)) return res.redirect(req.base);
     const n = Math.max(1, Number.parseInt(req.query.round, 10) || 1);
     const rows = await rounds.entriesOf(req.contest, req.baseSettings || req.eventSettings, n);
-    const q = (v) => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const q = require('../services/eventDataService').csvCell;
     const head = ['file', 'photographer', 'status', 'score', 'award', 'wentOn'];
     res.set('Content-Type', 'text/csv; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="round-${n}-photos.csv"`);

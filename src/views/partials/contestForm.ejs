@@ -67,144 +67,93 @@
 
           <% const openIf = (...keys) => keys.some((k) => errors[k] || v(k)) ? ' open' : ''; %>
           <section class="wizard-pane" id="step-basics" data-step="0">
-            <% if (!wikiMode) { %>
-              <% if (locals.project) { %><input type="hidden" name="project" value="<%= project %>"><% } %>
-              <div class="z-form-group">
-                <div class="row g-3">
+            <% const hint = (s) => `<small class="d-block text-secondary fw-normal">${esc(s)}</small>`; %>
+            <% if (locals.project && !wikiMode) { %><input type="hidden" name="project" value="<%= project %>"><% } %>
+            <div class="z-set-list mb-3">
+              <div class="z-set-head"><i class="ti ti-info-circle me-1"></i><%= t('Event') %></div>
+              <% if (!wikiMode) { %>
                 <% if (creating && typeDef) { %>
-                  <div class="col-12">
-                    <span class="form-label"><%= t("Type of event") %></span>
-                    <input type="hidden" name="type" value="<%= type %>">
-                    <div class="d-flex align-items-center gap-2"><strong><%= t(typeDef.label) %></strong><% if (!locals.typeFixed) { %><a class="small" href="/create/event<%= form.seriesSlug ? `?series=${encodeURIComponent(form.seriesSlug)}${form.edition ? `&edition=${encodeURIComponent(form.edition)}` : ''}` : '' %>"><%= t('Change') %></a><% } %></div>
-                  </div>
+                  <div class="z-set-row"><span class="z-set-label"><%= t("Type of event") %></span><div class="z-set-control"><input type="hidden" name="type" value="<%= type %>"><strong><%= t(typeDef.label) %></strong><% if (!locals.typeFixed) { %><a class="small ms-2" href="/create/event<%= form.seriesSlug ? `?series=${encodeURIComponent(form.seriesSlug)}${form.edition ? `&edition=${encodeURIComponent(form.edition)}` : ''}` : '' %>"><%= t('Change') %></a><% } %></div></div>
                 <% } else { const draftType = typeof contest !== 'undefined' && contest && contest.status === 'draft' && !contest.seriesId && !contest.editionId; %>
-                  <div class="col-12">
-                    <span class="form-label"><%= t("Type of event") %></span>
+                  <div class="z-set-row"><span class="z-set-label"><%= t("Type of event") %><small class="d-block text-secondary fw-normal" data-type-description><%= typeDef ? t(typeDef.description) : '' %></small></span><div class="z-set-control is-stack">
                     <div class="d-flex align-items-center gap-2"><strong><%= typeDef ? t(typeDef.label) : '' %></strong><% if (draftType) { %><a class="small" href="#type-change" data-bs-toggle="collapse"><%= t('Change') %></a><% } %></div>
-                    <div class="form-hint" data-type-description><%= typeDef ? t(typeDef.description) : '' %></div>
-                    <% if (draftType) { %><div class="collapse mt-2" id="type-change">                <div class="col-12">
-                      <label class="form-label required" for="type"><%= t("Type of event") %></label>
-                      <select class="form-select<%= inv('type') %>" id="type" <%- creating || (typeof contest !== 'undefined' && contest && contest.status === 'draft' && !wikiMode) ? 'name="type" required' : 'disabled' %> data-type-select>
+                    <% if (draftType) { %><div class="collapse" id="type-change">
+                      <select class="form-select<%= inv('type') %>" id="type" name="type" required data-type-select aria-label="<%= t('Type of event') %>">
                         <option value=""<%= type ? '' : ' selected' %>><%= t("Choose…") %></option>
                         <% Object.entries(EVENT_TYPES).forEach(([key, td]) => { %>
                           <option value="<%= key %>"<%= type === key ? ' selected' : '' %> data-defaults="<%= JSON.stringify(FEATURE_DEFAULTS[key]) %>" data-namespaces="<%= td.defaultNamespaces.join(', ') %>" data-description="<%= td.description %>" data-guide-rules="<%= (td.guide || {}).rules || '' %>" data-guide-judging="<%= (td.guide || {}).judging || '' %>"><%= td.label %></option>
                         <% }) %>
                       </select>
-                      <div class="form-hint" data-type-description><%= typeDef ? typeDef.description : '' %></div>
                       <%- err('type') %>
-                    </div>
-    </div><% } %>
-                  </div>
+                    </div><% } %>
+                  </div></div>
                 <% } %>
-                </div>
-              </div>
-            <% } %>
-            <% if (!wikiMode) { %>
-              <div class="z-form-group">
-                <div class="row g-3 mt-1">
-                <div class="col-md-4">
-                  <label class="form-label" for="seriesSlug"><%= t("Part of") %></label>
-                  <select class="form-select<%= inv('seriesSlug') %>" id="seriesSlug" name="seriesSlug" data-picker="series" placeholder="<%= t("e.g. Wiki Loves Monuments") %>">
-                    <% if (v('seriesSlug')) { %><option value="<%= v('seriesSlug') %>" selected><%= v('seriesSlug') %></option><% } %>
-                  </select>
-                  <%- err('seriesSlug') %>
-                </div>
-                <div class="col-md-4">
-                  <label class="form-label" for="edition"><%= t("Edition") %></label>
-                  <select class="form-select<%= inv('edition') %>" id="edition" name="edition" data-current="<%= v('edition') %>" data-none-label="<%= t('Directly under the series') %>">
-                    <option value=""><%= v('seriesSlug') ? t('Directly under the series') : '—' %></option>
-                    <% if (v('edition')) { %><option value="<%= v('edition') %>" selected><%= v('edition') %></option><% } %>
-                  </select>
-                  <%- err('edition') %>
-                </div>
-                <div class="col-md-4">
-                  <label class="form-label" for="previousEditionUrl"><%= t("Previous edition") %></label>
-                  <input class="form-control<%= inv('previousEditionUrl') %>" id="previousEditionUrl" name="previousEditionUrl" value="<%= v('previousEditionUrl') %>" placeholder="<%= t("https://…") %>">
-                  <%- err('previousEditionUrl') %>
-                </div>
-                </div>
-              </div>
-            <% } %>
-            <% if (!wikiMode) { %>
-              <div class="z-form-group">
-                <div class="row g-3">
-                <div class="col-md-8">
-                  <select class="form-select<%= inv('primaryWiki') %>" id="primaryWiki" name="primaryWiki" data-picker="wiki" required data-family="<%= locals.project || '' %>"
-                    data-language-label="<%= t('Project language') %>" data-site-label="<%= t('Project site') %>">
-                    <% if (v('primaryWiki')) { %><option value="<%= v('primaryWiki') %>" selected><%= wikiText(v('primaryWiki')) %></option><% } %>
-                  </select>
-                  <input type="hidden" name="language" id="language" value="<%= v('language') %>">
-                  <% if (wikiScope) { %>
-                    <div class="form-hint"><%= t('You can use: {list}', { list: wikiScope.length ? wikiScope.map(wikiLocal).join(', ') : t('none') }) %><%= form.primaryWiki && !wikiScope.includes(form.primaryWiki) ? t(' (or keep the current one)') : '' %></div>
-                  <% } %>
-                  <%- err('primaryWiki') %><%- err('language') %>
-                </div>
-                <div class="col-md-4">
-                  <label class="form-label" for="category"><%= t("Project category") %></label>
-                  <select class="form-select" id="category" name="category">
-                    <option value=""><%= t("Choose…") %></option>
-                    <% Object.entries(PROJECT_CATEGORIES).forEach(([key, label]) => { %><option value="<%= key %>"<%= v('category') === key ? ' selected' : '' %>><%= label %></option><% }) %>
-                  </select>
-                </div>
-                </div>
-              </div>
-            <% } %>
-            <% if (!wikiMode) { %>
-              <div class="z-form-group">
-                <div class="row g-3">
-                  <div class="col-12">
-                    <label class="form-label required" for="title"><%= t("Title") %></label>
-                    <input class="form-control<%= inv('title') %>" id="title" name="title" maxlength="200" minlength="3" required value="<%= v('title') %>" placeholder="<%= t("e.g. Wiki Loves Monuments 2026 in Bangladesh") %>">
-                    <%- err('title') %>
+                <div class="z-set-row is-wide"><label class="z-set-label required" for="title"><%= t("Title") %></label><div class="z-set-control is-stack"><input class="form-control<%= inv('title') %>" id="title" name="title" maxlength="200" minlength="3" required value="<%= v('title') %>" placeholder="<%= t("e.g. Wiki Loves Monuments 2026 in Bangladesh") %>"><%- err('title') %></div></div>
+                <div class="z-set-row is-wide"><label class="z-set-label" for="slug"><%= t("Address") %></label><div class="z-set-control is-stack">
+                  <div class="input-group">
+                    <span class="input-group-text" data-address-prefix data-origin="<%= origin %>"><%= origin %>/</span>
+                    <input class="form-control<%= inv('slug') %>" id="slug" name="slug" maxlength="80" value="<%= v('slug') %>" placeholder="<%= t("made-from-the-title") %>" data-slug>
                   </div>
-                  <div class="col-12">
-                    <label class="form-label" for="slug"><%= t("Address") %></label>
-                    <div class="input-group">
-                      <span class="input-group-text" data-address-prefix data-origin="<%= origin %>"><%= origin %>/</span>
-                      <input class="form-control<%= inv('slug') %>" id="slug" name="slug" maxlength="80" value="<%= v('slug') %>" placeholder="<%= t("made-from-the-title") %>" data-slug>
-                    </div>
-                    <div class="form-hint" data-address-hint></div>
-                    <div data-address-status aria-live="polite"></div>
-                    <%- err('slug') %>
-                  </div>
-                </div>
-              </div>
-            <% } %>
-            <div class="z-form-group<%= wikiMode ? '' : ' pt-0 border-0' %>">
-              <div class="row g-3">
-              <div class="col-12">
-                <label class="form-label" for="description"><%= t("Description") %><%- mark('contest.description') %></label>
-                <textarea class="form-control<%= inv('description') %>" id="description" name="description" rows="5" maxlength="5000"><%= v('description') %></textarea>
-                <%- err('description') %>
-              </div>
-              <% if (!wikiMode) { %>
-                <div class="col-md-6">
-                  <label class="form-label" for="logoUrl"><%= t("Logo") %></label>
-                  <input class="form-control<%= inv('logoUrl') %>" id="logoUrl" name="logoUrl" value="<%= v('logoUrl') %>" placeholder="<%= t("https://upload.wikimedia.org/…") %>">
-                  <%- err('logoUrl') %>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label" for="bannerUrl"><%= t("Banner") %></label>
-                  <input class="form-control<%= inv('bannerUrl') %>" id="bannerUrl" name="bannerUrl" value="<%= v('bannerUrl') %>" placeholder="<%= t("https://upload.wikimedia.org/…") %>">
-                  <%- err('bannerUrl') %>
-                </div>
+                  <div class="form-hint" data-address-hint></div>
+                  <div data-address-status aria-live="polite"></div>
+                  <%- err('slug') %>
+                </div></div>
               <% } %>
-              </div>
+              <div class="z-set-row is-wide"><label class="z-set-label" for="description"><%= t("Description") %><%- mark('contest.description') %></label><div class="z-set-control is-stack"><textarea class="form-control<%= inv('description') %>" id="description" name="description" rows="5" maxlength="5000"><%= v('description') %></textarea><%- err('description') %></div></div>
             </div>
-            <div class="z-form-group">
-              <div class="row g-3">
-              <div class="col-md-4"><%- dateInput('startDate') %></div>
-              <div class="col-md-4"><%- dateInput('endDate') %></div>
-              <div class="col-md-4">
-                <label class="form-label required" for="timezone"><%= t('Time zone') %><%- mark('contest.timezone') %></label>
+            <% if (!wikiMode) { %>
+            <div class="z-set-list mb-3">
+              <div class="z-set-head"><i class="ti ti-world me-1"></i><%= t('Project') %></div>
+              <div class="z-set-row"><label class="z-set-label required" for="primaryWiki"><%= t('Wiki') %><% if (wikiScope) { %><small class="d-block text-secondary fw-normal"><%= t('You can use: {list}', { list: wikiScope.length ? wikiScope.map(wikiLocal).join(', ') : t('none') }) %><%= form.primaryWiki && !wikiScope.includes(form.primaryWiki) ? t(' (or keep the current one)') : '' %></small><% } %></label><div class="z-set-control is-stack">
+                <select class="form-select<%= inv('primaryWiki') %>" id="primaryWiki" name="primaryWiki" data-picker="wiki" data-bare required data-family="<%= locals.project || '' %>" aria-label="<%= t('Project site') %>">
+                  <% if (v('primaryWiki')) { %><option value="<%= v('primaryWiki') %>" selected><%= wikiText(v('primaryWiki')) %></option><% } %>
+                </select>
+                <input type="hidden" name="language" id="language" value="<%= v('language') %>">
+                <%- err('primaryWiki') %><%- err('language') %>
+              </div></div>
+              <div class="z-set-row"><label class="z-set-label" for="category"><%= t("Project category") %></label><div class="z-set-control">
+                <select class="form-select" id="category" name="category">
+                  <option value=""><%= t("Choose…") %></option>
+                  <% Object.entries(PROJECT_CATEGORIES).forEach(([key, label]) => { %><option value="<%= key %>"<%= v('category') === key ? ' selected' : '' %>><%= label %></option><% }) %>
+                </select>
+              </div></div>
+              <div class="z-set-row"><label class="z-set-label" for="seriesSlug"><%= t("Part of") %></label><div class="z-set-control is-stack">
+                <select class="form-select<%= inv('seriesSlug') %>" id="seriesSlug" name="seriesSlug" data-picker="series" placeholder="<%= t("e.g. Wiki Loves Monuments") %>">
+                  <% if (v('seriesSlug')) { %><option value="<%= v('seriesSlug') %>" selected><%= v('seriesSlug') %></option><% } %>
+                </select>
+                <%- err('seriesSlug') %>
+              </div></div>
+              <div class="z-set-row"><label class="z-set-label" for="edition"><%= t("Edition") %></label><div class="z-set-control is-stack">
+                <select class="form-select<%= inv('edition') %>" id="edition" name="edition" data-current="<%= v('edition') %>" data-none-label="<%= t('Directly under the series') %>">
+                  <option value=""><%= v('seriesSlug') ? t('Directly under the series') : '—' %></option>
+                  <% if (v('edition')) { %><option value="<%= v('edition') %>" selected><%= v('edition') %></option><% } %>
+                </select>
+                <%- err('edition') %>
+              </div></div>
+              <div class="z-set-row"><label class="z-set-label" for="previousEditionUrl"><%= t("Previous edition") %></label><div class="z-set-control is-stack"><input class="form-control<%= inv('previousEditionUrl') %>" id="previousEditionUrl" name="previousEditionUrl" value="<%= v('previousEditionUrl') %>" placeholder="<%= t("https://…") %>"><%- err('previousEditionUrl') %></div></div>
+            </div>
+            <% } %>
+            <div class="z-set-list mb-3">
+              <div class="z-set-head"><i class="ti ti-calendar me-1"></i><%= t('Dates') %></div>
+              <% ['startDate', 'endDate'].forEach((key) => { %>
+                <div class="z-set-row"><label class="z-set-label" for="<%= key %>"><%= dateLabel[key] %><%- mark('contest.' + key) %></label><div class="z-set-control is-stack"><input type="datetime-local" class="form-control<%= inv(key) %>" id="<%= key %>" name="<%= key %>" value="<%= v(key) %>"><%- err(key) %></div></div>
+              <% }) %>
+              <div class="z-set-row"><label class="z-set-label required" for="timezone"><%= t('Time zone') %><%- mark('contest.timezone') %></label><div class="z-set-control is-stack">
                 <select class="form-select<%= inv('timezone') %>" id="timezone" name="timezone" required>
                   <option value=""<%= v('timezone') ? '' : ' selected' %>><%= t("Choose…") %></option>
                   <% TIMEZONES.forEach((tz) => { %><option value="<%= tz %>"<%= v('timezone') === tz ? ' selected' : '' %>><%= tz %></option><% }) %>
                 </select>
                 <%- err('timezone') %>
-              </div>
-              </div>
+              </div></div>
             </div>
+            <% if (!wikiMode) { %>
+            <div class="z-set-list">
+              <div class="z-set-head"><i class="ti ti-photo me-1"></i><%= t('Images') %></div>
+              <% [['logoUrl', 'Logo'], ['bannerUrl', 'Banner']].forEach(([key, label]) => { const src = v(key); %>
+                <div class="z-set-row"><label class="z-set-label" for="<%= key %>"><%= t(label) %></label><div class="z-set-control is-stack"><div class="z-img-field"><input class="form-control<%= inv(key) %>" id="<%= key %>" name="<%= key %>" value="<%= src %>" placeholder="<%= t("https://upload.wikimedia.org/…") %>" data-img-url><span class="z-img-prev<%= key === 'bannerUrl' ? ' is-wide' : '' %>"><% if (/^https:\/\//.test(src)) { %><img src="<%= src %>" alt="" loading="lazy"><% } else { %><i class="ti ti-photo"></i><% } %></span></div><%- err(key) %></div></div>
+              <% }) %>
+            </div>
+            <% } %>
           </section>
 
           <%- include('./eventPanes', { v, on, inv, err, listVal, esc, dateInput, judged, type, pageMode, form, typeDef, featuresStep: steps.findIndex(([k]) => k === 'features') }) %>
@@ -243,62 +192,52 @@
             <input type="hidden" name="extras_topicsPage" value="<%= form.extras_topicsPage || '' %>">
             <textarea name="extras_topics" hidden><%= form.extras_topics || '' %></textarea>
             <textarea name="extras_faq" hidden><%= form.extras_faq || '' %></textarea>
-            <div class="z-form-group">
-              <h3 class="z-form-group-title"><%= t('More details') %> <span class="text-secondary fw-normal small"><%= t('optional') %></span></h3>
-              <div class="row g-3 mt-1">
-              <% if (!wikiMode) { %>
-                <%# Organizers, partners, sponsors and supporters: as many as needed each (choose or type a name). %>
-                <% [['organizer', 'Organizers', 'users-group'], ['partner', 'Partners', 'heart-handshake'], ['sponsor', 'Sponsors', 'coin'], ['supporter', 'Supported by', 'thumb-up']].forEach(([role, label, icon]) => { const chosen = Array.isArray(form['org_' + role]) ? form['org_' + role] : (form['org_' + role] ? [form['org_' + role]] : []); %>
-                <div class="col-md-6">
-                  <label class="form-label" for="org_<%= role %>"><i class="ti ti-<%= icon %> me-1 text-secondary"></i><%= t(label) %></label>
+            <% if (!wikiMode) { %>
+            <div class="z-set-list mb-3">
+              <div class="z-set-head"><i class="ti ti-lock me-1"></i><%= t("User access levels") %></div>
+              <div class="z-set-row"><label class="z-set-label" for="visibility"><%= t("Who can see the event") %><small class="d-block text-secondary fw-normal"><span data-show-when="visibility:public"><%= t('Anyone can see it once published.') %></span><span data-show-when="visibility:unlisted"><%= t('Not listed anywhere; opens from its link.') %></span><span data-show-when="visibility:private"><%= t('Only people with a role in the event.') %></span></small></label><div class="z-set-control">
+                <select class="form-select" id="visibility" name="visibility">
+                  <option value="public"<%= !['private', 'unlisted'].includes(v('visibility')) ? ' selected' : '' %>><%= t('Public') %></option>
+                  <option value="unlisted"<%= v('visibility') === 'unlisted' ? ' selected' : '' %>><%= t('Link only') %></option>
+                  <option value="private"<%= v('visibility') === 'private' ? ' selected' : '' %>><%= t('Members only') %></option>
+                </select>
+              </div></div>
+              <% if (creating) { %>
+                <div class="z-set-row"><label class="z-set-label" for="organizers"><%= t("Co-organizers") %></label><div class="z-set-control is-stack">
+                  <select class="form-select" id="organizers" name="organizers" multiple data-picker="user" placeholder="<%= t("Search Wikimedia users…") %>">
+                    <% [].concat(form.organizers || []).filter(Boolean).forEach((u) => { %><option value="<%= u %>" selected><%= u %></option><% }) %>
+                  </select>
+                </div></div>
+                <div class="z-set-row"><label class="z-set-label" for="jury"><%= t("Reviewers") %></label><div class="z-set-control is-stack">
+                  <select class="form-select" id="jury" name="jury" multiple data-picker="user" placeholder="<%= t("Search Wikimedia users…") %>">
+                    <% [].concat(form.jury || []).filter(Boolean).forEach((u) => { %><option value="<%= u %>" selected><%= u %></option><% }) %>
+                  </select>
+                </div></div>
+              <% } else { %>
+                <div class="z-set-row"><span class="z-set-label"><%= t('Organizers, reviewers and participants') %></span><div class="z-set-control"><a class="btn" href="<%= base %>/participants"><i class="ti ti-users me-1"></i><%= t('People') %></a></div></div>
+              <% } %>
+            </div>
+            <div class="z-set-list mb-3">
+              <div class="z-set-head"><i class="ti ti-building-community me-1"></i><%= t('Organized by') %></div>
+              <%# Organizers, partners, sponsors and supporters: as many as needed each (choose or type a name). %>
+              <% [['organizer', 'Organizers', 'users-group'], ['partner', 'Partners', 'heart-handshake'], ['sponsor', 'Sponsors', 'coin'], ['supporter', 'Supported by', 'thumb-up']].forEach(([role, label, icon]) => { const chosen = Array.isArray(form['org_' + role]) ? form['org_' + role] : (form['org_' + role] ? [form['org_' + role]] : []); %>
+                <div class="z-set-row"><label class="z-set-label" for="org_<%= role %>"><i class="ti ti-<%= icon %> me-1 text-secondary"></i><%= t(label) %></label><div class="z-set-control is-stack">
                   <select class="form-select<%= inv('organizingCommunity') %>" id="org_<%= role %>" name="org_<%= role %>" multiple data-picker="community" placeholder="<%= t("Choose or type a name…") %>">
                     <% chosen.forEach((n) => { %><option value="<%= n %>" selected><%= n %></option><% }) %>
                   </select>
                   <% if (role === 'organizer') { %><%- err('organizingCommunity') %><div class="form-hint" data-inherited-groups hidden title="<%= t('From the series') %>"><i class="ti ti-arrow-down-right me-1"></i><span></span></div><% } %>
-                </div>
-                <% }) %>
-              <% } %>
-              <div class="col-12">
-<% const ct = (() => { try { const x = JSON.parse(v('contactInfo') || ''); return x && typeof x === 'object' ? x : { page: v('contactInfo') }; } catch (e) { return { page: v('contactInfo') || '' }; } })(); %>
-                <div class="row g-2">
-                  <% [['page', 'Contact page'], ['eventPage', 'On-wiki event page'], ['email', 'Email'], ['phone', 'Phone'], ['website', 'Website']].forEach(([k, label]) => { %>
-                    <div class="col-md-6"><label class="form-label" for="contact_<%= k %>"><%= t(label) %></label><input class="form-control" id="contact_<%= k %>" name="contact_<%= k %>" maxlength="300" value="<%= ct[k] || '' %>"<%= k === 'email' ? ' type=email' : '' %>></div>
-                  <% }) %>
-                </div>
-                <%- err('contactInfo') %>
-              </div>
-
-              </div>
+                </div></div>
+              <% }) %>
             </div>
-          <% if (!wikiMode) { %>
-              <h3 class="z-form-group-title mt-3"><%= t("User access levels") %></h3>
-              <div class="row g-3">
-                <div class="col-12">
-                  <span class="form-label d-block"><%= t("Who can see the event") %></span>
-                  <select class="form-select" name="visibility" aria-label="<%= t('Who can see the event') %>">
-                    <option value="public"<%= !['private', 'unlisted'].includes(v('visibility')) ? ' selected' : '' %>><%= t('Public') %> — <%= t('Anyone can see it once published.') %></option>
-                    <option value="unlisted"<%= v('visibility') === 'unlisted' ? ' selected' : '' %>><%= t('Link only') %> — <%= t('Not listed anywhere; opens from its link.') %></option>
-                    <option value="private"<%= v('visibility') === 'private' ? ' selected' : '' %>><%= t('Members only') %> — <%= t('Only people with a role in the event.') %></option>
-                  </select>
-                </div>
-                <% if (creating) { %>
-                  <div class="col-md-6">
-                    <label class="form-label" for="organizers"><%= t("Co-organizers") %></label>
-                    <select class="form-select" id="organizers" name="organizers" multiple data-picker="user" placeholder="<%= t("Search Wikimedia users…") %>">
-                      <% [].concat(form.organizers || []).filter(Boolean).forEach((u) => { %><option value="<%= u %>" selected><%= u %></option><% }) %>
-                    </select>
-                  </div>
-                  <div class="col-md-6">
-                    <label class="form-label" for="jury"><%= t("Reviewers") %></label>
-                    <select class="form-select" id="jury" name="jury" multiple data-picker="user" placeholder="<%= t("Search Wikimedia users…") %>">
-                      <% [].concat(form.jury || []).filter(Boolean).forEach((u) => { %><option value="<%= u %>" selected><%= u %></option><% }) %>
-                    </select>
-                  </div>
-                <% } else { %>
-                  <div class="col-12"><a class="btn btn-outline-primary" href="<%= base %>/participants"><i class="ti ti-users me-1"></i><%= t("Manage organizers, reviewers and participants") %></a></div>
-                <% } %>
-              </div>
-          <% } %>
+            <% } %>
+            <% const ct = (() => { try { const x = JSON.parse(v('contactInfo') || ''); return x && typeof x === 'object' ? x : { page: v('contactInfo') }; } catch (e) { return { page: v('contactInfo') || '' }; } })(); %>
+            <div class="z-set-list">
+              <div class="z-set-head"><i class="ti ti-address-book me-1"></i><%= t('Contact') %></div>
+              <% [['page', 'Contact page', 'message-circle', 'https://…'], ['eventPage', 'On-wiki event page', 'brand-wikipedia', 'https://…'], ['email', 'Email', 'mail', ''], ['phone', 'Phone', 'phone', ''], ['website', 'Website', 'world-www', 'https://…']].forEach(([k, label, icon, ph]) => { %>
+                <div class="z-set-row"><label class="z-set-label" for="contact_<%= k %>"><i class="ti ti-<%= icon %> me-1 text-secondary"></i><%= t(label) %></label><div class="z-set-control"><input class="form-control" id="contact_<%= k %>" name="contact_<%= k %>" maxlength="300" value="<%= ct[k] || '' %>"<%= k === 'email' ? ' type=email' : k === 'phone' ? ' type=tel' : '' %><%= ph ? ` placeholder=${ph}` : '' %>></div></div>
+              <% }) %>
+              <%- err('contactInfo') %>
+            </div>
           </section>
           <% if (creating) { %>
             <section class="wizard-pane d-none" id="step-review" data-step="<%= steps.length - 1 %>">
