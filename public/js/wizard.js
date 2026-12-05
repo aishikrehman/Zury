@@ -18,8 +18,8 @@
     // The field's label: the nearest column that has one (pickers move the label's "for").
     const fieldLabel = (el) => {
       const col = el.closest('[class*="col-"]:has(> .form-label)');
-      const label = col?.querySelector(':scope > .form-label');
-      return (label ? label.childNodes[0].textContent : el.name).trim();
+      const label = col?.querySelector(':scope > .form-label') || el.closest('.z-set-row')?.querySelector('.z-set-label') || el.closest('.z-feat')?.querySelector('.z-feat-txt b');
+      return (label ? [...label.childNodes].find((n) => n.textContent.trim())?.textContent || el.name : el.name).trim();
     };
     const dateText = (v) => {
       const d = new Date(v);

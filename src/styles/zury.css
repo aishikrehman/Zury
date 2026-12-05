@@ -3607,6 +3607,8 @@ select[multiple].form-select { padding-right: .75rem; background-image: none; }
 @supports (appearance: base-select) { @media (min-width: 768px) {
   select.form-select:not([multiple]):not([size]), select.form-select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
   select.form-select:not([multiple]):not([size])::picker-icon { display: none; }
+  /* A long choice stops before the arrow: the text is cut at the content edge, never under the padding. */
+  select.form-select:not([multiple]):not([size]) { overflow: clip; overflow-clip-margin: content-box; white-space: nowrap; }
   select.form-select:not([multiple]):not([size])::picker(select) {
     border: 1px solid var(--tblr-border-color); border-radius: 10px; padding: .3rem; margin-top: .25rem;
     background: var(--tblr-bg-surface); box-shadow: 0 12px 32px rgba(15, 23, 42, .14); max-height: 22rem; overflow-y: auto;
@@ -7316,14 +7318,14 @@ html body .z-note-open.is-reject:hover, html body .z-note-open.is-reject.is-on {
    switches set at the end of that same space; the cards one height. */
 .z-feat { min-height: 4.1rem; }
 .z-feat-ctl { width: 10rem; justify-content: flex-end; }
-.z-feat-ctl .form-select, .z-feat-ctl input[type=number] { width: 10rem; max-width: none; height: 2.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.z-feat-ctl .form-select, .z-feat-ctl input[type=number] { width: 10rem; max-width: none; height: 2.1rem; white-space: nowrap; }
 @media (max-width: 575.98px) { .z-feat-ctl, .z-feat-ctl .form-select, .z-feat-ctl input[type=number] { width: 8.5rem; } }
 .z-feat-ctl .form-select { padding-inline-end: 2rem !important; background-position: right .6rem center; }
 /* A setting whose box is a text area with a line of help: the box full width, the help under it. */
 html body .z-set-control.is-stack { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; }
 html body .z-set-control.is-stack > textarea { width: 100%; min-height: 5rem; }
 /* Settings menus stay on one line; a long choice is cut with "…" (the full text is in the open menu). */
-html body .z-set-control .form-select:not([multiple]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-end: 2rem; }
+html body .z-set-control .form-select:not([multiple]) { white-space: nowrap; padding-inline-end: 2rem; }
 /* New event: how far along, as a thin bar on the card's top edge; steps already done turn green. */
 .z-config[data-wizard="steps"] { position: relative; overflow: hidden; }
 .z-config[data-wizard="steps"]::before { content: ''; position: absolute; z-index: 2; top: 0; left: 0; height: 3px; width: var(--z-step-pct, 0%); background: var(--z-brand); border-radius: 0 3px 3px 0; transition: width .35s ease; }
