@@ -1,0 +1,78 @@
+<%# A team's people, like an event's people tab: find, filter by role, add any Wikimedia user, add or take off
+    roles on each row, and a menu per person. Locals: action (where adding posts), hidden (extra hidden inputs, html),
+    roles [[key, label, color, icon, shown only (not given here)]], children (label of "also below" checkbox, or ''), single (one role each: a new
+    one replaces it), rows [{ u, sub, since, roles: [{ key, remove (url, or '' when it can't be taken off here), note }] }]. %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${h(csrfToken)}">`;
+   const R = Object.fromEntries(roles.map((r) => [r[0], r]));
+   const addable = roles.filter((r) => !r[4]);
+   const lab = (k) => (R[k] ? t(R[k][1]) : k);
+   const present = [...new Set(rows.flatMap((r) => r.roles.map((x) => x.key)))];
+   const tid = 'tt-' + Math.random().toString(36).slice(2, 7); %>
+<div class="card" id="people">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-users me-2"></i><%= t('People') %><span class="z-ev-count"><%= formatNumber(rows.length) %></span></h3>
+    <button class="btn btn-primary btn-icon ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#<%= tid %>-add" aria-expanded="false" aria-controls="<%= tid %>-add" title="<%= t('Add person') %>" aria-label="<%= t('Add person') %>"><i class="ti ti-user-plus"></i></button>
+  </div>
+  <div class="collapse<%= rows.length ? '' : ' show' %>" id="<%= tid %>-add">
+    <form method="post" action="<%= action %>" class="card-body border-bottom bg-body-tertiary row g-2 align-items-end m-0"><%- csrf %><%- locals.hidden || '' %>
+      <div class="col-sm-<%= locals.children ? 4 : 6 %>"><label class="form-label" for="<%= tid %>-u"><%= t('Wikimedia username') %></label><select class="form-select" id="<%= tid %>-u" name="username" required data-picker="user" placeholder="<%= t('Search Wikimedia users…') %>"></select></div>
+      <div class="col-sm-<%= locals.children ? 3 : 4 %>"><label class="form-label" for="<%= tid %>-r"><%= t('Role') %></label><select class="form-select" id="<%= tid %>-r" name="role"><% addable.forEach(([k, l]) => { %><option value="<%= k %>"><%= t(l) %></option><% }) %></select></div>
+      <% if (locals.children) { %><div class="col-sm-3"><label class="form-check m-0 mb-2"><input class="form-check-input" type="checkbox" name="appliesToChildren"><span class="form-check-label"><%= children %></span></label></div><% } %>
+      <div class="col-sm-2"><button class="btn btn-primary w-100" type="submit"><%= t('Add') %></button></div>
+    </form>
+  </div>
+  <% if (rows.length) { %>
+  <% if (rows.length > 3) { %><div class="card-body border-bottom py-2"><%- include('./listFilter', { target: '#' + tid + ' tbody', fields: present.length > 1 ? [{ key: 'role', icon: 'id-badge', label: 'Role', all: 'All', opts: present.map((k) => [k, lab(k)]) }] : [], sorts: [] }) %></div><% } %>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table" id="<%= tid %>">
+      <thead><tr><th><%= t('User') %></th><th><%= t('Roles') %></th><th><%= t('Since') %></th><th class="w-1"><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
+      <tbody>
+        <% rows.forEach(({ u, sub, since, roles: mine }) => { const pw = u.homeWiki || 'metawiki';
+             const canAdd = addable.filter(([k]) => !mine.some((x) => x.key === k)); const swap = locals.single && mine.some((x) => R[x.key] && !R[x.key][4]); %>
+        <tr data-lf-text="<%= u.username.toLowerCase() %>" data-lf-role="|<%= mine.map((x) => x.key).join('|') %>|">
+          <td>
+            <div class="d-flex align-items-center">
+              <span class="me-2"><%- include('./avatar', { u, size: 'sm' }) %></span>
+              <div class="min-w-0">
+                <a href="/users/<%= encodeURIComponent(u.username) %>" class="fw-medium"><%= u.username %></a>
+                <% if (sub) { %><div class="small text-secondary"><%= sub %></div><% } %>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-1 align-items-center">
+              <% mine.forEach((x) => { const r = R[x.key] || [x.key, x.key, 'secondary', 'user']; %>
+                <span class="badge bg-<%= r[2] %>-lt"<% if (x.note) { %> title="<%= x.note %>"<% } %>><i class="ti ti-<%= r[3] %> me-1"></i><%= lab(x.key) %><% if (x.note) { %><i class="ti ti-arrow-down-right ms-1" aria-hidden="true"></i><% } %>
+                  <% if (x.remove) { %><form method="post" action="<%= x.remove %>" class="d-inline" data-confirm="<%= t('Remove {user} as {role}?', { user: u.username, role: lab(x.key) }) %>"><%- csrf %><%- locals.hidden || '' %><button class="z-pill-x" type="submit" aria-label="<%= t('Remove') %>" title="<%= t('Remove') %>"><i class="ti ti-x"></i></button></form><% } %>
+                </span>
+              <% }) %>
+              <% if (canAdd.length) { %>
+                <div class="dropdown d-inline-block">
+                  <button class="badge z-role-add" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t(swap ? 'Change role' : 'Add a role') %>" aria-label="<%= t(swap ? 'Change role' : 'Add a role') %>"><i class="ti ti-<%= swap ? 'arrows-exchange' : 'plus' %>"></i></button>
+                  <div class="dropdown-menu">
+                    <% canAdd.forEach(([k, l, , icon]) => { %>
+                      <form method="post" action="<%= action %>"><%- csrf %><%- locals.hidden || '' %><input type="hidden" name="username" value="<%= u.username %>"><input type="hidden" name="role" value="<%= k %>"><button class="dropdown-item" type="submit"><i class="ti ti-<%= icon %> me-2"></i><%= t(l) %></button></form>
+                    <% }) %>
+                  </div>
+                </div>
+              <% } %>
+            </div>
+          </td>
+          <td class="text-secondary text-nowrap"><%= since ? formatDate(since) : '—' %></td>
+          <td>
+            <div class="dropdown">
+              <button class="btn btn-sm btn-ghost-secondary btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="<%= t('Actions') %>"><i class="ti ti-dots-vertical"></i></button>
+              <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="<%= entryUrl({ wiki: pw, url: '', title: 'User talk:' + u.username }) %>" target="_blank" rel="noopener"><i class="ti ti-message-circle me-2"></i><%= t('Talk page on the wiki') %></a>
+                <a class="dropdown-item" href="<%= entryUrl({ wiki: pw, url: '', title: 'Special:Contributions/' + u.username }) %>" target="_blank" rel="noopener"><i class="ti ti-history me-2"></i><%= t('Contributions') %></a>
+                <% if (currentUser && features.directMessages && u.id !== currentUser.id) { %><form method="post" action="/inbox/new" class="m-0"><%- csrf %><input type="hidden" name="username" value="<%= u.username %>"><button class="dropdown-item" type="submit"><i class="ti ti-messages me-2"></i><%= t('Chat') %></button></form><% } %>
+              </div>
+            </div>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>

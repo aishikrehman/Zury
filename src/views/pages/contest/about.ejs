@@ -73,7 +73,7 @@
         const fountains = (eventWikis || []).filter((w) => w.fountainCode);
         let tags = []; try { tags = JSON.parse(settings.trackHashtags || '[]'); } catch (e) { tags = []; }
         const facts = [
-          ...[['organizer', 'users-group', 'Organized by'], ['partner', 'heart-handshake', 'Partners'], ['sponsor', 'coin', 'Sponsors'], ['supporter', 'thumb-up', 'Supported by']].map(([role, icon, label]) => { const list = orgEntries(contest.organizingCommunity).filter((e) => e.role === role); return list.length ? [icon, t(label), list.map((e) => ({ name: e.name, href: orgHref(e.name) })), null] : null; }),
+          ...[['organizer', 'users-group', 'Organized by'], ['partner', 'heart-handshake', 'Partners'], ['sponsor', 'coin', 'Sponsors'], ['supporter', 'thumb-up', 'Supported by']].map(([role, icon, label]) => { const list = eventGroups(contest).filter((e) => e.role === role); return list.length ? [icon, t(label), list.map((e) => ({ name: e.name, href: orgHref(e.name) })), null] : null; }),
           ciA.eventPage && ['world', t('On-wiki event page'), t('Open'), urlOf(ciA.eventPage)],
           ciA.page && ['message', t('Talk and questions'), t('Open'), urlOf(ciA.page)],
           ciA.website && ['link', t('Website'), ciA.website.replace(/^https?:\/\//, ''), ciA.website],
@@ -206,18 +206,19 @@
         </div>
       <% } %>
       <% const teamHere = typeof teamPeople !== 'undefined' && teamPeople; %>
-      <% if ((organizers || []).length || (reviewers || []).length || teamHere) { %>
+      <% const teamGroups = eventGroups(contest).filter((e) => e.role === 'organizer'); %>
+      <% if ((organizers || []).length || (reviewers || []).length || teamGroups.length || teamHere) { %>
         <div class="card mb-3">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-users-group me-2"></i><%= t('Organizers and reviewers') %></h3><% if (typeof teamPeople !== 'undefined' && teamPeople) { %><div class="card-actions"><button class="btn btn-sm btn-icon" type="button" data-bs-toggle="collapse" data-bs-target="#people" aria-expanded="false" aria-controls="people" title="<%= t('Manage') %>" aria-label="<%= t('Manage') %>"><i class="ti ti-settings"></i></button></div><% } %></div>
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-users-group me-2"></i><%= t('Organizers and reviewers') %></h3><% if (teamHere) { %><div class="card-actions"><a class="btn btn-sm btn-icon" href="<%= base %>/participants" title="<%= t('People') %>" aria-label="<%= t('People') %>"><i class="ti ti-settings"></i></a></div><% } %></div>
           <div class="card-body">
+            <%# The team (the group running it), then its people. %>
+            <% if (teamGroups.length) { %><div class="mb-2"><div class="subheader mb-1"><%= t('Team') %></div><div class="d-flex flex-wrap gap-2"><% teamGroups.forEach((e) => { %><a class="z-person" href="<%= orgHref(e.name) %>"><span class="avatar avatar-xs rounded-circle bg-green-lt"><i class="ti ti-users-group"></i></span><span><%= e.name %></span></a><% }) %></div></div><% } %>
             <% [['Organizers', organizers || []], ['Reviewers', reviewers || []]].forEach(([label, list]) => { if (!list.length) return; %>
               <div class="mb-2"><div class="subheader mb-1"><%= t(label) %></div><div class="d-flex flex-wrap gap-2"><% list.slice(0, 30).forEach((m) => { const u = m.user || m; %><a class="z-person" href="/users/<%= encodeURIComponent(u.username) %>"><%- include('../../partials/avatar', { u, size: 'xs' }) %><span><%= u.username %></span></a><% }) %></div></div>
             <% }) %>
           </div>
         </div>
       <% } %>
-      <%# Organizers: the team's roles, blocks and permissions, opened from the card above. %>
-      <% if (teamHere) { %><div class="collapse mb-3" id="people"><%- include('../../partials/peopleTable', Object.assign({}, teamPeople, { only: 'staff' })) %></div><% } %>
     </div>
     <% if (hasSide) { %><div class="col-lg-4">
       <%- include('../../partials/aboutRules') %>

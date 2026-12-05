@@ -51,38 +51,36 @@
       <div class="z-sub2-behalf">
         <label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" data-behalf-on<%= participant ? ' checked' : '' %>><span class="form-check-label"><i class="ti ti-user-share"></i> <%= t('For someone else') %></span></label>
         <div class="z-sub2-behalf-in" data-behalf-box<%= participant ? '' : ' hidden' %>>
-          <select class="form-select form-select-sm" name="participant" data-behalf-name<%= participant ? '' : ' disabled' %>><option value=""><%= t('Participant') %>…</option><% const oth = (typeof others !== 'undefined' && others) || []; if (participant && !oth.includes(participant)) { %><option selected><%= participant %></option><% } %><% oth.forEach((u) => { %><option<%= u === participant ? ' selected' : '' %>><%= u %></option><% }) %></select>>
-          <% if (auto) { %><button class="btn btn-sm" type="button" data-auto-reload title="<%= t('Find their articles') %>"><i class="ti ti-refresh"></i></button><% } %>
+          <select class="form-select form-select-sm" name="participant" data-behalf-name<%= participant ? '' : ' disabled' %>><option value=""><%= t('Participant') %>…</option><% const oth = (typeof others !== 'undefined' && others) || []; if (participant && !oth.includes(participant)) { %><option selected><%= participant %></option><% } %><% oth.forEach((u) => { %><option<%= u === participant ? ' selected' : '' %>><%= u %></option><% }) %></select>
         </div>
       </div>
       <% } %>
 
       <% if (auto) { %>
-      <div class="z-sub2-tabs" role="tablist">
-        <button type="button" class="z-sub2-tab is-on" role="tab" aria-selected="true" data-sub2-tab="auto"><i class="ti ti-sparkles"></i><%= t('Found') %> <b data-auto-total></b></button>
-        <button type="button" class="z-sub2-tab" role="tab" aria-selected="false" data-sub2-tab="write"><i class="ti ti-pencil"></i><%= t('Write') %> <b data-write-total hidden></b></button>
-      </div>
-
+      <%# One list: what was found for the person, with one box above it that both narrows the list and adds
+          a title or link that is not in it (Enter or +). Titles added by hand sit at the top, ticked. %>
       <div class="z-sub2-pane" data-sub2-pane="auto">
         <div class="z-auto-head">
           <div class="min-w-0"><div class="fw-medium text-truncate" data-auto-who><%= currentUser ? currentUser.username : '' %></div><div class="small text-secondary"><i class="ti ti-calendar"></i> <%= fmtWhen(contest.startDate) %> – <%= fmtWhen(contest.endDate) %></div></div>
           <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-auto-reload title="<%= t('Find again') %>"><i class="ti ti-refresh"></i></button>
         </div>
-        <div class="z-auto-tools" data-auto-tools hidden>
-          <div class="z-auto-search"><i class="ti ti-search"></i><input type="search" placeholder="<%= t('Search…') %>" aria-label="<%= t('Search…') %>" data-auto-q></div>
-          <select class="form-select form-select-sm" data-auto-take aria-label="<%= t('Select') %>">
-            <option value=""><%= t('Select') %></option><option value="all"><%= t('All') %></option><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="custom"><%= t('A number…') %></option>
-          </select>
-          <button type="button" class="btn btn-sm btn-ghost-secondary" data-auto-sort title="<%= t('Date') %>"><i class="ti ti-sort-descending"></i></button>
-          <button type="button" class="btn btn-sm btn-ghost-secondary" data-auto-none title="<%= t('Deselect all') %>"><i class="ti ti-square-off"></i></button>
+        <div class="z-submit-bar z-pick-bar">
+          <i class="ti ti-search z-submit-bar-icon" aria-hidden="true"></i>
+          <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Find or add a title') %>" placeholder="<%= t('Find in the list, or a title or link to add') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="0" data-write-add data-auto-q><div class="z-suggest-list list-group" hidden></div></div>
+          <button type="button" class="btn btn-sm btn-primary" data-write-plus title="<%= t('Add') %>" aria-label="<%= t('Add') %>"><i class="ti ti-plus"></i></button>
         </div>
-        <div class="z-auto-body" data-auto-body data-strings="<%= JSON.stringify({ new: t('New'), improved: t('Improved'), entered: t('Already submitted'), none: t('Nothing found in the event’s dates.'), fail: t('Could not load.'), bytes: t('{n} bytes'), edits: t('{n} edits'), mine: t('Yours'), other: t('Someone else’s') }) %>">
+        <div class="z-auto-tools" data-auto-tools hidden>
+          <label class="z-tt-all"><input class="form-check-input m-0" type="checkbox" data-auto-all><span><%= t('Select all') %></span><b data-auto-count></b></label>
+          <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-auto-sort title="<%= t('Date') %>" aria-label="<%= t('Date') %>"><i class="ti ti-sort-descending"></i></button>
+        </div>
+        <div class="z-auto-rows z-written" data-written-list hidden></div>
+        <div class="z-auto-body" data-auto-body data-strings="<%= JSON.stringify({ new: t('New'), improved: t('Improved'), entered: t('Already submitted'), none: t('Nothing found in the event’s dates.'), fail: t('Could not load.'), bytes: t('{n} bytes added'), edits: t('{n} edits'), mine: t('Yours'), other: t('Someone else’s'), written: t('Added by hand'), remove: t('Remove') }) %>">
           <div class="z-auto-empty"><span class="spinner-border spinner-border-sm me-2"></span><%= t('Looking for your articles…') %></div>
         </div>
+        <textarea class="d-none" id="entries" name="entries" data-write-lines aria-hidden="true" tabindex="-1"><%= text %></textarea>
       </div>
-      <% } %>
-
-      <div class="z-sub2-pane" data-sub2-pane="write"<%= auto ? ' hidden' : '' %>>
+      <% } else { %>
+      <div class="z-sub2-pane" data-sub2-pane="write">
         <div class="z-submit-bar">
           <i class="ti ti-file-text z-submit-bar-icon" aria-hidden="true"></i>
           <div class="z-suggest flex-fill"><input class="z-submit-input" id="entries-add" autocomplete="off" spellcheck="false" aria-label="<%= t('Article title') %>" placeholder="<%= t('Title or link, Enter to add') %>" data-suggest="<%= wikiList.map((w) => wikiHost(w)).filter(Boolean).join(',') %>" data-suggest-ns="<%= contest.type === 'photo' ? 6 : 0 %>" data-write-add><div class="z-suggest-list list-group" hidden></div></div>
@@ -91,6 +89,7 @@
         <textarea class="form-control z-sub2-lines" id="entries" name="entries" rows="5" spellcheck="false" placeholder="<%= t('One title or link per line') %>" data-write-lines><%= text %></textarea>
         <div class="small text-secondary mt-1"><i class="ti ti-link"></i> <%= t('Links and diff links become titles.') %></div>
       </div>
+      <% } %>
 
       <div class="z-sub2-go">
         <span class="small text-secondary" data-sub2-sum></span>
@@ -135,7 +134,7 @@
                     <span title="<%= t('Your share of the added text') %>"><i class="ti ti-user-edit"></i><%= formatNumber(imp.ownShare) %>%</span>
                     <a href="https://<%= wikiHost(i.meta.wiki) %>/w/index.php?diff=<%= i.meta.revId %>&oldid=<%= imp.baseRevId %>" rel="noopener" target="_blank" title="<%= t('Changes since the event began') %>"><i class="ti ti-arrows-diff"></i><%= t('Diff') %></a>
                   <% } else if (i.meta && i.meta.wordCount != null) { %><span><i class="ti ti-align-justified"></i><%= t('{n} words', { n: formatNumber(i.meta.wordCount) }) %></span><% } %>
-                  <% if (i.meta && i.meta.sizeBytes != null && !imp) { %><span><i class="ti ti-database"></i><%= t('{n} bytes', { n: formatNumber(i.meta.sizeBytes) }) %></span><% } %>
+                  <% if (i.meta && i.meta.sizeBytes != null && !imp && !i.meta.file) { %><span><i class="ti ti-database"></i><%= t('{n} bytes', { n: formatNumber(i.meta.sizeBytes) }) %></span><% } %>
                   <% if (i.meta && i.meta.file) { %><span><i class="ti ti-photo"></i><%= i.meta.file.megapixels %> MP</span><% } %>
                   <% if (i.meta && i.meta.entity) { %><span><i class="ti ti-database"></i><%= t('{n} statements', { n: i.meta.entity.statementCount }) %></span><% } %>
                 </div>
@@ -160,6 +159,14 @@
             <input type="hidden" name="entries" value="<%= items.filter((i) => i.ok).map((i) => i.input).join('\n') %>">
             <input type="hidden" name="participant" value="<%= participant %>">
             <% if (typeof bypassOn !== 'undefined' && bypassOn) { %><input type="hidden" name="bypass" value="on"><% } %>
+            <% if (typeof awards !== 'undefined' && awards.length) { %>
+              <label class="z-award-pick mb-2" title="<%= t('Award category') %>"><i class="ti ti-award" aria-hidden="true"></i>
+                <select name="award" class="form-select form-select-sm" aria-label="<%= t('Award category') %>">
+                  <option value=""><%= t('Category: from Commons') %></option>
+                  <% awards.forEach((a) => { %><option value="<%= a.name %>"<%= typeof awardChosen !== 'undefined' && awardChosen === a.name ? ' selected' : '' %>><%= a.name %></option><% }) %>
+                </select>
+              </label>
+            <% } %>
             <button class="btn btn-success w-100" type="submit"><i class="ti ti-send me-1"></i><%= tn('Submit {n} entry', 'Submit {n} entries', okCount) %></button>
           </form>
         <% } %>

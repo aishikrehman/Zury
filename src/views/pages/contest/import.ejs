@@ -1,5 +1,9 @@
 <%
-  const sourceTabs = [['wiki', 'brand-wikipedia', t('From a wiki page')], ['text', 'file-spreadsheet', t('CSV or plain text')], ['fountain', 'droplet', t('From Fountain')]];
+  const photoEvent = typeof photos !== 'undefined' && photos;
+  // Photo events: a Commons category first; Fountain lists articles only.
+  const sourceTabs = photoEvent
+    ? [['category', 'category', t('From a Commons category')], ['wiki', 'brand-wikipedia', t('From a wiki page')], ['text', 'file-spreadsheet', t('CSV or plain text')], ['montage', 'gavel', t('From Montage')]]
+    : [['wiki', 'brand-wikipedia', t('From a wiki page')], ['text', 'file-spreadsheet', t('CSV or plain text')], ['fountain', 'droplet', t('From Fountain')]];
   const statusBadge = (s) => s === 'approved' ? `<span class="badge bg-green-lt">${h(t('Accepted'))}</span>` : s === 'rejected' ? `<span class="badge bg-red-lt">${h(t('Not accepted'))}</span>` : '';
 %>
 <%- include('../../partials/contestHeader', { active: 'configuration' }) %>
@@ -28,7 +32,7 @@
           <% } else { %><input type="hidden" name="wiki" value="<%= wikis[0] %>"><% } %>
           <div class="col"><label class="form-label" for="imp-page"><%= t('Page with the list') %></label><input class="form-control" id="imp-page" name="page" value="<%= f.page %>" placeholder="<%= t('Page name or address, e.g. Wikipedia:Event/List') %>"></div>
         </div>
-        <div class="form-hint mt-1"><%= t('Plain titles and [[links]] are read. Files, categories and other namespaces are skipped.') %></div>
+        <div class="form-hint mt-1"><%= photoEvent ? t('The files the page shows are read: [[File:…]] links and gallery lines.') : t('Plain titles and [[links]] are read. Files, categories and other namespaces are skipped.') %></div>
       </div>
 
       <div class="z-imp-pane" data-pane="text">
@@ -38,6 +42,27 @@
         <label class="btn btn-sm mt-2"><i class="ti ti-upload me-1"></i><%= t('Load a file') %><input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" class="visually-hidden" data-imp-file></label>
       </div>
 
+      <% if (photoEvent) { %>
+      <div class="z-imp-pane" data-pane="category">
+        <div class="row g-2">
+          <div class="col"><label class="form-label" for="imp-cat"><%= t('Commons category') %></label><input class="form-control" id="imp-cat" name="category" value="<%= f.category || '' %>" placeholder="<%= t('Category name or address') %>"></div>
+          <div class="col-auto"><label class="form-label" for="imp-depth"><%= t('Subcategories') %></label><select class="form-select" id="imp-depth" name="depth"><% [['0', 'None'], ['1', '1 level'], ['2', '2 levels'], ['3', '3 levels']].forEach(([v, l]) => { %><option value="<%= v %>"<%= String(f.depth || '0') === v ? ' selected' : '' %>><%= t(l) %></option><% }) %></select></div>
+        </div>
+        <div class="form-hint mt-1"><%= t('Every file in the category comes in, credited to its uploader.') %></div>
+      </div>
+      <% } %>
+
+      <% if (photoEvent) { %>
+      <div class="z-imp-pane" data-pane="montage">
+        <label class="form-label" for="imp-montage"><%= t('A round downloaded from Montage') %></label>
+        <textarea class="form-control font-monospace" id="imp-montage" name="montage" rows="6" placeholder="filename,average,Juror1,Juror2"><%= f.montage || '' %></textarea>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <label class="btn btn-sm"><i class="ti ti-upload me-1"></i><%= t('Load a file') %><input type="file" accept=".csv,text/csv" class="visually-hidden" data-imp-file="imp-montage"></label>
+          <select class="form-select form-select-sm w-auto" name="montageKind" aria-label="<%= t('Montage round type') %>"><% [['auto', 'Round type: find out'], ['yesno', 'Yes/No'], ['rating', 'Stars'], ['ranking', 'Ranking']].forEach(([v, l]) => { %><option value="<%= v %>"<%= (f.montageKind || 'auto') === v ? ' selected' : '' %>><%= t(l) %></option><% }) %></select>
+        </div>
+        <div class="form-hint mt-1"><%= t('In Montage, open the round and download its results (every juror’s votes) or its entries (photos only). Jurors are matched by their wiki username.') %></div>
+      </div>
+      <% } %>
       <div class="z-imp-pane" data-pane="fountain">
         <label class="form-label" for="imp-code"><%= t('Fountain editathon') %></label>
         <input class="form-control" id="imp-code" name="code" value="<%= f.code %>" placeholder="<%= t('Fountain editathon code or address') %>">
@@ -75,7 +100,7 @@
                 <td class="z-imp-notes small">
                   <% (r.reasons || []).forEach((x) => { %><div class="text-red"><i class="ti ti-x me-1"></i><%= t(x) %></div><% }) %>
                   <% (r.checks || []).forEach((x) => { %><div class="text-yellow"><i class="ti ti-alert-triangle me-1"></i><%= t('Check') %>: <%= t(x) %></div><% }) %>
-                  <% if (r.reviews && r.reviews.length) { %><div class="text-secondary"><i class="ti ti-grid-scan me-1"></i><%= r.reviews.map((v) => v.reviewer + ' ' + (v.decision === 'accept' ? '✓' : '✗')).join(', ') %> <span class="badge bg-azure-lt"><%= t('Fountain') %></span></div><% } %>
+                  <% if (r.reviews && r.reviews.length) { %><div class="text-secondary"><i class="ti ti-grid-scan me-1"></i><%= r.reviews.map((v) => v.reviewer + ' ' + (v.kind === 'rating' ? '★' + formatNumber(v.points) : v.kind === 'ranking' ? '#' + formatNumber(v.marks.rank) : v.decision === 'accept' ? '✓' : '✗')).join(', ') %> <span class="badge bg-azure-lt"><%= r.source === 'montage' ? t('Montage') : t('Fountain') %></span></div><% } %>
                   <% if (!r.reviews && r.reviewer) { %><div class="text-secondary"><i class="ti ti-grid-scan me-1"></i><%= r.reviewer %> <span class="badge bg-azure-lt"><%= t('reviewed elsewhere') %></span></div><% } %>
                   <% if (r.note) { %><div class="text-secondary"><i class="ti ti-message-2 me-1"></i><%= r.note %></div><% } %>
                 </td>
@@ -87,7 +112,7 @@
       <% if (s.ready) { %>
         <form method="post" action="<%= base %>/import" class="card-footer d-flex align-items-center gap-2" data-once>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <% ['source', 'page', 'text', 'code', 'wiki'].forEach((k) => { %><input type="hidden" name="<%= k %>" value="<%= f[k] %>"><% }) %>
+          <% ['source', 'page', 'text', 'code', 'wiki', 'category', 'depth', 'montage', 'montageKind'].forEach((k) => { %><input type="hidden" name="<%= k %>" value="<%= f[k] %>"><% }) %>
           <button class="btn btn-success ms-auto" type="submit"><i class="ti ti-file-import me-1"></i><%= t('Import {n} entries', { n: formatNumber(s.ready) }) %></button>
         </form>
       <% } %>

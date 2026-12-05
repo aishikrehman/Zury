@@ -9,6 +9,7 @@ const trackingController = require('../controllers/trackingController');
 const sessionController = require('../controllers/sessionController');
 const reviewController = require('../controllers/reviewController');
 const importController = require('../controllers/importController');
+const roundController = require('../controllers/roundController');
 const personController = require('../controllers/personController');
 const certificateController = require('../controllers/certificateController');
 const { takesEntries, EVENT_TYPES } = require('../events/eventTypes');
@@ -34,8 +35,11 @@ router.get('/events', eventsController.index);
 const organizerController = require('../controllers/organizerController');
 router.get('/organizers', organizerController.list);
 router.get('/organizers/:slug', organizerController.show);
+router.get('/organizers/:slug/statistics', organizerController.statistics);
+router.get('/organizers/:slug/settings', requireAuth, organizerController.settings);
 router.post('/organizers/:slug', requireAuth, organizerController.save);
-router.get('/tools/tracking', eventsController.trackingList);
+router.post('/organizers/:slug/team', requireAuth, organizerController.teamChange);
+router.post('/organizers/:slug/team/:id/remove', requireAuth, organizerController.teamChange);router.get('/tools/tracking', eventsController.trackingList);
 router.get('/tools/words', eventsController.wordTool);
 const certTool = (req, res, next) => (res.locals.features && res.locals.features.certificateTool === false ? next('route') : next());
 router.get('/tools/certificates', requireAuth, certTool, certificateController.tool);
@@ -149,6 +153,16 @@ const notOver = (req, res, next) => {
 contest.get('/import', notOver, requireEventWide('manageEvent'), importController.page);
 contest.post('/import/preview', notOver, requireEventWide('manageEvent'), importController.preview);
 contest.post('/import', notOver, requireEventWide('manageEvent'), importController.commit);
+// The event's list: what it asks people to cover (monuments, places, articles).
+contest.get('/list', require('../controllers/worklistController').page);
+contest.post('/list', requireEventWide('manageEvent'), require('../controllers/worklistController').save);
+contest.get('/rounds', requireEventWide('manageEvent'), roundController.page);
+contest.post('/rounds', requireEventWide('manageEvent'), roundController.save);
+contest.post('/rounds/close', requireEventWide('manageEvent'), roundController.close);
+contest.post('/rounds/reopen', requireEventWide('manageEvent'), roundController.reopen);
+contest.get('/rounds/votes.csv', requireEventWide('manageEvent'), roundController.votesCsv);
+contest.get('/rounds/photos.csv', requireEventWide('manageEvent'), roundController.entriesCsv);
+contest.post('/rounds/pause', requireEventWide('manageEvent'), roundController.pause);
 contest.post('/fountain/:wikiId(\\d+)/:action(sync)', requireEventWide('manageEvent'), fountainController.sync);
 contest.post('/fountain/unlink-all', requirePermission('importEvents'), fountainController.unlinkAll);
 contest.post('/fountain/:wikiId(\\d+)/:action(unlink)', requirePermission('importEvents'), fountainController.unlink);
@@ -185,6 +199,15 @@ contest.get('/statistics/impact', async (req, res, next) => {
     res.json(await require('../services/impactService').forContests([req.contest.id], req.contest.startDate));
   } catch (err) { next(err); }
 });
+// Photo events: photos used in the wikis and newcomer photographers (from Commons, after the page loads).
+contest.get('/statistics/reach', async (req, res, next) => {
+  try {
+    if (!['photo', 'photowalk'].includes(req.contest.type)) return next();
+    if (!req.settings.publicStatisticsEnabled && !req.permissions.has('viewStatistics')) return next();
+    res.set('Cache-Control', 'private, max-age=600');
+    res.json(await require('../services/photoReachService').forContest(req.contest));
+  } catch (err) { next(err); }
+});
 // The end report: print or PDF, wikitext, or posted to a wiki page by an organizer.
 const reportController = require('../controllers/reportController');
 contest.get('/report', reportController.report);
@@ -216,19 +239,24 @@ contest.get('/tracking', trackingController.show);
 contest.post('/tracking/refresh', requirePermission('manageEvent'), trackingController.refresh);
 
 // Jury review, results and appeals.
-contest.get('/review', entriesOnly, requireAuth, notSynced, reviewController.window);
+contest.get('/review', entriesOnly, requireAuth, notLinked, reviewController.window);
 contest.get('/review/:submissionId(\\d+)/preview', entriesOnly, requireAuth, reviewController.previewPage);
 contest.get('/review/:submissionId(\\d+)/wikitext', entriesOnly, requireAuth, reviewController.wikitextPage);
+contest.get('/review/:submissionId(\\d+)/metadata', entriesOnly, requireAuth, reviewController.photoMetadata);
 contest.get('/review/:submissionId(\\d+)/checks', entriesOnly, requireAuth, reviewController.entryChecks);
 // Bulk review happens on the entries list now; the old pages lead there.
 contest.get('/review/others', entriesOnly, requirePermission('manageEvent', 'assignJury'), reviewController.others);
-contest.post('/review/bulk', entriesOnly, requireAuth, notSynced, reviewController.bulkSave);
-contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, notSynced, reviewController.handOver);
+contest.post('/review/bulk', entriesOnly, requireAuth, notLinked, reviewController.bulkSave);
+contest.post('/review/rank', entriesOnly, requireAuth, notLinked, roundController.rankSave);
+contest.post('/review/:submissionId(\\d+)/fave', entriesOnly, requireAuth, roundController.fave);
+contest.post('/review/:submissionId(\\d+)/flag', entriesOnly, requireAuth, roundController.flag);
+contest.post('/review/:submissionId(\\d+)/handover', entriesOnly, requireAuth, notLinked, reviewController.handOver);
 contest.get('/review/entries', entriesOnly, requireAuth, reviewController.entries);
 contest.get('/review/live.json', entriesOnly, requireAuth, reviewController.liveStatus);
-contest.post('/review/undo', entriesOnly, requireAuth, notSynced, reviewController.undo);
-contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, notSynced, reviewController.hold);
-contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, notSynced, reviewController.save);
+contest.post('/review/undo', entriesOnly, requireAuth, notLinked, reviewController.undo);
+contest.post('/review/:submissionId(\\d+)/award', entriesOnly, requireAuth, notLinked, reviewController.setAward);
+contest.post('/review/:submissionId(\\d+)/hold', entriesOnly, requireAuth, notLinked, reviewController.hold);
+contest.post('/review/:submissionId(\\d+)', entriesOnly, requireAuth, notLinked, reviewController.save);
 contest.get('/assignments', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignments);
 contest.post('/assignments/mode', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.assignmentMode);
 contest.post('/assignments/distribute', entriesOnly, requirePermission('assignJury', 'manageAssignments'), reviewController.distribute);
@@ -276,9 +304,25 @@ function notSynced(req, res, next) {
   return res.redirect(`${req.base}/submissions`);
 }
 
+// Linked to Feather or Fountain (kept in step, or only tracked): reviews are made there, not here.
+function notLinked(req, res, next) {
+  const from = req.syncFrom || req.linkedFrom;
+  if (!from) return next();
+  const name = from === 'feather' ? 'Feather' : 'Fountain';
+  const msg = req.t('This event is reviewed on {name}. Turn the sync off to review here.', { name });
+  if (req.accepts(['html', 'json']) === 'json' && req.method !== 'GET') return res.status(409).json({ error: msg });
+  req.flash('warning', msg);
+  return res.redirect(`${req.base}/submissions`);
+}
+
 // Submissions made on Fountain: the submit page sends participants there (organizers can still add here).
 function viaFountain(req, res, next) {
   const rules = (JSON.parse((req.settings && req.settings.participation) || '{}').rules) || {};
+  // Entries only the organizers import: nobody else submits.
+  if (rules.submitVia === 'organizers' && !(req.permissions && req.permissions.has('manageEvent'))) {
+    req.flash('info', req.t('The organizers add the entries of this event.'));
+    return res.redirect(req.base);
+  }
   const fw = rules.submitVia === 'fountain' && (req.eventWikis || []).find((w) => w.fountainCode);
   const fe = rules.submitVia === 'feather' && (req.eventWikis || []).find((w) => w.featherCode);
   if ((!fw && !fe) || (req.permissions && req.permissions.has('manageEvent'))) return next();
@@ -287,7 +331,7 @@ function viaFountain(req, res, next) {
 }
 contest.get('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submitForm);
 contest.get('/submit/mine.json', entriesOnly, requireAuth, submissionController.mine);
-contest.post('/submit/preview', entriesOnly, notOver, requireAuth, notSynced, submissionController.preview);
+contest.post('/submit/preview', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.preview);
 contest.post('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submit);
 contest.get('/submissions', entriesOnly, submissionController.index);
 // There is no page of its own for an entry: old links (dashboard, notifications) lead reviewers to the review window, others to the article on its wiki.

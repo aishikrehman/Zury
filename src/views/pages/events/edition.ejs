@@ -4,16 +4,24 @@
   const CYCLES = { annual: 'Annual', season: 'Season', phase: 'Phase', special: 'Special', other: 'Other' };
   const dates = edition.startDate ? `<span><i class="ti ti-calendar"></i>${formatDate(edition.startDate)}${edition.endDate ? ` – ${formatDate(edition.endDate)}` : ''}</span>` : '';
   const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+  // The edition's name, with arrows to the one before and the one after.
+  const step = (e, dir) => (e ? `<a class="z-ed-step" href="/${sr.slug}/${e.slug}" title="${h(t(dir === 'left' ? 'Previous edition' : 'Next edition'))}: ${h(digits(e.identifier || e.slug))}" aria-label="${h(t(dir === 'left' ? 'Previous edition' : 'Next edition'))}"><i class="ti ti-chevron-${dir}"></i></a>` : '');
+  const edName = `<span class="z-ed-name">${step(nav.prev, 'left')}<span class="badge bg-primary-lt fs-4">${h(digits(edition.identifier || edition.slug))}</span>${step(nav.next, 'right')}</span>`;
 %>
-<%- include('../../partials/levelHeader', { crumbs: [[t('Events'), '/events'], [sr.title, `/${sr.slug}`]], heading: edition.title, logo: edition.logoUrl || sr.logoUrl || '', logoIcon: 'stack-2', inline: canRun ? { action: `/series/${sr.slug}/${edition.slug}/update`, name: 'title', label: t('Title'), maxlength: 200, hidden: { description: edition.description, startDate: day(edition.startDate), endDate: day(edition.endDate), back: 'overview' } } : null, status: edition.status, meta: `<span class="badge bg-primary-lt fs-4">${h(digits(edition.identifier || edition.slug))}</span>${edition.cycleType ? `<span>${t(CYCLES[edition.cycleType] || edition.cycleType)}</span>` : ''}${dates}<span><i class="ti ti-calendar-event"></i>${tn('{n} event', '{n} events', events.length)}</span>`, base, tab, tabs }) %>
+<%- include('../../partials/levelHeader', { crumbs: [[t('Events'), '/events'], [sr.title, `/${sr.slug}`]], heading: edition.title, logo: edition.logoUrl || sr.logoUrl || '', logoIcon: 'stack-2', inline: canRun ? { action: `/series/${sr.slug}/${edition.slug}/update`, name: 'title', label: t('Title'), maxlength: 200, hidden: { description: edition.description, startDate: day(edition.startDate), endDate: day(edition.endDate), back: 'overview' } } : null, status: edition.status, meta: `${edName}${edition.cycleType ? `<span>${t(CYCLES[edition.cycleType] || edition.cycleType)}</span>` : ''}${dates}<span><i class="ti ti-calendar-event"></i>${tn('{n} event', '{n} events', events.length)}</span>`, base, tab, tabs }) %>
 <div class="page-body">
   <div class="container-xl">
 
     <% if (tab === 'overview') { %>
+      <%# The edition's banner, else the series'. %>
+      <% const edBanner = edition.bannerUrl || sr.bannerUrl; if (edBanner) { %><div class="card mb-3 overflow-hidden"><img src="<%= edBanner %>" alt="" class="w-100" style="max-height:220px;object-fit:cover"></div><% } %>
+      <%- include('../../partials/photoBoard') %>
+      <%- include('../../partials/reachTable') %>
+      <% if (typeof photoDaily !== 'undefined' && photoDaily && photoDaily.labels.length > 1 && photoDaily.values.some((v) => v)) { %><div class="card mb-3"><div class="card-header"><h3 class="card-title"><i class="ti ti-chart-area-line me-2"></i><%= t('Photos uploaded each day') %></h3><span class="card-actions small text-secondary"><i class="ti ti-photo"></i> <%= digits(String(photoDaily.total)) %></span></div><div class="card-body"><%- include('../../partials/chart', { spec: { type: 'area', height: 220, series: [{ name: t('Photos'), data: photoDaily.values }], labels: photoDaily.labels, colors: ['primary'] }, label: t('Photos uploaded each day') }) %></div></div><% } %>
       <%# The edition in numbers, at the top; the full statistics are on their own page. %>
       <div class="z-ed-top mb-3">
         <a class="card z-ed-top-figs" href="<%= base %>/statistics" title="<%= t('Statistics') %>"><div class="card-body">
-          <div class="z-ed-side-row"><i class="ti ti-calendar-event"></i><span><%= tn('{n} event', '{n} events', events.length) %> · <%= tn('{n} wiki', '{n} wikis', new Set(events.map((e) => e.primaryWiki)).size) %></span><i class="ti ti-chart-bar ms-auto"></i></div>
+          <div class="z-ed-side-row"><i class="ti ti-world"></i><span><%= tn('{n} wiki', '{n} wikis', new Set(events.map((e) => e.primaryWiki)).size) %></span><i class="ti ti-chart-bar ms-auto"></i></div>
           <% if (totals) { %>
             <div class="z-ed-side-figs">
               <div><b><%= formatNumber(totals.participants || 0) %></b><span><%= t('Participants') %></span></div>
@@ -25,46 +33,35 @@
         </div></a>
         <% if (totals && totals.survival && totals.survival.checked) { %><div class="z-ed-top-sv"><%- include('../../partials/survival', { sv: totals.survival }) %></div><% } %>
       </div>
+      <%# The team and the Add event button share one row. %>
+      <% const cloneFrom = events; %>
+      <div class="z-lvl-bar">
+      <%- include('../../partials/teamStrip', { team: typeof team !== 'undefined' ? team : [], groups: eventGroups({ organizingCommunity: edition.organizingCommunity, series: sr }) }) %>
       <% if (canRun) { %>
-        <div class="d-flex justify-content-end mb-3"><div class="dropdown">
+        <div class="dropdown ms-auto">
           <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus me-1"></i><%= t('Add event') %></button>
           <div class="dropdown-menu dropdown-menu-end">
-            <% const cloneFrom = events; %>
+
             <a class="dropdown-item" href="/create/event?series=<%= sr.slug %>&edition=<%= edition.slug %>"><i class="ti ti-file-plus me-2"></i><%= t('New event') %></a>
             <% if (cloneFrom.length) { %><button class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-clone"><i class="ti ti-copy me-2"></i><%= t('Clone an event') %></button><% } %>
             <% if (can('importEvents')) { %><button class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-fountain"><i class="ti ti-download me-2"></i><%= t('Import') %></button><% } %>
             <button class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-track"><i class="ti ti-radar me-2"></i><%= t('Track') %><span class="badge bg-azure-lt ms-2">beta</span></button>
           </div>
-        </div></div>
+        </div>
+      <% } %>
+      </div>
+      <% if (canRun) { %>
         <%# Clone: pick the event to copy (its settings, dates and team go into a new event here). %>
         <% if (cloneFrom.length) { %><div class="collapse mb-3" id="add-clone"><div class="z-clone-pick">
           <div class="z-src2-head"><span class="z-src2-ic is-track"><i class="ti ti-copy"></i></span><div class="min-w-0"><b><%= t('Clone an event') %></b><small><%= t('settings, dates and team; give it its own name and wiki.') %></small></div></div>
           <ul class="z-src2-list"><% cloneFrom.forEach((e) => { %><li><a class="text-truncate" href="<%= eventPath(e) %>/clone"><i class="ti ti-copy me-1"></i><%= e.title %></a></li><% }) %></ul>
         </div></div><% } %>
-        <% if (can('importEvents')) { %>
-          <form method="post" action="/series/<%= sr.slug %>/<%= edition.slug %>/fountain" class="card collapse mb-3" id="add-fountain">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <input type="hidden" name="mode" value="import">
-            <div class="card-header"><h3 class="card-title"><i class="ti ti-download me-2"></i><%= t('Import') %></h3></div>
-            <div class="card-body"><div class="row g-2 align-items-end">
-              <div class="col-12"><label class="form-label" for="af-code"><%= t('Links, one per line (Feather or Fountain)') %></label><textarea class="form-control" id="af-code" name="code" rows="3" required placeholder="https://feather.toolforge.org/contests/…&#10;https://fountain.toolforge.org/editathons/wam2026-bn"></textarea></div>
-              <% if (seriesType) { %><input type="hidden" name="type" value="<%= seriesType %>"><% } else { %><div class="col-6 col-md-3"><label class="form-label" for="af-type"><%= t('Type') %></label><select class="form-select" id="af-type" name="type"><option value="writing"><%= t('Writing contest') %></option><option value="editathon"><%= t('Edit-a-thon') %></option></select></div><% } %>
-              <div class="col-6 col-md-3"><button class="btn btn-primary w-100" type="submit"><%= t('Continue') %></button></div>
-            </div></div>
-          </form>
-        <% } %>
       <% } %>
-      <%- include('../../partials/levelSources', { umbrellas: edition.featherCode ? [{ title: '', code: edition.featherCode, auto: edition.featherAuto, syncedAt: edition.featherSyncedAt, base: '/series/' + sr.slug + '/' + edition.slug }] : [], events: events.map((ev) => ({ ...ev, _umb: edition.featherCode })), trackers: typeof levelTrackers !== 'undefined' ? levelTrackers : [], trackAction: '/series/' + sr.slug + '/' + edition.slug + '/track', canRun, importable: can('importEvents') }) %>
+      <% if (canRun) { %><%- include('../../partials/levelSources', { umbrellas: edition.featherCode ? [{ title: '', code: edition.featherCode, auto: edition.featherAuto, syncedAt: edition.featherSyncedAt, base: '/series/' + sr.slug + '/' + edition.slug }] : [], events: events.map((ev) => ({ ...ev, _umb: edition.featherCode })), trackers: typeof levelTrackers !== 'undefined' ? levelTrackers : [], trackAction: '/series/' + sr.slug + '/' + edition.slug + '/track', canRun, importable: can('importEvents'), importAction: '/series/' + sr.slug + '/' + edition.slug + '/fountain', importType: seriesType }) %><% } %>
       <% if (canRun) { %><div class="mb-3"><%- include('../../partials/inlineEdit', { action: `/series/${sr.slug}/${edition.slug}/update`, name: 'description', value: edition.description, label: t('Description'), multiline: true, maxlength: 2000, hidden: { title: edition.title, startDate: day(edition.startDate), endDate: day(edition.endDate), back: 'overview' }, viewTag: 'p', viewClass: 'text-secondary m-0', emptyText: t('Add a description') }) %></div>
       <% } else if (edition.description) { %><p class="text-secondary" style="white-space: pre-line"><%= edition.description %></p><% } %>
       <% const edPrizeGroups = [{ label: sr.title, icon: 'stack-2', prizes: prizesOf(sr.prizes) }, { label: edition.identifier || edition.title, icon: 'calendar', prizes: prizesOf(edition.prizes) }]; %>
       <% if (edPrizeGroups.some((g) => g.prizes.length)) { %><div class="mb-3"><%- include('../../partials/prizeList', { groups: edPrizeGroups }) %></div><% } %>
-      <% if (nav.prev || nav.next) { %>
-        <div class="z-ed-strip mb-3">
-          <% if (nav.prev) { %><a class="card card-sm card-link z-ed-nav" href="/<%= sr.slug %>/<%= nav.prev.slug %>"><div class="card-body"><i class="ti ti-chevron-left"></i><div><small class="text-secondary"><%= t('Previous edition') %></small><b><%= digits(nav.prev.identifier || nav.prev.slug) %></b><small class="text-secondary"><%= tn('{n} participant', '{n} participants', nav.prev.participants) %> · <%= tn('{n} entry', '{n} entries', nav.prev.entries) %></small></div></div></a><% } %>
-          <% if (nav.next) { %><a class="card card-sm card-link z-ed-nav is-next" href="/<%= sr.slug %>/<%= nav.next.slug %>"><div class="card-body"><div><small class="text-secondary"><%= t('Next edition') %></small><b><%= digits(nav.next.identifier || nav.next.slug) %></b><small class="text-secondary"><%= tn('{n} participant', '{n} participants', nav.next.participants) %> · <%= tn('{n} entry', '{n} entries', nav.next.entries) %></small></div><i class="ti ti-chevron-right"></i></div></a><% } %>
-        </div>
-      <% } %>
       <% if (!events.length) { %>
         <div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No events in this edition yet') }) %></div>
       <% } else { %>
@@ -72,16 +69,17 @@
            events.forEach((ev) => { ev._umb = edition.featherCode; ev._sync = evSync(ev); });
            const SRC = srcKinds();
            const srcN = (k) => (k === 'all' ? events.length : events.filter((ev) => ev._sync.kind === k).length); %>
-        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap"><span class="text-secondary small"><%= tn('{n} event', '{n} events', events.length) %></span>
-          <% if (SRC.slice(1).filter(([k]) => srcN(k)).length > 1) { %><nav class="z-msg-chips z-src-chips me-auto" aria-label="<%= t('Source') %>" data-src-filter="<%= asTable ? '#ed-events tbody' : '#ed-list' %>"><% SRC.forEach(([k, icon, label], i) => { const n = srcN(k); if (k !== 'all' && !n) return; %><button type="button" class="<%= i ? '' : 'is-on' %>" data-src-k="<%= k %>"><%- icon %><%= t(label) %><b><%= formatNumber(n) %></b></button><% }) %></nav><% } else { %><span class="me-auto"></span><% } %>
-          <div class="btn-group btn-group-sm" role="group" aria-label="<%= t('View') %>">
-            <a class="btn<%= asTable ? '' : ' active' %>" href="?view=cards"<%- asTable ? '' : ' aria-current="true"' %>><i class="ti ti-layout-grid me-1"></i><%= t('Cards') %></a>
-            <a class="btn<%= asTable ? ' active' : '' %>" href="?view=table"<%- asTable ? ' aria-current="true"' : '' %>><i class="ti ti-table me-1"></i><%= t('Table') %></a>
-          </div>
-        </div>
+        <h2 class="z-ev-section-head z-sr-head"><span class="z-ev-ico"><i class="ti ti-calendar-event"></i></span><span class="z-ev-ht"><span class="z-ev-title"><%= t('Events') %><span class="z-ev-count"><%= formatNumber(events.length) %></span></span></span><span class="z-ev-rule"></span>
+          <span class="z-ed-view" role="group" aria-label="<%= t('View') %>">
+            <a class="<%= asTable ? '' : 'is-on' %>" href="?view=cards" title="<%= t('Cards') %>" aria-label="<%= t('Cards') %>"<%- asTable ? '' : ' aria-current="true"' %>><i class="ti ti-layout-grid"></i></a>
+            <a class="<%= asTable ? 'is-on' : '' %>" href="?view=table" title="<%= t('Table') %>" aria-label="<%= t('Table') %>"<%- asTable ? ' aria-current="true"' : '' %>><i class="ti ti-table"></i></a>
+          </span>
+        </h2>
+        <% if (events.length > 3) { %><%- include('../../partials/listFilter', { target: asTable ? '#ed-events tbody' : '#ed-list', fields: lfEvFields(events), sorts: [['', 'Sort'], ['date:desc', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']] }) %><% } %>
+        <% if (SRC.slice(1).filter(([k]) => srcN(k)).length > 1) { %><nav class="z-msg-chips z-src-chips mb-3" aria-label="<%= t('Source') %>" data-src-filter="<%= asTable ? '#ed-events tbody' : '#ed-list' %>"><% SRC.forEach(([k, icon, label], i) => { const n = srcN(k); if (k !== 'all' && !n) return; %><button type="button" class="<%= i ? '' : 'is-on' %>" data-src-k="<%= k %>"><%- icon %><%= t(label) %><b><%= formatNumber(n) %></b></button><% }) %></nav><% } %>
         <% if (!asTable) { %>
           <div class="row row-cards" id="ed-list">
-            <% events.forEach((c, i) => { const rs = rows[i] && rows[i].stats; %><div class="col-md-6 col-xl-4" data-src="<%= c._sync.kind %>"><%- include('../../partials/contestCard', { c, roles: [], stats: rs ? { e: rs.entries || 0, a: rs.approved || 0 } : null }) %></div><% }) %>
+            <% events.forEach((c, i) => { const rs = rows[i] && rows[i].stats; %><div class="col-md-6 col-xl-4" data-src="<%= c._sync.kind %>"<%- lfEv(c) %>><%- include('../../partials/contestCard', { c, roles: [], stats: rs ? { e: rs.entries || 0, a: rs.approved || 0 } : null }) %></div><% }) %>
           </div>
         <% } else { %>
         <%# Events as a table: language (its own name and English), project, dates. %>
@@ -91,12 +89,12 @@
              return { code, own: nm(code), en: nm('en') }; }; %>
         <% const sth = (label, cls = '') => `<th class="${cls}" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>${h(label)}<i class="ti ti-selector"></i></button></th>`; %>
         <div class="card">
-          <% if (events.length > 6) { %><div class="card-body py-2 border-bottom"><div class="input-icon"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input type="search" class="form-control form-control-sm" placeholder="<%= t('Language, project or name') %>" data-filter-rows="#ed-events" aria-label="<%= t('Search') %>"></div></div><% } %>
+          
           <div class="table-responsive"><table class="table table-vcenter card-table z-ed-table" id="ed-events" data-sortable>
           <thead><tr><%- sth(t('Language')) %><%- sth(t('Project')) %><%- sth(t('Event')) %><%- sth(t('Source')) %><%- sth(t('Dates')) %><%- sth(t('Participants'), 'text-end') %><%- sth(t('Entries'), 'text-end') %><%- sth(t('Accepted'), 'text-end') %><%- sth(t('Words'), 'text-end') %><%- sth(t('Status'), 'text-end') %></tr></thead>
           <tbody>
           <% events.forEach((c) => { const R = (rows[events.indexOf(c)] || {}).stats || {}; const L = langOf(c.primaryWiki); const P = eventProject(c); const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' }; %>
-            <tr class="st-<%= c.status %>" data-src="<%= c._sync.kind %>" data-filter-text="<%= [L && L.own, L && L.en, L && L.code, P.label, c.title].filter(Boolean).join(' ').toLowerCase() %>">
+            <tr class="st-<%= c.status %>" data-src="<%= c._sync.kind %>"<%- lfEv(c).replace(/data-lf-text="/, 'data-lf-text="' + h([L && L.own, L && L.en, L && L.code, P.label].filter(Boolean).join(' ').toLowerCase()) + ' ') %>>
               <td><% if (L) { %><b><%= L.own %></b><% if (L.en !== L.own) { %><span class="d-block text-secondary small fw-normal"><%= L.en %></span><% } %><% } else { %>—<% } %></td>
               <td class="text-nowrap" data-v="<%= t(P.label) %>"><span class="z-proj-name z-pc-ink" style="--z-proj: <%= P.color %>"><%= t(P.label) %></span></td>
               <td><a href="<%= c.path %>"><%= c.title %></a></td>
@@ -138,7 +136,9 @@
           <div class="col-6 col-md-2"><label class="form-label" for="ed-year"><%= t('Year') %></label><input class="form-control" type="number" id="ed-year" name="year" min="1900" max="2200" value="<%= edition.year || '' %>"></div>
           <div class="col-6 col-md-2"><label class="form-label" for="ed-status"><%= t('Status') %></label><% if (edition.status === 'archived') { %><div class="form-control-plaintext"><%= t('Archived') %></div><% } else { %><select class="form-select" id="ed-status" name="status"><% [['draft', 'Draft'], ['planned', 'Planned'], ['upcoming', 'Upcoming'], ['active', 'Active'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].forEach(([k, l]) => { %><option value="<%= k %>"<%= ownStatus === k ? ' selected' : '' %>><%= t(l) %></option><% }) %></select><% } %></div>
           <div class="col-md-2"><label class="form-label" for="ed-vis"><%= t('Who can see it') %></label><select class="form-select" id="ed-vis" name="visibility"><% [['public', 'Public'], ['unlisted', 'Link only'], ['private', 'Members only']].forEach(([k, l]) => { %><option value="<%= k %>"<%= (edition.visibility || 'public') === k ? ' selected' : '' %>><%= t(l) %></option><% }) %></select></div>
-          <div class="col-12"><label class="form-label" for="ed-logo"><%= t('Logo') %></label><input class="form-control" id="ed-logo" name="logoUrl" value="<%= edition.logoUrl || '' %>" placeholder="https://upload.wikimedia.org/…"></div>
+          <div class="col-md-6"><label class="form-label" for="ed-logo"><%= t('Logo') %></label><input class="form-control" id="ed-logo" name="logoUrl" value="<%= edition.logoUrl || '' %>" placeholder="https://upload.wikimedia.org/…"></div>
+          <div class="col-md-6"><label class="form-label" for="ed-banner"><%= t('Banner') %></label><input class="form-control" id="ed-banner" name="bannerUrl" value="<%= edition.bannerUrl || '' %>" placeholder="<%= sr.bannerUrl || 'https://upload.wikimedia.org/…' %>"></div>
+          <%- include('../../partials/orgPickers', { text: edition.organizingCommunity }) %>
           <div class="col-12"><label class="form-label" for="ed-prizes"><%= t('Prizes for every event in the edition') %></label><textarea class="form-control" id="ed-prizes" name="prizes" rows="3" placeholder="<%= t('One per line: place | prize') %>"><%= prizesText(edition.prizes) %></textarea><div class="form-hint"><%= t('Each event can add its own prizes too.') %></div></div>
           <div class="col-12"><a class="btn" href="/series/<%= sr.slug %>/<%= edition.slug %>/certificates"><i class="ti ti-award me-1"></i><%= t('Certificates and wiki medals') %></a><div class="form-hint"><%= t('Used by every event in the edition that has none of its own.') %></div></div>
           <div class="col-12"><label class="form-label" for="ed-desc"><%= t('Description') %></label><textarea class="form-control" id="ed-desc" name="description" rows="2" maxlength="2000"><%= edition.description %></textarea></div>

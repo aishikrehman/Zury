@@ -1775,7 +1775,7 @@ th.text-end .z-sort-th { flex-direction: row-reverse; }
 .z-config .z-form-group-title { font-size: .95rem; margin-bottom: .5rem; }
 .z-config .wizard-pane > h3 { font-size: 1rem; margin-bottom: .25rem !important; }
 .z-config .wizard-pane > h3 + p { margin-bottom: .75rem !important; font-size: .85rem; }
-.z-config .row.g-3 { --tblr-gutter-y: .6rem; --tblr-gutter-x: .9rem; }
+.z-config .row.g-3 { --tblr-gutter-y: 1.1rem; --tblr-gutter-x: .9rem; }
 .z-config .row.mb-4, .z-config .mb-4 { margin-bottom: 1rem !important; }
 .z-config .form-label { margin-bottom: .25rem; }
 .z-config .form-hint { margin-top: .15rem; font-size: 0.8125rem; }
@@ -2017,9 +2017,6 @@ th.text-end .z-sort-th { flex-direction: row-reverse; }
 
 @media (max-width: 767.98px) { .z-subs-table tr.z-group-row > td { display: block; padding: .6rem .75rem !important; border-bottom: 1px solid var(--z-border); }  .z-group-caret { font-size: 1rem; } }
 /* Reviewer's note: an icon by the title; a click opens it in a small pop-up. */
-.z-note-btn { position: relative; display: inline-flex; align-items: center; margin-left: .25rem; color: var(--z-brand); cursor: pointer; vertical-align: middle; }
-.z-note-pop { display: none; position: absolute; z-index: 20; top: calc(100% + .35rem); left: -.5rem; width: min(22rem, 80vw); padding: .55rem .7rem; border: 1px solid var(--z-border); border-radius: 8px; background: var(--z-surface); color: var(--z-fg); box-shadow: var(--z-shadow-lg); white-space: normal; line-height: 1.55; cursor: auto; }
-.z-note-btn.is-open .z-note-pop { display: block; }
 .z-subs-table .z-c-rev .ti { font-family: "tabler-icons" !important; }
 
 .z-st { display: inline-flex; flex-direction: column; line-height: 1.2; min-width: 3.5rem; }
@@ -2028,7 +2025,9 @@ th.text-end .z-sort-th { flex-direction: row-reverse; }
 
 .z-imp:has([data-imp-tab][value="wiki"]:checked) .z-imp-pane[data-pane="wiki"],
 .z-imp:has([data-imp-tab][value="text"]:checked) .z-imp-pane[data-pane="text"],
-.z-imp:has([data-imp-tab][value="fountain"]:checked) .z-imp-pane[data-pane="fountain"] { display: block; }
+.z-imp:has([data-imp-tab][value="fountain"]:checked) .z-imp-pane[data-pane="fountain"],
+.z-imp:has([data-imp-tab][value="category"]:checked) .z-imp-pane[data-pane="category"],
+.z-imp:has([data-imp-tab][value="montage"]:checked) .z-imp-pane[data-pane="montage"] { display: block; }
 /* Restored: leaderboard on phones, import table, split Submit button. */
 @media (max-width: 767.98px) {
   .z-lb, .z-lb tbody { display: block; width: 100%; }
@@ -2168,8 +2167,6 @@ h5, .h5, h6, .h6, .btn-sm, .input-group-sm > .btn, .btn-group-sm > .btn, .dropdo
   .z-lb .z-sort-th { white-space: nowrap; }
 }
 /* The open note, placed on the page under its icon. */
-.z-note-btn .z-note-pop { display: none !important; }
-.z-note-float { position: absolute; z-index: 1060; padding: .6rem .75rem; border: 1px solid var(--z-border); border-radius: 8px; background: var(--z-surface); color: var(--z-fg); box-shadow: var(--z-shadow-lg); white-space: normal; line-height: 1.6; font-size: .875rem; }
 @media (max-width: 767.98px) {
   .card .table.z-lb > thead > tr > th, .card .table.z-lb > tbody > tr > td { padding: .55rem .75rem !important; border-bottom: 1px solid var(--z-border) !important; vertical-align: middle; }
   .card .table.z-lb > thead > tr > th:first-child, .card .table.z-lb > tbody > tr > td:first-child { padding-left: 1rem !important; }
@@ -2490,6 +2487,8 @@ html.z-theme-dark .z-hero2-text h1 { color: #e8eefc; } html.z-theme-dark .z-hero
 .z-communities { display: flex; flex-wrap: wrap; gap: .6rem; }
 .z-community { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: 999px; background: var(--z-brand-soft); color: var(--z-brand-ink); font-weight: 600; }
 .z-community small { font-weight: 400; color: var(--z-fg-muted); }
+a.z-community { text-decoration: none; }
+a.z-community:hover { background: color-mix(in srgb, var(--z-brand-ink) 12%, var(--z-brand-soft)); }
 .z-band .z-cta { background: linear-gradient(180deg, var(--z-brand-soft) 0%, var(--z-bg) 100%); }
 @media (prefers-reduced-motion: reduce) { .z-map-dot::after { animation: none; } }
 
@@ -2611,7 +2610,9 @@ html.z-theme-dark .z-band.is-soft { background: var(--z-bg); }
  
 .z-create-ico { width: 3rem; height: 3rem; border-radius: .8rem; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--z-brand); background: var(--z-brand-soft); margin-bottom: .4rem; }
 .z-series-card { position: relative; }
-.z-series-card .card-link-cover { position: absolute; inset: 0; z-index: 1; }
+.z-series-card .card-link-cover, .z-org-card .card-link-cover { position: absolute; inset: 0; z-index: 1; }
+.z-org-card { position: relative; }
+.z-org-card:hover { border-color: var(--tblr-primary); }
 .z-series-card .card-footer { position: relative; z-index: 2; }
 
 /* The one Create page: its three tabs. */
@@ -3487,7 +3488,7 @@ a.z-link-row:hover { background: var(--tblr-bg-surface-secondary, #f6f8fb); colo
   .z-ed-top .z-ed-side-figs { grid-template-columns: repeat(4, 1fr); }
 }
 /* Series statistics: the whole series in figures, wikis and people edition by edition */
-.z-ss-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: .6rem; }
+.z-ss-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: .6rem; }
 .z-ss-figs .card { margin: 0; }
 .z-ss-figs .card-body { display: grid; grid-template-columns: auto 1fr; column-gap: .55rem; align-items: center; }
 .z-ss-figs .ti { grid-row: span 2; font-size: 1.25rem; color: var(--z-brand); }
@@ -4642,9 +4643,9 @@ html.z-theme-dark .z-issues-head > b { background: rgba(232, 89, 12, .2); color:
 
 /* Series and edition header: the logo sits beside the name, like an event's. */
 .page-header .z-account-bar:has(> .z-lvl-logo) { flex-wrap: nowrap; align-items: center; gap: 1rem; }
-.z-lvl-logo { flex: none; width: 4.25rem; height: 4.25rem; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; background: var(--z-surface); box-shadow: 0 0 0 1px var(--z-border), 0 12px 28px -18px rgba(15, 23, 42, .45); overflow: hidden; }
-.z-lvl-logo img { width: 82%; height: 82%; object-fit: contain; }
-.z-lvl-logo.is-icon { color: #fff; font-size: 1.9rem; box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--z-brand) 75%, transparent); background: linear-gradient(140deg, var(--z-brand), color-mix(in srgb, var(--z-brand) 60%, #000)); }
+.z-lvl-logo { flex: none; width: 4.25rem; height: 4.25rem; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; background: transparent; box-shadow: none; overflow: hidden; }
+.z-lvl-logo img { width: 100%; height: 100%; object-fit: contain; }
+.z-lvl-logo.is-icon { color: var(--z-brand); font-size: 1.9rem; box-shadow: none; background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)); }
 @media (max-width: 575.98px) {
   .page-header .z-account-bar:has(> .z-lvl-logo) { flex-wrap: wrap; gap: .75rem; }
   .z-lvl-logo { width: 3.25rem; height: 3.25rem; border-radius: 14px; font-size: 1.45rem; }
@@ -5165,7 +5166,7 @@ html .z-subs-table td.z-c-status .badge { padding: .15rem .6rem !important; bord
    title (with its date) and actions; participant, words and status; reviewers (only when there are any). */
 @media (max-width: 767.98px) {
   html .z-subs-table:not(.is-people) tr:not(.z-group-row):not(.z-group-head) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto auto !important;
-    grid-template-areas: "tick title title act" "tick who words status" "tick rev rev rev" !important; column-gap: .6rem !important; row-gap: .25rem !important; align-items: center; }
+    grid-template-areas: "tick title title act" "tick who words status" "tick date rev rev" !important; column-gap: .6rem !important; row-gap: .25rem !important; align-items: center; }
   html .z-subs-table:not(.is-people) .z-c-tick { grid-area: tick; }
   html .z-subs-table:not(.is-people) .z-c-title { grid-area: title; min-width: 0; }
   html .z-subs-table:not(.is-people) .z-c-act { grid-area: act; }
@@ -5313,7 +5314,7 @@ html body .z-review-layout .z-full-lead:hover, html.z-review-full body .z-review
 @media (min-width: 768px) {
   .z-subs-table.is-people .z-pgrid.z-pgrid2 { column-gap: 0; align-items: stretch; }
   .z-subs-table.is-people .z-pgrid.z-pgrid2 > * { padding-block: .7rem; }
-  .z-subs-table.is-people .z-pgrid.z-pgrid2 > :not(:first-child) { border-inline-start: 1px solid var(--z-border); padding-inline: .85rem; display: flex; align-items: center; justify-content: flex-end; justify-self: stretch; }
+  .z-subs-table.is-people .z-pgrid.z-pgrid2 > :not(:first-child) { padding-inline: .85rem; display: flex; align-items: center; justify-content: flex-end; justify-self: stretch; }
   .z-subs-table.is-people .z-pgrid.z-pgrid2 > .z-pcell { flex-direction: column; align-items: flex-end; justify-content: center; }
   /* header */
   .z-subs-table.is-people tr.z-group-head > td { padding-block: 0 !important; background: var(--tblr-bg-surface) !important; border-bottom: 1px solid var(--z-border-strong) !important; }
@@ -5323,7 +5324,7 @@ html body .z-review-layout .z-full-lead:hover, html.z-review-full body .z-review
   .z-subs-table.is-people .z-group-head .z-psort.is-ok { color: var(--z-green); } .z-subs-table.is-people .z-group-head .z-psort.is-bad { color: var(--z-red); } .z-subs-table.is-people .z-group-head .z-psort.is-wait { color: var(--z-wait, #ac6600); }
   .z-subs-table.is-people .z-group-head .z-psort[aria-sort] { color: var(--z-brand); }
   /* a person */
-  .z-subs-table.is-people tr.z-group-row > td { padding-block: 0 !important; background: var(--tblr-bg-surface) !important; border-top: 1px solid var(--z-border) !important; box-shadow: inset 3px 0 0 transparent; transition: background .12s; }
+  .z-subs-table.is-people tr.z-group-row > td { padding-block: 0 !important; background: var(--tblr-bg-surface) !important; border-top: 0 !important; box-shadow: inset 3px 0 0 transparent; transition: background .12s; }
   .z-subs-table.is-people tr.z-group-row:hover > td { background: var(--z-hover) !important; }
   .z-subs-table.is-people tr.z-group-row:not(.is-folded) > td { background: color-mix(in srgb, var(--z-brand) 6%, var(--tblr-bg-surface)) !important; box-shadow: inset 3px 0 0 var(--z-brand); border-top-color: var(--z-border-strong) !important; }
   .z-subs-table.is-people .z-pg-name { gap: .5rem; font-weight: 600; font-size: .9375rem; }
@@ -5332,7 +5333,7 @@ html body .z-review-layout .z-full-lead:hover, html.z-review-full body .z-review
   .z-subs-table.is-people .z-pgrid.z-pgrid2 > span[data-v] { font-weight: 600; }
   .z-subs-table.is-people tr.z-group-row[data-top] .z-pgrid > span[data-v] { color: inherit; }
   /* their entries */
-  .z-subs-table.is-people tr[data-group]:not([hidden]) > td { background: color-mix(in srgb, var(--z-brand) 2%, var(--z-surface-2)) !important; border-top: 1px dashed var(--z-border) !important; }
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td { background: color-mix(in srgb, var(--z-brand) 2%, var(--z-surface-2)) !important; border-top: 0 !important; }
   .z-subs-table.is-people tr[data-group] > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--z-brand) 45%, transparent) !important; }
 }
 
@@ -5340,7 +5341,7 @@ html body .z-review-layout .z-full-lead:hover, html.z-review-full body .z-review
    title and actions; reviewer, words and status — in fixed columns so icons and badges line up.
    The person's own name is not repeated. */
 @media (max-width: 767.98px) {
-  html .z-subs-table.is-people tr[data-group]:not([hidden]) { display: grid !important; grid-template-columns: 1.4rem minmax(0, 1fr) auto 5.6rem !important; grid-template-areas: "tick title title act" "tick rev words status" !important; column-gap: .6rem !important; row-gap: .3rem !important; align-items: center; padding: .65rem .75rem .65rem 1.1rem !important; }
+  html .z-subs-table.is-people tr[data-group]:not([hidden]) { display: grid !important; grid-template-columns: 1.4rem minmax(0, 1fr) auto 5.6rem !important; grid-template-areas: "tick title title act" "tick rev words status" "tick date date date" !important; column-gap: .6rem !important; row-gap: .3rem !important; align-items: center; padding: .65rem .75rem .65rem 1.1rem !important; }
   html .z-subs-table.is-people tr[data-group] > td { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
   html .z-subs-table.is-people tr[data-group] .z-c-tick { grid-area: tick; }
   html .z-subs-table.is-people tr[data-group] > td.z-c-title, html .z-subs-table.is-people tr[data-group] > td.z-c-tick { padding: 0 !important; }
@@ -5358,11 +5359,11 @@ html body .z-review-layout .z-full-lead:hover, html.z-review-full body .z-review
 /* People view: alternate shades. Every other person is pale grey; an opened person's entries take
    a blue band, the next opened person's a grey one, and the last entry closes the block with a
    firmer line. Phones colour the rows, PCs the cells. */
-html .z-subs-table.is-people tr.z-group-row.is-alt, html .z-subs-table.is-people tr.z-group-row.is-alt > td { background: color-mix(in srgb, #948b80 17%, var(--tblr-bg-surface)) !important; }
-html .z-subs-table.is-people tr.z-group-row:not(.is-folded), html .z-subs-table.is-people tr.z-group-row:not(.is-folded) > td { background: color-mix(in srgb, #8c8680 22%, var(--tblr-bg-surface)) !important; }
-html .z-subs-table.is-people tr.z-group-row.is-alt:not(.is-folded), html .z-subs-table.is-people tr.z-group-row.is-alt:not(.is-folded) > td { background: color-mix(in srgb, #8c8680 22%, var(--tblr-bg-surface)) !important; }
-html .z-subs-table.is-people tr[data-group]:not([hidden]) { background: color-mix(in srgb, #8c8680 6%, var(--tblr-bg-surface)) !important; }
-html .z-subs-table.is-people tr[data-group].is-alt:not([hidden]) { background: color-mix(in srgb, #8c8680 10%, var(--tblr-bg-surface)) !important; }
+
+/* By participant: an opened person in the theme colour (its header lightly tinted, a bar down the side); its entries stay white. */
+html body .z-subs-table.is-people tr.z-group-row:not(.is-folded), html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) > td, html body .z-subs-table.is-people tr.z-group-row.is-alt:not(.is-folded), html body .z-subs-table.is-people tr.z-group-row.is-alt:not(.is-folded) > td { background-color: color-mix(in srgb, var(--z-brand) 7%, var(--tblr-bg-surface)) !important; }
+html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-user-name, html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-group-caret { color: var(--z-brand) !important; }
+html body .z-subs-table.is-people tr[data-group]:not([hidden]), html body .z-subs-table.is-people tr[data-group].is-alt:not([hidden]), html body .z-subs-table.is-people tr[data-group]:not([hidden]) > td { background-color: var(--tblr-bg-surface) !important; }
 @media (min-width: 768px) {
   html .z-subs-table.is-people tr[data-group]:not([hidden]) > td { background: transparent !important; }
   html .z-subs-table.is-people tr.z-group-row.is-alt:not(.is-folded) > td { box-shadow: inset 3px 0 0 var(--z-brand); }
@@ -5386,7 +5387,11 @@ html .z-subs-table.is-people tr[data-group].is-alt:not([hidden]) { background: c
 /* The row of table tools above the list: select all (over the rows' tick boxes), open all,
    the bulk actions once something is ticked, and (people view) words / articles / both. */
 .z-table-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; padding: .5rem .75rem; border-bottom: 1px solid var(--tblr-border-color); min-height: 2.9rem; }
-.z-table-tools .z-tt-all { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; cursor: pointer; margin: 0; }
+/* "Select all" is a pill like "Open all", its tick box inside. */
+.z-table-tools .z-tt-all, .z-auto-tools .z-tt-all { display: inline-flex; align-items: center; gap: .35rem; height: 1.75rem; padding: 0 .65rem 0 .45rem; cursor: pointer; margin: 0; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--z-brand) 35%, var(--z-border));
+  background: color-mix(in srgb, var(--z-brand) 5%, var(--tblr-bg-surface)); color: var(--z-brand); font-size: .78rem; font-weight: 600; white-space: nowrap; flex: none; }
+.z-table-tools .z-tt-all:hover, .z-auto-tools .z-tt-all:hover, .z-auto-tools .z-tt-all:has(input:is(:checked, :indeterminate)), .z-table-tools .z-tt-all:has(input:is(:checked, :indeterminate)) { background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)); border-color: var(--z-brand); }
+.z-table-tools .z-tt-all > input, .z-auto-tools .z-tt-all > input { width: .9rem !important; height: .9rem !important; }
 .z-table-tools .z-bulk-slot:empty { display: none; }
 .z-table-tools .z-show-pick { margin-inline-start: auto; }
 .z-table-tools:not(:has(> :not(.z-bulk-slot:empty))) { display: none; }
@@ -5405,9 +5410,16 @@ html .z-subs-table.is-people tr[data-group].is-alt:not([hidden]) { background: c
   .z-table-tools { gap: .5rem; padding-inline: .6rem; }
 }
 
-/* All entries: every other row is pale grey, so rows are easy to follow across. */
-html .z-subs-table:not(.is-people) > tbody > tr:nth-child(even):not(.z-group-row) > td { background: color-mix(in srgb, #948b80 17%, var(--tblr-bg-surface)) !important; }
-@media (max-width: 767.98px) { html .z-subs-table:not(.is-people) > tbody > tr:nth-child(even):not(.z-group-row) { background: color-mix(in srgb, #948b80 17%, var(--tblr-bg-surface)) !important; } html .z-subs-table:not(.is-people) > tbody > tr > td { background: transparent !important; } }
+/* All entries: white rows with a designed dotted line between them (round dots, evenly spaced, a soft
+   tint of the brand colour) in place of grey bands. Drawn as a background so the dots stay round. */
+:root { --z-dots: linear-gradient(90deg, color-mix(in srgb, var(--tblr-primary) 40%, transparent) 0 2px, transparent 2px); }
+html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table > tbody > tr > td { border-bottom: 0 !important; background-image: var(--z-dots) !important; background-size: 5px 1px !important; background-repeat: repeat-x !important; background-position: 0 100% !important; }
+html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table > tbody > tr:last-child > td { background-image: none !important; }
+html .z-subs-table > tbody > tr:not(.z-group-row):hover > td { background-color: color-mix(in srgb, var(--tblr-primary) 4%, var(--tblr-bg-surface)) !important; }
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table > tbody > tr { border-bottom: 0 !important; background-image: var(--z-dots) !important; background-size: 5px 1px !important; background-repeat: repeat-x !important; background-position: 0 100% !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table > tbody > tr > td { background-image: none !important; border-bottom: 0 !important; }
+}
 
 /* "One colour": figures in the entries table in the text colour, headings muted; the small dots
    on phones keep their colour so each figure is still told apart. */
@@ -5454,7 +5466,6 @@ html.z-mono .z-subs-table .z-group-head .z-psort[aria-sort] { color: var(--z-bra
 /* By participant, one calm scheme: folded people alternate white / grey; an opened person is a
    grey band with a blue edge, their entries sit on white with the same blue edge (no second
    shade), and a firm line closes the block. */
-html body .z-subs-table.is-people tr.z-group-row:not(.is-folded), html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) > td { background: color-mix(in srgb, #948b80 20%, var(--tblr-bg-surface)) !important; }
 html body .z-subs-table.is-people tr[data-group]:not([hidden]), html body .z-subs-table.is-people tr[data-group].is-alt:not([hidden]) { background: var(--tblr-bg-surface) !important; }
 @media (min-width: 768px) {
   html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) > td { box-shadow: inset 3px 0 0 var(--z-brand) !important; }
@@ -5472,7 +5483,7 @@ html body .z-subs-table.is-people tr[data-group]:not([hidden]), html body .z-sub
 .z-ttf:hover { border-color: color-mix(in srgb, var(--z-brand) 40%, var(--z-border)); }
 .z-ttf > .ti { font-size: 1rem; }
 html .z-ttf > select.form-select { appearance: none !important; border: 0 !important; background: transparent url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M6 9l6 6l6 -6'/%3e%3c/svg%3e") no-repeat right center / .8rem !important; box-shadow: none !important; padding: 0 1.05rem 0 0 !important; field-sizing: content; height: auto; min-height: 0; width: auto; max-width: 11rem; font-size: .8rem; font-weight: 600; color: var(--z-fg); cursor: pointer; text-overflow: ellipsis; }
-.z-ttf-n { order: 3; margin-inline-start: .15rem; padding: 0 .4rem; min-width: 1.3rem; height: 1.15rem; line-height: 1.15rem; text-align: center; border-radius: 999px; font-size: .7rem; font-weight: 700; background: color-mix(in srgb, #948b80 16%, var(--tblr-bg-surface)); color: var(--z-fg); }
+.z-ttf-n { order: 3; margin-inline-start: .15rem; padding: 0 .4rem; min-width: 1.3rem; height: 1.15rem; line-height: 1.15rem; text-align: center; border-radius: 999px; font-size: .7rem; font-weight: 700; background: color-mix(in srgb, var(--z-brand) 10%, var(--tblr-bg-surface)); color: var(--z-fg); }
 .z-ttf.is-on { border-color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 7%, var(--tblr-bg-surface)); color: var(--z-brand); }
 .z-ttf.is-on > select.form-select { color: var(--z-brand) !important; background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233366cc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M6 9l6 6l6 -6'/%3e%3c/svg%3e") !important; }
 .z-ttf.is-on .z-ttf-n { background: var(--z-brand); color: #fff; }
@@ -6185,3 +6196,1136 @@ html.z-dock-on .z-issues.is-bar .z-issues-copy { margin: 0 .2rem 0 0; align-self
 .z-tracked .card-header .card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .z-tracked .card-header .card-actions { flex: none; }
 @media (max-width: 767.98px) { .z-list-head > .z-list-filters > .btn { width: auto !important; flex: none !important; } }
+
+/* Results page, hidden until results: the countdown, large. */
+.z-res-wait .z-cdown-left { font-size: 1.6rem; padding: .3rem 1rem; }
+
+/* A photo in the review window: fitted; zoomed it shows at full size and scrolls. */
+.z-photo { position: relative; flex-direction: column; gap: .5rem; cursor: zoom-in; overflow: hidden; }
+.z-photo img, .z-review-frame .z-photo img { max-width: 100%; max-height: calc(100vh - 11rem); object-fit: contain; }
+.z-photo.is-zoomed { display: block; overflow: auto; cursor: zoom-out; padding: 0; }
+.z-photo.is-zoomed img, .z-review-frame .z-photo.is-zoomed img { max-width: none; max-height: none; border-radius: 0; box-shadow: none; }
+.z-photo.is-zoomed .z-photo-cap { display: none; }
+.z-photo.is-busy { cursor: progress; }
+.z-photo-cap { max-width: 60rem; font-size: .85rem; color: var(--tblr-secondary); text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* Filter pills keep their width (see ui.js). The event-list pills (Chrome's new select) fade a long
+   choice out before the arrow, which the pill draws; the entries-page pills cut it with "…". */
+:is(.z-pill, .z-ttf).is-locked { position: relative; overflow: hidden; }
+html .z-pill.is-locked > select.form-select { flex: 1 1 auto; min-width: 0; max-width: none; width: auto !important; background-image: none !important; -webkit-mask-image: linear-gradient(to left, transparent 1.7rem, #000 2.6rem); mask-image: linear-gradient(to left, transparent 1.7rem, #000 2.6rem); }
+.z-pill.is-locked::after { content: ""; position: absolute; inset-inline-end: .6rem; top: 50%; width: .8rem; height: .8rem; margin-top: -.4rem; pointer-events: none; background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868e96' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M6 9l6 6l6 -6'/%3e%3c/svg%3e") center / contain no-repeat; }
+.z-pill.is-locked.is-on::after { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233366cc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M6 9l6 6l6 -6'/%3e%3c/svg%3e"); }
+html[dir="rtl"] .z-pill.is-locked > select.form-select { -webkit-mask-image: linear-gradient(to right, transparent 1.7rem, #000 2.6rem); mask-image: linear-gradient(to right, transparent 1.7rem, #000 2.6rem); }
+html .z-ttf.is-locked > select.form-select { flex: 1 1 auto; min-width: 0; max-width: none !important; width: auto !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* Photo events: the entries as a gallery. */
+.z-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: .75rem; padding: .9rem; }
+.z-gal-item { position: relative; margin: 0; border: 1px solid var(--tblr-border-color); border-radius: var(--z-radius-sm, 8px); overflow: hidden; background: var(--tblr-bg-surface); }
+.z-gal-img { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: var(--z-surface-2, #f4f5f7); color: var(--tblr-secondary); font-size: 2rem; }
+.z-gal-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
+.z-gal-img:hover img { transform: scale(1.03); }
+.z-gal-tick { position: absolute; top: .45rem; inset-inline-start: .45rem; width: 1.15rem; height: 1.15rem; margin: 0; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.z-gal-status { position: absolute; top: .4rem; inset-inline-end: .4rem; line-height: 1; }
+.z-gal-status .badge { box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.z-gal-item figcaption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .55rem; font-size: .8125rem; min-width: 0; }
+.z-gal-item figcaption .ti { margin-inline-end: .2rem; color: var(--tblr-secondary); }
+.z-gal-mp { flex: none; color: var(--tblr-secondary); font-variant-numeric: tabular-nums; }
+
+/* Photo events: award category picked before submitting. */
+.z-award-pick { display: flex; align-items: center; gap: .5rem; }
+.z-award-pick > .ti { color: var(--tblr-secondary); font-size: 1.1rem; }
+.z-award-pick > select { flex: 1; min-width: 0; }
+.z-bdg-award { margin: 0; }
+.z-bdg-award > select { border: 0; background: transparent; font: inherit; color: inherit; padding: 0; max-width: 10rem; cursor: pointer; }
+.z-bdg-award.is-saving { opacity: .6; }
+.z-bdg-award.is-bad { outline: 1px solid var(--tblr-danger); }
+.z-gal-award { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tblr-primary); }
+/* Review checklist in the entry's bar: each question a chip with ✓ / ✗; red when its answer rejects. */
+.z-bar-checks { display: inline-flex; gap: .35rem; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-inline-start: auto; }
+.z-bar-checks .z-check-row { display: inline-flex; align-items: center; gap: .15rem; flex: none; padding: .1rem .15rem .1rem .55rem; border: 1px solid var(--tblr-border-color); border-radius: 999px; font-size: .8125rem; white-space: nowrap; }
+.z-bar-checks .z-check-q { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; margin-inline-end: .2rem; }
+.z-bar-checks label { position: relative; display: inline-flex; margin: 0; cursor: pointer; }
+.z-bar-checks label input { position: absolute; opacity: 0; pointer-events: none; }
+.z-bar-checks label i { display: inline-flex; align-items: center; justify-content: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; color: var(--tblr-secondary); font-size: .9rem; }
+.z-bar-checks label:hover i { background: var(--z-hover); }
+.z-bar-checks label input:checked + i { background: var(--tblr-primary); color: #fff; }
+.z-bar-checks label input:focus-visible + i { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
+.z-bar-checks .z-check-row.is-pass { border-color: var(--tblr-success); }
+.z-bar-checks .z-check-row.is-fail { border-color: var(--tblr-danger); background: var(--tblr-danger-lt); }
+.z-bar-checks .z-check-row.is-fail label input:checked + i { background: var(--tblr-danger); }
+/* Stars and numbers: the one save button takes the place of Not accept and Accept. */
+.z-decide > [data-decide="score"] { grid-column: span 2; order: 2 !important; flex: 2 1 0 !important; }
+/* Stars and numbers sit in the review bar, just before the save button. */
+.z-decide > .z-bar-stars { order: 2 !important; flex: none; display: inline-flex; align-items: center; margin: 0; }
+.z-decide > .z-bar-stars label { font-size: 1.35rem; line-height: 1; padding: 0 .05rem; }
+.z-decide > .z-bar-score { order: 2 !important; flex: none; width: 6.5rem !important; height: 2rem; }
+.z-decide > [data-decide="score"] { order: 3 !important; }
+@media (max-width: 767.98px) {
+  .z-decide > .z-bar-stars, .z-decide > .z-bar-score { grid-column: 1 / -1; justify-self: center; order: -10 !important; }
+}
+/* Marking bar stars: larger, clearly outlined when empty; each star in two halves. */
+.z-decide > .z-bar-stars { gap: 0; font-size: 1.7rem; }
+.z-bar-stars .z-half { display: inline-block; width: .5em; overflow: hidden; padding: 0 !important; font-size: inherit !important; color: #aab3c0; line-height: 1; }
+.z-bar-stars .z-half > span { display: inline-block; width: 1em; text-align: center; }
+.z-bar-stars .z-half.is-r > span { margin-inline-start: -.5em; }
+.z-bar-stars .z-half.is-l:not(:last-of-type) { margin-inline-start: .08em; }
+.z-bar-stars label:hover, .z-bar-stars label:hover ~ label, .z-bar-stars input:checked ~ label { color: #f5a800; }
+.z-bar-stars .z-star-val { order: -1; display: inline-block; width: 2.2em; text-align: center; font-size: .9rem; font-weight: 600; color: var(--tblr-body-color); font-variant-numeric: tabular-nums; }
+/* A steady bar: wide screens keep it out of sight until it has settled at the bottom (no jump on load). */
+@media (min-width: 992px) {
+  html:not(.z-dock-on) .z-review-side .z-decide, html:not(.z-dock-on) .z-review-side .z-review-comment { visibility: hidden; }
+}
+/* Photo metadata beside the photo. */
+.z-review-frame.has-meta { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(16rem, 32%); gap: .75rem; align-items: start; }
+.z-photo-meta { position: sticky; top: calc(var(--z-entry-top-h, 6rem) + .5rem); max-height: calc(100vh - var(--z-entry-top-h, 6rem) - 5.5rem); overflow-y: auto; padding: .75rem .9rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color); border-radius: 12px; font-size: .8125rem; }
+.z-photo-meta section + section, .z-photo-meta details { margin-top: .75rem; padding-top: .6rem; border-top: 1px solid var(--tblr-border-color); }
+.z-photo-meta h4 { display: flex; align-items: center; gap: .35rem; margin: 0 0 .35rem; font-size: .8125rem; font-weight: 600; }
+.z-photo-meta h4 .ti { color: var(--tblr-secondary); }
+.z-photo-meta dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .15rem .75rem; margin: 0; }
+.z-photo-meta dt { color: var(--tblr-secondary); font-weight: 400; }
+.z-photo-meta dd { margin: 0; overflow-wrap: anywhere; }
+.z-photo-meta dd.is-wide { grid-column: 1 / -1; }
+.z-photo-meta summary { cursor: pointer; font-weight: 600; margin-bottom: .35rem; }
+.z-pm-more { display: inline-block; margin-top: .75rem; }
+.z-pm-wait { display: flex; justify-content: center; padding: 1rem; }
+@media (max-width: 991.98px) { .z-review-frame.has-meta { grid-template-columns: 1fr; } .z-photo-meta { position: static; max-height: none; } }
+/* The checklist in the marking bar, before the arrows. */
+.z-decide > .z-bar-checks { order: 0 !important; margin: 0; flex: 0 1 auto; }
+@media (max-width: 767.98px) { .z-decide > .z-bar-checks { grid-column: 1 / -1; order: -11 !important; justify-content: center; } }
+/* Review queue as a gallery (photo events): square thumbnails, three a row; the open one outlined. */
+.z-qsrow-img { display: none; }
+html.z-qgal .z-qside-list[data-qside-list] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; align-content: start; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow { position: relative; display: block; padding: 0 !important; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--z-hover); }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow > :not(.z-qsrow-img, .z-qsrow-p) { display: none; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow > .z-qsrow-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow.is-current { outline: 3px solid var(--tblr-primary); outline-offset: -3px; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow.is-current > .z-qsrow-img { opacity: .85; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qfoot { grid-column: 1 / -1; }
+.z-qside-tools [data-qside-gallery].is-on { color: var(--tblr-primary); }
+.z-find-copies { display: inline-flex; }
+.z-decide > .is-off { opacity: .35; pointer-events: none; }
+/* The picture itself sets each tile's (square) height, so the grid rows fit it. */
+html.z-qgal .z-qside-list[data-qside-list] { grid-auto-rows: min-content; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow { aspect-ratio: auto; height: auto !important; min-height: 0 !important; }
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow > .z-qsrow-img { aspect-ratio: 1; height: auto; }
+/* Gallery tiles: the photographer's name over the foot of the picture. */
+html.z-qgal .z-qside-list[data-qside-list] > .z-qsrow > .z-qsrow-p { position: absolute; inset: auto 0 0 0; max-width: none; margin: 0; padding: .15rem .35rem; border-radius: 0; box-shadow: none; background: rgba(0,0,0,.55); color: #fff; font-size: .68rem; font-weight: 500; text-align: center; }
+/* Rounds page: one card a round, numbered; the one under way marked. */
+.z-rounds { display: grid; gap: .6rem; }
+.z-round { display: flex; gap: .8rem; padding: .8rem 1rem; align-items: flex-start; }
+.z-round.is-current { box-shadow: 0 0 0 2px var(--tblr-primary); }
+.z-round.is-done { opacity: .75; }
+.z-round-n { flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--z-hover); }
+.z-round.is-current .z-round-n { background: var(--tblr-primary); color: #fff; }
+.z-round-body { flex: 1; min-width: 0; display: grid; gap: .4rem; }
+.z-round-title { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.z-round-counts { display: flex; gap: 1rem; font-size: .9rem; }
+.z-round-act { display: flex; gap: .6rem; align-items: center; }
+.z-round-edit { display: grid; gap: .5rem; }
+.z-round-row { display: flex; gap: .4rem; align-items: center; overflow-x: auto; }
+.z-round-row > .form-control[name=name] { flex: 1 1 10rem; min-width: 8rem; }
+.z-round-row > .form-select { width: auto; }
+.z-round-f { display: inline-flex; gap: .25rem; align-items: center; flex: none; }
+.z-round-f .form-control[type=number] { width: 4.5rem; }
+.z-round-f .form-select { width: auto; }
+.z-round-num { width: 5rem; flex: none; }
+.z-round-row.is-locked { opacity: .6; pointer-events: none; }
+.z-round-row.is-removed { opacity: .4; text-decoration: line-through; }
+.z-round-rm:has(input:checked) { background: var(--z-red); color: #fff; }
+/* Photos by participant: a row of pictures a person, scrolled sideways. */
+.z-pstrips { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; overflow: hidden; }
+.z-pstrip { min-width: 0; padding: .9rem 1rem; border-top: 1px solid var(--tblr-border-color); }
+.z-pstrip:first-child { border-top: 0; }
+.z-pstrip-head { display: flex; align-items: center; gap: .8rem; margin: 0 0 .6rem; font-size: 1rem; }
+.z-pstrip-head a { color: var(--z-fg); display: inline-flex; align-items: center; gap: .15rem; }
+.z-pstrip-head a:hover { color: var(--tblr-primary); text-decoration: none; }
+.z-pstrip-n { display: inline-flex; align-items: center; gap: .2rem; font-size: .8rem; font-weight: 400; color: var(--z-fg-muted); }
+.z-pstrip-wrap { position: relative; }
+.z-pstrip-row { display: flex; gap: .6rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.z-pstrip-row::-webkit-scrollbar { display: none; }
+.z-pstrip-item { position: relative; flex: none; width: 11rem; display: grid; gap: .3rem; color: var(--z-fg); text-decoration: none; scroll-snap-align: start; }
+.z-pstrip-item:hover { color: var(--tblr-primary); text-decoration: none; }
+.z-pstrip-item > img, .z-pstrip-item > .ti-photo-off { width: 100%; height: 8rem; object-fit: cover; border-radius: 8px; background: var(--z-hover); display: grid; place-items: center; font-size: 1.5rem; }
+.z-pstrip-item:hover > img { filter: brightness(.92); }
+.z-pstrip-st { position: absolute; top: .35rem; left: .35rem; }
+.z-pstrip-t { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-pstrip-go { position: absolute; right: -.4rem; top: 4rem; transform: translateY(-50%); width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--tblr-border-color); background: var(--tblr-bg-surface); box-shadow: 0 2px 6px rgba(0,0,0,.15); display: grid; place-items: center; color: var(--z-fg); }
+.z-pstrip-go[hidden] { display: none; }
+@media (max-width: 575.98px) { .z-pstrip-item { width: 8.5rem; } .z-pstrip-item > img, .z-pstrip-item > .ti-photo-off { height: 6.5rem; } }
+/* Marking bar with checklist questions: the questions take a line of their own above the buttons. */
+.z-decide:has(> .z-bar-checks) { flex-wrap: wrap !important; row-gap: .45rem !important; }
+.z-decide > .z-bar-checks { order: -1 !important; flex: 1 0 100% !important; justify-content: center; flex-wrap: wrap; overflow: visible; margin: 0 !important; }
+.z-decide > .z-bar-checks .z-check-q { max-width: none; }
+/* The Undo note after a review sits at the top, clear of the marking bar's buttons. */
+.z-undo { top: 4.25rem !important; bottom: auto !important; animation-name: z-undo-down !important; }
+@keyframes z-undo-down { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* Photo viewer: the picture on a dark screen, the controls in a bar at the foot. */
+html.z-viewing { overflow: hidden; }
+.z-viewer { position: fixed; inset: 0; z-index: 2000; background: #0d1014; color: #fff; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.z-viewer[hidden] { display: none; }
+.z-viewer-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; }
+.z-viewer.is-compare .z-viewer-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.z-viewer-pane { position: relative; margin: 0; overflow: hidden; min-width: 0; min-height: 0; cursor: zoom-in; touch-action: none; }
+.z-viewer-pane[hidden] { display: none; }
+.z-viewer-pane img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+.z-viewer-pane.is-drag { cursor: grabbing; }
+.z-viewer-pane.is-busy::after { content: ''; position: absolute; top: 50%; left: 50%; width: 2rem; height: 2rem; margin: -1rem; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-radius: 50%; animation: spinner-border .8s linear infinite; }
+.z-viewer-pane figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: .35rem .75rem; font-size: .8rem; background: rgba(0, 0, 0, .55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.z-viewer-bar { display: flex; align-items: center; justify-content: center; gap: .25rem; padding: .45rem .75rem calc(.45rem + env(safe-area-inset-bottom)); background: #161b22; }
+.z-viewer-bar button { width: 2.3rem; height: 2.3rem; border: 0; border-radius: 50%; background: transparent; color: #e6e6e6; display: grid; place-items: center; font-size: 1.15rem; }
+.z-viewer-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, .12); color: #fff; }
+.z-viewer-bar button:disabled { opacity: .3; }
+.z-viewer-bar button.is-on { background: var(--tblr-primary); color: #fff; }
+.z-viewer-n { min-width: 4.5rem; text-align: center; font-size: .85rem; color: #bbb; }
+.z-viewer-sep { width: 1px; height: 1.4rem; background: rgba(255, 255, 255, .15); margin: 0 .35rem; }
+@media (max-width: 767.98px) { .z-viewer.is-compare .z-viewer-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
+/* The button that opens it, on a gallery picture or the photo under review. */
+.z-view-btn { position: absolute; top: .4rem; right: .4rem; z-index: 3; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; display: grid; place-items: center; font-size: 1rem; opacity: 0; transition: opacity .15s; }
+:hover > .z-view-btn, .z-view-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .z-view-btn { opacity: .85; } }
+.z-rstat .z-round-chip { color: var(--tblr-primary); }
+/* Photos on a map. */
+.z-map-wrap { padding: .75rem; }
+.z-map[data-map] { position: relative; height: min(70vh, 560px); overflow: hidden; border-radius: 10px; background: #e8eef3; cursor: grab; touch-action: none; user-select: none; }
+.z-map[data-map].is-drag { cursor: grabbing; }
+.z-map-tiles img { position: absolute; width: 256px; height: 256px; pointer-events: none; }
+.z-map-pin { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); background: var(--tblr-primary) center / cover no-repeat; padding: 0; cursor: pointer; }
+.z-map-pin:hover { transform: scale(1.25); z-index: 2; }
+.z-map-pin.is-approved { border-color: var(--z-green); }
+.z-map-pin.is-rejected { border-color: var(--z-red); }
+.z-map-card { position: absolute; z-index: 5; width: 13rem; transform: translate(-50%, calc(-100% - 22px)); background: var(--tblr-bg-surface); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.25); overflow: hidden; cursor: default; }
+.z-map-card[hidden] { display: none; }
+.z-map-card img { display: block; width: 100%; height: 8rem; object-fit: cover; }
+.z-map-card-t { padding: .4rem .6rem 0; font-size: .8rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-map-card-a { display: flex; gap: .75rem; padding: .3rem .6rem .5rem; font-size: .8rem; }
+.z-map-card-a button { border: 0; background: none; padding: 0; color: var(--tblr-primary); }
+.z-map-zoom { position: absolute; top: .6rem; right: .6rem; z-index: 4; display: grid; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.z-map-zoom button { width: 2rem; height: 2rem; border: 0; background: var(--tblr-bg-surface); color: var(--z-fg); font-size: 1.1rem; line-height: 1; }
+.z-map-zoom button + button { border-top: 1px solid var(--tblr-border-color); }
+.z-map-foot { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: .4rem; }
+/* The round under way and the next one. */
+.z-round-link { text-decoration: none; color: inherit; }
+.z-round-now { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; padding: .15rem .6rem; border-radius: 999px; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color); font-size: .8rem; color: var(--z-fg); }
+.z-round-now > i { color: var(--tblr-primary); }
+.z-round-now .z-rn-of { color: var(--tblr-secondary); margin-left: -.3rem; }
+.z-round-now .z-rn-m, .z-round-now .z-rn-next { display: inline-flex; align-items: center; gap: .2rem; }
+.z-round-now .z-rn-m { color: var(--z-green); font-weight: 600; }
+.z-round-now .z-rn-next { color: var(--tblr-secondary); padding-left: .4rem; border-left: 1px solid var(--tblr-border-color); }
+.z-round-now.is-compact .z-rn-next { display: none; }
+@media (min-width: 992px) { .z-round-now.is-compact .z-rn-next { display: inline-flex; } }
+/* Winning photos on the results page. */
+.z-win-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.z-win-grid.is-small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.z-win { position: relative; margin: 0; border: 1px solid var(--tblr-border-color); border-radius: 10px; overflow: hidden; background: var(--tblr-bg-surface); }
+.z-win-img { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #eef1f4; color: var(--tblr-secondary); font-size: 2rem; }
+.z-win-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.z-win-rank { position: absolute; top: .5rem; left: .5rem; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.z-win-view { position: absolute; top: .5rem; right: .5rem; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.z-win figcaption { display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; font-size: .8rem; min-width: 0; }
+.z-win-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.z-win-by, .z-win-s { display: inline-flex; align-items: center; gap: .15rem; white-space: nowrap; color: var(--tblr-secondary); }
+.z-win-s { color: var(--z-fg); }
+.z-win-head { display: flex; align-items: center; gap: .4rem; margin: 1.25rem 0 .5rem; font-weight: 600; }
+.z-pboard-tabs { flex-wrap: nowrap; overflow-x: auto; gap: .25rem; }
+.z-pboard-tabs .nav-link { white-space: nowrap; }
+.z-win-commons summary { cursor: pointer; color: var(--tblr-secondary); font-size: .85rem; }
+.z-win-img { position: relative; overflow: hidden; }
+.z-win-img img { position: absolute; inset: 0; }
+.z-map-card.is-below { transform: translate(-50%, 22px); }
+/* Review window: a thin progress line; photos on a plain background. */
+.z-rprog { height: 3px; margin: -1px 0 .5rem; border-radius: 3px; background: var(--tblr-border-color); overflow: hidden; }
+.z-rprog > i { display: block; height: 100%; background: var(--z-green); border-radius: inherit; transition: width .3s; }
+.z-review-media.z-photo { background: var(--z-surface-2); }
+.z-photo.is-swipe-yes { box-shadow: inset 0 0 0 4px var(--z-green); }
+.z-photo.is-swipe-no { box-shadow: inset 0 0 0 4px var(--z-red); }
+.z-photo img { transition: transform .15s; }
+.z-review-card { position: relative; }
+.z-review-wrap > .z-rprog { position: absolute; top: 0; left: 0; right: 0; margin: 0; height: 3px; border-radius: 0; z-index: 6; }
+.z-rstat .z-round-now .z-rn-next { display: none !important; }
+/* Ranking round board. */
+.z-rank-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .6rem; }
+.z-rank-item { position: relative; border: 1px solid var(--tblr-border-color); border-radius: 10px; overflow: hidden; background: var(--tblr-bg-surface); cursor: grab; user-select: none; }
+.z-rank-item.is-drag { opacity: .4; }
+.z-rank-item img, .z-rank-noimg { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--z-surface-2); color: var(--tblr-secondary); }
+.z-rank-no { position: absolute; top: .4rem; left: .4rem; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.z-rank-tools { position: absolute; top: .4rem; right: .4rem; display: flex; gap: .2rem; }
+.z-rank-tools button { width: 1.8rem; height: 1.8rem; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; padding: 0; }
+.z-rank-t { display: block; padding: .3rem .5rem; font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.z-round-now .z-rn-due { display: inline-flex; align-items: center; gap: .15rem; color: var(--tblr-secondary); }
+.z-round-now .z-rn-due.is-late { color: var(--z-red); }
+/* My reviews: change a vote in the list. */
+.z-mvrow { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.z-mvrow .z-mv-open { display: flex; align-items: center; gap: .4rem; flex: 1 1 8rem; min-width: 0; color: inherit; text-decoration: none; }
+.z-mvrow .z-mv-open .z-qsrow-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-mv-vote { display: inline-flex; align-items: center; gap: .15rem; flex: none; }
+.z-mv-vote button { width: 1.7rem; height: 1.7rem; border: 1px solid var(--tblr-border-color); border-radius: 6px; background: var(--tblr-bg-surface); color: var(--tblr-secondary); display: grid; place-items: center; padding: 0; }
+.z-mv-vote .z-mv-yes.is-on { background: var(--z-green); border-color: var(--z-green); color: #fff; }
+.z-mv-vote .z-mv-no.is-on { background: var(--z-red); border-color: var(--z-red); color: #fff; }
+.z-mv-vote .z-mv-star { border: 0; background: none; width: 1.3rem; }
+.z-mv-vote .z-mv-star.is-on { color: var(--z-yellow, #f59f00); }
+.z-mv-num { width: 4.5rem; }
+.z-mv-reason { display: flex; gap: .3rem; flex: 1 0 100%; }
+.z-mvrow.is-busy { opacity: .6; }
+.z-mvrow.is-saved { box-shadow: inset 3px 0 0 var(--z-green); }
+/* Round directions, faves, thumbnail size. */
+.z-round-dir { border: 1px solid var(--tblr-border-color); border-radius: 8px; padding: .4rem .7rem; font-size: .85rem; background: var(--tblr-bg-surface); }
+.z-round-dir summary { cursor: pointer; font-weight: 600; }
+.z-round-dir > div { white-space: pre-line; margin-top: .3rem; }
+.z-round-more { margin: -.25rem 0 .5rem 2.4rem; font-size: .85rem; }
+.z-round-more summary { cursor: pointer; color: var(--tblr-secondary); }
+.z-round-jury { display: flex; flex-wrap: wrap; gap: .1rem .4rem; margin: .4rem 0 .2rem; }
+.z-fave.is-on, .z-fave.is-on i { color: var(--z-red); }
+.z-qside-thumbs { display: none; }
+html.z-qgal .z-qside-thumbs { display: inline-flex; }
+html.z-th-s .z-gal, html.z-th-s .z-rank-grid, html.z-th-s .z-win-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); }
+html.z-th-l .z-gal, html.z-th-l .z-rank-grid, html.z-th-l .z-win-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+html.z-qgal.z-th-s .z-qside-list[data-qside-list] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.z-qgal.z-th-l .z-qside-list[data-qside-list] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Photo events' reach card. */
+.z-reach-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 767.98px) { .z-reach-figs { grid-template-columns: 1fr 1fr; } }
+/* Rounds: each juror's progress, how the votes fell, and the cut (Montage-style). */
+.z-round-figs { font-size: .85rem; margin: .25rem 0 .4rem; }
+.z-round-figs summary { cursor: pointer; color: var(--tblr-secondary); }
+.z-figs-votes { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin: .4rem 0; }
+.z-figs-votes .z-figs-row { flex: 1 0 100%; }
+.z-figs-jury { margin: .4rem 0; }
+.z-figs-row { display: grid; grid-template-columns: minmax(3rem, 9rem) 1fr 4rem; align-items: center; gap: .5rem; max-width: 30rem; }
+.z-figs-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-figs-v { text-align: end; color: var(--tblr-secondary); font-variant-numeric: tabular-nums; }
+.z-figs-bar { height: .45rem; border-radius: 99px; background: var(--tblr-border-color-light, #eef0f3); overflow: hidden; }
+.z-figs-bar > span { display: block; height: 100%; background: var(--tblr-primary); }
+.z-figs-bar.is-done > span { background: var(--z-green, #2fb344); }
+.z-figs-cut { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .4rem; color: var(--tblr-secondary); }
+.z-figs-lvl { border: 1px solid var(--tblr-border-color); border-radius: 6px; padding: 0 .35rem; font-variant-numeric: tabular-nums; }
+.z-figs-lvl.is-on { border-color: var(--tblr-primary); color: var(--tblr-primary); font-weight: 600; }
+
+/* Entries: the date an entry was submitted, in a column of its own (on phones, small under the participant). */
+.z-subs-table .z-c-date { white-space: nowrap; color: var(--z-fg-muted, var(--tblr-secondary)); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 767.98px) { html .z-subs-table .z-c-date { grid-area: date; display: block !important; font-size: .75rem; padding: 0 !important; } }
+/* Phones, by participant: an opened person's entries show the row's tint straight through (no white boxes). */
+@media (max-width: 767.98px) { html body .z-subs-table.is-people tr[data-group]:not([hidden]) > td { background-color: transparent !important; } }
+/* By participant (wide screens): rows are told apart by the dotted line, columns by a pale wash in their
+   own colour: accepted green, not accepted red, pending amber (the heading too). */
+@media (min-width: 768px) {
+  html body .z-subs-table.is-people .z-pgrid.z-pgrid2 > .is-ok { background: color-mix(in srgb, var(--z-green, #2fb344) 7%, transparent); }
+  html body .z-subs-table.is-people .z-pgrid.z-pgrid2 > .is-bad { background: color-mix(in srgb, var(--z-red, #d63939) 6%, transparent); }
+  html body .z-subs-table.is-people .z-pgrid.z-pgrid2 > .is-wait { background: color-mix(in srgb, var(--z-orange, #f59f00) 8%, transparent); }
+  html body .z-subs-table.is-people .z-pgrid.z-pgrid2 > :is(.is-ok, .is-bad, .is-wait) { align-self: stretch; min-height: 100%; }
+  html body .z-subs-table.is-people :is(tr.z-group-row, tr.z-group-head) > td { padding-block: 0 !important; }
+  html body .z-subs-table.is-people .z-pgrid.z-pgrid2 { align-items: stretch; min-height: 2.9rem; }
+  html body .z-subs-table.is-people .z-pgrid.z-pgrid2 > * { display: flex; align-items: center; }
+}
+/* A list that sits straight on the page: no card frame (border, shadow, rounding or fill) around it. */
+html body .card.z-flat { border: 0 !important; box-shadow: none !important; border-radius: 0 !important; background: transparent !important; }
+html body .card.z-flat > .card-header, html body .card.z-flat > .card-footer { background: transparent !important; padding-inline: 0 !important; }
+html body .card.z-flat .z-subs-table { background: transparent !important; }
+html body .card.z-flat > :is(.card-header, .card-body, .card-footer) { padding-left: 0 !important; padding-right: 0 !important; background-color: transparent !important; }
+html body .card.z-flat > .card-header { border-bottom: 0 !important; background-image: var(--z-dots) !important; background-size: 5px 1px !important; background-repeat: repeat-x !important; background-position: 0 100% !important; }
+html body .card.z-flat > .card-footer { border-top: 0 !important; }
+html body .card.z-flat .card-table > :is(thead, tbody, tfoot) > tr > :first-child { padding-left: .25rem !important; }
+html body .card.z-flat .card-table:not(.is-people) > :is(thead, tbody, tfoot) > tr > :last-child { padding-right: .25rem !important; }
+/* By participant (wide screens): the column washes run to the right edge, and an opened person keeps
+   only its side bar and theme-coloured name (no row tint over the washes, which muddied them). */
+@media (min-width: 768px) {
+  html body .z-subs-table.is-people :is(tr.z-group-row, tr.z-group-head) > td { padding-inline-end: 0 !important; }
+  html body .z-subs-table.is-people tr.z-group-row:not(.is-folded), html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) > td { background-color: var(--tblr-bg-surface) !important; }
+}
+@media (min-width: 768px) {
+  /* The heading's coloured cells fill exactly their row (they spilled below it). */
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > :is(.is-ok, .is-bad, .is-wait) { min-height: 0; height: auto; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 { min-height: 2.6rem; }
+}
+
+/* A review given to many entries at once, from the list. */
+.z-rv-bulk { font-size: .8em; margin-inline-start: .15rem; opacity: .7; vertical-align: -.05em; }
+/* The list's tool row starts where the table's first column does, so "select all" sits over the row boxes. */
+html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .z-table-tools { padding-left: .25rem !important; padding-right: .25rem !important; }
+/* An opened person: no side bar. Their entries' boxes line up under the caret; the name and caret are in the theme colour. */
+html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr:is(.z-group-row, [data-group]),
+html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr:is(.z-group-row, [data-group]) > td { box-shadow: none !important; }
+html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group] > td:first-child { padding-left: .25rem !important; }
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group] { padding-left: .25rem !important; }
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group] > td:first-child { padding-left: 0 !important; }
+}
+/* An opened person's entries hang from a tree: a thin line in the theme colour runs down from the caret
+   by the name, a short branch reaches each entry, and the last one turns in with a rounded corner.
+   The rows' dashed lines start after the tree, so nothing crosses it. */
+.z-subs-table.is-people { --z-tree-c: color-mix(in srgb, var(--z-brand) 42%, transparent); --z-tree-x: calc(.25rem + 7px); --z-tree-w: 1.5px; }
+html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group] > td:first-child { padding-left: 1.75rem !important; position: relative; }
+html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > td:first-child { background-image: linear-gradient(var(--tblr-bg-surface), var(--tblr-bg-surface)), var(--z-dots) !important; background-size: 1.6rem 1px, 5px 1px !important; background-repeat: no-repeat, repeat-x !important; background-position: 0 100%, 0 100% !important; }
+.z-subs-table.is-people tr.z-group-row:not(.is-folded) > td { position: relative; }
+.z-subs-table.is-people tr.z-group-row:not(.is-folded) > td::after { content: ""; position: absolute; left: var(--z-tree-x); bottom: 0; height: .45rem; width: var(--z-tree-w); background: var(--z-tree-c); border-radius: 2px 2px 0 0; pointer-events: none; }
+.z-subs-table.is-people tr[data-group] > td:first-child::before { content: ""; position: absolute; left: var(--z-tree-x); top: 0; bottom: 0; width: var(--z-tree-w); background: var(--z-tree-c); pointer-events: none; }
+.z-subs-table.is-people tr[data-group] > td:first-child::after { content: ""; position: absolute; left: var(--z-tree-x); top: calc(50% - var(--z-tree-w) / 2); width: .8rem; height: var(--z-tree-w); background: var(--z-tree-c); border-radius: 0 2px 2px 0; pointer-events: none; }
+.z-subs-table.is-people tr[data-group].is-last > td:first-child::before { bottom: auto; height: calc(50% - .45rem); }
+.z-subs-table.is-people tr[data-group].is-last > td:first-child::after { top: calc(50% - .45rem); height: .45rem; width: .8rem; background: none; border: solid var(--z-tree-c); border-width: 0 0 var(--z-tree-w) var(--z-tree-w); border-radius: 0 0 0 .45rem; }
+@media (max-width: 767.98px) {
+  /* Phones: each entry is two lines — title with its buttons, then date, reviewer, words and status. */
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) {
+    position: relative; padding: .55rem .25rem .55rem 1.6rem !important;
+    grid-template-columns: 1.3rem auto minmax(0, 1fr) auto auto !important;
+    grid-template-areas: "tick title title title act" "tick date rev words status" !important; column-gap: .55rem !important; row-gap: .2rem !important; }
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group] > td:first-child { padding-left: 0 !important; position: static; }
+  .z-subs-table.is-people tr[data-group] > td:first-child::before, .z-subs-table.is-people tr[data-group] > td:first-child::after { content: none; }
+  .z-subs-table.is-people tr[data-group]::before { content: ""; position: absolute; left: var(--z-tree-x); top: 0; bottom: 0; width: var(--z-tree-w); background: var(--z-tree-c); pointer-events: none; }
+  .z-subs-table.is-people tr[data-group]::after { content: ""; position: absolute; left: var(--z-tree-x); top: calc(50% - var(--z-tree-w) / 2); width: .8rem; height: var(--z-tree-w); background: var(--z-tree-c); border-radius: 0 2px 2px 0; pointer-events: none; }
+  .z-subs-table.is-people tr[data-group].is-last::before { bottom: auto; height: calc(50% - .45rem); }
+  .z-subs-table.is-people tr[data-group].is-last::after { top: calc(50% - .45rem); height: .45rem; background: none; border: solid var(--z-tree-c); border-width: 0 0 var(--z-tree-w) var(--z-tree-w); border-radius: 0 0 0 .45rem; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] { background-image: linear-gradient(var(--tblr-bg-surface), var(--tblr-bg-surface)), var(--z-dots) !important; background-size: 1.6rem 1px, 5px 1px !important; background-repeat: no-repeat, repeat-x !important; background-position: 0 100%, 0 100% !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > td:first-child { background-image: none !important; }
+  html .z-subs-table.is-people tr[data-group] .z-c-rev, html .z-subs-table.is-people tr[data-group] .z-c-rev * { white-space: nowrap !important; }
+  html .z-subs-table.is-people tr[data-group] .z-c-rev { align-self: center; line-height: 1.3; }
+  html .z-subs-table.is-people tr[data-group] .z-c-date { grid-area: date; display: block !important; font-size: .75rem; color: var(--z-fg-muted); white-space: nowrap; }
+  html .z-subs-table.is-people tr[data-group] .z-c-rev { font-size: .75rem; }
+  html .z-subs-table.is-people tr[data-group] .z-c-title a { font-size: .9375rem; line-height: 1.35; }
+}
+/* The list's tick boxes match the tree: a slim rounded square drawn in the same theme-colour line,
+   filled with the theme colour when ticked. */
+html body :is(.z-subs-table, .z-table-tools, .z-gal) input.form-check-input[type="checkbox"] {
+  width: 1rem; height: 1rem; border-radius: .3rem; border: 1.5px solid color-mix(in srgb, var(--z-brand) 42%, transparent);
+  background-color: var(--tblr-bg-surface); box-shadow: none; cursor: pointer; transition: border-color .12s, background-color .12s, box-shadow .12s;
+}
+html body :is(.z-subs-table, .z-table-tools, .z-gal) input.form-check-input[type="checkbox"]:hover { border-color: var(--z-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--z-brand) 12%, transparent); }
+html body :is(.z-subs-table, .z-table-tools, .z-gal) input.form-check-input[type="checkbox"]:is(:checked, :indeterminate) { background-color: var(--z-brand); border-color: var(--z-brand); }
+html body :is(.z-subs-table, .z-table-tools, .z-gal) input.form-check-input[type="checkbox"]:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--z-brand) 25%, transparent); }
+/* A ticked entry: its branch on the tree turns solid theme colour too. */
+.z-subs-table.is-people tr[data-group]:has(input[data-check]:checked) > td:first-child::after { background: var(--z-brand); }
+.z-subs-table.is-people tr[data-group].is-last:has(input[data-check]:checked) > td:first-child::after { background: none; border-color: var(--z-brand); }
+@media (max-width: 767.98px) {
+  .z-subs-table.is-people tr[data-group]:has(input[data-check]:checked)::after { background: var(--z-brand); }
+  .z-subs-table.is-people tr[data-group].is-last:has(input[data-check]:checked)::after { background: none; border-color: var(--z-brand); }
+}
+/* The box sits on its branch: centred in the row's height. */
+html body .z-subs-table td.z-c-tick { vertical-align: middle !important; }
+html body .z-subs-table td.z-c-tick > input.form-check-input { display: block; margin: 0 !important; vertical-align: middle; }
+/* The tree is drawn in the same fine dashes as the row lines, not solid. */
+.z-subs-table.is-people { --z-tree-w: 1px; --z-tree-c: color-mix(in srgb, var(--z-brand) 60%, transparent);
+  --z-tree-v: repeating-linear-gradient(to bottom, var(--z-tree-c) 0 2px, transparent 2px 5px);
+  --z-tree-h: repeating-linear-gradient(to right, var(--z-tree-c) 0 2px, transparent 2px 5px);
+  --z-tree-h-on: repeating-linear-gradient(to right, var(--z-brand) 0 2px, transparent 2px 5px); }
+.z-subs-table.is-people tr.z-group-row:not(.is-folded) > td::after,
+.z-subs-table.is-people tr[data-group] > td:first-child::before { background: var(--z-tree-v); border-radius: 0; }
+.z-subs-table.is-people tr[data-group] > td:first-child::after,
+.z-subs-table.is-people tr[data-group].is-last > td:first-child::after { top: 50%; height: var(--z-tree-w); background: var(--z-tree-h); border: 0; border-radius: 0; }
+.z-subs-table.is-people tr[data-group].is-last > td:first-child::before { bottom: auto; height: 50%; }
+.z-subs-table.is-people tr[data-group]:has(input[data-check]:checked) > td:first-child::after,
+.z-subs-table.is-people tr[data-group].is-last:has(input[data-check]:checked) > td:first-child::after { background: var(--z-tree-h-on); }
+@media (max-width: 767.98px) {
+  .z-subs-table.is-people tr[data-group]::before { background: var(--z-tree-v); }
+  .z-subs-table.is-people tr[data-group]::after, .z-subs-table.is-people tr[data-group].is-last::after { top: 50%; height: var(--z-tree-w); background: var(--z-tree-h); border: 0; border-radius: 0; }
+  .z-subs-table.is-people tr[data-group].is-last::before { bottom: auto; height: 50%; }
+  .z-subs-table.is-people tr[data-group]:has(input[data-check]:checked)::after, .z-subs-table.is-people tr[data-group].is-last:has(input[data-check]:checked)::after { background: var(--z-tree-h-on); }
+}
+/* Phones, an opened person's entries: three calm lines instead of a crowded two.
+   1: box and title · 2: date and reviewer · 3: words, status and buttons. One colour only (the title);
+   the tree, numbers and buttons are grey. The branch meets the box on the title line. */
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) {
+    grid-template-columns: 1.3rem auto minmax(0, 1fr) auto auto !important;
+    grid-template-areas: "tick title title title title" ". date rev rev rev" ". words status status act" !important;
+    row-gap: .3rem !important; padding-top: .6rem !important; padding-bottom: .6rem !important; }
+  html .z-subs-table.is-people tr[data-group] .z-c-tick { align-self: start; margin-top: 2px; }
+  html .z-subs-table.is-people tr[data-group] .z-c-title { align-self: start; }
+  html .z-subs-table.is-people tr[data-group] .z-c-words { justify-self: start !important; text-align: start !important; color: var(--z-fg) !important; font-weight: 600; font-size: .8125rem; }
+  html .z-subs-table.is-people tr[data-group] .z-c-words * { color: inherit !important; }
+  html .z-subs-table.is-people tr[data-group] .z-c-status { justify-self: start !important; }
+  html .z-subs-table.is-people tr[data-group] .z-c-rev, html .z-subs-table.is-people tr[data-group] .z-c-rev a, html .z-subs-table.is-people tr[data-group] .z-c-rev span { color: var(--z-fg-muted) !important; }
+  html .z-subs-table.is-people tr[data-group] .z-c-act .btn, html .z-subs-table.is-people tr[data-group] .z-c-act .ti { color: var(--z-fg-muted) !important; }
+  .z-subs-table.is-people { --z-tree-c: color-mix(in srgb, var(--z-fg-muted) 55%, transparent); }
+  .z-subs-table.is-people tr[data-group]::after, .z-subs-table.is-people tr[data-group].is-last::after { top: calc(.6rem + 10px); }
+  .z-subs-table.is-people tr[data-group].is-last::before { height: calc(.6rem + 10px); }
+}
+/* Opening a person: the tree line draws down, each branch reaches out, and the entries ease in.
+   Not on the list's quiet refresh (.z-no-anim), nor for people who ask for less motion. */
+@keyframes z-tree-down { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes z-tree-out { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes z-entry-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:not(:first-child),
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child > * { animation: z-entry-in .28s ease-out both; }
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child::before { transform-origin: top; animation: z-tree-down .3s ease-out both; }
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child::after { transform-origin: left; animation: z-tree-out .2s .15s ease-out both; }
+  .z-subs-table.is-people tr.z-group-row .z-group-caret { transition: transform .2s ease; }
+}
+@media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td { animation: z-entry-in .28s ease-out both; }
+  .z-subs-table.is-people tr[data-group]:not([hidden])::before { transform-origin: top; animation: z-tree-down .3s ease-out both; }
+  .z-subs-table.is-people tr[data-group]:not([hidden])::after { transform-origin: left; animation: z-tree-out .2s .15s ease-out both; }
+}
+.z-no-anim .z-subs-table.is-people tr[data-group], .z-no-anim .z-subs-table.is-people tr[data-group] *,
+.z-no-anim .z-subs-table.is-people tr[data-group]::before, .z-no-anim .z-subs-table.is-people tr[data-group]::after,
+.z-no-anim .z-subs-table.is-people tr[data-group] > td::before, .z-no-anim .z-subs-table.is-people tr[data-group] > td::after { animation: none !important; }
+/* Entries open one after another, top to bottom (each a little later; at most about half a second). */
+@media (prefers-reduced-motion: no-preference) {
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td,
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child > * { animation-delay: calc(var(--z-i, 0) * 40ms) !important; }
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child::after,
+  .z-subs-table.is-people tr[data-group]:not([hidden])::after { animation-delay: calc(var(--z-i, 0) * 40ms + .12s) !important; }
+}
+/* By participant: every person's name row has the same light theme tint (no stripes); their entries stay white. */
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row,
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row > td,
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row.is-alt,
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row.is-alt > td { background-color: color-mix(in srgb, var(--z-brand) 5%, var(--tblr-bg-surface)) !important; }
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :not(.is-ok):not(.is-bad):not(.is-wait) { background-color: transparent !important; }
+/* …but only while the person is open: a closed person's row is white. */
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row.is-folded,
+html body .z-subs-table.is-people.is-people > tbody > tr.z-group-row.is-folded > td { background-color: var(--tblr-bg-surface) !important; }
+/* Phones, all entries: the same three calm lines as under a person.
+   1: box, title and buttons · 2: participant and date · 3: words, status and reviewer. Only the title is in colour. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table:not(.is-people) > tbody > tr:not(.z-group-row):not(.z-group-head) {
+    grid-template-columns: 1.3rem auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "tick title title act" ". who who date" ". words status rev" !important; row-gap: .3rem !important; column-gap: .55rem !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-tick { align-self: start; margin-top: 2px; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-title { align-self: start; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-act { align-self: start; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-who, html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-who * { color: var(--z-fg-muted) !important; font-size: .78rem; font-weight: 400; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-date { grid-area: date; display: block !important; justify-self: end; font-size: .75rem; color: var(--z-fg-muted); }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-words { grid-area: words; justify-self: start !important; text-align: start !important; color: var(--z-fg) !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-words * { color: inherit !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-status { justify-self: start !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-rev { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-rev, html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-rev * { color: var(--z-fg-muted) !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr > .z-c-act :is(.btn, .ti) { color: var(--z-fg-muted) !important; }
+}
+/* A soft button: light theme tint, theme-colour text, no outline (Review, beside the solid Submit button). */
+.btn.z-btn-soft { background: color-mix(in srgb, var(--z-brand) 10%, var(--tblr-bg-surface)); border-color: transparent; color: var(--z-brand); }
+.btn.z-btn-soft:hover, .btn.z-btn-soft:focus-visible { background: color-mix(in srgb, var(--z-brand) 16%, var(--tblr-bg-surface)); border-color: transparent; color: var(--z-brand); }
+.btn.z-btn-soft .ti { color: inherit; }
+/* Entry titles in the lists carry no "opens elsewhere" arrow: the title is the link. */
+html body .z-subs-table a.z-ext::after, html body .z-subs-table a.z-ext::before { content: none !important; display: none !important; }
+@media (max-width: 767.98px) {
+  /* The reviewer's name never widens the row past the screen: long names end in "…". */
+  html body .z-subs-table > tbody > tr > .z-c-rev { min-width: 0 !important; max-width: 9.5rem !important; }
+  html body .z-subs-table > tbody > tr > .z-c-rev > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* Phones: the row's buttons are small, so they don't make the title line taller than its text. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table > tbody > tr > .z-c-act .z-row-actions { gap: 0 !important; }
+  html body .z-subs-table > tbody > tr > .z-c-act .btn-icon { width: 1.6rem !important; height: 1.4rem !important; min-height: 0 !important; min-width: 0 !important; padding: 0 !important; }
+  html body .z-subs-table > tbody > tr > .z-c-act .btn-icon .ti { font-size: 1rem !important; }
+  html body .z-subs-table > tbody > tr:not(.z-group-row):not(.z-group-head) { row-gap: .2rem !important; }
+}
+/* Phones: words and reviewer share one pill in the status colour (green accepted, red not accepted,
+   amber waiting), so the status needs no word of its own. The status badge stays for screen readers. */
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) {
+    grid-template-areas: "tick title title title act" ". date date date date" ". words rev rev rev" !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr:not(.z-group-row):not(.z-group-head) {
+    grid-template-areas: "tick title title act" ". who who date" ". words rev rev" !important; }
+  html body .z-subs-table > tbody > tr > .z-c-status { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap; }
+  html body .z-subs-table > tbody > tr > .z-c-words { --pc: var(--z-orange, #f59f00); justify-self: start !important; align-self: center; padding: .12rem .45rem .12rem .6rem !important;
+    border-radius: 999px 0 0 999px; background: color-mix(in srgb, var(--pc) 14%, var(--tblr-bg-surface)) !important; color: color-mix(in srgb, var(--pc) 80%, #000) !important; font-size: .78rem !important; font-weight: 650; line-height: 1.35; }
+  html body .z-subs-table > tbody > tr > .z-c-words.is-ok { --pc: var(--z-green, #2fb344); }
+  html body .z-subs-table > tbody > tr > .z-c-words.is-bad { --pc: var(--z-red, #d63939); }
+  html body .z-subs-table > tbody > tr > .z-c-words:not(.is-ok):not(.is-bad):not(.is-wait) { --pc: var(--z-fg-muted); }
+  html body .z-subs-table > tbody > tr > .z-c-rev { --pc: var(--z-orange, #f59f00); grid-area: rev !important; justify-self: start !important; align-self: center; margin-inline-start: -.55rem !important; padding: .12rem .6rem .12rem .4rem !important;
+    border-radius: 0 999px 999px 0; background: color-mix(in srgb, var(--pc) 14%, var(--tblr-bg-surface)) !important; font-size: .78rem !important; line-height: 1.35; max-width: calc(100% + .55rem) !important; visibility: visible !important; }
+  html body .z-subs-table > tbody > tr > .z-c-rev, html body .z-subs-table > tbody > tr > .z-c-rev * { color: color-mix(in srgb, var(--pc) 80%, #000) !important; }
+  html body .z-subs-table > tbody > tr:has(> .z-c-words.is-ok) > .z-c-rev { --pc: var(--z-green, #2fb344); }
+  html body .z-subs-table > tbody > tr:has(> .z-c-words.is-bad) > .z-c-rev { --pc: var(--z-red, #d63939); }
+  html body .z-subs-table > tbody > tr > .z-c-rev::before { content: "·" !important; font-family: inherit !important; margin-inline-end: .35rem !important; opacity: .6; }
+  /* No reviewer yet: the pill is the words alone. */
+  html body .z-subs-table > tbody > tr > .z-c-rev:not(:has(> span:not(.text-secondary))) { display: none !important; }
+  html body .z-subs-table > tbody > tr:not(:has(> .z-c-rev > span:not(.text-secondary))) > .z-c-words { border-radius: 999px; padding-inline-end: .6rem !important; }
+}
+/* Phones: the box column is narrow, and only the title sits beside it; the lines under the title start at
+   the left edge (the pill under the box), so no space is lost on the left. Both halves of the pill are one height. */
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) {
+    grid-template-columns: 1.05rem auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "tick title title act" "date date date date" "words words rev rev" !important; column-gap: .5rem !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr:not(.z-group-row):not(.z-group-head) {
+    grid-template-columns: 1.05rem auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "tick title title act" "who who who date" "words words rev rev" !important; column-gap: .5rem !important; padding-left: .25rem !important; }
+  html body .z-subs-table > tbody > tr > .z-c-words { justify-self: stretch !important; }
+  html body .z-subs-table > tbody > tr > :is(.z-c-words, .z-c-rev) { display: flex !important; align-items: center; height: 1.5rem; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 1 !important; font-size: .78rem !important; box-sizing: border-box; }
+  html body .z-subs-table > tbody > tr > .z-c-rev { margin-inline-start: -.5rem !important; max-width: calc(100% + .5rem) !important; min-width: 0 !important; }
+  html body .z-subs-table > tbody > tr > .z-c-rev > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; }
+  html body .z-subs-table > tbody > tr > .z-c-rev .ti { font-size: .85rem; line-height: 1; }
+}
+@media (max-width: 767.98px) {
+  /* Both halves of the pill are one height (this outranks the older reviewer-cell rules). */
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev { display: flex !important; align-items: center; height: 1.5rem !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev:not(:has(> span:not(.text-secondary))) { display: none !important; }
+  /* The review icon and ⋮ sit at the right edge, in line with the date below them. */
+  html body .z-subs-table.z-subs-table > tbody > tr:not(.z-group-row):not(.z-group-head) { padding-right: .1rem !important; }
+  html body .z-subs-table > tbody > tr > .z-c-act { justify-self: end !important; margin-inline-end: -.3rem; }
+  html body .z-subs-table > tbody > tr > .z-c-date { padding-right: .15rem !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-words.z-c-words { display: flex !important; align-items: center; justify-content: flex-start; height: 1.5rem !important; padding-inline-end: .3rem !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev { padding-inline-start: .3rem !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev::before { margin-inline-end: .3rem !important; }
+}
+@media (max-width: 767.98px) {
+  /* One left edge: the box, the participant icon and the pill all start at the same line. */
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-tick { padding: 0 !important; justify-self: start !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-tick > input { margin: 0 !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-who > .ti:first-child { margin-inline-start: -1px; }
+}
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table:not(.is-people) > tbody > tr > td.z-c-tick:first-child { padding-left: 0 !important; }
+}
+@media (max-width: 767.98px) { html body .z-table-tools .z-tt-all { margin-inline-start: -2px; } }
+/* Phones: the participant icon sits under the tick box, and every text line starts where the title does
+   (the pill's number too: its tint reaches a little to the left of the text). */
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) {
+    grid-template-areas: "tick title title act" ". date date date" ". words rev rev" !important; }
+  html body .z-subs-table:not(.is-people) > tbody > tr:not(.z-group-row):not(.z-group-head) {
+    grid-template-areas: "tick title title act" ". who who date" ". words rev rev" !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-who > .ti:first-child { display: inline-block; width: 1.05rem; text-align: center; margin-inline-start: calc(-1.05rem - .5rem) !important; margin-inline-end: .5rem !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-who { overflow: visible !important; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-who > a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-words.z-c-words { margin-inline-start: -.45rem !important; padding-inline-start: .45rem !important; }
+}
+@media (max-width: 767.98px) { html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-who { display: flex !important; align-items: center; min-width: 0; } html body .z-subs-table.z-subs-table > tbody > tr > td.z-c-who > a { min-width: 0; } }
+/* A reviewer's note: a speech icon by their name. Pointing at it (or a tap) shows the note in a small card
+   by the icon; a click keeps it open until a click elsewhere or Esc. The note's text waits, hidden, in the row. */
+.z-note-open { display: inline-flex; align-items: center; justify-content: center; margin-inline-start: .2rem; padding: .1rem .15rem; border: 0; border-radius: 4px; background: none; color: inherit; opacity: .65; cursor: pointer; vertical-align: middle; line-height: 1; }
+.z-note-open .ti { font-size: .95em; }
+.z-note-open:hover, .z-note-open.is-on { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.z-note-src { display: none !important; }
+.z-tip { position: fixed; z-index: 1070; width: max-content; max-width: min(20rem, calc(100vw - 1.5rem)); padding: .55rem .75rem .6rem; border: 1px solid var(--z-border); border-radius: 10px; background: var(--z-surface); color: var(--z-fg); box-shadow: 0 10px 28px rgba(0,0,0,.13), 0 2px 6px rgba(0,0,0,.06); font-size: .82rem; line-height: 1.55; text-align: start; white-space: normal; animation: z-tip-in .14s ease-out both; }
+.z-tip.is-up { animation-name: z-tip-up; }
+@keyframes z-tip-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes z-tip-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.z-tip::before { content: ""; position: absolute; left: var(--ax, 1rem); top: -6px; width: 10px; height: 10px; margin-left: -5px; border: 1px solid var(--z-border); border-right: 0; border-bottom: 0; background: var(--z-surface); transform: rotate(45deg); }
+.z-tip.is-up::before { top: auto; bottom: -6px; transform: rotate(225deg); }
+.z-tip-who { display: flex; align-items: center; gap: .3rem; margin-bottom: .15rem; font-size: .75rem; font-weight: 600; color: var(--z-fg-muted); }
+.z-tip-who .ti { font-size: .85rem; }
+.z-tip-who.is-accept .ti { color: var(--tblr-green); }
+.z-tip-who.is-reject .ti { color: var(--tblr-red); }
+.z-tip-text { white-space: pre-line; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .z-tip { animation: none; } }
+/* Phones, an opened person's entries: two lines, like the list. 1: box, title, buttons · 2: the status pill
+   (words and reviewer, in the colour of the person's cell it counts toward) and the date at the end. */
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) {
+    grid-template-columns: 1.3rem auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "tick title title act" ". words rev date" !important;
+    row-gap: .35rem !important; column-gap: .55rem !important; padding-top: .55rem !important; padding-bottom: .55rem !important; align-items: center !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-title { grid-area: title !important; align-self: center !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-tick { grid-area: tick !important; align-self: center !important; margin-top: 0 !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-act { grid-area: act !important; align-self: center !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-date { grid-area: date !important; justify-self: end !important; align-self: center !important; font-size: .72rem !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-words { grid-area: words !important; color: color-mix(in srgb, var(--pc) 80%, #000) !important; font-weight: 650 !important; font-size: .78rem !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-words * { color: inherit !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-rev,
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-rev :is(a, span) { color: color-mix(in srgb, var(--pc) 80%, #000) !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-rev { grid-area: rev !important; justify-self: start !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-status { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* The branch meets the row at the title line's middle. */
+  .z-subs-table.is-people tr[data-group]::after, .z-subs-table.is-people tr[data-group].is-last::after { top: calc(.55rem + .7rem) !important; }
+  .z-subs-table.is-people tr[data-group].is-last::before { height: calc(.55rem + .7rem) !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-words { justify-self: start !important; padding: .12rem .45rem .12rem .6rem !important; border-radius: 999px 0 0 999px !important; background: color-mix(in srgb, var(--pc) 14%, var(--tblr-bg-surface)) !important; line-height: 1.35 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > .z-c-rev { margin-inline-start: -.55rem !important; padding: .12rem .6rem .12rem .4rem !important; border-radius: 0 999px 999px 0 !important; background: color-mix(in srgb, var(--pc) 14%, var(--tblr-bg-surface)) !important; font-size: .78rem !important; line-height: 1.35 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group]:not(:has(> .z-c-rev > span:not(.text-secondary))) > .z-c-words { border-radius: 999px !important; padding-inline-end: .6rem !important; }
+  /* No word counts in this event: the reviewer pill stands alone, round at both ends. */
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table > tbody > tr:not(:has(> .z-c-words)) > .z-c-rev { margin-inline-start: 0 !important; padding-inline: .6rem !important; border-radius: 999px !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table > tbody > tr:not(:has(> .z-c-words)) > .z-c-rev::before { content: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group]:not(:has(> .z-c-rev > span:not(.text-secondary))) > .z-c-rev { visibility: hidden !important; }
+}
+/* By participant, phones: name, with rank and articles under it, and the total. Opened, a row of plain text
+   tabs — all, accepted, not accepted, pending, each with its entry count — picks which entries show; the picked
+   one is underlined in its colour. Nothing round. Computers keep the table's columns. */
+.z-pring, .z-pg-sub, .z-pbreak, .z-ptab-all { display: none !important; }
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 { display: flex !important; flex-wrap: wrap !important; align-items: center !important; column-gap: .6rem !important; row-gap: .35rem !important; padding: 0 !important; min-height: 0 !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr.z-group-row > td { padding-top: .55rem !important; padding-bottom: .55rem !important; }
+  html body .z-subs-table.z-subs-table.is-people > tbody > tr.z-group-row:not(.is-folded) > td { padding-bottom: 0 !important; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { order: 1; flex: 1 1 0 !important; min-width: 0 !important; display: grid !important; grid-template-columns: minmax(0, 1fr); row-gap: .05rem; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pg-name::after { content: none !important; display: none !important; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pg-name > .z-group-caret { display: none !important; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pg-name > :is(a, span:not(.z-pg-sub)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pg-sub { display: block !important; font-size: .72rem; font-weight: 400; color: var(--z-fg-muted); white-space: nowrap; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { order: 2; flex: none !important; }
+  html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-pbreak { order: 3; display: block !important; flex: 0 0 100%; height: 0; }
+  /* The tabs. */
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) {
+    order: 4; flex: 0 0 auto !important; min-width: 0 !important; display: none !important; align-items: center !important; justify-content: flex-start !important; gap: .25rem; align-self: auto !important;
+    height: auto !important; min-height: 0 !important; margin: 0 !important; padding: .35rem 0 .4rem !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important;
+    background: none !important; box-shadow: none !important; color: var(--z-fg-muted) !important; font: inherit; font-size: .78rem !important; font-weight: 500 !important; line-height: 1.2; white-space: nowrap; opacity: 1 !important; cursor: pointer; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { display: flex !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { margin-inline-start: .4rem !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::before { content: attr(data-label) !important; display: inline !important; width: auto !important; height: auto !important; margin: 0 !important; background: none !important; border-radius: 0 !important; font-size: inherit !important; color: inherit !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::after { content: none !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > small { display: none !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > b { display: inline !important; font-size: inherit !important; font-weight: 700 !important; color: inherit !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) .z-unit-n { display: none !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)[data-n="0"] { opacity: .45 !important; cursor: default; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-ptab-all > b { font-weight: 700; }
+  /* Each status's count in its colour; the picked tab underlined in it. */
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pcell.is-ok > b { color: var(--z-green, #2fb344) !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pcell.is-bad > b { color: var(--z-red, #d63939) !important; }
+  html body .z-subs-table.is-people.is-people tr.z-group-row .z-pcell.is-wait > b { color: var(--z-wait, #ac6600) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not([data-only]) .z-pgrid.z-pgrid2 > .z-ptab-all { color: var(--z-fg) !important; border-bottom-color: var(--z-fg) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row[data-only="is-ok"] .z-pgrid.z-pgrid2 > .z-pcell.is-ok { color: var(--z-fg) !important; border-bottom-color: var(--z-green, #2fb344) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row[data-only="is-bad"] .z-pgrid.z-pgrid2 > .z-pcell.is-bad { color: var(--z-fg) !important; border-bottom-color: var(--z-red, #d63939) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row[data-only="is-wait"] .z-pgrid.z-pgrid2 > .z-pcell.is-wait { color: var(--z-fg) !important; border-bottom-color: var(--z-orange, #f59f00) !important; }
+}
+/* Entries left out by the picked tab. */
+html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group].is-off { display: none !important; }
+/* Computers: the same pick from the person's coloured columns — the picked one ringed, the others faded. */
+@media (min-width: 768px) {
+  .z-subs-table.is-people tr.z-group-row .z-pcell:is(.is-ok, .is-bad, .is-wait):not([data-n="0"]) { cursor: pointer; }
+  html body .z-subs-table.is-people tr.z-group-row[data-only] .z-pcell:is(.is-ok, .is-bad, .is-wait) { opacity: .45; }
+  html body .z-subs-table.is-people tr.z-group-row[data-only="is-ok"] .z-pcell.is-ok,
+  html body .z-subs-table.is-people tr.z-group-row[data-only="is-bad"] .z-pcell.is-bad,
+  html body .z-subs-table.is-people tr.z-group-row[data-only="is-wait"] .z-pcell.is-wait { opacity: 1; box-shadow: inset 0 0 0 1.5px currentColor; border-radius: 6px; }
+}
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok > b { color: var(--z-green, #2fb344) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad > b { color: var(--z-red, #d63939) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait > b { color: var(--z-wait, #ac6600) !important; }
+}
+/* Phones: the words · reviewer pill, smaller and lighter — a quiet tag, not a button. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td:is(.z-c-words, .z-c-rev):is(.z-c-words, .z-c-rev) { height: 1.15rem !important; font-size: .7rem !important; line-height: 1 !important; padding-top: 0 !important; padding-bottom: 0 !important; background: color-mix(in srgb, var(--pc) 8%, var(--tblr-bg-surface)) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td.z-c-words.z-c-words { padding-inline-start: .4rem !important; font-weight: 600 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev { padding-inline-end: .4rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev :is(a, span) { font-size: .7rem !important; font-weight: 500 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev .ti { font-size: .75rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td.z-c-rev.z-c-rev::before { margin-inline-end: .25rem !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-subs-table .z-c-title .z-watch-badge.z-watch-badge { font-size: .62rem !important; padding: .1rem .3rem !important; line-height: 1 !important; font-weight: 500 !important; vertical-align: .1em; border-radius: 3px !important; }
+  html body .z-subs-table .z-c-title .z-watch-badge .ti { font-size: .7rem !important; margin-inline-end: .15rem !important; }
+}
+/* Phones, by participant: the tabs always show (a tap opens the person at that pick); only an open person's
+   pick is underlined. Each person's row ends in the computer's dashed line. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people tr.z-group-row .z-pbreak { order: 3; display: block !important; flex: 0 0 100%; height: 0; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { display: flex !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { padding-bottom: 0 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.is-folded .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { border-bottom-color: transparent !important; color: var(--z-fg-muted) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr.z-group-row > td { background-image: var(--z-dots) !important; background-size: 5px 1px !important; background-repeat: repeat-x !important; background-position: 0 100% !important; }
+}
+/* Phones, by participant: rank small before the name; a chevron after the total says the row opens
+   (it turns down when open); an empty tab's dash is grey. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { display: flex !important; align-items: baseline; gap: .35rem; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pg-sub { order: -1; flex: none; font-size: .7rem !important; font-weight: 600 !important; color: var(--z-fg-muted); }
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { display: flex !important; align-items: center !important; gap: .3rem; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2::after { content: "\ea61" !important; display: inline-block !important; font-family: "tabler-icons" !important; order: 2; flex: none; margin-inline-start: -.3rem; font-size: 1rem; font-weight: 400; color: var(--z-fg-muted); transition: transform .2s ease; width: auto !important; height: auto !important; background: none !important; }
+  html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2::after { transform: rotate(90deg); color: var(--z-brand); }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)[data-n="0"] > b { color: var(--z-fg-muted) !important; font-weight: 400 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)[data-n="0"] { opacity: .6 !important; }
+}
+/* Phones, by participant: the name and its tabs sit close; the space goes between people instead. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { row-gap: 0 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { padding-top: .15rem !important; padding-bottom: .45rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { padding-top: .85rem !important; }
+}
+/* Phones, by participant: nothing is cut — a long name wraps, the total and chevron stay at the top right,
+   and tabs that don't fit go to the next line. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { align-items: flex-start !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pg-name > :is(a, span:not(.z-pg-sub)) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.3; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { white-space: nowrap; line-height: 1.3; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after { line-height: 1.3; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { flex-shrink: 0 !important; }
+}
+/* Phones, by participant: the tabs in two columns (three lines a person): label at the start, figures at the end —
+   words, articles or both, as the switch says. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) {
+    flex: 0 0 calc(50% - .5rem) !important; margin-inline-start: 0 !important; justify-content: space-between !important; padding-top: .3rem !important; padding-bottom: .3rem !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { column-gap: 1rem !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { margin-inline-start: auto; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="w"] > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait):not([data-n="0"]) > b { display: none !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people:not([data-show="n"]) > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait):not([data-n="0"]) > small { display: inline !important; font-size: inherit !important; font-weight: 700 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="b"] > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait):not([data-n="0"]) > small { margin-inline-start: auto; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="b"] > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait):not([data-n="0"]) > b { order: 3; margin-inline-start: .3rem; font-weight: 400 !important; color: var(--z-fg-muted) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="b"] > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait):not([data-n="0"]) > b::before { content: "· "; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pcell:is(.is-ok, .is-bad, .is-wait) > small .z-unit { font-size: .68rem; font-weight: 400; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pcell.is-ok > small { color: var(--z-green, #2fb344) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pcell.is-bad > small { color: var(--z-red, #d63939) !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pcell.is-wait > small { color: var(--z-wait, #ac6600) !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-ptab-all > :is(b, small) { margin-inline-start: auto; font-size: inherit; font-weight: 700; color: var(--z-fg); }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-ptab-all > b + small { margin-inline-start: .3rem; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="n"] > tbody > tr.z-group-row .z-ptab-all > small,
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="w"] > tbody > tr.z-group-row .z-ptab-all > b { display: none !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="b"] > tbody > tr.z-group-row .z-ptab-all > small { order: 2; margin-inline-start: auto; }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="b"] > tbody > tr.z-group-row .z-ptab-all > b { order: 3; margin-inline-start: .3rem; font-weight: 400; color: var(--z-fg-muted); }
+  html body .z-subs-table.z-subs-table.is-people.is-people[data-show="b"] > tbody > tr.z-group-row .z-ptab-all > b::before { content: "· "; }
+}
+/* Phones, by participant: the four tabs as rows, one under another (label at the start, figures at the end);
+   the picked one, when the person is open, has a bar of its colour at the start. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) {
+    flex: 0 0 100% !important; padding: .18rem .1rem .18rem .5rem !important; border-bottom: 0 !important; border-inline-start: 2px solid transparent !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait { margin-bottom: .45rem !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded):not([data-only]) .z-pgrid.z-pgrid2 > .z-ptab-all { border-inline-start-color: var(--z-fg) !important; font-weight: 600 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded)[data-only="is-ok"] .z-pgrid.z-pgrid2 > .z-pcell.is-ok { border-inline-start-color: var(--z-green, #2fb344) !important; font-weight: 600 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded)[data-only="is-bad"] .z-pgrid.z-pgrid2 > .z-pcell.is-bad { border-inline-start-color: var(--z-red, #d63939) !important; font-weight: 600 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded)[data-only="is-wait"] .z-pgrid.z-pgrid2 > .z-pcell.is-wait { border-inline-start-color: var(--z-orange, #f59f00) !important; font-weight: 600 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { margin-bottom: .2rem; }
+}
+/* By participant: the tree line runs right at the left edge, where the dashed lines start. */
+html body .z-subs-table.is-people.is-people { --z-tree-x: 0px; }
+/* Phones, by participant: the person's row starts right at the left edge too; an entry's box sits just past
+   its short branch, with no empty band before it. */
+@media (max-width: 767.98px) {
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr[data-group]:not([hidden]) { padding-left: 1rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr[data-group] { background-size: 1rem 1px, 5px 1px !important; }
+  .z-subs-table.is-people.is-people tr[data-group]::after { width: .6rem !important; }
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people > tbody > tr.z-group-row > td:first-child,
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { padding-left: 0 !important; }
+}
+/* Phones, by participant: a status with nothing in it isn't listed. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)[data-n="0"] { display: none !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait { margin-bottom: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { padding-bottom: .45rem !important; }
+}
+/* Phones, by participant: the rank is a small badge before the name (no line of its own);
+   the open chevron ends the "All" line, right under the name. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-rank { display: none !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pg-name { align-items: center !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pg-name > .z-pg-sub {
+    display: inline-flex !important; order: -1; flex: none; align-items: center; padding: .05rem .4rem; border-radius: 999px; line-height: 1.3;
+    font-size: .7rem !important; font-weight: 600 !important; color: var(--z-fg-muted) !important; background: color-mix(in srgb, var(--z-fg-muted) 12%, transparent); }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pbreak { order: 3 !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after { order: 2 !important; margin-inline-start: -.3rem !important; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { order: 5 !important; }
+}
+/* Computers, by participant: the rank is the first column (sortable), with the select-all box before its title. */
+@media (min-width: 768px) {
+  html body .z-subs-table.is-people :is(tr.z-group-row, tr.z-group-head) .z-pgrid.z-pgrid2 { grid-template-columns: 3.25rem minmax(9rem, 1fr) repeat(4, 6.5rem) !important; }
+  html body .z-subs-table.is-people :is(tr.z-group-row, tr.z-group-head) .z-pgrid.z-pgrid2.has-words { grid-template-columns: 3.25rem minmax(9rem, 1fr) repeat(4, 8rem) !important; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort:is([data-psort="0"], [data-psort="1"]) { justify-content: flex-start !important; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] { padding-inline: .6rem 0 !important; }
+  /* Its title is a trophy (the word stays for screen readers); the sort arrow shows once it sorts. */
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] { font-size: 0 !important; gap: 0; position: relative; justify-content: center !important; padding-inline: 0 !important; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] > .ti { position: absolute; inset-inline-end: .1rem; }
+  html body .z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-rank { justify-content: center !important; padding-inline: 0 !important; }
+  /* An opened person's tick boxes sit right under the rank circle; the branch reaches each box. */
+  html body .page-body .card:not(.card-link):not(.card-sm):not(.z-keep):not(.row-cards .card) .card-table.is-people.is-people.is-people > tbody > tr[data-group] > td:first-child { padding-left: 22px !important; }
+  .z-subs-table.is-people.is-people tr[data-group] > td:first-child::after { width: 19px !important; }
+  /* The title starts where the names do (past the caret). */
+  html body .z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="0"] { padding-inline-start: calc(.25rem + 23px) !important; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"]::before { content: "\eb45"; font-family: "tabler-icons"; font-size: 1rem; font-weight: 400; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] > .ti { display: none; font-size: .8rem; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"][aria-sort] > .ti { display: inline-block; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people tr.z-group-row .z-pg-name > .z-pg-sub.z-pg-sub.z-pg-sub { display: none !important; }
+  html body .z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="0"] { padding-inline-start: .25rem !important; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-rank { order: -1; justify-content: flex-start !important; padding-inline: .6rem 0 !important; }
+}
+/* The rank: its number in a small circle (no "#"); the first three in gold, silver and bronze. */
+.z-pg-rank > b, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people tr.z-group-row .z-pg-name > .z-pg-sub.z-pg-sub {
+  display: inline-flex !important; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .3rem !important; border-radius: 999px !important;
+  font-size: .74rem !important; font-weight: 700 !important; line-height: 1 !important; color: var(--z-fg-muted) !important; background: color-mix(in srgb, var(--z-fg-muted) 11%, transparent) !important; }
+html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people tr.z-group-row .z-pg-name > .z-pg-sub.z-pg-sub { min-width: 1.35rem; height: 1.35rem; font-size: .68rem !important; }
+.z-pg-rank > b[data-top="1"], html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people tr.z-group-row .z-pg-name[data-top="1"] > .z-pg-sub.z-pg-sub { color: color-mix(in srgb, #c58a00 75%, var(--z-fg)) !important; background: color-mix(in srgb, #f5b800 26%, transparent) !important; }
+.z-pg-rank > b[data-top="2"], html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people tr.z-group-row .z-pg-name[data-top="2"] > .z-pg-sub.z-pg-sub { color: color-mix(in srgb, #6b7785 70%, var(--z-fg)) !important; background: color-mix(in srgb, #8a96a3 24%, transparent) !important; }
+.z-pg-rank > b[data-top="3"], html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people tr.z-group-row .z-pg-name[data-top="3"] > .z-pg-sub.z-pg-sub { color: color-mix(in srgb, #a0612c 75%, var(--z-fg)) !important; background: color-mix(in srgb, #cd7f32 24%, transparent) !important; }
+@media (min-width: 768px) {
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { padding-inline-start: .25rem !important; }
+}
+/* Phones: the list's tools in two tidy lines — 1: tick box, open-all (icon only), and the words / articles / both
+   switch at the far end; 2: the filters, sharing the width evenly (long choices end in "…"). */
+@media (max-width: 767.98px) {
+  html body .z-table-tools.z-table-tools { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: .45rem .4rem !important; }
+  html body .z-table-tools.z-table-tools > * { margin: 0 !important; }
+  html body .z-table-tools .z-pexpand { flex: none; padding-inline: .45rem !important; }
+  html body .z-table-tools .z-pexpand [data-pexpand-label] { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html body .z-table-tools .z-show-pick { order: 1 !important; margin-inline-start: auto !important; flex: none; }
+  html body .z-table-tools .z-show-pick > span { display: none !important; }
+  html body .z-table-tools .z-show-pick .btn { padding: .15rem .5rem !important; font-size: .75rem !important; min-height: 0 !important; }
+  html body .z-table-tools .z-tt-filters { order: 9 !important; flex: 0 0 100% !important; display: flex !important; flex-wrap: nowrap !important; gap: .4rem !important; min-width: 0; }
+  html body .z-table-tools .z-tt-filters > .z-ttf { flex: 1 1 0 !important; min-width: 0 !important; max-width: none !important; }
+  html body .z-table-tools .z-tt-filters > .z-ttf select { min-width: 0 !important; width: 100% !important; text-overflow: ellipsis; }
+  html body .z-table-tools .z-tt-filters > :not(.z-ttf) { flex: none !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after { align-self: center !important; line-height: 1 !important; }
+}
+/* The event's list: covered out of all, a thin bar, then the map and the table. */
+.z-wl-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.z-wl-n { font-size: 1.15rem; }
+.z-wl-bar { flex: 1 1 10rem; height: 6px; border-radius: 3px; background: var(--z-border); overflow: hidden; }
+.z-wl-bar > i { display: block; height: 100%; background: var(--z-green, #2fb344); }
+.z-wl-table .z-wl-pic { width: 3rem; }
+.z-wl-table .z-wl-pic img { width: 2.6rem !important; min-width: 2.6rem; max-width: none !important; height: 2.6rem !important; object-fit: cover; border-radius: 6px; display: block; }
+.z-wl-table .z-wl-pic .ti { font-size: 1.3rem; color: var(--z-fg-muted); }
+.z-wl-done { display: inline-flex; align-items: center; gap: .25rem; color: var(--z-green, #2fb344); font-weight: 600; text-decoration: none; }
+.z-wl-edit > summary { cursor: pointer; list-style: none; display: flex; align-items: center; }
+.z-wl-edit > summary::-webkit-details-marker { display: none; }
+.z-map-pin.is-todo { background-color: var(--z-fg-muted); }
+.z-map-pin.is-approved:not([style*="background-image"]) { background-color: var(--z-green, #2fb344); }
+/* Events list: section headings. The icon in a ring of the section's colour (running: green, with a
+   live dot; upcoming: blue; finished: grey), the title with its count, a line saying what one can do
+   there, then a dotted line to the link on the right (only its arrow on phones). */
+html body .z-ev-section { --z-sec: var(--tblr-primary); }
+html body .z-ev-section.is-active { --z-sec: var(--z-green, #2fb344); }
+html body .z-ev-section.is-completed { --z-sec: var(--z-fg-muted); }
+html body .z-ev-section-head { gap: 1rem; margin: .5rem 0 1.4rem; padding: .25rem 0; align-items: center; white-space: nowrap; }
+html body .z-ev-section-head .z-ev-ico { position: relative; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1.5px solid var(--z-sec); display: inline-flex; align-items: center; justify-content: center; }
+html body .z-ev-section-head .z-ev-ico .ti { font-size: 1.3rem; color: var(--z-sec); }
+html body .z-ev-section.is-active .z-ev-ico::after { content: ""; position: absolute; top: -1px; right: -1px; width: .6rem; height: .6rem; border-radius: 50%; background: var(--z-sec); border: 2px solid var(--tblr-bg-surface); animation: z-live 1.6s ease-in-out infinite; }
+@keyframes z-live { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--z-green, #2fb344) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+@media (prefers-reduced-motion: reduce) { html body .z-ev-section.is-active .z-ev-ico::after { animation: none; } }
+html body .z-ev-section-head .z-ev-ht { display: flex; flex-direction: column; gap: .3rem; min-width: 0; line-height: 1.3; }
+html body .z-ev-section-head .z-ev-title { display: inline-flex; align-items: center; gap: .65rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; }
+html body .z-ev-section-head .z-ev-ht > small { font-size: .8rem; font-weight: 400; color: var(--z-fg-muted); overflow: hidden; text-overflow: ellipsis; }
+html body .z-ev-section-head .z-ev-count { background: none; border: 1px solid color-mix(in srgb, var(--z-sec) 45%, var(--z-border)); color: var(--z-sec); font-size: .72rem; font-weight: 600; padding: 0 .5rem; line-height: 1.45rem; padding: 0 .6rem; border-radius: 999px; }
+html body .z-ev-section-head .z-ev-rule { flex: 1 1 auto; min-width: 1rem; height: 1px; background-image: var(--z-dots); background-size: 5px 1px; background-repeat: repeat-x; align-self: center; }
+html body .z-ev-section-head .z-ev-more { flex: none !important; width: auto !important; margin: 0 !important; border: 0 !important; display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; font-weight: 500; color: var(--z-fg-muted); text-decoration: none; padding: .15rem .1rem; }
+html body .z-ev-section-head .z-ev-more:hover { color: var(--tblr-primary); }
+html body .z-ev-section-head .z-ev-more .ti { font-size: .95rem; color: inherit; transition: transform .15s; }
+html body .z-ev-section-head .z-ev-more:hover .ti { transform: translateX(2px); }
+@media (max-width: 575.98px) { html body .z-ev-section-head .z-ev-more > span { display: none; } }
+/* Event cards: a slightly bigger logo; an event with its own logo has the project's small logo on its corner. */
+html body .z-camp-logo { overflow: visible; position: relative; }
+html body .z-camp-logo > .z-camp-proj { position: absolute; right: -5px; bottom: -5px; width: 1.15rem; height: 1.15rem; max-width: none; max-height: none; padding: 2px; border-radius: 50%; background: var(--tblr-bg-surface); box-shadow: 0 0 0 1px var(--tblr-border-color); object-fit: contain; }
+html body .z-camp-logo { width: 2.9rem; height: 2.9rem; }
+/* A campaign across communities: the stack of cards, with the layers closer together. */
+html body .z-ev2.z-camp.is-multi { margin: 0 7px 7px 0 !important; height: calc(100% - 7px) !important;
+  box-shadow: 3.5px 3.5px 0 -2px var(--tblr-bg-surface), 3.5px 3.5px 0 0 color-mix(in srgb, var(--z-multi) 35%, var(--tblr-border-color)), 7px 7px 0 -2px var(--tblr-bg-surface), 7px 7px 0 0 color-mix(in srgb, var(--z-multi) 22%, var(--tblr-border-color)) !important; }
+html body .z-ev2.z-camp.is-multi:hover { box-shadow: 4px 4px 0 -2px var(--tblr-bg-surface), 4px 4px 0 0 var(--z-multi), 8px 8px 0 -2px var(--tblr-bg-surface), 8px 8px 0 0 color-mix(in srgb, var(--z-multi) 45%, transparent) !important; }
+/* Event cards, the last line: a link to the event, and the event's other pages as small icons. */
+html body .z-camp .z-camp-cuts { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto !important; padding-top: .55rem; border-top: 1px dashed var(--z-border); }
+html body .z-camp-go { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .5rem .3rem .8rem; font-size: .85rem; font-weight: 600; line-height: 1.2; color: var(--z-brand); text-decoration: none; border: 1.5px solid color-mix(in srgb, var(--z-brand) 55%, transparent); border-radius: 999px; background: transparent; transition: border-color .15s, background .15s; }
+html body .z-camp-go .ti { font-size: 1rem; transition: transform .15s; }
+html body .z-camp-go:hover, html body .z-camp-go:focus-visible { text-decoration: none; color: #fff; border-color: var(--z-brand); background: var(--z-brand); }
+html body .z-camp-go:hover .ti { transform: translateX(3px); }
+html body .z-camp-icons { display: inline-flex; gap: .15rem; }
+html body .z-camp-ico { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--z-fg-muted); text-decoration: none; }
+html body .z-camp-ico .ti { font-size: 1.1rem; }
+html body .z-camp-ico:hover { color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 8%, transparent); }
+
+/* Series list: a card per series, its years on a line (running green, coming dashed), figures, then the link row. */
+.z-series-card .z-sr-logo { width: 2.9rem; height: 2.9rem; object-fit: contain; flex: none; }
+.z-series-card .z-sr-logo-ico { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1.35rem; color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)); }
+.z-series-card .z-sr-title { font-weight: 700; font-size: 1.02rem; }
+.z-sr-line { position: relative; z-index: 2; display: flex; justify-content: space-between; margin: 1.1rem .4rem .2rem; }
+.z-sr-line::before { content: ""; position: absolute; left: .5rem; right: .5rem; top: .45rem; border-top: 2px dashed var(--z-border); }
+.z-sr-line:has(.z-sr-yr:only-child) { justify-content: center; }
+.z-sr-yr { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; text-decoration: none; color: var(--z-fg-muted); font-size: .8rem; }
+.z-sr-yr:hover { text-decoration: none; color: var(--z-brand); }
+.z-sr-dot { width: .95rem; height: .95rem; border-radius: 50%; background: var(--z-card-bg, #fff); border: 2px solid var(--z-fg-muted); transition: transform .15s; }
+.z-sr-yr:hover .z-sr-dot { transform: scale(1.2); border-color: var(--z-brand); }
+.z-sr-yr.is-completed .z-sr-dot { background: var(--z-fg-muted); }
+.z-sr-yr.is-active { color: var(--tblr-green, #2fb344); font-weight: 700; }
+.z-sr-yr.is-active .z-sr-dot { border-color: var(--tblr-green, #2fb344); background: var(--tblr-green, #2fb344); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tblr-green, #2fb344) 20%, transparent); }
+.z-sr-yr.is-upcoming .z-sr-dot, .z-sr-yr.is-draft .z-sr-dot { border-style: dashed; border-color: var(--z-brand); }
+.z-sr-yr.is-upcoming { color: var(--z-brand); }
+.z-sr-figs { display: flex; gap: 1.1rem; margin: .9rem 0 .8rem; font-size: .85rem; color: var(--z-fg-muted); }
+.z-sr-figs span { display: inline-flex; align-items: center; gap: .3rem; }
+.z-sr-figs b { color: var(--z-fg, inherit); font-weight: 700; }
+html body .z-series-card .z-camp-cuts { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto !important; padding-top: .55rem; border-top: 1px dashed var(--z-border); }
+
+/* Series page: the editions heading like the events list's, with the team's buttons at its end. */
+html body .z-sr-head { --z-sec: var(--z-brand); white-space: nowrap; }
+html body .z-sr-head .z-ev-ico .ti { color: var(--z-sec); }
+.z-sr-yr .z-sr-lb { max-width: 4.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-sr-yr.is-more .z-sr-dot { width: auto; min-width: 1.6rem; height: 1.05rem; margin-top: -.05rem; padding: 0 .3rem; border-radius: 999px; border-width: 1.5px; font-size: .68rem; font-weight: 700; line-height: .8rem; text-align: center; color: var(--z-fg-muted); }
+.z-sr-yr.is-more:hover .z-sr-dot { transform: none; color: var(--z-brand); }
+
+/* Edition page: its name between arrows to the editions before and after; the events heading's view switch. */
+.z-ed-name { display: inline-flex; align-items: center; gap: .15rem; }
+.z-ed-step { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; color: var(--z-fg-muted); text-decoration: none; }
+.z-ed-step:hover { color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 8%, transparent); text-decoration: none; }
+html body .z-ed-view { display: inline-flex; flex: none; gap: .3rem; }
+html body .z-ed-view a { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 1.5px solid transparent; color: var(--z-fg-muted); text-decoration: none; }
+html body .z-ed-view a .ti { color: inherit; font-size: 1.05rem; }
+html body .z-ed-view a:hover { color: var(--z-brand); }
+html body .z-ed-view a.is-on { color: var(--z-sec, var(--z-brand)); border-color: var(--z-sec, var(--z-brand)); }
+
+/* Sync and Track: a count by each name, one row per site with its on/off counts in words, a short guide when empty. */
+.z-src2-n { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.2rem; margin-inline-start: .4rem; padding: 0 .35rem; border: 1px solid var(--z-border); border-radius: 999px; font-size: .72rem; font-weight: 700; color: var(--z-fg-muted); vertical-align: .1em; }
+.z-src2-head small { font-size: .78rem; }
+.z-src2 .z-src2-go { gap: .65rem; padding: .55rem .75rem; }
+.z-src2-go-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.z-src2-go-t b { font-weight: 600; }
+.z-src2-go-t small { color: var(--z-fg-muted); font-size: .75rem; }
+.z-src2-pills { display: inline-flex; flex-wrap: wrap; gap: .3rem; margin-inline-start: auto; }
+.z-src2-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .5rem; border: 1px solid var(--z-border); border-radius: 999px; font-size: .72rem; font-weight: 600; color: var(--z-fg-muted); white-space: nowrap; }
+.z-src2-pill i { width: .45rem; height: .45rem; border-radius: 50%; background: var(--z-border-strong); }
+.z-src2-pill.is-on { color: var(--z-green); border-color: color-mix(in srgb, var(--z-green) 40%, transparent); }
+.z-src2-pill.is-on i { background: var(--z-green); }
+.z-src2-go .z-src2-show { flex: none; color: var(--z-fg-muted); }
+.z-src2-go:hover .z-src2-show { color: var(--z-brand); }
+.z-src2-blank { display: flex; align-items: flex-start; gap: .6rem; margin-top: .35rem; padding: .7rem .8rem; border: 1px dashed var(--z-border); border-radius: 10px; color: var(--z-fg-muted); font-size: .82rem; line-height: 1.5; }
+.z-src2-blank > .ti { flex: none; font-size: 1.15rem; margin-top: .1rem; }
+/* The events list's source chips: links (the list is in pages), looking like the edition page's buttons. */
+.z-ev-src { border-bottom: 0; padding: 0; }
+.z-msg-chips a { display: inline-flex; flex: none; align-items: center; gap: .3rem; padding: .25rem .8rem; border-radius: 999px; font-size: .85rem; color: var(--z-fg-muted); background: var(--z-hover); text-decoration: none; white-space: nowrap; }
+.z-msg-chips a:hover { color: var(--z-brand); text-decoration: none; }
+.z-msg-chips a.is-on { background: color-mix(in srgb, var(--z-brand) 12%, transparent); color: var(--z-brand); font-weight: 600; }
+.z-src-chips a .ti { font-size: .9rem; }
+/* A Feather bundle: one boxed row like the site rows (name, state, events; its buttons at the end). */
+.z-src2-col > .z-src2-row { margin: .35rem 0 .2rem; padding: .5rem .6rem .5rem .75rem; border: 1px solid var(--z-border); border-radius: 10px; }
+.z-src2-col > .z-src2-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.z-src2 .z-trk-form.is-first { border-top: 0; padding-top: 0; }
+
+/* Sync and Track look the same: one icon colour, rows in the same boxes. */
+.z-src2-ic { background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)); color: var(--z-brand); }
+.z-src2-trk { margin: 0; }
+.z-src2-trk > li { margin: .35rem 0 .2rem; padding: .5rem .6rem .5rem .75rem; border: 1px solid var(--z-border); border-radius: 10px; }
+.z-src2-trk > li + li { border-top: 1px solid var(--z-border); }
+.z-src2-trk > li small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Organizers: logo (or the kind's icon), both names, small facts; who runs its events. */
+.z-org-logo { flex: none; width: 3rem; height: 3rem; border-radius: 12px; object-fit: contain; background: var(--tblr-bg-surface); border: 1px solid var(--z-border); }
+.z-org-ico { display: grid; place-items: center; overflow: hidden; font-size: 1.4rem; color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 10%, var(--tblr-bg-surface)); border: 0; }
+.z-org-ico img { width: 100%; height: 100%; object-fit: contain; background: var(--tblr-bg-surface); }
+.z-org-facts { display: flex; align-items: center; gap: .7rem; margin-top: .3rem; font-size: .78rem; color: var(--z-fg-muted); white-space: nowrap; overflow: hidden; }
+.z-org-facts span { display: inline-flex; align-items: center; gap: .2rem; }
+.z-org-facts .is-on { color: var(--z-green); font-weight: 600; }
+.z-org-facts .is-on i { width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+.z-org-about { white-space: pre-line; }
+.z-org-people { display: flex; align-items: center; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
+.z-org-people > .ti { flex: none; color: var(--z-fg-muted); font-size: 1.1rem; }
+.z-org-people a { flex: none; display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem .15rem .2rem; border: 1px solid var(--z-border); border-radius: 999px; font-size: .82rem; color: inherit; text-decoration: none; background: var(--tblr-bg-surface); }
+.z-org-people a:hover { border-color: var(--z-brand); color: var(--z-brand); }
+.z-org-av { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--z-brand) 14%, var(--tblr-bg-surface)); color: var(--z-brand); font-size: .72rem; font-weight: 700; }
+.z-org-av img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+.z-lf .z-pill > .form-select { max-width: 12rem; }
+
+/* The events' source chips: room below them, before the list. */
+.z-ev-src { margin: 0 0 1rem; }
+
+/* Tables on a phone (ui.js marks them): each row a card, the first cell its title, the rest "label value". */
+@media (max-width: 767.98px) {
+  .z-rtable thead { display: none; }
+  .z-rtable, .z-rtable tbody { display: block; width: 100%; }
+  .table-responsive:has(> .z-rtable) { overflow-x: visible; }
+  .z-rtable tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .9rem; padding: .65rem .8rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .z-rtable tr:last-child { border-bottom: 0; }
+  .z-rtable td { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: baseline; gap: .3rem; padding: 0 !important; border: 0 !important; text-align: start !important; white-space: nowrap; font-size: .82rem; }
+  .z-rtable td:first-child { flex: 1 1 100%; display: block; white-space: normal; font-size: .95rem; font-weight: 600; }
+  .z-rtable td:first-child .small, .z-rtable td:first-child small { font-weight: 400; }
+  .z-rtable td[data-label]::before { content: attr(data-label); color: var(--z-fg-muted); font-weight: 400; }
+  .z-rtable td:not(:first-child):empty { display: none; }
+  .z-rtable td .badge { margin: 0; }
+}
+
+/* An organizer card: the editions (or series) its events are in, as small linked badges. */
+.z-org-eds { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: .3rem; margin: .8rem 0 .2rem; }
+.z-org-eds a { max-width: 100%; padding: .15rem .6rem; border-radius: 999px; background: color-mix(in srgb, var(--z-brand) 9%, transparent); color: var(--z-brand); font-size: .75rem; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.z-org-eds a:hover { background: var(--z-brand); color: #fff; }
+.z-org-eds a.is-more { background: var(--z-hover); color: var(--z-fg-muted); }
+.z-org-eds a.is-active { background: color-mix(in srgb, var(--z-green) 14%, transparent); color: var(--z-green); }
+.z-org-eds a.is-active:hover { background: var(--z-green); color: #fff; }
+.z-org-eds a.is-upcoming, .z-org-eds a.is-draft { background: transparent; outline: 1px dashed color-mix(in srgb, var(--z-brand) 55%, transparent); outline-offset: -1px; }
+.z-org-pn { display: inline-flex; flex-direction: column; line-height: 1.15; }
+.z-org-pn small { font-size: .68rem; color: var(--z-fg-muted); }
+.z-org-people a { padding-block: .2rem; }
+
+/* A level's team and its Add event button on one row (the button stays right, even without a team). */
+.z-lvl-bar { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.z-lvl-bar:empty, .z-lvl-bar:not(:has(> *)) { display: none; }
+.z-lvl-bar > .z-org-people { margin-bottom: 0 !important; flex: 1 1 auto; min-width: 0; }
+/* Menus marked "end" open right-aligned under their button (Bootstrap reads this; without it they ran off the
+   right edge of the screen). */
+.dropdown-menu.dropdown-menu-end { --bs-position: end; }
+.dropdown-menu.dropdown-menu-start { --bs-position: start; }
+/* A reviewer's note: only an icon, but one that stands out: a speech bubble in a small tinted circle.
+   Hover (or a tap) shows the whole note. */
+html body .z-note-open { opacity: 1; flex: none; width: 1.4rem; height: 1.4rem; margin-inline-start: .3rem; padding: 0; border-radius: 999px;
+  background: color-mix(in srgb, #1c7ed6 14%, transparent); color: #1c7ed6 !important; box-shadow: none; font-size: .85rem; line-height: 1; }
+html body .z-note-open .ti { font-size: 1em; color: currentColor; }
+html body .z-note-open:hover, html body .z-note-open.is-on { background: #1c7ed6; color: #fff !important; }
+/* The list's foot: which entries are shown, how many to a page, and the pages. One row; the pages go to the end. */
+.z-pager { display: flex; align-items: center; gap: .75rem; flex-wrap: nowrap; }
+.z-pager-sum { white-space: nowrap; font-size: .85rem; }
+.z-pager-per { display: inline-flex; align-items: center; gap: .3rem; margin: 0; color: var(--z-fg-muted); }
+.z-pager-per .form-select { width: auto; padding-block: .15rem; min-height: 0; }
+.z-pager .pagination { margin-inline-start: auto !important; flex-wrap: nowrap; }
+@media (max-width: 767.98px) { .z-pager { gap: .5rem; } .z-pager .page-link { padding: .25rem .5rem; } }
+/* Review buttons drawn per source: the scan frame with Fountain's nib (orange) or Feather's quill (green). */
+.z-rv-ico { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.z-row-actions .z-rv-here.is-fountain { color: #e67700; }
+.z-row-actions .z-rv-here.is-feather { color: #2b8a5e; }
+.z-row-actions .z-rv-here.is-fountain:hover { background: color-mix(in srgb, #e67700 12%, transparent); }
+.z-row-actions .z-rv-here.is-feather:hover { background: color-mix(in srgb, #2b8a5e 12%, transparent); }
+/* Kept in step with Fountain or Feather: reviewed there, so the button is grey and does nothing. */
+.z-row-actions .z-rv-here.is-off { color: var(--z-fg-muted) !important; opacity: .5; cursor: not-allowed; background: none !important; border-color: transparent !important; }
+/* Where an entry came from, before its title in lists (the review queue): a small tinted tile with
+   Fountain's nib or Feather's quill, and a little room before the name. */
+.z-esrc { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.15rem; height: 1.15rem; margin-inline-end: .4rem;
+  border-radius: .35rem; vertical-align: -.2em; font-size: .75rem; line-height: 1; }
+.z-esrc-fountain { background: color-mix(in srgb, #f08c00 16%, transparent); }
+.z-esrc-feather { background: color-mix(in srgb, #2b8a5e 15%, transparent); color: #2b8a5e; }
+.z-esrc .z-nib { width: .8rem; height: .8rem; vertical-align: 0; }
+.z-bdg-src .z-esrc { width: auto; height: auto; margin-inline-end: .25rem; background: none; }
+/* Status badges all one width, the word centred; when reviewers disagree, each one's verdict sits under the last. */
+html body .z-subs-table td.z-c-status .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 6.5rem; }
+.z-stat-stack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .2rem; }
+/* Quick review in the source's colour, like the review button beside it. */
+.z-row-actions [data-qlook-item][data-src="fountain"] { color: #e67700; }
+.z-row-actions [data-qlook-item][data-src="feather"] { color: #2b8a5e; }
+/* Submit page, one list: the box above it narrows it and adds; select all shows how many are ticked. */
+.z-auto-tools .z-tt-all b { font-weight: 600; font-size: .75rem; color: var(--z-fg-muted); }
+.z-auto-tools .z-tt-all b:empty { display: none; }
+.z-pick-bar { margin-bottom: .5rem; }
+.z-written { margin-bottom: .4rem; padding-bottom: .4rem; border-bottom: 1px dashed var(--z-border); }
+.z-kind.is-written { color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 12%, transparent); }
+/* Reviewers who disagree: their names one under another, in the order of the verdicts beside them. */
+html body .z-subs-table td.z-c-rev.z-rev-stack > span { display: flex; align-items: center; min-height: 1.55rem; }
+html body .z-subs-table td.z-c-rev.z-rev-stack > span + span { margin-top: .2rem; }
+.z-stat-stack > span { display: inline-flex; min-height: 1.55rem; align-items: center; }
+/* The note icon takes its reviewer's verdict colour: green for accepted, red for not. */
+html body .z-note-open.is-accept { background: color-mix(in srgb, var(--tblr-green) 15%, transparent); color: var(--tblr-green) !important; }
+html body .z-note-open.is-reject { background: color-mix(in srgb, var(--tblr-red) 14%, transparent); color: var(--tblr-red) !important; }
+html body .z-note-open.is-accept:hover, html body .z-note-open.is-accept.is-on { background: var(--tblr-green); color: #fff !important; }
+html body .z-note-open.is-reject:hover, html body .z-note-open.is-reject.is-on { background: var(--tblr-red); color: #fff !important; }
+/* Improved articles: their words are the words added; a small ↗ before the number says so. */
+.z-w-exp { font-size: .85em; margin-inline-end: .2rem; color: var(--tblr-green); opacity: .8; }
+/* Features and tools: one card per feature (icon, name, one line, its switch or menu), grouped under small heads.
+   Two columns on wide screens, one on a phone; white cards, a soft tint only on the icon. */
+.z-feat-head { display: flex; align-items: center; gap: .45rem; margin: 1.25rem 0 .6rem; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: var(--z-fg-muted); text-transform: uppercase; }
+.z-feat-head:first-child { margin-top: 0; }
+.z-feat-head .ti { font-size: 1rem; }
+.z-feats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+@media (max-width: 767.98px) { .z-feats { grid-template-columns: 1fr; } }
+.z-feat { display: flex; align-items: center; gap: .75rem; min-width: 0; padding: .75rem .85rem; border: 1px solid var(--z-border); border-radius: 12px; background: var(--tblr-bg-surface); transition: border-color .15s; }
+.z-feat[hidden] { display: none; }
+.z-feat:hover { border-color: color-mix(in srgb, var(--z-brand) 35%, var(--z-border)); }
+.z-feat:has(input[data-switch]:checked) { border-color: color-mix(in srgb, var(--z-brand) 45%, var(--z-border)); }
+.z-feat-ico { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; font-size: 1.15rem; }
+.z-feat-ico.is-blue { color: #1c7ed6; background: color-mix(in srgb, #1c7ed6 12%, transparent); }
+.z-feat-ico.is-purple { color: #7048e8; background: color-mix(in srgb, #7048e8 12%, transparent); }
+.z-feat-ico.is-gray { color: #5c6b7a; background: color-mix(in srgb, #5c6b7a 12%, transparent); }
+.z-feat-ico.is-teal { color: #0c8599; background: color-mix(in srgb, #0c8599 12%, transparent); }
+.z-feat-ico.is-red { color: #e03131; background: color-mix(in srgb, #e03131 11%, transparent); }
+.z-feat-ico.is-orange { color: #e8590c; background: color-mix(in srgb, #e8590c 12%, transparent); }
+.z-feat-ico.is-green { color: #2b8a3e; background: color-mix(in srgb, #2b8a3e 12%, transparent); }
+.z-feat-ico.is-yellow { color: #e67700; background: color-mix(in srgb, #f59f00 15%, transparent); }
+.z-feat-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.z-feat-txt b { font-weight: 600; font-size: .9rem; }
+.z-feat-txt small { color: var(--z-fg-muted); font-size: .78rem; }
+.z-feat-ctl { flex: none; display: flex; align-items: center; }
+.z-feat-ctl .form-select { width: auto; max-width: 11rem; font-size: .85rem; padding-block: .3rem; }
+.z-feat-ctl input[type=number] { width: 4.5rem; }
+.z-feat-ctl .form-switch .form-check-input { width: 2.4rem; height: 1.3rem; margin: 0; }
+/* Every card's control the same size: menus and number boxes one width on one line (long words cut with "…"),
+   switches set at the end of that same space; the cards one height. */
+.z-feat { min-height: 4.1rem; }
+.z-feat-ctl { width: 10rem; justify-content: flex-end; }
+.z-feat-ctl .form-select, .z-feat-ctl input[type=number] { width: 10rem; max-width: none; height: 2.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 575.98px) { .z-feat-ctl, .z-feat-ctl .form-select, .z-feat-ctl input[type=number] { width: 8.5rem; } }
+.z-feat-ctl .form-select { padding-inline-end: 2rem !important; background-position: right .6rem center; }
+/* A setting whose box is a text area with a line of help: the box full width, the help under it. */
+html body .z-set-control.is-stack { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; }
+html body .z-set-control.is-stack > textarea { width: 100%; min-height: 5rem; }
+/* Settings menus stay on one line; a long choice is cut with "…" (the full text is in the open menu). */
+html body .z-set-control .form-select:not([multiple]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-end: 2rem; }
+/* New event: how far along, as a thin bar on the card's top edge; steps already done turn green. */
+.z-config[data-wizard="steps"] { position: relative; overflow: hidden; }
+.z-config[data-wizard="steps"]::before { content: ''; position: absolute; z-index: 2; top: 0; left: 0; height: 3px; width: var(--z-step-pct, 0%); background: var(--z-brand); border-radius: 0 3px 3px 0; transition: width .35s ease; }
+.z-config .step-item.is-done .z-step-num { color: var(--tblr-green); }
+.z-config .step-item.is-done .z-step-num .ti::before { content: "\ea5e"; }

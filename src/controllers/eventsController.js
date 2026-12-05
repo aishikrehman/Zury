@@ -27,10 +27,13 @@ async function index(req, res, next) {
       organizer: typeof req.query.organizer === 'string' ? req.query.organizer.trim().slice(0, 200) : '',
       // Three views: by series (default), all as cards, a list.
       view: ['all', 'list'].includes(req.query.view) ? req.query.view : 'series',
+      // Where the events come from: a Feather bundle, Feather, Fountain, only tracked, made in Zury.
+      src: ['umbrella', 'feather', 'fountain', 'track', 'zury'].includes(req.query.src) ? req.query.src : '',
     };
     const page = require('../utils/text').pageParam(req);
     const grouped = filters.view === 'series';
     let result;
+    let srcCounts = null;
     if (grouped) {
       // Cards view: a page holds 12 cards, and one edition's (or series') events are one card,
       // so they are never split across pages. Running first, then upcoming, then finished.
@@ -49,8 +52,19 @@ async function index(req, res, next) {
       const p = Math.min(page, pages);
       result = { ...all, items: ordered.slice((p - 1) * per, p * per).flatMap((u) => u.items), page: p, perPage: per, pages, total: all.total };
     } else {
-      result = await contestService.listPublic({ ...filters, page, perPage: filters.view === 'list' ? 30 : 12 });
+      // All the events at once, so the source chips count them all and filter before the pages.
+      const all = await contestService.listPublic({ ...filters, page: 1, perPage: 3000 });
+      const kind = (c) => res.locals.evSync({ ...c, _umb: (c.editionOf && c.editionOf.featherCode) || '' }).kind;
+      srcCounts = { all: all.items.length };
+      for (const c of all.items) { const k = kind(c); srcCounts[k] = (srcCounts[k] || 0) + 1; }
+      const items = filters.src ? all.items.filter((c) => kind(c) === filters.src) : all.items;
+      const per = filters.view === 'list' ? 30 : 12;
+      const pages = Math.max(1, Math.ceil(items.length / per));
+      const p = Math.min(page, pages);
+      result = { ...all, items: items.slice((p - 1) * per, p * per), page: p, perPage: per, pages, total: items.length };
     }
+    // An event in an edition that follows a Feather bundle came with the bundle (its badge says so).
+    for (const c of result.items) c._umb = (c.editionOf && c.editionOf.featherCode) || '';
     // Entries and accepted per event, for the series cards' totals.
     const counts = {};
     if (result.items.length) {
@@ -58,6 +72,7 @@ async function index(req, res, next) {
       for (const r of rows) { const c = counts[r.contestId] || (counts[r.contestId] = { entries: 0, accepted: 0 }); c.entries += r._count._all; if (r.status === 'approved') c.accepted += r._count._all; }
     }
     res.render('pages/events/index', {
+      srcCounts,
       entryCounts: counts,
       title: `${GROUP_TITLES[group] || 'All events'} — Zury`,
       heading: GROUP_TITLES[group] || 'All events',
@@ -113,7 +128,7 @@ async function createForm(req, res, next) {
 async function cloneForm(req, res, next) {
   try {
     const c = req.contest;
-    const form = contestForm.toForm({ ...c, series: req.edition ? null : req.series, editionOf: req.edition ? { ...req.edition, series: req.series } : null }, req.eventSettings || req.settings);
+    const form = contestForm.toForm({ ...c, series: req.edition ? null : req.series, editionOf: req.edition ? { ...req.edition, series: req.series } : null }, req.baseSettings || req.eventSettings || req.settings);
     Object.assign(form, { title: '', slug: '', primaryWiki: '', additionalWikis: '', language: '' });
     const team = await prisma.contestMembership.findMany({ where: { contestId: c.id, status: 'active', role: { in: ['organizer', 'jury'] }, userId: { not: req.user.id } }, select: { role: true, user: { select: { username: true } } } });
     form.organizers = team.filter((m) => m.role === 'organizer').map((m) => m.user.username);
@@ -319,7 +334,8 @@ async function peopleAction(req, res, next, fn) {
   }
   const tab = 'settings';
   const ed = Number(req.body.editionId) ? await prisma.edition.findUnique({ where: { id: Number(req.body.editionId) }, select: { slug: true } }) : null;
-  res.redirect(ed ? `/series/${req.params.series}/${ed.slug}/${tab}` : `/${req.params.series}/${tab}`);
+  const pane = req.path.includes('/people') ? '#people' : '';
+  res.redirect((ed ? `/series/${req.params.series}/${ed.slug}/${tab}` : `/${req.params.series}/${tab}`) + pane);
 }
 
 function grantRole(req, res, next) {
@@ -466,7 +482,10 @@ async function levelAction(req, res, next) {
         data.year = Number.isInteger(y) && y >= 1900 && y <= 2200 ? y : null;
       }
       if (req.body.logoUrl !== undefined) { const u = String(req.body.logoUrl).trim().slice(0, 1000); data.logoUrl = /^https:\/\//.test(u) ? u : null; }
+      if (req.body.bannerUrl !== undefined) { const u = String(req.body.bannerUrl).trim().slice(0, 1000); data.bannerUrl = /^https:\/\//.test(u) ? u : null; }
       if (req.body.prizes !== undefined) data.prizes = JSON.stringify(require('../services/extrasService').parsePrizes(req.body.prizes));
+      const groups = require('../services/organizerService').textFromForm(req.body);
+      if (groups !== undefined) data.organizingCommunity = groups;
       if (req.body.visibility !== undefined) data.visibility = ['public', 'unlisted', 'private'].includes(req.body.visibility) ? req.body.visibility : 'public';
       // Archived has its own button.
       if (req.body.status !== undefined && ['draft', 'planned', 'upcoming', 'active', 'completed', 'cancelled'].includes(req.body.status) && edition.status !== 'archived') data.status = req.body.status;
@@ -533,14 +552,24 @@ async function levelExtras(level, tab) {
     return { rules, history, KEYS: inherit.KEYS, inside, ...(await levelExtras(level, 'people')) };
   }
   // The overview: what is tracked (the Add event menu's Track box).
-  if (tab === 'overview') return { levelTrackers: await require('../services/trackerService').list(level.editionId ? 'edition' : 'series', level.editionId || level.seriesId) };
+  if (tab === 'overview') {
+    // The team: this level's roles, and for an edition the series' roles that reach it.
+    const inc = { user: { select: { id: true, username: true } } };
+    let rows = await prisma.scopeRole.findMany({ where: level, include: inc, orderBy: [{ role: 'asc' }, { assignedAt: 'asc' }] });
+    if (level.editionId) { const ed1 = await prisma.edition.findUnique({ where: { id: level.editionId }, select: { seriesId: true } }); rows = [...rows, ...(await prisma.scopeRole.findMany({ where: { seriesId: ed1.seriesId, appliesToChildren: true }, include: inc, orderBy: [{ role: 'asc' }] }))]; }
+    const L = require('../permissions/registry');
+    const seen = new Set(); const team = [];
+    for (const r of rows) { if (!r.user || seen.has(r.user.id)) continue; seen.add(r.user.id); team.push({ username: r.user.username, role: r.role === 'member' ? 'Member' : (L.EVENT_ROLES[r.role] || {}).label || r.role }); }
+    return { team, levelTrackers: await require('../services/trackerService').list(level.editionId ? 'edition' : 'series', level.editionId || level.seriesId) };
+  }
   if (tab === 'people') {
-    const people = await prisma.scopeRole.findMany({ where: level, include: { user: { select: { id: true, username: true } } }, orderBy: [{ role: 'asc' }, { assignedAt: 'asc' }] });
+    const U = { user: { select: { id: true, username: true, avatarUrl: true, lastLoginAt: true, homeWiki: true } } };
+    const people = await prisma.scopeRole.findMany({ where: level, include: U, orderBy: [{ role: 'asc' }, { assignedAt: 'asc' }] });
     // An edition also has the series' people whose role reaches its editions (shown apart, managed on the series).
     let inherited = [];
     if (level.editionId) {
       const ed1 = await prisma.edition.findUnique({ where: { id: level.editionId }, select: { seriesId: true } });
-      inherited = await prisma.scopeRole.findMany({ where: { seriesId: ed1.seriesId, appliesToChildren: true }, include: { user: { select: { id: true, username: true } } }, orderBy: [{ role: 'asc' }] });
+      inherited = await prisma.scopeRole.findMany({ where: { seriesId: ed1.seriesId, appliesToChildren: true }, include: U, orderBy: [{ role: 'asc' }] });
     }
     return { people, inherited, ROLES: scopeRoles.ROLES };
   }
@@ -578,7 +607,10 @@ async function seriesPage(req, res, next) {
     ]);
     const current = seriesService.currentOf(summary);
     const latest = [...summary].sort((a, b) => seriesService.when(b) - seriesService.when(a))[0] || null;
-    const view = { current, latest, title: `${found.title} — Zury`, series: found, editions: summary, directEvents, summary, canRun, tab };
+    const boardOf = current && current.events && current.events.length ? { editionId: current.id, eventIds: current.events.map((e) => e.id) } : { editionId: null, eventIds: directEvents.map((e) => e.id) };
+    const photoBoard = tab === 'overview' ? await require('../services/photoBoardService').board(req, { seriesId: found.id, ...boardOf }) : null;
+    const photoGrid = tab === 'overview' ? await require('../services/photoBoardService').seriesGrid(found, summary).catch(() => null) : null;
+    const view = { current, latest, title: `${found.title} — Zury`, series: found, editions: summary, directEvents, summary, canRun, tab, photoBoard, photoGrid, boardEdition: boardOf.editionId ? current : null };
     if (tab !== 'statistics') return res.render('pages/events/series', { ...view, ...(await levelExtras({ seriesId: found.id }, tab)) });
 
     const stats = require('../services/statsService');
@@ -686,7 +718,10 @@ async function editionTabs(req, res, next) {
     res.locals.carry = null;
     res.locals.topPeople = [];
     res.locals.fountainCount = 0;
-    const view = { seriesType, wikiRows: [], sr, edition: shown, ownStatus: edition.status, events, canRun, canRunSeries: canRunSeriesHere, tab, totals, rows };
+    // Photo events: the best photos, for the team until the results are out.
+    const photoBoard = tab === 'overview' ? await require('../services/photoBoardService').board(req, { seriesId: sr.id, editionId: edition.id, eventIds: ids }) : null;
+    const photoDaily = tab === 'overview' ? await require('../services/photoBoardService').uploadsByDay(ids).catch(() => null) : null;
+    const view = { seriesType, wikiRows: [], sr, edition: shown, ownStatus: edition.status, events, canRun, canRunSeries: canRunSeriesHere, tab, totals, rows, photoBoard, photoDaily };
     if (tab !== 'statistics') return res.render('pages/events/edition', { ...view, title: `${edition.title} — Zury`, ...(await levelExtras({ editionId: edition.id }, tab)) });
 
     // The statistics page: who came back from the edition before, by wiki, top people, trackers.
@@ -803,7 +838,10 @@ async function newEditionForm(req, res, next) {
     const { COPY_PARTS } = require('../services/structureService');
     const from = list.find((e) => e.slug === req.query.from) || list[0] || null;
     const next1 = from && /^\d{4}$/.test(from.slug) ? String(Number(from.slug) + 1) : '';
-    res.render('pages/events/editionNew', { title: `${req.t('New edition')} — ${sr.title}`, sr, list, from, COPY_PARTS, method: req.query.method === 'copy' && from ? 'copy' : 'blank', suggested: next1 || String(new Date().getFullYear()) });
+    // Events straight under the series (no edition yet): the new edition can take them in, named by their year.
+    const direct = await prisma.contest.findMany({ where: { seriesId: sr.id, deletedAt: null }, select: { startDate: true }, orderBy: { startDate: 'asc' } });
+    const directYear = direct.length && direct[0].startDate ? String(new Date(direct[0].startDate).getUTCFullYear()) : '';
+    res.render('pages/events/editionNew', { title: `${req.t('New edition')} — ${sr.title}`, sr, list, from, COPY_PARTS, method: req.query.method === 'copy' && from ? 'copy' : 'blank', suggested: next1 || (!list.length && directYear) || String(new Date().getFullYear()), directCount: direct.length });
   } catch (err) {
     next(err);
   }
@@ -830,7 +868,16 @@ async function newEdition(req, res, next) {
     } else {
       // Blank: a completely new edition, nothing copied.
       edition = await seriesService.createEdition({ actorId: req.user.id, series: sr, slug: req.body.edition, title: req.body.title, startDate: day(req.body.startDate), endDate: day(req.body.endDate, true) });
-      req.flash('success', req.t('Edition created. Add its event next.'));
+      if (req.body.moveDirect) {
+        const own = await prisma.contest.findMany({ where: { seriesId: sr.id, deletedAt: null }, orderBy: { id: 'asc' } });
+        const failed = [];
+        for (const ev of own) {
+          try { await structureService.moveEvent({ actorId: req.user.id, contest: ev, target: { editionId: edition.id } }); }
+          catch (err) { if (!(err instanceof structureService.StructureError)) throw err; failed.push(`${ev.title}: ${req.t(err.message)}`); }
+        }
+        if (failed.length) req.flash('danger', failed.join(' · '));
+        req.flash('success', req.t('Edition created.'));
+      } else req.flash('success', req.t('Edition created. Add its event next.'));
     }
     res.redirect(`/series/${sr.slug}/${edition.slug}`);
   } catch (err) {
@@ -915,7 +962,32 @@ async function seriesList(req, res, next) {
     const all = await require('../services/seriesService').listAll();
     // Everyone sees the public series; those who may make series also see the rest, with their tools.
     const manager = req.permissions.has('importEvents');
-    const list = all.filter((sr) => manager || (sr.visibility === 'public' && sr.status !== 'draft'));
+    const shown = all.filter((sr) => manager || (sr.visibility === 'public' && sr.status !== 'draft'));
+    // Each series' years in order, each with its state taken from its events (running, coming,
+    // over), and the entries and people of all its years together.
+    const edIds = shown.flatMap((sr) => sr.editions.map((e) => e.id));
+    const events = edIds.length ? await prisma.contest.findMany({ where: { editionId: { in: edIds }, deletedAt: null }, select: { id: true, editionId: true, status: true, startDate: true, endDate: true } }) : [];
+    const subs = events.length ? await prisma.submission.groupBy({ by: ['contestId', 'participantId'], where: { contestId: { in: events.map((c) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } }) : [];
+    const now = new Date();
+    const list = shown.map((sr) => {
+      const mine = new Set(sr.editions.map((e) => e.id));
+      const evs = events.filter((c) => mine.has(c.editionId));
+      const evIds = new Set(evs.map((c) => c.id));
+      const rows = subs.filter((r) => evIds.has(r.contestId));
+      const seen = sr.editions.filter((e) => manager || e.status !== 'draft');
+      const years = seen
+        .map((e) => {
+          const own = evs.filter((c) => c.editionId === e.id);
+          const state = e.status === 'draft' ? 'draft'
+            : own.some((c) => c.status === 'active' && (!c.startDate || c.startDate <= now) && (!c.endDate || c.endDate >= now)) ? 'active'
+              : own.some((c) => c.status !== 'draft' && c.startDate && c.startDate > now) ? 'upcoming' : 'completed';
+          return { slug: e.slug, label: e.identifier || (e.year ? String(e.year) : e.slug), state };
+        })
+        .reverse()
+        .slice(-5);
+      // Only the last five years show on the card; the rest are counted at the start of the line.
+      return { ...sr, years, moreYears: Math.max(0, seen.length - 5), editionCount: seen.length, entries: rows.reduce((n, r) => n + r._count._all, 0), people: new Set(rows.map((r) => r.participantId)).size };
+    });
     res.render('pages/events/seriesList', { title: `${req.t('Series')} — Zury`, list, manager });
   } catch (err) {
     next(err);

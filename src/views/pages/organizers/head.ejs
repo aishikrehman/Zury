@@ -1,0 +1,13 @@
+<%# The organizer's header, the same on its three tabs: logo, English name, local name, kind and links. %>
+<% const p = found.profile || {};
+   const kindName = { chapter: 'Chapter', usergroup: 'User group', affiliate: 'Affiliate', team: 'Team', other: 'Other' };
+   const kindIcon = { chapter: 'building-community', usergroup: 'users-group', affiliate: 'affiliate', team: 'users', other: 'flag' };
+   const tabs = [['overview', 'layout-dashboard', t('Overview')], ['statistics', 'chart-bar', t('Statistics')], ...(editable ? [['settings', 'settings', t('Settings')]] : [])];
+   const meta = [
+     p.localName && p.localName !== found.name ? `<span>${h(p.localName)}</span>` : '',
+     p.kind ? `<span><i class="ti ti-${kindIcon[p.kind]}"></i>${h(t(kindName[p.kind]))}</span>` : '',
+     `<span><i class="ti ti-calendar-event"></i>${h(tn('{n} event', '{n} events', found.ids.length))}</span>`,
+     p.website ? `<a href="${h(p.website)}" target="_blank" rel="noopener" title="${h(t('Website'))}"><i class="ti ti-world"></i>${h(p.website.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '',
+     p.wikiPage ? `<a href="${h(p.wikiPage)}" target="_blank" rel="noopener" title="${h(t('Wiki page'))}"><i class="ti ti-brand-wikipedia"></i></a>` : '',
+   ].join(''); %>
+<%- include('../../partials/levelHeader', { crumbs: [[t('Organizers'), '/organizers']], heading: found.name, logo: p.logoUrl || '', logoIcon: kindIcon[p.kind] || 'users-group', inline: null, status: '', meta, base, tab, tabs }) %>

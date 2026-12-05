@@ -4,26 +4,38 @@ const { SubmissionError } = require('../services/submissionService');
 const { WikiApiError } = require('../wiki/wikiApi');
 const { FountainError } = require('../services/fountainService');
 
-const SOURCES = ['wiki', 'text', 'fountain'];
+const SOURCES = ['wiki', 'text', 'fountain', 'category', 'montage'];
+const isPhoto = (req) => ['photo', 'photowalk'].includes(req.contest.type);
 
 function form(req) {
   const b = req.body || {};
   const source = SOURCES.includes(b.source) ? b.source : 'wiki';
-  return { source, page: String(b.page || '').trim().slice(0, 300), text: String(b.text || '').slice(0, 200000), code: String(b.code || '').trim().slice(0, 300), wiki: String(b.wiki || '').trim() };
+  return { source, page: String(b.page || '').trim().slice(0, 300), text: String(b.text || '').slice(0, 200000), code: String(b.code || '').trim().slice(0, 300), wiki: String(b.wiki || '').trim(), category: String(b.category || '').trim().slice(0, 300), depth: String(Math.min(Math.max(Number.parseInt(b.depth, 10) || 0, 0), 3)), montage: String(b.montage || '').slice(0, 190000), montageKind: importService.MONTAGE_KINDS.includes(b.montageKind) ? b.montageKind : 'auto' };
 }
 
 function render(req, res, data = {}, status = 200) {
   const wikis = (req.eventWikis && req.eventWikis.length ? req.eventWikis.map((w) => w.wiki) : [req.contest.primaryWiki]).filter(Boolean);
-  res.status(status).render('pages/contest/import', { title: `Import — ${req.contest.title}`, wikis, f: { source: 'wiki', page: '', text: '', code: '', wiki: wikis[0] || '' }, preview: null, error: null, ...data });
+  res.status(status).render('pages/contest/import', { title: `Import — ${req.contest.title}`, wikis, photos: isPhoto(req), f: { source: isPhoto(req) ? 'category' : 'wiki', page: '', text: '', code: '', wiki: wikis[0] || '', category: '', depth: '0', montage: '', montageKind: 'auto' }, preview: null, error: null, ...data });
 }
 
 async function rowsFor(req, f) {
   const wikis = (req.eventWikis && req.eventWikis.length ? req.eventWikis.map((w) => w.wiki) : [req.contest.primaryWiki]).filter(Boolean);
+  const photos = isPhoto(req);
   if (f.source === 'wiki') {
     const wiki = wikis.includes(f.wiki) ? f.wiki : wikis[0];
-    return (await importService.fromWikiPage(wiki, f.page)).map((r) => ({ ...r, wiki }));
+    // Photo events read the files a page shows; the files themselves live on Commons.
+    return (await importService.fromWikiPage(wiki, f.page, { files: photos })).map((r) => ({ ...r, wiki: photos ? 'commonswiki' : wiki }));
   }
-  if (f.source === 'text') return importService.fromText(f.text);
+  if (f.source === 'category') {
+    if (!photos) throw new importService.ImportError('Categories can be imported only into photo events.');
+    return importService.fromCategory(f.category, Number(f.depth) || 0);
+  }
+  // Photo events: a plain name in the list is a file on Commons.
+  if (f.source === 'text') return importService.fromText(f.text).map((r) => (photos ? { ...r, article: /^[^:]{1,20}:/.test(r.article) || /^https?:/.test(r.article) ? r.article : 'File:' + r.article, wiki: 'commonswiki' } : r));
+  if (f.source === 'montage') {
+    if (!photos) throw new importService.ImportError('Montage files can be imported only into photo events.');
+    return importService.fromMontage(f.montage, f.montageKind, Number(req.eventSettings && req.eventSettings.passScore) || 3);
+  }
   return importService.fromFountain(f.code, wikis);
 }
 

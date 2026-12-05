@@ -8,7 +8,7 @@ const CSP = [
   "script-src 'self'",
   // ApexCharts and Tabler set inline styles.
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://upload.wikimedia.org https://commons.wikimedia.org https://thumb.wikimedia.org",
+  "img-src 'self' data: https://maps.wikimedia.org https://upload.wikimedia.org https://commons.wikimedia.org https://thumb.wikimedia.org",
   "font-src 'self' data:",
   // Audio entries are played from Commons.
   "media-src 'self' https://upload.wikimedia.org",

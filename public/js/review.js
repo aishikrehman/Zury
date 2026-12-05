@@ -59,9 +59,9 @@
     const a = e.target.closest && e.target.closest('.z-review-card a[href], [data-qrow]');
     if (!a) return;
     clearTimeout(hoverT);
-    hoverT = setTimeout(() => fetchEarly(a.href), 60);
+    if (a.href) hoverT = setTimeout(() => fetchEarly(a.href), 60);
   });
-  document.addEventListener('pointerdown', (e) => { const a = e.target.closest && e.target.closest('.z-review-card a[href], [data-qrow]'); if (a) fetchEarly(a.href, true); }, true);
+  document.addEventListener('pointerdown', (e) => { const a = e.target.closest && e.target.closest('.z-review-card a[href], [data-qrow]'); if (a && a.href) fetchEarly(a.href, true); }, true);
   async function swapTo(url, response) {
     const my = ++swapSeq;
     if (!response) { const k = keyOf(url); const hit = k && early.get(k); if (hit && Date.now() - hit.at < 30000) response = await hit.p.catch(() => null); }
@@ -121,6 +121,8 @@
       document.querySelectorAll('[data-undo]').forEach((u) => u.remove());
       const undo = doc.querySelector('[data-undo]');
       if (undo) document.body.appendChild(undo);
+      // A message from the server (a review that could not be saved, say) lives outside the card too.
+      doc.querySelectorAll('.z-toast').forEach((tm) => { document.querySelectorAll('.z-toast').forEach((o) => o.remove()); document.body.appendChild(tm); });
       history.replaceState(null, '', res.url || url);
       document.dispatchEvent(new CustomEvent('zury:review-swapped'));
     } catch { location.href = url; }
@@ -608,7 +610,9 @@ document.addEventListener('click', (e) => {
     if (list) { const c = panel && panel.querySelector('.is-current'); if (c) c.scrollIntoView({ block: 'nearest' }); }
     return;
   }
-  const row = e.target.closest && e.target.closest('[data-qrow]');
+  let row = e.target.closest && e.target.closest('[data-qrow]');
+  // A row with its own vote buttons (My reviews): only its picture or name opens the photo.
+  if (row && row.matches('[data-mv]')) row = e.target.closest('.z-mv-open');
   if (row && !e.ctrlKey && !e.metaKey && window.zuryReviewSwap) { e.preventDefault(); e.stopImmediatePropagation(); window.zuryReviewSwap(row.href); }
 }, true);
 
@@ -779,6 +783,7 @@ document.addEventListener('click', (e) => {
     if (tab === 'assigned' && !document.querySelector('[data-qside-tab="assigned"]')) tab = 'queue';
     document.querySelectorAll('[data-qside-tab]').forEach((a) => a.classList.toggle('is-active', a.dataset.qsideTab === tab));
     document.querySelectorAll('[data-qside-mine]').forEach((l) => { l.hidden = tab !== 'mine'; });
+    document.querySelectorAll('[data-qside-faves]').forEach((l) => { l.hidden = tab !== 'faves'; });
     document.querySelectorAll('[data-qside-assigned]').forEach((l) => { l.hidden = tab !== 'assigned'; });
     document.querySelectorAll('[data-qside-appeals]').forEach((l) => { l.hidden = tab !== 'appeals'; });
     document.querySelectorAll('[data-qside-list]').forEach((l) => { l.hidden = tab !== 'queue'; });
@@ -1183,3 +1188,249 @@ document.addEventListener('shown.bs.collapse', (e) => {
   const q = document.querySelector('.z-mf-nav > .z-qside');
   if (q) q.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
+
+// A photo entry: click (or Z) to see it at full size where clicked; again to fit it back.
+(function () {
+  const toggle = (x, y) => {
+    const box = document.querySelector('[data-photo]');
+    if (!box) return;
+    const img = box.querySelector('[data-photo-img]');
+    if (!box.dataset.fit) box.dataset.fit = img.src;
+    const fit = box.dataset.fit;
+    const on = !box.classList.contains('is-zoomed');
+    const r = img.getBoundingClientRect();
+    const fx = x == null ? 0.5 : Math.min(Math.max((x - r.left) / r.width, 0), 1);
+    const fy = y == null ? 0.5 : Math.min(Math.max((y - r.top) / r.height, 0), 1);
+    box.classList.toggle('is-zoomed', on);
+    if (!on) { img.src = fit; box.scrollTo(0, 0); return; }
+    const go = () => box.scrollTo(img.offsetWidth * fx - box.clientWidth / 2, img.offsetHeight * fy - box.clientHeight / 2);
+    if (img.src !== box.dataset.full) { box.classList.add('is-busy'); img.addEventListener('load', () => { box.classList.remove('is-busy'); go(); }, { once: true }); img.src = box.dataset.full; } else go();
+  };
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-photo]') && !e.target.closest('[data-view-open]')) toggle(e.clientX, e.clientY); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .ts-wrapper'))) {
+      const p = document.querySelector('[data-photo][data-view]');
+      if (p && window.zuryViewPhoto) { e.preventDefault(); window.zuryViewPhoto(p); }
+      return;
+    }
+    if (e.key.toLowerCase() !== 'z' || e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .ts-wrapper'))) return;
+    e.preventDefault(); toggle();
+  });
+})();
+
+// Photo events: changing the award category saves at once, without leaving the entry.
+document.addEventListener('change', async (e) => {
+  const form = e.target.closest && e.target.closest('[data-award-form]');
+  if (!form) return;
+  form.classList.add('is-saving');
+  try {
+    const r = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
+    form.classList.toggle('is-bad', !r.ok);
+  } catch { form.classList.add('is-bad'); }
+  form.classList.remove('is-saving');
+});
+
+// The event's checklist: a failing answer marks the row, and the entry can only be rejected.
+document.addEventListener('change', (e) => {
+  const row = e.target.closest && e.target.closest('[data-check-row]');
+  if (!row) return;
+  row.classList.toggle('is-fail', e.target.value === row.dataset.reject);
+  row.classList.toggle('is-pass', e.target.value !== row.dataset.reject);
+  const form = document.querySelector('[data-review-form]');
+  if (!form) return;
+  const fails = [...document.querySelectorAll('[data-check-row].is-fail')];
+  const ok = form.querySelector('[data-decide="accept"]');
+  if (ok) ok.disabled = fails.length > 0;
+  // Stars or score: not needed once a check fails; the save button then says it rejects.
+  const failing = fails.length > 0;
+  form.querySelectorAll('[name="score"]').forEach((i) => { i.required = !failing; if (failing) i.checked = false; });
+  const marks = document.querySelector('.z-bar-stars, .z-bar-score');
+  if (marks) marks.classList.toggle('is-off', failing);
+  const save = document.querySelector('[data-decide="score"]');
+  if (save) {
+    if (!save.dataset.label) save.dataset.label = save.innerHTML;
+    save.classList.toggle('btn-danger', failing); save.classList.toggle('btn-primary', !failing);
+    save.innerHTML = failing ? '<i class="ti ti-x me-1"></i>' + (save.dataset.rejectLabel || '') : save.dataset.label;
+  }
+  const note = form.querySelector('#comment');
+  const auto = fails.map((r) => r.querySelector('.z-check-q').textContent.trim()).join(' · ');
+  if (note && (!note.value.trim() || note.dataset.auto === note.value)) { note.value = auto; note.dataset.auto = auto; }
+});
+
+// Stars in the marking bar: the chosen value (halves too) shown beside them.
+document.addEventListener('change', (e) => {
+  if (!e.target.matches || !e.target.matches('[data-stars] input')) return;
+  const out = e.target.closest('[data-stars]').querySelector('[data-star-val]');
+  if (out) out.textContent = new Intl.NumberFormat(document.documentElement.lang || undefined).format(Number(e.target.value));
+});
+
+// Photos: details and metadata beside the photo (Metadata in the top bar); stays open from photo to photo.
+(function () {
+  const KEY = 'zury.photoMeta';
+  let on = false; try { on = !!localStorage.getItem(KEY); } catch { /* not remembered */ }
+  const apply = async () => {
+    const btn = document.querySelector('[data-photo-meta]');
+    const box = document.querySelector('.z-review-frame');
+    if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (!box) return;
+    let side = box.querySelector('.z-photo-meta');
+    if (!on || !btn) { if (side) side.remove(); box.classList.remove('has-meta'); return; }
+    if (!side) { side = document.createElement('aside'); side.className = 'z-photo-meta'; box.appendChild(side); }
+    box.classList.add('has-meta');
+    if (side.dataset.src === btn.dataset.photoMeta) return;
+    side.dataset.src = btn.dataset.photoMeta;
+    side.innerHTML = '<div class="z-pm-wait"><span class="spinner-border spinner-border-sm"></span></div>';
+    try { side.innerHTML = await fetch(btn.dataset.photoMeta, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : '')); } catch { side.innerHTML = ''; }
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-photo-meta]')) return;
+    on = !on; try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
+    apply();
+  });
+  document.addEventListener('zury:review-swapped', apply);
+  apply();
+})();
+
+// Photo events: the queue as a gallery of thumbnails, or as a list (remembered on this device).
+(function () {
+  const KEY = 'zury.qGallery';
+  const root = document.documentElement;
+  let on = true; try { on = localStorage.getItem(KEY) !== '0'; } catch { /* not remembered */ }
+  const apply = () => {
+    const btn = document.querySelector('[data-qside-gallery]');
+    root.classList.toggle('z-qgal', !!btn && on);
+    if (btn) { btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    const cur = document.querySelector('[data-qside-list] .is-current');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-qside-gallery]')) return;
+    on = !on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* not remembered */ }
+    apply();
+  });
+  document.addEventListener('zury:review-swapped', apply);
+  apply();
+})();
+
+// Phones: a photo swiped right is accepted, left rejected (only with Yes/No buttons, not zoomed).
+// The photo leans and its edge turns green or red as it goes; a short swipe springs back.
+(function () {
+  let s = null;
+  const box = (e) => e.target.closest && e.target.closest('[data-photo]');
+  document.addEventListener('touchstart', (e) => {
+    const b = box(e);
+    if (!b || e.touches.length !== 1 || b.classList.contains('is-zoomed') || window.innerWidth >= 992) { s = null; return; }
+    if (!document.querySelector('[data-decide="accept"]')) { s = null; return; }
+    s = { b, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, img: b.querySelector('img') };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!s) return;
+    const dx = e.touches[0].clientX - s.x; const dy = e.touches[0].clientY - s.y;
+    if (Math.abs(dy) > Math.abs(dx) * 1.2) { reset(); s = null; return; }
+    s.dx = dx;
+    if (s.img) s.img.style.transform = 'translateX(' + dx * 0.6 + 'px) rotate(' + dx / 40 + 'deg)';
+    s.b.classList.toggle('is-swipe-yes', dx > 70);
+    s.b.classList.toggle('is-swipe-no', dx < -70);
+  }, { passive: true });
+  function reset() { if (!s) return; if (s.img) s.img.style.transform = ''; s.b.classList.remove('is-swipe-yes', 'is-swipe-no'); }
+  document.addEventListener('touchend', () => {
+    if (!s) return;
+    const dx = s.dx; reset(); s = null;
+    if (Math.abs(dx) < 90) return;
+    const btn = document.querySelector('[data-decide="' + (dx > 0 ? 'accept' : 'reject') + '"]');
+    if (btn && !btn.disabled) btn.click();
+  });
+  document.addEventListener('touchcancel', () => { reset(); s = null; });
+})();
+
+// Low bandwidth (photo events): the photo and the large view come in smaller sizes. Kept per browser.
+(function () {
+  const KEY = 'zury.lowbw';
+  const on = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+  const small = (u, px) => (u && /\/\d+px-/.test(u) ? u.replace(/\/\d+px-/, '/' + px + 'px-') : u);
+  // Each picture keeps its full address in data-full-src / data-full-view, so turning it off needs no reload.
+  function apply() {
+    const low = on();
+    const img = document.querySelector('[data-photo-img]');
+    if (img) { if (!img.dataset.fullSrc) img.dataset.fullSrc = img.getAttribute('src'); const want = low ? small(img.dataset.fullSrc, 640) : img.dataset.fullSrc; if (img.getAttribute('src') !== want) img.src = want; }
+    document.querySelectorAll('[data-view]').forEach((el) => { if (!el.dataset.fullView) el.dataset.fullView = el.getAttribute('data-view'); el.setAttribute('data-view', low ? small(el.dataset.fullView, 1024) : el.dataset.fullView); });
+  }
+  document.addEventListener('change', (e) => {
+    const c = e.target.closest && e.target.closest('[data-lowbw]');
+    if (!c) return;
+    try { localStorage.setItem(KEY, c.checked ? '1' : '0'); } catch { /* none */ }
+    apply();
+  });
+  const sync = () => { document.querySelectorAll('[data-lowbw]').forEach((c) => { c.checked = on(); }); apply(); };
+  sync();
+  document.addEventListener('zury:review-swapped', sync);
+})();
+
+// My reviews (photo events): change a vote right in the list. Rejecting asks for a reason in the row
+// when there is none yet. The row shows the new vote at once; a failure puts it back.
+(function () {
+  const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || (document.querySelector('input[name="_csrf"]') || {}).value || '';
+  async function send(row, fields) {
+    const body = new URLSearchParams({ _csrf: csrf(), comment: row.dataset.mvComment || '', ...fields });
+    row.classList.add('is-busy');
+    const r = await fetch(row.dataset.mv, { method: 'POST', body, headers: { Accept: 'application/json', 'x-csrf-token': csrf() }, credentials: 'same-origin' }).catch(() => null);
+    row.classList.remove('is-busy');
+    const d = r ? await r.json().catch(() => null) : null;
+    if (d && d.ok) { row.classList.add('is-saved'); setTimeout(() => row.classList.remove('is-saved'), 900); return true; }
+    if (d && d.needReason) { const box = row.querySelector('[data-mv-reason]'); box.hidden = false; box.querySelector('input').focus(); return false; }
+    if (window.zDialog) zDialog.alert((d && d.message) || 'Not saved.'); else alert((d && d.message) || 'Not saved.');
+    return false;
+  }
+  const paint = (row, decision, score) => {
+    row.querySelectorAll('[data-mv-decision]').forEach((b) => b.classList.toggle('is-on', b.dataset.mvDecision === decision));
+    row.querySelectorAll('[data-mv-score]').forEach((b) => { const on = Number(b.dataset.mvScore) <= score; b.classList.toggle('is-on', on); });
+  };
+  document.addEventListener('click', async (e) => {
+    const row = e.target.closest && e.target.closest('[data-mv]');
+    if (!row) return;
+    const d = e.target.closest('[data-mv-decision]');
+    const st = e.target.closest('[data-mv-score]');
+    const go = e.target.closest('[data-mv-reason-go]');
+    if (d) {
+      const was = row.querySelector('[data-mv-decision].is-on'); paint(row, d.dataset.mvDecision);
+      if (!(await send(row, { decision: d.dataset.mvDecision })) && d.dataset.mvDecision !== 'reject') paint(row, was && was.dataset.mvDecision);
+    } else if (st) {
+      const was = row.querySelectorAll('[data-mv-score].is-on').length; paint(row, null, Number(st.dataset.mvScore));
+      if (!(await send(row, { score: st.dataset.mvScore }))) paint(row, null, was);
+    } else if (go) {
+      const box = row.querySelector('[data-mv-reason]'); const why = box.querySelector('input').value.trim();
+      if (!why) { box.querySelector('input').focus(); return; }
+      row.dataset.mvComment = why;
+      if (await send(row, { decision: 'reject' })) box.hidden = true;
+    }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-mv-reason] input')) { e.preventDefault(); e.target.closest('[data-mv]').querySelector('[data-mv-reason-go]').click(); } });
+  document.addEventListener('change', (e) => { const n = e.target.closest && e.target.closest('[data-mv-number]'); if (n && n.value !== '') send(n.closest('[data-mv]'), { score: n.value }); });
+})();
+
+// A favourite (♥, or F): the juror's own list of photos; and "Report a problem" to the organizers.
+(function () {
+  const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || (document.querySelector('input[name="_csrf"]') || {}).value || '';
+  const post = (url, data) => fetch(url, { method: 'POST', body: new URLSearchParams({ _csrf: csrf(), ...data }), headers: { Accept: 'application/json', 'x-csrf-token': csrf() }, credentials: 'same-origin' }).then((r) => r.json()).catch(() => ({ ok: false }));
+  async function toggleFave(b) {
+    const on = !b.classList.contains('is-on');
+    b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on);
+    const d = await post(b.dataset.fave, { on: on ? '1' : '0' });
+    if (!d.ok) { b.classList.toggle('is-on', !on); }
+  }
+  document.addEventListener('click', async (e) => {
+    const f = e.target.closest && e.target.closest('[data-fave]');
+    if (f) { toggleFave(f); return; }
+    const fl = e.target.closest && e.target.closest('[data-flag]');
+    if (!fl) return;
+    const why = window.zDialog ? await zDialog.prompt(fl.dataset.flagAsk, { min: 3 }) : prompt(fl.dataset.flagAsk);
+    if (!why) return;
+    const d = await post(fl.dataset.flag, { reason: why });
+    if (window.zDialog) zDialog.alert(d.ok ? fl.dataset.flagDone : (d.message || 'Not sent.'));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'f' && e.key !== 'F') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+    const b = document.querySelector('[data-fave]'); if (b) { e.preventDefault(); toggleFave(b); }
+  });
+})();

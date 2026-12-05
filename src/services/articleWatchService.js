@@ -52,8 +52,9 @@ async function checkEvent(contest, settings, { force = false, ids = null } = {})
   let cursor = 0;
   for (;;) {
   const entries = await prisma.submission.findMany({
-    where: { contestId: contest.id, entryType: 'article', status: { not: 'withdrawn' }, id: { gt: cursor, ...(ids && { in: ids }) } },
-    select: { id: true, wiki: true, title: true, pageKey: true, revId: true, wordCount: true, status: true, metadata: true, participantId: true, url: true },
+    // Articles, and photo files (deleted, turned into a redirect or renamed on Commons).
+    where: { contestId: contest.id, entryType: { in: ['article', 'file'] }, status: { not: 'withdrawn' }, id: { gt: cursor, ...(ids && { in: ids }) } },
+    select: { id: true, entryType: true, wiki: true, title: true, pageKey: true, revId: true, wordCount: true, status: true, metadata: true, participantId: true, url: true },
     orderBy: { id: 'asc' }, take: 1000,
   });
   if (!entries.length) break;
@@ -97,7 +98,7 @@ async function checkEvent(contest, settings, { force = false, ids = null } = {})
           meta.currentRevId = p.lastrevid;
           meta.currentSize = p.length;
           // After the end: the revision as it stood at the end time, once.
-          if (pinEnd && !force && !m.pinnedAtEnd && fetched++ < MAX_FETCH) {
+          if (pinEnd && s.entryType === 'article' && !force && !m.pinnedAtEnd && fetched++ < MAX_FETCH) {
             const at = await revisionAt(wiki, pid, contest.endDate).catch(() => null);
             if (at) {
               data.revId = at.revid;
@@ -112,6 +113,11 @@ async function checkEvent(contest, settings, { force = false, ids = null } = {})
               data.wordCount = words;
               meta = { ...meta, sizeBytes: at.size, pinnedAtEnd: at.timestamp, wordCount: meta.improvement ? totalWords : words };
             }
+          }
+          // Photo files checked before checksums and places were kept: fill them in once.
+          if (s.entryType === 'file' && m.file && !('sha1' in m.file) && fetched++ < MAX_FETCH) {
+            const fresh = await require('../wiki/entryMetadata').fetchEntryMetadata({ wiki, pageId: pid }, { language: contest.language }).catch(() => null);
+            if (fresh && fresh.exists && fresh.file) meta = { ...meta, file: { ...m.file, ...fresh.file } };
           }
           // While running, and by hand (reviewers, organizers) until locked: the latest revision, words and all.
           if (!frozen && (force || live) && p.lastrevid && p.lastrevid !== s.revId && fetched++ < MAX_FETCH) {

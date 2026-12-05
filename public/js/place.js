@@ -59,18 +59,16 @@
     });
   }
 
-  // The scroll spot, at once and again as parts that load later make the page longer. Scrolling while
-  // the page is still too short to get there does not stop it; once the spot is reached, the person's
-  // own scrolling is left alone.
+  // The scroll spot, at once and again as parts that load later make the page longer. The moment the
+  // person scrolls, presses a key or clicks, it stops: their own place wins.
   const want = st.y || 0;
-  let reached = false; let mine = false;
-  const stop = () => { if (reached) mine = true; };
-  ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach((t) => window.addEventListener(t, stop, { passive: true }));
+  let mine = false;
+  const stop = () => { mine = true; };
+  ['wheel', 'touchstart', 'touchmove', 'keydown', 'mousedown', 'pointerdown'].forEach((t) => window.addEventListener(t, stop, { passive: true }));
   const put = () => {
     if (mine) return;
     window.scrollTo(0, want);
     const sc = inner(); if (sc && st.inner) sc.scrollTop = st.inner;
-    if (Math.abs(window.scrollY - want) < 2) reached = true;
   };
   parts(); put();
   window.addEventListener('load', () => { parts(); put(); }, { once: true });

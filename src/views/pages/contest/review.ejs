@@ -1,3 +1,5 @@
+<%# Secret judging of photos: file names (which often carry the photographer's name) show as "Photo #id". %>
+<% const noNames = typeof hideNames !== 'undefined' && hideNames; const nm = (x, short) => (noNames ? t('Photo #{n}', { n: digits(String(x.id)) }) : (short ? String(x.title).replace(/^[^:]+:/, '') : x.title)); %>
 <% const orgTools = typeof entry !== 'undefined' && entry && (can('manageEvent') || can('deleteAnything')) && contest.status !== 'archived'; %>
 <%
   const total = progress.waiting + progress.decided;
@@ -13,6 +15,10 @@
 <div class="z-review-shell">
 <div class="card z-review-card" data-entry="<%= entry ? entry.id : '' %>"><div class="card-body">
 <div class="z-review-wrap">
+  <% if (settings.roundsOn && settings.roundPaused && !can('manageEvent')) { %><div class="alert alert-warning py-2 mb-2"><i class="ti ti-player-pause me-1"></i><%= t('This round is paused. You can look, but not vote, until the organizers go on.') %></div><% } %>
+  <% if (settings.roundsOn && settings.roundJurors && currentUser && !can('manageEvent') && !settings.roundJurors.includes(currentUser.id)) { %><div class="alert alert-info py-2 mb-2"><i class="ti ti-gavel me-1"></i><%= t('You are not on the jury of this round.') %></div><% } %>
+  <% if (settings.roundsOn && settings.roundNote) { %><details class="z-round-dir mb-2" open><summary><i class="ti ti-info-circle me-1"></i><%= t('Directions for this round') %></summary><div><%= settings.roundNote %></div></details><% } %>
+  <div class="z-rprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= done %>" title="<%= t('{n}% decided', { n: done }) %>"><i style="width: <%= done %>%"></i></div>
 
   <div class="z-review-bar">
     <button class="btn<%= filtered ? ' btn-primary' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>" data-filter-btn><i class="ti ti-filter"></i><span class="z-tool-label"><%= t('Filter') %></span></button>
@@ -22,6 +28,7 @@
       <a class="dropdown-item" href="<%= base %>/review?held=1"><i class="ti ti-player-pause me-2"></i><%= t('Entries on hold') %></a>
       <a class="dropdown-item" href="<%= base %>/submissions"><i class="ti ti-list me-2"></i><%= t('All entries') %></a>
       <button type="button" class="dropdown-item" data-keys-open><i class="ti ti-keyboard me-2"></i><%= t('Keys') %> <kbd class="ms-auto">?</kbd></button>
+      <% if (['photo', 'photowalk'].includes(contest.type)) { %><label class="dropdown-item" title="<%= t('Smaller pictures, for a slow connection') %>"><i class="ti ti-antenna-bars-2 me-2"></i><%= t('Low bandwidth') %><input class="form-check-input ms-auto" type="checkbox" data-lowbw></label><% } %>
     </div></div></span>
   </div>
 
@@ -57,14 +64,14 @@
   <% } else { %>
     <% const problems = [...(validation.errors || []), ...(validation.warnings || [])]; %>
     <div class="z-review-layout"><% (typeof nextPreviews !== 'undefined' ? nextPreviews : []).forEach((u) => { %><link rel="prefetch" href="<%= u %>" as="document"><% }) %>
-      <section class="card z-review-entry" aria-label="<%= entry.title %>">
+      <section class="card z-review-entry" aria-label="<%= nm(entry) %>">
         <%# Title, badges and the tools row stay on top together (compact on phones). %>
         <div class="z-entry-top">
         <div class="z-entry-head z-mf-head">
           <%# Phones: a thin progress line on top, and a way back to the event. %>
           <a class="z-mback has-text" href="<%= base %>/submissions" title="<%= t('All entries') %>"><i class="ti ti-arrow-left"></i><span><%= t('All entries') %></span></a>
           <button class="z-full-lead" type="button" data-review-full aria-pressed="false" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i><span data-full-label><%= t('Full screen') %></span></button>
-          <h2 class="z-entry-title" title="<%= entry.title %>"><%= entry.title %></h2>
+          <h2 class="z-entry-title" title="<%= nm(entry) %>"><%= nm(entry) %></h2>
         </div>
         <%# The badges scroll away with the page; only the title (with back and full screen) stays on top. %>
         <div class="z-entry-badges"><% { const wN = entry.wordCount != null ? entry.wordCount : meta.wordCount; const isCreator = meta.creator && entry.participant && meta.creator === entry.participant.username; const wikiB = entry.url.split('/wiki/')[0]; const startsAt = contest.startDate ? new Date(contest.startDate) : null; const createdAt = meta.createdAt ? new Date(meta.createdAt) : null; const expansion = startsAt && createdAt && createdAt < startsAt; %>
@@ -73,13 +80,20 @@
             <%# Where the entry came from (Feather or Fountain), first among its badges. %>
             <% const srcM = srcMark(entry); if (srcM) { %><span class="z-bdg z-bdg-src"><%- srcM %><%= /feather/.test(srcM) ? 'Feather' : 'Fountain' %></span><% } %>
             <% if (entry.participant) { %><a class="z-bdg z-bdg-who" href="/users/<%= encodeURIComponent(entry.participant.username) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= entry.participant.username %><% if (isCreator) { %><i class="ti ti-rosette-discount-check z-sub-ok" title="<%= t('Creator') %>"></i><% } %></a><% } %>
-            <% if (!isCreator && meta.creator) { %><span class="z-bdg z-bdg-x" title="<%= t('Created by') %>"><i class="ti ti-pencil"></i><%= meta.creator %></span><% } %>
+            <% if (!isCreator && meta.creator && !(typeof blind !== 'undefined' && blind)) { %><span class="z-bdg z-bdg-x" title="<%= t('Created by') %>"><i class="ti ti-pencil"></i><%= meta.creator %></span><% } %>
             <% if (entry.submittedBy && entry.submittedBy.id !== entry.participantId) { %><span class="z-bdg z-bdg-x" title="<%= t('Submitted by') %>"><i class="ti ti-user-share"></i><%= entry.submittedBy.username %></span><% } %>
             <% const impR = meta.improvement; if (impR) { %><span class="z-bdg z-bdg-strong z-bdg-added" title="<%= t('Words added during the event') %> / <%= t('Words in the article') %>"><i class="ti ti-trending-up"></i>+<%= formatNumber(impR.addedWords) %> <small>/ <%= formatNumber(meta.wordCount || 0) %></small></span><span class="z-bdg" title="<%= t("Participant's share of the added text") %>"><i class="ti ti-user-edit"></i><%= formatNumber(impR.ownShare) %>%</span><a class="z-bdg" href="<%= wikiB %>/w/index.php?diff=<%= entry.revId || meta.revId %>&oldid=<%= impR.baseRevId %>" target="_blank" rel="noopener" title="<%= t('Changes since the event began') %>"><i class="ti ti-arrows-diff"></i><%= t('Diff') %></a>
             <% } else if (wN != null) { %><span class="z-bdg z-bdg-strong" title="<%= t('Words') %>"><i class="ti ti-align-justified"></i><%= t('{n} words', { n: formatNumber(wN) }) %></span><% } %>
             <% if (meta.sizeBytes != null) { %><span class="z-bdg z-bdg-x" title="<%= t('Size') %>"><i class="ti ti-database"></i><%= t('{n} bytes', { n: formatNumber(meta.sizeBytes) }) %></span><% } %>
-            <% if (createdAt && startsAt) { %><span class="z-bdg <%= expansion ? 'z-kind-exp' : 'z-kind-new' %>" title="<%= t('Kind') %>"><i class="ti ti-tag"></i><%= expansion ? t('Expansion') : t('New article') %></span><% } %>
-            <% if (meta.file && meta.file.width) { %><span class="z-bdg" title="<%= t('Resolution') %>"><i class="ti ti-dimensions"></i><%= meta.file.width %>×<%= meta.file.height %></span><% } %>
+            <% if (createdAt && startsAt && entry.entryType === 'article') { %><span class="z-bdg <%= expansion ? 'z-kind-exp' : 'z-kind-new' %>" title="<%= t('Kind') %>"><i class="ti ti-tag"></i><%= expansion ? t('Expansion') : t('New article') %></span><% } %>
+            <% if (meta.file && meta.file.width) { %><span class="z-bdg" title="<%= t('Resolution') %>"><i class="ti ti-dimensions"></i><%= meta.file.width %>×<%= meta.file.height %><% if (meta.file.megapixels) { %> <small><%= formatNumber(meta.file.megapixels) %> MP</small><% } %></span><% } %>
+            <%# A photo: when it was taken, the camera and the licence. %>
+            <% const ph = meta.file || {}; const cam = ph.camera; %>
+            <% if (ph.taken) { %><span class="z-bdg z-bdg-x" title="<%= t('Taken') %>"><i class="ti ti-camera"></i><%= ph.taken %></span><% } %>
+            <% if (cam) { %><span class="z-bdg z-bdg-x" title="<%= [cam.make, cam.model, cam.lens].filter(Boolean).join(' · ') %>"><i class="ti ti-aperture"></i><%= [cam.model || cam.make, cam.focal ? cam.focal + 'mm' : '', cam.fNumber ? 'f/' + cam.fNumber : '', cam.exposure ? cam.exposure + 's' : '', cam.iso ? 'ISO ' + cam.iso : ''].filter(Boolean).join(' · ') %></span><% } %>
+            <% if (ph.license) { %><span class="z-bdg z-bdg-x" title="<%= t('Licence') %>"><i class="ti ti-license"></i><%= ph.license %></span><% } %>
+            <%# Photo events: the award category; a reviewer can move it to another. %>
+            <% if (typeof awards !== 'undefined' && awards.length) { %><form method="post" action="<%= base %>/review/<%= entry.id %>/award" class="z-bdg z-bdg-award" title="<%= t('Award category') %>" data-award-form><input type="hidden" name="_csrf" value="<%= csrfToken %>"><i class="ti ti-award"></i><select name="award" aria-label="<%= t('Award category') %>"<%= typeof viewer !== 'undefined' && viewer ? ' disabled' : '' %>><option value=""><%= t('No award category') %></option><% awards.forEach((a) => { %><option value="<%= a.name %>"<%= entry.award === a.name ? ' selected' : '' %>><%= a.name %></option><% }) %></select></form><% } %>
             <% if (meta.proofread) { %><span class="z-bdg" title="<%= t('Proofreading level') %>"><i class="ti ti-checks"></i><%= meta.proofread.label || meta.proofread.level %></span><% } %>
             <% if (!problems.length) { %><span class="z-bdg z-kind-new" title="<%= t('Passed automatic checks') %>"><i class="ti ti-circle-check"></i><%= t('Checks passed') %></span><% } %>
             <span class="z-bdg z-bdg-x" title="<%= t('Revision') %>"><i class="ti ti-git-commit"></i><% if (revMode === 'latest' || !entry.revId) { %><%= t('Latest') %><% } else { %><a href="<%= wikiB %>/w/index.php?oldid=<%= entry.revId %>" target="_blank" rel="noopener">#<%= entry.revId %></a><% } %></span>
@@ -91,12 +105,13 @@
         </div>
         <div class="z-mf-bar">
           <span class="z-entry-links">
-            <a href="<%= entry.url %>" target="_blank" rel="noopener" title="<%= t('Open on wiki') %>"><i class="ti ti-external-link"></i><span class="z-link-label"><%= t('Open on wiki') %></span></a>
+            <% if (!noNames) { %><a href="<%= entry.url %>" target="_blank" rel="noopener" title="<%= t('Open on wiki') %>"><i class="ti ti-external-link"></i><span class="z-link-label"><%= t('Open on wiki') %></span></a>
             <a href="<%= eBase %>/w/index.php?title=<%= eTitle %>&action=history" target="_blank" rel="noopener" title="<%= t('History') %>"><i class="ti ti-history"></i><span class="z-link-label"><%= t('View history') %></span></a>
             <% if (entry.entryType === 'article') { %><a href="<%= eBase %>/wiki/Talk:<%= eTitle %>" target="_blank" rel="noopener" title="<%= t('Talk page') %>"><i class="ti ti-messages"></i><span class="z-link-label"><%= t('Talk page') %></span></a><% } %>
-            <a href="<%= eBase %>/w/index.php?title=<%= eTitle %>&action=edit" target="_blank" rel="noopener" title="<%= t('Edit') %>"><i class="ti ti-pencil"></i><span class="z-link-label"><%= t('Edit') %></span></a>
-            <button type="button" data-wikitext-split data-src="<%= base %>/review/<%= entry.id %>/wikitext?v=5" title="<%= t('Article and wikitext side by side') %>" aria-label="<%= t('Article and wikitext side by side') %>"><i class="ti ti-code"></i><span class="z-link-label"><%= t('Wikitext') %></span></button>
-            <% if (features.directMessages && currentUser && entry.participantId && entry.participantId !== currentUser.id) { const pa = Math.min(currentUser.id, entry.participantId); const pb = Math.max(currentUser.id, entry.participantId); %><button type="button" data-dm-open="/chat/panel?c=d<%= pa %>.<%= pb %>" data-dm-about="«<%= entry.title %>» " title="<%= t('Message the participant') %>"><i class="ti ti-message-dots"></i><span class="z-link-label"><%= t('Discussion') %></span></button><% } %>
+            <a href="<%= eBase %>/w/index.php?title=<%= eTitle %>&action=edit" target="_blank" rel="noopener" title="<%= t('Edit') %>"><i class="ti ti-pencil"></i><span class="z-link-label"><%= t('Edit') %></span></a><% } %>
+            <% if (entry.entryType === 'file' && typeof myFaves !== 'undefined') { const fv = myFaves.has(entry.id); %><button type="button" class="z-fave<%= fv ? ' is-on' : '' %>" data-fave="<%= base %>/review/<%= entry.id %>/fave" aria-pressed="<%= fv %>" title="<%= t('My favourite') %> (F)" aria-label="<%= t('My favourite') %>"><i class="ti ti-heart"></i></button><% } %>
+            <% if (entry.entryType === 'file') { %><button type="button" data-photo-meta="<%= base %>/review/<%= entry.id %>/metadata" title="<%= t('Photo details and metadata') %>" aria-label="<%= t('Metadata') %>"><i class="ti ti-file-info"></i><span class="z-link-label"><%= t('Metadata') %></span></button><% const lookUrl = encodeURIComponent(meta.file && meta.file.thumbUrl ? meta.file.thumbUrl.replace(/\/500px-/, '/1280px-') : (meta.file && meta.file.url) || ''); %><span class="dropdown z-find-copies"><button type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('Find this photo elsewhere on the web') %>"><i class="ti ti-photo-search"></i><span class="z-link-label"><%= t('Find copies') %></span></button><span class="dropdown-menu"><a class="dropdown-item" href="https://lens.google.com/uploadbyurl?url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Google Lens</a><a class="dropdown-item" href="https://tineye.com/search?url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">TinEye</a><a class="dropdown-item" href="https://www.bing.com/images/search?view=detailv2&amp;iss=sbi&amp;q=imgurl:<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Bing</a><a class="dropdown-item" href="https://yandex.com/images/search?rpt=imageview&amp;url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Yandex</a></span></span><% } else { %><button type="button" data-wikitext-split data-src="<%= base %>/review/<%= entry.id %>/wikitext?v=5" title="<%= t('Article and wikitext side by side') %>" aria-label="<%= t('Article and wikitext side by side') %>"><i class="ti ti-code"></i><span class="z-link-label"><%= t('Wikitext') %></span></button><% } %>
+            <% if (!(typeof blind !== 'undefined' && blind) && features.directMessages && currentUser && entry.participantId && entry.participantId !== currentUser.id) { const pa = Math.min(currentUser.id, entry.participantId); const pb = Math.max(currentUser.id, entry.participantId); %><button type="button" data-dm-open="/chat/panel?c=d<%= pa %>.<%= pb %>" data-dm-about="«<%= entry.title %>» " title="<%= t('Message the participant') %>"><i class="ti ti-message-dots"></i><span class="z-link-label"><%= t('Discussion') %></span></button><% } %>
             <button type="button" data-copy="<%= base %>/review?entry=<%= entry.id %>" title="<%= t('Copy link to this entry') %>"><i class="ti ti-link"></i><span class="z-link-label"><%= t('Copy link') %></span></button>
           </span>
           <div class="z-entry-tools" data-bar-slot></div>
@@ -115,7 +130,14 @@
           <% } else if (meta.file && meta.file.url && (String(meta.file.mime || '').startsWith('audio/') || ['application/ogg'].includes(meta.file.mime) || /\.(ogg|oga|opus|mp3|wav|flac)$/i.test(entry.title))) { %>
             <div class="z-review-audio"><i class="ti ti-microphone"></i><div class="flex-fill"><div class="fw-semibold mb-1"><%= entry.title.replace(/^[^:]+:/, '') %></div><audio controls preload="metadata" src="<%= meta.file.url %>"></audio><% if (meta.file.duration != null) { %><div class="small text-secondary mt-1"><%= t('{n} seconds', { n: formatNumber(meta.file.duration) }) %></div><% } %></div></div>
           <% } else if (meta.file && meta.file.thumbUrl) { %>
-            <div class="z-review-media"><img src="<%= meta.file.thumbUrl %>" alt="<%= entry.title %>" referrerpolicy="no-referrer"></div>
+            <%# A photo: large, a click (or Z) shows it at full size to look closely; its description under it. %>
+            <% const big = meta.file.width >= 1280 ? meta.file.thumbUrl.replace(/\/\d+px-/, '/1280px-') : (meta.file.url || meta.file.thumbUrl); %>
+            <% const vurl = (f) => f && f.thumbUrl ? (f.width >= 1920 ? f.thumbUrl.replace(/\/\d+px-/, '/1920px-') : (f.url || f.thumbUrl)) : ''; %>
+            <div class="z-review-media z-photo" data-photo data-full="<%= meta.file.url || big %>" data-view="<%= vurl(meta.file) %>" data-view-title="<%= nm(entry, true) %>" title="<%= t('Zoom') %> (Z)">
+              <button class="z-view-btn" type="button" data-view-open title="<%= t('View large') %> (V)" aria-label="<%= t('View large') %>"><i class="ti ti-maximize"></i></button>
+              <img src="<%= big %>" alt="<%= noNames ? '' : (meta.file.description || entry.title) %>" referrerpolicy="no-referrer" data-photo-img>
+              <% if (meta.file.description) { %><div class="z-photo-cap"><%= meta.file.description %></div><% } %>
+            </div>
           <% } else if (meta.entity) { %>
             <div class="card-body">
               <div class="h3 mb-1"><%= meta.entity.label || meta.entity.id %></div>
@@ -151,6 +173,8 @@
 <aside class="z-qside" data-qside aria-label="<%= t('Entries') %>"<% if (asl.length && !qAssigned) { %> data-qside-start="assigned"<% } %>>
   <%# Review figures at a glance: the event's progress, then this reviewer's own work. %>
   <div class="z-rstat">
+    <%# Photo events judged in rounds: the round under way, first. %>
+    <%- include('../../partials/roundNow', { rnClass: 'is-compact' }) %>
     <span title="<%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %>"><i class="ti ti-chart-pie"></i><b><%= formatNumber(done) %>%</b></span>
     <span title="<%= t('Waiting') %>"><i class="ti ti-hourglass"></i><b><%= formatNumber(progress.waiting) %></b></span>
     <% if (ms) { %>
@@ -164,6 +188,7 @@
       <a class="is-active" href="<%= base %>/review" data-qside-tab="queue"><%= t('Queue') %> <span><% if (position) { %><%= formatNumber(position) %>/<% } %><b data-live-remaining><%= formatNumber(queue.remaining) %></b></span></a>
       <% if (asl.length) { %><a href="#" data-qside-tab="assigned" title="<%= t('Assigned to me') %>"><i class="ti ti-user-check"></i> <span><%= formatNumber(asl.length) %></span></a><% } %>
       <a href="#" data-qside-tab="mine" title="<%= t('My reviews') %>"><i class="ti ti-history"></i> <span><%= formatNumber(queue.reviewedByMe) %></span></a>
+      <% const fvl = typeof faveList !== 'undefined' ? faveList : []; if (fvl.length) { %><a href="#" data-qside-tab="faves" title="<%= t('My favourites') %>"><i class="ti ti-heart"></i> <span><%= formatNumber(fvl.length) %></span></a><% } %>
       <% const apl = typeof appealList !== 'undefined' ? appealList : []; if (apl.length) { %><a href="#" data-qside-tab="appeals" title="<%= t('Appeals') %>"><i class="ti ti-scale"></i> <span><%= formatNumber(apl.length) %></span></a><% } %>
       <a href="<%= base %>/patrol" title="<%= t('Patrol room') %>"><i class="ti ti-shield-search"></i> <%= t('Patrol room') %></a>
     </nav>
@@ -171,33 +196,52 @@
   </div>
   <%# Progress: only where reviews are assigned (each reviewer has a share to finish). %>
   <% if (qAssigned) { %><div class="z-qside-bar"><i style="width: <%= done %>%" data-live-bar></i></div><% } %>
-  <div class="z-qside-tools"><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button><% if (can('manageEvent') && settings.bulkReviewEnabled !== false) { %><a class="z-qside-filter" href="<%= base %>/submissions?status=pending" title="<%= t('Select many') %>" aria-label="<%= t('Select many') %>"><i class="ti ti-checks"></i></a><% } %></div>
+  <div class="z-qside-tools"><% if (['photo', 'photowalk'].includes(contest.type)) { %><button class="z-qside-filter" type="button" data-qside-gallery title="<%= t('Gallery') %>" aria-label="<%= t('Gallery') %>" aria-pressed="false"><i class="ti ti-layout-grid"></i></button><span class="z-qside-thumbs"><%- include('../../partials/thumbSize') %></span><% } %><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button><% if (can('manageEvent')) { %><a class="z-qside-filter" href="<%= base %>/submissions?status=pending" title="<%= t('Select many') %>" aria-label="<%= t('Select many') %>"><i class="ti ti-checks"></i></a><% } %></div>
   <div class="z-qside-list" data-qside-appeals hidden>
     <% (typeof appealList !== 'undefined' ? appealList : []).forEach((ap) => { %>
-      <a class="z-qsrow<%= ap.sid === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= ap.sid %>" data-qrow data-find="<%= (ap.title + ' ' + ap.by).toLowerCase() %>" title="<%= ap.reason %>">
-        <i class="ti ti-scale z-qsrow-dec"></i><span class="z-qsrow-t"><%= ap.title %></span><span class="z-qsrow-p"><%= ap.by %></span>
+      <a class="z-qsrow<%= ap.sid === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= ap.sid %>" data-qrow data-find="<%= (nm({ id: ap.sid, title: ap.title }) + ' ' + ap.by).toLowerCase() %>" title="<%= ap.reason %>">
+        <i class="ti ti-scale z-qsrow-dec"></i><span class="z-qsrow-t"><%= nm({ id: ap.sid, title: ap.title }) %></span><span class="z-qsrow-p"><%= ap.by %></span>
       </a>
     <% }) %>
   </div>
   <div class="z-qside-list" data-qside-assigned hidden>
     <% asl.forEach((s) => { %>
-      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= s.id %>" data-qrow data-find="<%= (s.title + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>">
-        <i class="ti ti-user-check z-qsrow-dec"></i><span class="z-qsrow-t"><%- srcMark(s) %><%= s.title %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %>
+      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= s.id %>" data-qrow data-find="<%= (nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>">
+        <i class="ti ti-user-check z-qsrow-dec"></i><span class="z-qsrow-t"><%- srcMark(s) %><%= nm(s) %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %>
       </a>
     <% }) %>
   </div>
+  <div class="z-qside-list" data-qside-faves hidden>
+    <% (typeof faveList !== 'undefined' ? faveList : []).forEach((s) => { let th = ''; try { th = (JSON.parse(s.metadata || '{}').file || {}).thumbUrl || ''; } catch (e) { th = ''; } %>
+      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= s.id %>" data-qrow data-find="<%= nm(s).toLowerCase() %>"><% if (th) { %><img class="z-qsrow-img" src="<%= th.replace(/\/\d+px-/, '/250px-') %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } %><i class="ti ti-heart z-qsrow-dec text-red"></i><span class="z-qsrow-t"><%= nm(s) %></span></a>
+    <% }) %>
+  </div>
   <div class="z-qside-list" data-qside-mine hidden>
+    <% const mvPhoto = ['photo', 'photowalk'].includes(contest.type) && ['yesno', 'marks', 'stars', 'number'].includes(settings.reviewMethod || 'marks'); const mvM = settings.reviewMethod || 'marks'; %>
     <% (typeof myList !== 'undefined' ? myList : []).forEach((r) => { const s = r.submission; %>
-      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= s.id %>" data-qrow data-find="<%= (s.title + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>">
-        <i class="ti ti-<%= r.decision === 'accept' ? 'circle-check' : 'circle-x' %> z-qsrow-dec is-<%= r.decision %>"></i><span class="z-qsrow-t"><%= s.title %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %>
+      <% if (mvPhoto) { let th = ''; try { th = (JSON.parse(s.metadata || '{}').file || {}).thumbUrl || ''; } catch (e) { th = ''; } const open = ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status); %>
+      <%# A photo event: change the vote right here (Montage-style); the photo opens from its picture or name. %>
+      <div class="z-qsrow z-mvrow<%= s.id === entry.id ? ' is-current' : '' %>" data-qrow data-mv="<%= base %>/review/<%= s.id %>" data-mv-comment="<%= r.comment || '' %>" data-find="<%= (nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>">
+        <a href="<%= base %>/review?entry=<%= s.id %>" class="z-mv-open"><% if (th) { %><img class="z-qsrow-img" src="<%= th.replace(/\/\d+px-/, '/120px-') %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } %><span class="z-qsrow-t"><%= nm(s) %></span></a>
+        <% if (open) { %><span class="z-mv-vote" role="group" aria-label="<%= t('My vote') %>">
+          <% if (mvM === 'stars') { for (let v = 1; v <= 5; v += 1) { %><button type="button" class="z-mv-star<%= (r.points || 0) >= v ? ' is-on' : '' %>" data-mv-score="<%= v %>" title="<%= tn('{n} star', '{n} stars', v) %>" aria-label="<%= tn('{n} star', '{n} stars', v) %>"><i class="ti ti-star"></i></button><% } %>
+          <% } else if (mvM === 'number') { %><input class="form-control form-control-sm z-mv-num" type="number" step="any" min="<%= settings.scoreMin %>" max="<%= settings.scoreMax %>" value="<%= r.points %>" data-mv-number aria-label="<%= t('Score') %>">
+          <% } else { %><button type="button" class="z-mv-yes<%= r.decision === 'accept' ? ' is-on' : '' %>" data-mv-decision="accept" title="<%= t('Accept') %>" aria-label="<%= t('Accept') %>"><i class="ti ti-check"></i></button><button type="button" class="z-mv-no<%= r.decision === 'reject' ? ' is-on' : '' %>" data-mv-decision="reject" title="<%= t('Reject') %>" aria-label="<%= t('Reject') %>"><i class="ti ti-x"></i></button><% } %>
+        </span><% } %>
+        <span class="z-mv-reason" data-mv-reason hidden><input class="form-control form-control-sm" placeholder="<%= t('Reason for rejecting') %>" aria-label="<%= t('Reason for rejecting') %>"><button type="button" class="btn btn-sm btn-danger" data-mv-reason-go><i class="ti ti-check"></i></button></span>
+      </div>
+      <% } else { %>
+      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= s.id %>" data-qrow data-find="<%= (nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>">
+        <i class="ti ti-<%= r.decision === 'accept' ? 'circle-check' : 'circle-x' %> z-qsrow-dec is-<%= r.decision %>"></i><span class="z-qsrow-t"><%= nm(s) %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %>
       </a>
+      <% } %>
     <% }) %>
     <% if (typeof myList === 'undefined' || !myList.length) { %><div class="z-qfoot"><%= t('No reviews yet.') %></div><% } %>
   </div>
   <div class="z-qside-list" data-qside-list>
     <% qsl.forEach((s) => { const lk = typeof pickLocks !== 'undefined' && pickLocks.get(s.id); %>
-      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-find="<%= (s.title + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>"<%- s.id === entry.id ? ' aria-current="true"' : '' %>>
-        <span class="z-qsrow-t"><% if (typeof assignedIds !== 'undefined' && assignedIds.has(s.id) && !qAssigned) { %><i class="ti ti-user-check z-qsrow-asg" title="<%= t('Assigned to me') %>"></i><% } %><%- srcMark(s) %><%= s.title %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
+      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-find="<%= (nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>"<%- s.id === entry.id ? ' aria-current="true"' : '' %>>
+        <% if (['photo', 'photowalk'].includes(contest.type)) { let th = ''; let qf = {}; try { qf = JSON.parse(s.metadata || '{}').file || {}; th = qf.thumbUrl || ''; } catch { th = ''; } if (th) { %><img class="z-qsrow-img" data-view="<%= qf.width >= 1920 ? th.replace(/\/\d+px-/, '/1920px-') : (qf.url || th) %>" data-view-title="<%= nm(s, true) %>" src="<%= th.replace(/\/500px-/, '/250px-') %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } } %><span class="z-qsrow-t"><% if (typeof assignedIds !== 'undefined' && assignedIds.has(s.id) && !qAssigned) { %><i class="ti ti-user-check z-qsrow-asg" title="<%= t('Assigned to me') %>"></i><% } %><%- srcMark(s) %><%= nm(s) %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
       </a>
     <% }) %>
     <% if (!qsl.length) { %><div class="z-qfoot"><%= t('Nothing is waiting for you.') %></div><% } %>
@@ -228,7 +272,7 @@
         <% } else { %>
         <%# Common problems in the article, just above the decision (filled in by the browser once the article has loaded). %>
         <% if (entry.entryType === 'article') { %><div class="z-issues" data-issues<% if (typeof features === 'undefined' || features.copyCheck !== false) { %> data-copy-wiki="<%= entry.wiki %>" data-copy-title="<%= entry.title %>"<% } %> data-words="<%= entry.wordCount != null ? entry.wordCount : (meta && meta.wordCount != null ? meta.wordCount : '') %>" data-min-words="<%= typeof minWords !== 'undefined' ? minWords : 0 %>" hidden></div><% } %>
-        <form method="post" action="<%= base %>/review/<%= entry.id %>" class="card z-review-panel" data-review-form data-entry-status="<%= entry ? entry.status : '' %>">
+        <form method="post" action="<%= base %>/review/<%= entry.id %>" class="card z-review-panel" id="review-form" data-review-form data-entry-status="<%= entry ? entry.status : '' %>">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="filters" value="<%= fq() %>">
           <input type="hidden" name="decision" value="<%= mine ? mine.decision : '' %>" data-decision>
@@ -249,25 +293,12 @@
               </div>
             <% }) %>
             <% const method = settings.reviewMethod || 'marks'; %>
-            <% if (method === 'stars') { %>
-              <div class="mb-3">
-                <div class="form-label"><%= t('Stars') %> <span class="text-secondary fw-normal small">· <%= t('pass mark {n}', { n: settings.passScore || 0 }) %></span></div>
-                <div class="z-stars" role="radiogroup" aria-label="<%= t('Stars') %>">
-                  <% for (let n = 5; n >= 1; n -= 1) { %><input type="radio" id="star-<%= n %>" name="score" value="<%= n %>"<%= mine && mine.points === n ? ' checked' : '' %> required><label for="star-<%= n %>" title="<%= tn('{n} star', '{n} stars', n) %>"><span aria-hidden="true">★</span></label><% } %>
-                </div>
-              </div>
-            <% } else if (method === 'number') { %>
-              <div class="mb-3">
-                <label class="form-label" for="score"><%= t('Score') %> <span class="text-secondary fw-normal small"><%= settings.scoreMin != null || settings.scoreMax != null ? `${settings.scoreMin ?? '…'}–${settings.scoreMax ?? '…'}` : '' %> · <%= t('pass mark {n}', { n: settings.passScore || 0 }) %></span></label>
-                <input type="number" step="any" class="form-control form-control-lg" id="score" name="score" required<% if (settings.scoreMin != null) { %> min="<%= settings.scoreMin %>"<% } %><% if (settings.scoreMax != null) { %> max="<%= settings.scoreMax %>"<% } %> value="<%= mine ? mine.points : '' %>">
-              </div>
-            <% } %>
             <details class="z-review-more z-review-comment mb-2" open>
               <summary title="<%= t('(needed to reject)') %>"><i class="ti ti-message me-1"></i><%= t('Comment') %></summary>
               <button type="button" class="btn-close z-pop-close" data-close-note aria-label="<%= t('Close') %>"></button>
               <div class="pt-2">
               
-              <% const readyReasons = ['Too short', 'Not enough words', 'Created before the event', 'Machine translation', 'Not encyclopedic', 'No references', 'Copied text', 'Wrong namespace'].map((r) => t(r)); const ownText = mine && mine.comment && !readyReasons.includes(mine.comment); %>
+              <% const readyReasons = (entry.entryType === 'file' ? ['Blurry or out of focus', 'Watermark or signature', 'Resolution too low', 'Copyright problem', 'Not the uploader’s own work', 'Heavily edited', 'Off topic', 'Uploaded before the event'] : ['Too short', 'Not enough words', 'Created before the event', 'Machine translation', 'Not encyclopedic', 'No references', 'Copied text', 'Wrong namespace']).map((r) => t(r)); const ownText = mine && mine.comment && !readyReasons.includes(mine.comment); %>
               <div class="z-reason-row">
               <div class="z-comment-box">
                 <div class="dropdown dropup z-reasons">
@@ -278,6 +309,7 @@
                 </div>
                 <textarea class="form-control form-control-sm mt-1" id="comment" name="comment" rows="2" maxlength="2000" placeholder="<%= t('Comment (needed to reject)') %>"><%= mine ? mine.comment : '' %></textarea>
               </div>
+                <% if (typeof hiddenEvent !== 'undefined' && hiddenEvent) { %><input type="hidden" name="notify" id="notify" value="none"><% } else { %>
                 <div class="dropdown dropup z-notify">
                   <input type="hidden" name="notify" id="notify" value="auto">
                   <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="<%= t('Tell the participant') %>" aria-label="<%= t('Tell the participant') %>"><i class="ti ti-bell" data-notify-icon></i></button>
@@ -288,27 +320,42 @@
                     <% }) %>
                   </div>
                 </div>
+                <% } %>
               </div>
               </div>
             </details>
-            <% if (method === 'stars' || method === 'number') { %>
-              <button type="submit" class="btn btn-primary w-100"><i class="ti ti-device-floppy me-1"></i><%= t('Save the score') %><kbd class="ms-2 d-none d-md-inline">Ctrl+Enter</kbd></button>
-            <% } else { %>
+            <%# Stars and numbers use the same bar as Yes / No, with one save button in the middle. %>
+            <% const scored = method === 'stars' || method === 'number'; %>
             <div class="z-decide">
+          <%# The event's checklist, in the marking bar: a failing answer rejects the entry. %>
+          <% const checklist = typeof reviewChecklist !== 'undefined' ? reviewChecklist : []; if (checklist.length && !scored && !(typeof viewer !== 'undefined' && viewer)) { %>
+            <span class="z-bar-checks" data-checklist>
+              <% checklist.forEach((c, ci) => { %>
+                <span class="z-check-row" data-check-row data-reject="<%= c.reject %>">
+                  <span class="z-check-q" title="<%= c.q %>"><%= c.q %></span>
+                  <label title="<%= t('Yes') %>"><input type="radio" form="review-form" name="check:<%= ci %>" value="yes"><i class="ti ti-check"></i></label>
+                  <label title="<%= t('No') %>"><input type="radio" form="review-form" name="check:<%= ci %>" value="no"><i class="ti ti-x"></i></label>
+                </span>
+              <% }) %>
+            </span>
+          <% } %>
+
               <% const pl = typeof pickList !== 'undefined' ? pickList : []; const pi = pl.findIndex((s) => s.id === entry.id); const prevEntry = pi > 0 ? pl[pi - 1] : null; %>
               <% if (prevEntry) { %><a class="btn" href="<%= base %>/review?<%= fq({ entry: prevEntry.id }) %>" data-review-prev title="<%= t('Previous') %>" aria-label="<%= t('Previous') %>"><i class="ti ti-chevron-left"></i></a><% } else { %><span class="btn disabled" data-review-prev aria-hidden="true"><i class="ti ti-chevron-left"></i></span><% } %>
               <% const myPick = mine && mine.decision; %><%# Your earlier decision shows on its own button (a tick, the other button paler). %>
+              <% if (scored) { %><% if (method === 'stars') { %><span class="z-stars z-bar-stars" role="radiogroup" aria-label="<%= t('Stars') %>" title="<%= t('pass mark {n}', { n: settings.passScore || 0 }) %>" data-stars><% for (let v = 10; v >= 1; v -= 1) { const n = v / 2; %><input type="radio" id="star-<%= v %>" name="score" value="<%= n %>"<%= mine && Number(mine.points) === n ? ' checked' : '' %> required><label for="star-<%= v %>" class="z-half <%= v % 2 ? 'is-l' : 'is-r' %>" title="<%= formatNumber(n) %> ★"><span aria-hidden="true">★</span></label><% } %><output class="z-star-val" data-star-val><%= mine && mine.points ? formatNumber(mine.points) : '' %></output></span><% } else { %><input type="number" step="any" class="form-control form-control-sm z-bar-score" id="score" name="score" required placeholder="<%= [settings.scoreMin, settings.scoreMax].some((x) => x != null) ? (settings.scoreMin ?? '…') + '–' + (settings.scoreMax ?? '…') : t('Score') %>" title="<%= t('Score') %> · <%= t('pass mark {n}', { n: settings.passScore || 0 }) %>" aria-label="<%= t('Score') %>"<% if (settings.scoreMin != null) { %> min="<%= settings.scoreMin %>"<% } %><% if (settings.scoreMax != null) { %> max="<%= settings.scoreMax %>"<% } %> value="<%= mine ? mine.points : '' %>"><% } %><button type="submit" class="btn btn-primary" data-decide="score" data-reject-label="<%= t('Not accepted') %>" title="<%= t('Save the score') %> (Ctrl+Enter)"><i class="ti ti-device-floppy me-1"></i><%= t('Save the score') %></button><% } else { %>
               <button type="submit" class="btn btn-success<%= myPick === 'accept' ? ' is-chosen' : myPick ? ' is-other' : '' %>" data-decide="accept" title="<%= t('Accept') %> (A)" aria-label="<%= t('Accept') %>"<% if (myPick) { %> aria-pressed="<%= myPick === 'accept' %>"<% } %>><% if (myPick === 'accept') { %><i class="ti ti-check"></i><% } %><%= t('Accepted?') %></button>
               <button type="submit" class="btn btn-danger<%= myPick === 'reject' ? ' is-chosen' : myPick ? ' is-other' : '' %>" data-decide="reject" title="<%= t('Reject') %> (R)" aria-label="<%= t('Reject') %>"<% if (myPick) { %> aria-pressed="<%= myPick === 'reject' %>"<% } %>><% if (myPick === 'reject') { %><i class="ti ti-check"></i><% } %><%= t('Not accepted?') %></button>
+              <% } %>
               <a class="btn" href="<%= base %>/review?<%= fq({ after: entry.id }) %>" data-review-skip title="<%= t('Next') %> (S)" aria-label="<%= t('Next') %>"><i class="ti ti-chevron-right"></i></a>
               <%# The rarely needed actions (on hold, hand over) sit behind ⋯ on every screen. %>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="<%= t('More') %>"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">
                 <% const held = meta && meta.hold; %><button type="submit" class="dropdown-item" formaction="<%= base %>/review/<%= entry.id %>/hold" formnovalidate data-hold><i class="ti ti-player-pause me-2"></i><%= held ? t('Release from hold') : t('On hold') %> <kbd class="ms-auto">H</kbd></button>
+                <% if (['photo', 'photowalk'].includes(contest.type)) { %><button type="button" class="dropdown-item" data-flag="<%= base %>/review/<%= entry.id %>/flag" data-flag-ask="<%= t('What is wrong with this photo? The organizers will be told.') %>" data-flag-done="<%= t('Reported to the organizers.') %>"><i class="ti ti-flag me-2"></i><%= t('Report a problem') %></button><% } %>
                 <% if (handTo.length) { %><button type="button" class="dropdown-item" data-open-handover><i class="ti ti-arrows-exchange me-2"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %></button><% } %>
                 <% if (can('manageEvent')) { %><div class="dropdown-divider"></div><button type="submit" form="remove-entry" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i><%= t('Remove from the event') %></button><% } %>
               </div></div>
             </div>
-            <% } %>
         <% if (handTo.length) { %>
           <details class="z-review-more z-review-handover mt-2" hidden>
             <summary><i class="ti ti-arrows-exchange me-1"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %></summary>
@@ -384,7 +431,7 @@
 <template data-keys-help>
   <div class="card-header"><h3 class="card-title"><i class="ti ti-keyboard me-2"></i><%= t('Keys') %></h3><button type="button" class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" data-keys-close aria-label="<%= t('Close') %>"><i class="ti ti-x"></i></button></div>
   <div class="card-body"><table class="table table-sm m-0"><tbody>
-    <% [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ['?', t('These keys')]].forEach(([k, l]) => { %><tr><td><kbd><%= k %></kbd></td><td><%= l %></td></tr><% }) %>
+    <% [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ...(meta && meta.file && meta.file.thumbUrl ? [['Z', t('Zoom the photo')]] : []), ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ['?', t('These keys')]].forEach(([k, l]) => { %><tr><td><kbd><%= k %></kbd></td><td><%= l %></td></tr><% }) %>
   </tbody></table></div>
 </template>
 
@@ -393,7 +440,7 @@
   <form method="post" action="<%= base %>/review/undo" class="z-undo" data-undo role="status" aria-live="polite">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <i class="ti ti-<%= undoable.decision === 'accept' ? 'check text-green' : 'x text-red' %>"></i>
-    <span class="text-truncate"><%= undoable.decision === 'accept' ? t('Accepted') : t('Not accepted') %>: <b><%= undoable.title %></b></span>
+    <span class="text-truncate"><%= undoable.decision === 'accept' ? t('Accepted') : t('Not accepted') %>: <b><%= noNames ? '' : undoable.title %></b></span>
     <button type="submit" class="btn btn-sm"><i class="ti ti-arrow-back-up me-1"></i><%= t('Undo') %> <kbd class="ms-1">U</kbd></button>
   </form>
 <% } %>
@@ -403,4 +450,4 @@
      data-t-decided="<%= t('Someone else has just decided this entry.') %>" data-t-next="<%= t('Next entry') %>" data-t-locked="<%= t('{name} is reviewing') %>" data-t-new="<%= t('New entries are waiting.') %>"></div>
 
 <%# Screen readers: the entry that opens is announced. %>
-<div class="visually-hidden" aria-live="polite" data-sr-announce><%= entry ? t('Open: {title}', { title: entry.title }) : '' %></div>
+<div class="visually-hidden" aria-live="polite" data-sr-announce><%= entry ? t('Open: {title}', { title: nm(entry) }) : '' %></div>

@@ -27,7 +27,7 @@
         </div>
       </div>
       <div class="z-evhead-actions">
-        <a class="btn btn-ghost-secondary" href="<%= link %>" target="_blank" rel="noopener"><i class="ti ti-external-link me-1"></i><%= t('Open') %></a>
+        <a class="btn btn-ghost-secondary" href="<%= link %>" target="_blank" rel="noopener"><i class="ti ti-world me-1"></i><%= t('Open') %></a>
         <% if (mine) { %><form method="post" action="/tools/tracking/<%= tracker.id %>/remove" data-confirm="<%= t('Stop tracking this?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-icon btn-ghost-danger" type="submit" title="<%= t('Stop') %>" aria-label="<%= t('Stop') %>"><i class="ti ti-trash"></i></button></form><% } %>
       </div>
     </div>

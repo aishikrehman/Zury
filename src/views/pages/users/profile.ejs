@@ -43,6 +43,15 @@
       </div>
     </div>
     <% } %>
+    <%# The teams they are in: groups, series, editions (their role under each name). %>
+    <% if (typeof teams !== 'undefined' && teams.length) { %>
+    <div class="col-12">
+      <div class="z-org-people" aria-label="<%= t('Team') %>">
+        <i class="ti ti-users" title="<%= t('Team') %>"></i>
+        <% teams.forEach((x) => { %><a href="<%= x.href %>" title="<%= x.name %> · <%= t(x.role) %>"><span class="z-org-av"><% if (x.logo) { %><img src="<%= x.logo %>" alt="" loading="lazy"><% } else { %><i class="ti ti-<%= x.icon %>"></i><% } %></span><span class="z-org-pn"><%= x.name %><small><%= t(x.role) %></small></span></a><% }) %>
+      </div>
+    </div>
+    <% } %>
     <div class="col-12">
       <div class="z-prof-filter" role="group" aria-label="<%= t('Events') %>">
         <% groups.forEach((g) => { %><a class="z-chip<%= g.key === pick.key ? ' is-on' : '' %>" href="<%= q({ show: g.key, when }) %>"><%= g.heading %> <b><%= formatNumber(g.items.length) %></b></a><% }) %>

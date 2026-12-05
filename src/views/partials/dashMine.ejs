@@ -79,7 +79,7 @@
             </div>
           </div>
           <a class="btn btn-sm" href="<%= path %>/submissions?mine=1"><%= t('In the event') %></a>
-          <% if (g.contest.status === 'active') { %><a class="btn btn-sm btn-primary" href="<%= path %>/submit"><i class="ti ti-upload me-1"></i><%= t('Submit entries') %></a><% } %>
+          <% if (g.contest.status === 'active' && !(g.contest.settings && String(g.contest.settings.participation || '').includes('"submitVia":"organizers"'))) { %><a class="btn btn-sm btn-primary" href="<%= path %>/submit"><i class="ti ti-upload me-1"></i><%= t('Submit entries') %></a><% } %>
         </div>
         <div class="table-responsive">
           <table class="table table-vcenter card-table z-mine-table">
@@ -95,7 +95,7 @@
                   <td class="z-m-act">
                     <div class="z-row-actions">
                       
-                      <a class="btn btn-sm btn-ghost-secondary btn-icon" href="<%= s.url %>" target="_blank" rel="noopener" title="<%= t('Open on wiki') %>" aria-label="<%= t('Open on wiki') %>"><i class="ti ti-external-link"></i></a>
+                      <a class="btn btn-sm btn-ghost-secondary btn-icon" href="<%= s.url %>" target="_blank" rel="noopener" title="<%= t('Open on wiki') %>" aria-label="<%= t('Open on wiki') %>"><i class="ti ti-world"></i></a>
                       <% if (withdrawable.includes(s.status)) { %>
                         <form method="post" action="<%= path %>/submissions/<%= s.id %>/withdraw" data-confirm="<%= t('Withdraw this entry?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" title="<%= t('Withdraw') %>" aria-label="<%= t('Withdraw') %>"><i class="ti ti-arrow-back-up"></i></button>

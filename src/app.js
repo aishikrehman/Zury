@@ -162,6 +162,8 @@ app.use(async (req, res, next) => {
       eventProject: require('./utils/projectStyle').eventProject,
       // An event's organizing groups by role ([{ role, name }]) and each one's page address.
       orgEntries: require('./services/organizerService').entriesOf,
+      // An event's groups with those of its edition and series (theirs too): [{ role, name, from }].
+      eventGroups: (c) => require('./services/organizerService').withLevels(c.organizingCommunity, c.editionOf && c.editionOf.organizingCommunity, (c.editionOf && c.editionOf.series && c.editionOf.series.organizingCommunity) || (c.series && c.series.organizingCommunity)),
       orgHref: (name) => '/organizers/' + encodeURIComponent(require('./services/organizerService').slugOf(name)),
       langName: (code) => (code ? names.language(code).name : ''),
       // The name in its own language when there is one ("বাংলা উইকিপিডিয়া").
@@ -174,6 +176,32 @@ app.use(async (req, res, next) => {
       srcKinds: () => {
         const nib = '<svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg>';
         return [['all', '<i class="ti ti-list"></i>', 'All'], ['umbrella', '<i class="ti ti-feather"></i>', 'Feather bundle'], ['feather', '<i class="ti ti-feather"></i>', 'Feather'], ['fountain', nib, 'Fountain'], ['track', '<i class="ti ti-radar"></i>', 'Tracked'], ['zury', '<i class="ti ti-sparkles"></i>', 'Made in Zury']];
+      },
+      // One filter bar for every list of events (listFilter partial, listfilter.js): what each card carries,
+      // and the bar's choices, only those the list actually has.
+      lfEv: (c) => {
+        const L = require('./utils/contestLabels');
+        const status = Object.keys(L.STATUS_GROUPS).find((k) => L.STATUS_GROUPS[k].includes(c.status)) || c.status || '';
+        const ws = ((c.wikis || []).map((w) => w.wiki).filter(Boolean)); if (!ws.length && c.primaryWiki) ws.push(c.primaryWiki);
+        const orgs = [...new Set(res.locals.eventGroups(c).map((e) => e.name))];
+        const a = { status, type: c.type || '', project: require('./utils/projectStyle').eventProject(c).key, wiki: '|' + ws.join('|') + '|', org: '|' + orgs.join('|') + '|',
+          text: [c.title, ...orgs, ...ws.map((w) => res.locals.wikiLocal(w))].join(' ').toLowerCase(), date: c.startDate ? new Date(c.startDate).getTime() : 0, title: String(c.title || '').toLowerCase() };
+        return Object.entries(a).map(([k, v]) => ` data-lf-${k}="${String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"`).join('');
+      },
+      lfEvFields: (list) => {
+        const L = require('./utils/contestLabels'); const P = require('./utils/projectStyle').PROJECTS;
+        const count = (f) => { const m = new Map(); for (const c of list) for (const v of [].concat(f(c))) if (v) m.set(v, (m.get(v) || 0) + 1); return m; };
+        const wikisOf = (c) => { const ws = (c.wikis || []).map((w) => w.wiki).filter(Boolean); return ws.length ? ws : [c.primaryWiki]; };
+        const stat = count((c) => Object.keys(L.STATUS_GROUPS).find((k) => L.STATUS_GROUPS[k].includes(c.status)) || c.status);
+        const SL = { active: 'Active', upcoming: 'Upcoming', completed: 'Completed', draft: 'Draft' };
+        const f = [
+          { key: 'status', icon: 'circle-dot', label: 'Status', all: 'All', opts: [...stat.keys()].map((k) => [k, req.t(SL[k] || k)]) },
+          { key: 'project', icon: 'apps', label: 'Project', all: 'All projects', opts: [...count((c) => require('./utils/projectStyle').eventProject(c).key).keys()].map((k) => [k, req.t((P[k] || {}).label || k)]) },
+          { key: 'type', icon: 'filter', label: 'Type', all: 'All types', opts: [...count((c) => c.type).keys()].map((k) => [k, req.t(L.CONTEST_TYPES[k] || k)]) },
+          { key: 'wiki', icon: 'world', label: 'Wiki', all: 'All wikis', opts: [...count(wikisOf).keys()].map((k) => [k, res.locals.wikiLocal(k)]).sort((a, b) => a[1].localeCompare(b[1])) },
+          { key: 'org', icon: 'users-group', label: 'Organizers', all: 'All organizers', opts: [...count((c) => [...new Set(res.locals.eventGroups(c).map((e) => e.name))]).keys()].sort().map((k) => [k, k]) },
+        ];
+        return f.filter((x) => x.opts.length > 1);
       },
       evSync: (c) => {
         const ws = (c && c.wikis) || [];

@@ -21,9 +21,12 @@
   if (has('[data-level-setting]')) add('/js/levelSettings.js');
   if (has('[data-chat]')) add('/js/chat.js');
   if (has('.z-msg2')) add('/js/inbox.js');
-  if (has('[data-src-nums], [data-src-filter], [data-src-go]')) add('/js/sources.js');
+  if (has('[data-lf]')) add('/js/listfilter.js');
+  if (has('[data-logo-preview]')) add('/js/logoPreview.js');
+  if (has('[data-src-nums], [data-src-filter], [data-src-go], .z-trk-form.is-first')) add('/js/sources.js');
   if (has('[data-qlook]')) add('/js/quickLook.js');
   if (has('[data-impact-src]')) add('/js/impact.js');
+  if (has('[data-reach-src], [data-reach-row], [data-reach-many]')) add('/js/reach.js');
   if (has('[data-cert-bulk]')) add('/js/certBulk.js');
   if (has('[data-track], [data-track-dash], [data-track-form], [data-track-cw]')) { add('/js/wikitext.js'); add('/js/track.js'); }
   if (has('[data-copycheck], [data-copy-form], [data-copy-res]')) add('/js/copycheck.js');

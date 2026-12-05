@@ -174,6 +174,8 @@ async function dashboard(req, res, next) {
     const runIds = openEvents.map((e) => e.contest.id).slice(0, 80);
     const notifications = require('../services/notificationService');
     // Everything below depends only on the person and their events: asked for at once.
+    // Events hidden until results: nothing about how one's entries there fared.
+    const hiddenIds = await require('../services/reviewService').hiddenEventIds();
     const [approvals, suggestedRows, flaggedRows, [mine1], mine, [myWaiting, myRejected], [todayRows, waitRows, peopleRows, pubRows], extra, notableRows, noteRows] = await Promise.all([
       require('../services/approvalService').pendingFor(req),
       prisma.contest.findMany({
@@ -187,7 +189,7 @@ async function dashboard(req, res, next) {
       submissionService.listMine(req.user.id, mineFilters),
       Promise.all([
         prisma.submission.findMany({ where: { participantId: req.user.id, status: { in: ['pending', 'validated', 'under_review'] }, contest: { deletedAt: null } }, ...brief }),
-        prisma.submission.findMany({ where: { participantId: req.user.id, status: { in: ['rejected', 'disqualified', 'invalid'] }, contest: { deletedAt: null } }, ...brief }),
+        prisma.submission.findMany({ where: { participantId: req.user.id, status: { in: ['rejected', 'disqualified', 'invalid'] }, contest: { deletedAt: null }, contestId: { notIn: hiddenIds } }, ...brief }),
       ]),
       runIds.length ? Promise.all([
         prisma.submission.groupBy({ by: ['contestId'], where: { contestId: { in: runIds }, submittedAt: { gte: day } }, _count: { _all: true } }),
@@ -197,7 +199,7 @@ async function dashboard(req, res, next) {
       ]) : [[], [], [], []],
       dashExtras(req, myEvents),
       prisma.submission.findMany({
-        where: { participantId: req.user.id, contest: { deletedAt: null, status: 'active' }, OR: [{ status: 'rejected' }, { status: 'approved', reviews: { some: { comment: { not: '' } } } }] },
+        where: { participantId: req.user.id, contest: { deletedAt: null, status: 'active' }, contestId: { notIn: hiddenIds }, OR: [{ status: 'rejected' }, { status: 'approved', reviews: { some: { comment: { not: '' } } } }] },
         orderBy: { updatedAt: 'desc' }, take: 8,
         select: { title: true, status: true, contest: { select: { title: true, path: true, id: true } }, reviews: { where: { comment: { not: '' } }, select: { comment: true }, orderBy: { updatedAt: 'desc' }, take: 1 } },
       }),
@@ -219,6 +221,10 @@ async function dashboard(req, res, next) {
     const patrol = myEvents.filter((e) => patrolBy.has(e.contest.id)).map((e) => ({ contest: e.contest, n: patrolBy.get(e.contest.id) }));
     // Their own contribution, over all events.
     const contribution = { entries: Number(mine1.entries || 0), accepted: Number(mine1.accepted || 0), words: Number(mine1.words || 0), events: Number(mine1.events || 0) };
+    if (hiddenIds.length) {
+      const h = await prisma.submission.aggregate({ where: { participantId: req.user.id, status: 'approved', contestId: { in: hiddenIds } }, _count: { _all: true }, _sum: { wordCount: true } });
+      contribution.accepted -= h._count._all; contribution.words -= h._sum.wordCount || 0;
+    }
     res.locals.glance = { myWaiting, myRejected };
     // Organizers: each running event they run, with today's entries, those waiting for review and participants.
     const countOf = (rows, id) => (rows.find((r) => r.contestId === id) || { _count: { _all: 0 } })._count._all;

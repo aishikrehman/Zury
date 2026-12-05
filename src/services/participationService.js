@@ -24,7 +24,7 @@ const MODES = {
 const ASK = { email: 'Email', phone: 'Phone', legalName: 'Legal name', nameEn: 'Name in English' };
 // The event's rules set on the Review tab (kept with participation).
 const RULES = {
-  maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'off', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep',
+  hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
 };
 const SOURCES = {
   none: 'Any article',
@@ -57,12 +57,22 @@ function read(settings) {
     page: String(p.page || ''),
     users: Array.isArray(p.users) ? p.users : [],
     outsiders: !!p.outsiders,
+    checklist: Array.isArray(p.checklist) ? p.checklist : [],
     eligible: { source: SOURCES[e.source] ? e.source : 'none', value: String(e.value || ''), depth: Math.min(Math.max(Number(e.depth) || 0, 0), 5) },
   };
 }
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const lines = (v) => str(v).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+// Review checklist: one question per line; "| yes" after it when a Yes rejects the entry (else a No does).
+function parseChecklist(text) {
+  return lines(text).slice(0, 20).map((l) => {
+    const [q, ans] = l.split('|').map((x) => x.trim());
+    return { q: q.slice(0, 200), reject: /^(yes|y|হ্যাঁ|হ্যা)$/i.test(ans || '') ? 'yes' : 'no' };
+  }).filter((c) => c.q);
+}
+const checklistText = (list) => (list || []).map((c) => c.q + (c.reject === 'yes' ? ' | yes' : '')).join('\n');
 
 // From the settings form. Also sets the older registration switches the rest of Zury reads.
 function parse(body, errors) {
@@ -77,19 +87,23 @@ function parse(body, errors) {
     mass: ruleIn('mass', ['off', 'anyone', 'reviewers']),
     bulk: ruleIn('bulk', ['off', 'reviewers']),
     quickOnEntries: ruleIn('quickOnEntries', ['off', 'on']),
-    submitVia: ruleIn('submitVia', ['zury', 'fountain', 'feather']),
+    submitVia: ruleIn('submitVia', ['zury', 'fountain', 'feather', 'organizers']),
     stats: ruleIn('stats', ['off', 'anyone', 'reviewers', 'organizers']),
     appeals: ruleIn('appeals', ['off', 'rejected', 'any']),
     maxAppeals: Math.min(Math.max(Number.parseInt(body.rule_maxAppeals, 10) || 1, 1), 10),
     appealsPublic: ruleIn('appealsPublic', ['yes', 'no']),
     jurorRemoved: ruleIn('jurorRemoved', ['keep', 'delete']),
+    blind: ruleIn('blind', ['auto', 'on', 'off']),
     withdraw: ruleIn('withdraw', ['off', 'reviewers', 'participant', 'both']),
     editors: ruleIn('editors', ['organizers', 'staff']),
     results: ruleIn('results', ['always', 'afterReview', 'manual']),
     reviewerNames: ruleIn('reviewerNames', ['yes', 'no']),
     revision: ruleIn('revision', ['live', 'pinned', 'latest']),
     ownWords: ruleIn('ownWords', ['off', 'on']),
+    hidden: ruleIn('hidden', ['off', 'on']),
   };
+  // Hidden until results: only organizers see entries' fate, reviews and figures until the results are published.
+  if (rules.hidden === 'on') Object.assign(rules, { results: 'manual', reviewerNames: 'no', appealsPublic: 'no', stats: 'organizers' });
   const ask = [].concat(body.participation_ask || []).filter((k) => ASK[k]);
   const page = str(body.participation_page).replace(/_/g, ' ').slice(0, 255);
   const users = [...new Set(lines(body.participation_users).map((u) => u.replace(/^(User|ব্যবহারকারী):/i, '').replace(/_/g, ' ').trim()).filter(Boolean))];
@@ -101,6 +115,7 @@ function parse(body, errors) {
   const value = str(body.eligible_value).slice(0, 200000);
   if (source !== 'none' && !value) errors.eligible_value = 'Enter where the articles come from.';
   const participation = {
+    checklist: parseChecklist(body.participation_checklist),
     mode, ask, page, users, outsiders: body.participation_outsiders === 'on',
     regWindow: body.participation_regWindow === 'event' ? 'event' : 'any',
     createdAfter: day(body.participation_createdAfter), createdBefore: day(body.participation_createdBefore),
@@ -307,4 +322,4 @@ function teams(contestId) {
   return prisma.team.findMany({ where: { contestId }, orderBy: { name: 'asc' }, include: { members: { where: { status: 'active', role: 'participant' }, include: { user: { select: { id: true, username: true } } } } } });
 }
 
-module.exports = { RULES, MODES, ASK, SOURCES, read, parse, joinCheck, signUpUrl, importParticipants, resolveEligible, afterSave, eligibleSet, joinTeam, teams, pageUsers };
+module.exports = { parseChecklist, checklistText, RULES, MODES, ASK, SOURCES, read, parse, joinCheck, signUpUrl, importParticipants, resolveEligible, afterSave, eligibleSet, joinTeam, teams, pageUsers };

@@ -183,9 +183,11 @@ async function main() {
 }
 
 // Custom properties no rule (and no code) reads are left out; repeated until nothing more goes.
+// Read by the vendor scripts (Bootstrap places "end" menus by --bs-position), which are not scanned.
+const VENDOR_READ = ['--bs-position'];
 function dropUnusedVars(css) {
   for (;;) {
-    const read = new Set([...css.matchAll(/var\(\s*(--[\w-]+)/g), ...text.matchAll(/(--[\w-]+)/g)].map((m) => m[1]));
+    const read = new Set([...VENDOR_READ, ...[...css.matchAll(/var\(\s*(--[\w-]+)/g), ...text.matchAll(/(--[\w-]+)/g)].map((m) => m[1])]);
     const next = css.replace(/(?<=[{;])\s*(--[\w-]+)\s*:[^;{}]*(?:;|(?=}))/g, (d, name) => (read.has(name) ? d : '')).replace(/[^{}@]+\{\s*\}/g, '');
     if (next === css) return css;
     css = next;

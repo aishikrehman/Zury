@@ -48,6 +48,7 @@ model User {
   membershipsAssigned ContestMembership[] @relation("MembershipAssigner")
   scopeRoles          ScopeRole[]         @relation("ScopeRoleHolder")
   scopeRolesAssigned  ScopeRole[]         @relation("ScopeRoleAssigner")
+  organizerTeams      OrganizerMember[]
   levelSettings       LevelSetting[]
   notifications       Notification[]
   permissionOverrides ContestPermission[]
@@ -206,6 +207,8 @@ model EventSeries {
   supportedLanguages String @default("[]") @db.Text
   // Communities taking part, one per line.
   communities String    @default("") @db.Text
+  // Groups running it ("role|Name" lines, as an event's): every edition and event under it is theirs too.
+  organizingCommunity String @default("") @db.Text
   // JSON [{ label, url }].
   // Prizes for every event in the series: [{ place, prize }].
   prizes      String    @default("[]") @db.Text
@@ -245,7 +248,10 @@ model Edition {
   description String    @default("") @db.Text
   // Prizes for every event in the edition: [{ place, prize }].
   prizes      String    @default("[]") @db.Text
+  // Groups running it ("role|Name" lines): every event in it is theirs too.
+  organizingCommunity String @default("") @db.Text
   logoUrl     String?   @db.VarChar(1000)
+  bannerUrl   String?   @db.Text
   // draft | planned | upcoming | active | completed | archived | cancelled
   status      String    @default("draft")
   approval    String    @default("approved")
@@ -430,6 +436,17 @@ model ContestSettings {
   // here follows its parent; one the event changes itself drops out and stays its own.
   followed                    String    @default("{}") @db.Text
   trackedAt                   DateTime?
+  // Photo events judged in rounds, JSON: the rounds after the first (the first is the review
+  // settings above): [{ name, method, requiredReviews, scoreMin, scoreMax, advance, top, minScore }].
+  rounds                      String    @default("[]") @db.Text
+  // The round under way (1 when there are no rounds).
+  round1Due                   DateTime?
+  // Photo events, per round (round 1 first): [{ note, paused, jurors: [userId] }].
+  roundMeta                   String    @default("[]") @db.Text
+  currentRound                Int       @default(1)
+  // The event's list (monuments, places or articles to cover), JSON: { n, text, items, at, error }.
+  // Each item: { id, name, lat, lon, article, cat, image }. See src/services/worklistService.js.
+  worklist                    String    @default("{}") @db.MediumText
 
   updatedAt DateTime @updatedAt
 
@@ -519,6 +536,12 @@ model Submission {
 
   // Words in the article at the last check (from metadata), for sorting and totals.
   wordCount Int?
+  // Photo events: the award category the entry competes in ('' for none); chosen at submission,
+  // set from its Commons categories, or changed by a reviewer.
+  award String @default("") @db.VarChar(80)
+  // Photo events judged in rounds: the round the entry has reached.
+  round Int @default(1)
+  roundReviews RoundReview[]
   // Review lock: who has the entry open in the review window, and until when (15 minutes).
   reviewLockBy    Int?
   reviewLockUntil DateTime?
@@ -529,7 +552,29 @@ model Submission {
   @@index([contestId, submittedAt])
   @@index([contestId, wordCount])
   @@index([contestId, kind])
+  @@index([contestId, round])
   @@index([participantId])
+}
+
+// The reviews of a round already closed, with what the entry came to in it.
+model RoundReview {
+  id           Int      @id @default(autoincrement())
+  contestId    Int
+  submissionId Int
+  jurorId      Int
+  round        Int
+  decision     String
+  marks        String   @db.Text
+  points       Float    @default(0)
+  comment      String   @db.Text
+  status       String   @default("") @db.VarChar(32)
+  score        Float?
+  createdAt    DateTime
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([contestId, round])
+  @@index([submissionId])
 }
 
 model SubmissionHistory {
@@ -1005,6 +1050,8 @@ model Organizer {
   slug        String   @unique
   name        String   @db.VarChar(200)
   localName   String   @default("") @db.VarChar(200)
+  // Its former names, one per line: old addresses and events that still use them lead here.
+  aliases     String   @default("") @db.VarChar(2000)
   // affiliate | chapter | usergroup | team | other
   kind        String   @default("") @db.VarChar(20)
   logoUrl     String   @default("") @db.VarChar(500)
@@ -1014,4 +1061,33 @@ model Organizer {
   updatedById Int?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  members     OrganizerMember[]
+}
+
+// An organizer's team: admins change its page and team; members are shown as its people.
+model OrganizerMember {
+  id          Int      @id @default(autoincrement())
+  organizerId Int
+  userId      Int
+  // admin | member
+  role        String   @default("member") @db.VarChar(20)
+  createdAt   DateTime @default(now())
+
+  organizer Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizerId, userId])
+  @@index([userId])
+}
+
+// A juror's favourite photos in an event (their own list).
+model Fave {
+  id           Int      @id @default(autoincrement())
+  contestId    Int
+  userId       Int
+  submissionId Int
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, submissionId])
+  @@index([contestId, userId])
 }

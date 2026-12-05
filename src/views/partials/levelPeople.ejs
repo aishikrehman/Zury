@@ -1,34 +1,16 @@
-<div class="card" id="people">
-  <div class="card-header"><h3 class="card-title"><i class="ti ti-users me-2"></i><%= t('People') %></h3></div>
-  <form method="post" action="/series/<%= seriesSlug %>/people" class="card-body border-bottom">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <% if (editionId) { %><input type="hidden" name="editionId" value="<%= editionId %>"><% } %>
-    <div class="row g-2 align-items-end">
-      <div class="col-12 col-md-4"><label class="form-label" for="sp-user"><%= t('Username') %></label><input class="form-control" id="sp-user" name="username" required maxlength="255"></div>
-      <div class="col-6 col-md-3"><label class="form-label" for="sp-role"><%= t('Role') %></label><select class="form-select" id="sp-role" name="role"><% ROLES.forEach((r) => { %><option value="<%= r %>"><%= t(EVENT_ROLES[r].label) %></option><% }) %></select></div>
-      <div class="col-6 col-md-3"><label class="form-check m-0 mb-2"><input class="form-check-input" type="checkbox" name="appliesToChildren"><span class="form-check-label"><%= editionId ? t('Also on its events') : t('Also on its editions and events') %></span></label></div>
-      <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit"><%= t('Add') %></button></div>
-    </div>
-    
-  </form>
-  <% if (typeof inherited !== 'undefined' && inherited.length) { %>
-    <div class="card-body border-bottom py-2">
-      <div class="subheader mb-1"><%= t('From the series') %></div>
-      <div class="d-flex flex-wrap gap-2"><% inherited.forEach((r) => { %><span class="badge bg-azure-lt"><%= r.user.username %> · <%= t(EVENT_ROLES[r.role] ? EVENT_ROLES[r.role].label : r.role) %></span><% }) %></div>
-      
-    </div>
-    <div class="card-body pb-0"><div class="subheader"><%= t('Only this edition') %></div></div>
-  <% } %>
-  <% if (!people.length) { %><div class="card-body text-secondary"><%= t('No one has a role here yet') %></div><% } else { %>
-    <div class="list-group list-group-flush">
-      <% people.forEach((r) => { %>
-        <div class="list-group-item"><div class="row align-items-center">
-          <div class="col"><span class="fw-medium"><%= r.user.username %></span>
-            <span class="badge bg-secondary-lt ms-1"><%= t(EVENT_ROLES[r.role] ? EVENT_ROLES[r.role].label : r.role) %></span>
-            <% if (r.appliesToChildren) { %><span class="text-secondary small ms-1"><%= editionId ? t('and its events') : t('and its editions and events') %></span><% } %></div>
-          <div class="col-auto"><form method="post" action="/series/<%= seriesSlug %>/people/<%= r.id %>/remove" data-confirm="<%= t('Remove this role?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (editionId) { %><input type="hidden" name="editionId" value="<%= editionId %>"><% } %><button class="btn btn-sm btn-icon btn-ghost-danger" type="submit" title="<%= t('Remove') %>" aria-label="<%= t('Remove') %>"><i class="ti ti-x"></i></button></form></div>
-        </div></div>
-      <% }) %>
-    </div>
-  <% } %>
-</div>
+<%# A series' or edition's people, in the shared team table: one row per person, their roles on this level, and
+    (on an edition) the series' roles that reach it, shown but managed on the series. %>
+<%# Two roles are given here: organizer (runs it) and member; older reviewer and viewer roles are shown, not given. %>
+<% const ROLE_ROWS = [['organizer', 'Organizer', 'teal', 'crown'], ['member', 'Member', 'blue', 'user'], ['jury', 'Reviewer', 'orange', 'gavel', true], ['viewer', 'Viewer', 'secondary', 'eye', true]];
+   const byUser = new Map();
+   const row = (u) => { if (!byUser.has(u.id)) byUser.set(u.id, { u, since: null, roles: [] }); return byUser.get(u.id); };
+   const below = editionId ? t('and its events') : t('and its editions and events');
+   people.forEach((r) => { if (!r.user) return; const x = row(r.user); x.roles.push({ key: r.role, remove: `/series/${seriesSlug}/people/${r.id}/remove`, note: r.appliesToChildren ? below : '' }); if (!x.since || r.assignedAt < x.since) x.since = r.assignedAt; });
+   (typeof inherited !== 'undefined' ? inherited : []).forEach((r) => { if (!r.user) return; row(r.user).roles.push({ key: r.role, remove: '', note: t('From the series') }); }); %>
+<%- include('./teamTable', {
+  action: `/series/${seriesSlug}/people`,
+  hidden: editionId ? `<input type="hidden" name="editionId" value="${editionId}">` : '',
+  roles: ROLE_ROWS,
+  children: editionId ? t('Also on its events') : t('Also on its editions and events'),
+  rows: [...byUser.values()],
+}) %>

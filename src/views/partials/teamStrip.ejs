@@ -1,0 +1,10 @@
+<%# A level's team in one line (series, edition, organizer): the groups running it first (their page), then each
+    person, their role on hover and under the name. Locals: team [{ username, role }], groups [{ role, name }] (optional). %>
+<% const gs = locals.groups || []; const GROLE = { organizer: 'Organizer', partner: 'Partner', sponsor: 'Sponsor', supporter: 'Supporter' }; %>
+<% if (team.length || gs.length) { %>
+  <div class="z-org-people mb-3" aria-label="<%= t('Team') %>">
+    <i class="ti ti-users" title="<%= t('Team') %>"></i>
+    <% gs.forEach((g) => { %><a href="<%= orgHref(g.name) %>" title="<%= g.name %> · <%= t(GROLE[g.role]) %>"><span class="z-org-av"><i class="ti ti-users-group"></i></span><span class="z-org-pn"><%= g.name %><small><%= t(GROLE[g.role]) %></small></span></a><% }) %>
+    <% team.forEach((u) => { %><a href="/users/<%= encodeURIComponent(u.username) %>" title="<%= u.username %> · <%= t(u.role) %>"><span class="z-org-av"><%= u.username.slice(0, 1).toUpperCase() %></span><span class="z-org-pn"><%= u.username %><small><%= t(u.role) %></small></span></a><% }) %>
+  </div>
+<% } %>

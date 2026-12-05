@@ -24,6 +24,7 @@
     ['participation', t('Participation'), t('Who takes part and how')],
     ['submission', t('Submissions'), t('What can be submitted')],
     ...(judged ? [['judging', t('Review and results'), t('How entries are reviewed and results counted')]] : []),
+    ['features', t('Features and tools'), t('Turn parts of the event on or off')],
     ...(creating ? [] : [['prizes', t('Recognition'), t('Prizes, certificates and wiki medals')]]),
     ['access', t('Other'), wikiMode ? t('Contact, images and more') : t('Contact, images, visibility, organizers and reviewers')],
     ...(extra ? [['database', t('Database'), t('Where it sits, wikis, downloads and clearing data')]] : []),
@@ -52,7 +53,7 @@
           <ul class="nav nav-tabs card-header-tabs z-config-tabs" role="tablist">
             <% steps.forEach(([key, label, hint], i) => { %>
               <li class="nav-item step-item<%= i === 0 ? ' active' : '' %>" role="presentation">
-                <a href="#step-<%= key %>" class="nav-link" data-step-link="<%= i %>" title="<%= hint %>"><span class="z-step-num"><i class="ti ti-<%= ({ basics: 'info-circle', participation: 'users', submission: 'upload', judging: 'grid-scan', aboutpage: 'info-circle', prizes: 'award', access: 'lock', database: 'database' })[key] || 'point' %>"></i></span><span class="z-step-label"><%= label %></span></a>
+                <a href="#step-<%= key %>" class="nav-link" data-step-link="<%= i %>" title="<%= hint %>"><span class="z-step-num"><i class="ti ti-<%= ({ basics: 'info-circle', participation: 'users', submission: 'upload', judging: 'grid-scan', features: 'toggle-right', aboutpage: 'info-circle', prizes: 'award', access: 'lock', database: 'database' })[key] || 'point' %>"></i></span><span class="z-step-label"><%= label %></span></a>
               </li>
             <% }) %>
           </ul>
@@ -111,7 +112,7 @@
                 <div class="col-md-4">
                   <label class="form-label" for="edition"><%= t("Edition") %></label>
                   <select class="form-select<%= inv('edition') %>" id="edition" name="edition" data-current="<%= v('edition') %>" data-none-label="<%= t('Directly under the series') %>">
-                    <option value=""><%= t('Directly under the series') %></option>
+                    <option value=""><%= v('seriesSlug') ? t('Directly under the series') : '—' %></option>
                     <% if (v('edition')) { %><option value="<%= v('edition') %>" selected><%= v('edition') %></option><% } %>
                   </select>
                   <%- err('edition') %>
@@ -206,7 +207,7 @@
             </div>
           </section>
 
-          <%- include('./eventPanes', { v, on, inv, err, listVal, esc, dateInput, judged, type, pageMode, form, typeDef }) %>
+          <%- include('./eventPanes', { v, on, inv, err, listVal, esc, dateInput, judged, type, pageMode, form, typeDef, featuresStep: steps.findIndex(([k]) => k === 'features') }) %>
 
           <% if (!creating) { %>
           <%# Prizes: a row per place (place, prize); kept as "place | prize" lines. %>
@@ -237,18 +238,11 @@
           <% } %>
 
           <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-access" data-step="<%= steps.findIndex(([k]) => k === 'access') %>">
-            <%# Kept from the old About page tab: topics and questions stay as they are; chat settings live here. %>
+            <%# Kept from the old About page tab: topics and questions stay as they are; chat settings are under Features. %>
             <input type="hidden" name="extras_present" value="1">
             <input type="hidden" name="extras_topicsPage" value="<%= form.extras_topicsPage || '' %>">
             <textarea name="extras_topics" hidden><%= form.extras_topics || '' %></textarea>
             <textarea name="extras_faq" hidden><%= form.extras_faq || '' %></textarea>
-            <div class="z-set-head"><%= t('Chat') %></div>
-            <div class="row g-3">
-              <% const pick = (name, opts, cur) => `<select class="form-select" id="${name}" name="${name}">${opts.map(([k, l]) => `<option value="${k}"${String(cur) === String(k) ? ' selected' : ''}>${h(t(l))}</option>`).join('')}</select>`; %>
-              <div class="col-md-4"><label class="form-label" for="extras_chat"><%= t('Chat for everyone') %></label><%- pick('extras_chat', [['on', 'Yes'], ['off', 'No']], form.extras_chat || 'on') %></div>
-              <div class="col-md-4"><label class="form-label" for="extras_juryChat"><%= t('Reviewers’ room') %></label><%- pick('extras_juryChat', [['on', 'Yes'], ['off', 'No']], form.extras_juryChat || 'on') %></div>
-            </div>
-            <div class="mb-4"></div>
             <div class="z-form-group">
               <h3 class="z-form-group-title"><%= t('More details') %> <span class="text-secondary fw-normal small"><%= t('optional') %></span></h3>
               <div class="row g-3 mt-1">
@@ -260,7 +254,7 @@
                   <select class="form-select<%= inv('organizingCommunity') %>" id="org_<%= role %>" name="org_<%= role %>" multiple data-picker="community" placeholder="<%= t("Choose or type a name…") %>">
                     <% chosen.forEach((n) => { %><option value="<%= n %>" selected><%= n %></option><% }) %>
                   </select>
-                  <% if (role === 'organizer') { %><%- err('organizingCommunity') %><% } %>
+                  <% if (role === 'organizer') { %><%- err('organizingCommunity') %><div class="form-hint" data-inherited-groups hidden title="<%= t('From the series') %>"><i class="ti ti-arrow-down-right me-1"></i><span></span></div><% } %>
                 </div>
                 <% }) %>
               <% } %>

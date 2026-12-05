@@ -1,21 +1,42 @@
-<%# Organizers: every group that runs events (affiliates, chapters, user groups, teams), most events first. %>
+<%# Organizers: every group that runs events, as cards like the series list: logo, both names, its years, numbers. %>
 <% const kindIcon = { chapter: 'building-community', usergroup: 'users-group', affiliate: 'affiliate', team: 'users', other: 'flag' };
-   const kindName = { chapter: 'Chapter', usergroup: 'User group', affiliate: 'Affiliate', team: 'Team', other: 'Other' }; %>
+   const kindName = { chapter: 'Chapter', usergroup: 'User group', affiliate: 'Affiliate', team: 'Team', other: 'Other' };
+   const kinds = [...new Set(list.map((o) => (o.profile && o.profile.kind) || '').filter(Boolean))]; %>
 <div class="page-header d-print-none"><div class="container-xl">
   <h2 class="page-title"><i class="ti ti-users-group me-2"></i><%= t('Organizers') %></h2>
 </div></div>
 <div class="page-body"><div class="container-xl">
   <% if (!list.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No organizers yet. Name them in an event’s settings.') }) %></div><% } else { %>
-  <div class="row row-cards">
-    <% list.forEach((o) => { const p = o.profile || {}; %>
-      <div class="col-md-6 col-lg-4">
-        <div class="card h-100 z-org-card">
-          <a class="card-link-cover" href="/organizers/<%= encodeURIComponent(o.slug) %>" aria-label="<%= o.name %>"></a>
-          <div class="card-body d-flex align-items-center gap-3">
-            <% if (p.logoUrl) { %><img src="<%= p.logoUrl %>" width="48" height="48" alt="" loading="lazy" class="z-org-logo"><% } else { %><span class="avatar avatar-md bg-primary-lt"><i class="ti ti-<%= kindIcon[p.kind] || 'users-group' %>"></i></span><% } %>
-            <div class="min-w-0">
-              <div class="fw-bold text-truncate"><%= o.name %></div>
-              <div class="small text-secondary"><% if (p.kind) { %><%= t(kindName[p.kind]) %> · <% } %><%= tn('{n} event', '{n} events', o.events) %></div>
+  <% if (list.length > 3) { %><%- include('../../partials/listFilter', { target: '#org-list', fields: kinds.length > 1 ? [{ key: 'kind', icon: 'category', label: 'Kind', all: 'All', opts: kinds.map((k) => [k, t(kindName[k])]) }] : [], sorts: [['', 'Most events'], ['entries:desc', 'Most entries'], ['name:asc', 'Name']] }) %><% } %>
+  <div class="row row-cards" id="org-list">
+    <% list.forEach((o) => { const p = o.profile || {}; const local = p.localName && p.localName !== o.name ? p.localName : ''; const href = '/organizers/' + encodeURIComponent(o.slug); %>
+      <div class="col-md-6 col-lg-4" data-lf-text="<%= [o.name, local].join(' ').toLowerCase() %>" data-lf-kind="<%= p.kind || '' %>" data-lf-entries="<%= o.entries %>" data-lf-name="<%= o.name.toLowerCase() %>">
+        <div class="card h-100 z-series-card">
+          <a class="card-link-cover" href="<%= href %>" aria-label="<%= o.name %>"></a>
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex align-items-center gap-3">
+              <% if (p.logoUrl) { %><img class="z-sr-logo" src="<%= p.logoUrl %>" alt="" loading="lazy"><% } else { %><span class="z-sr-logo z-sr-logo-ico"><i class="ti ti-<%= kindIcon[p.kind] || 'users-group' %>"></i></span><% } %>
+              <div class="min-w-0">
+                <div class="z-sr-title text-truncate"><%= o.name %></div>
+                <div class="small text-secondary text-truncate"><%= local || (p.kind ? t(kindName[p.kind]) : tn('{n} event', '{n} events', o.events)) %></div>
+              </div>
+            </div>
+            <% if (o.places.length) { %>
+              <div class="z-org-eds">
+                <% o.places.forEach((e) => { %><a href="<%= e.href %>" title="<%= e.title %>"><%= e.title %></a><% }) %>
+                <% if (o.morePlaces) { %><a href="<%= href %>" class="is-more">+<%= digits(String(o.morePlaces)) %></a><% } %>
+              </div>
+            <% } %>
+            <div class="z-sr-figs">
+              <span title="<%= t('Events') %>"><i class="ti ti-calendar-event"></i><b><%= formatNumber(o.events) %></b> <%= t('events') %></span>
+              <span title="<%= t('Entries') %>"><i class="ti ti-file-text"></i><b><%= formatNumber(o.entries) %></b> <%= t('entries') %></span>
+              <span title="<%= t('Participants') %>"><i class="ti ti-users"></i><b><%= formatNumber(o.people) %></b> <%= t('people') %></span>
+            </div>
+            <div class="z-camp-cuts">
+              <a class="z-camp-go" href="<%= href %>"><%= t('View organizer') %><i class="ti ti-arrow-right"></i></a>
+              <span class="z-camp-icons">
+                <a class="z-camp-ico" href="<%= href %>/statistics" title="<%= t('Statistics') %>" aria-label="<%= t('Statistics') %>"><i class="ti ti-chart-bar"></i></a>
+              </span>
             </div>
           </div>
         </div>

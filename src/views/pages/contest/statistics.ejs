@@ -68,7 +68,7 @@
           </div>
         </div></div>
         <% } %>
-        <%- include('../../partials/impactCard', { src: base + '/statistics/impact' }) %>
+        <% if (!['photo', 'photowalk'].includes(contest.type)) { %><%- include('../../partials/impactCard', { src: base + '/statistics/impact' }) %><% } else { %><%- include('../../partials/reachCard', { src: base + '/statistics/reach' }) %><% } %>
         <%- include('../../partials/survival', { sv: stats.survival }) %>
         <%- include('../../partials/eventStats', { stats }) %>
         <%- include('../../partials/reviewStats', { stats }) %>

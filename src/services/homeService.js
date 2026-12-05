@@ -53,7 +53,7 @@ async function overview() {
   const n = (v) => Number(v || 0);
   const named = { ...PUBLIC, settings: { anonymousParticipants: false } };
   const soon = new Date(Date.now() + 7 * 86400000);
-  const [ending, ticker, topRows, communityRows, photoRows] = await Promise.all([
+  const [ending, ticker, topRows, photoRows] = await Promise.all([
     // Running events that end within a week.
     prisma.contest.findMany({ where: { ...PUBLIC, status: 'active', endDate: { gte: new Date(), lte: soon } }, orderBy: { endDate: 'asc' }, take: 6, select: { title: true, path: true, slug: true, endDate: true, primaryWiki: true, wikis: { select: { wiki: true } } } }),
     // The latest entries' titles, for the ticker (no names).
@@ -67,8 +67,6 @@ async function overview() {
               AND s.status <> 'withdrawn' AND s.submittedAt >= ${monthStart}
             GROUP BY s.participantId, s.pageKey) AS p JOIN User u ON u.id = p.uid
       GROUP BY u.username ORDER BY words DESC, accepted DESC, entries DESC LIMIT 3`,
-    // The communities that organize public events.
-    prisma.contest.groupBy({ by: ['organizingCommunity'], where: { ...PUBLIC, organizingCommunity: { not: '' } }, _count: { _all: true }, orderBy: { _count: { organizingCommunity: 'desc' } }, take: 16 }),
     // A recent picture from each running photo event, for its card.
     prisma.submission.findMany({ where: { entryType: 'file', status: { notIn: ['withdrawn', 'rejected', 'disqualified'] }, contest: { ...PUBLIC, status: 'active' } }, orderBy: { submittedAt: 'desc' }, take: 60, select: { contestId: true, metadata: true } }),
   ]);
@@ -81,7 +79,8 @@ async function overview() {
     ending: ending.map((c) => ({ ...c, days: Math.max(0, Math.ceil((new Date(c.endDate) - Date.now()) / 86400000)) })),
     ticker,
     top: topRows.map((r) => ({ username: r.username, accepted: n(r.accepted), words: n(r.words), entries: n(r.entries) })),
-    communities: communityRows.map((r) => ({ name: r.organizingCommunity, events: r._count._all })),
+    // Each with its page (one line per group in an event, so the names come from the organizers' list).
+    communities: (await require('./organizerService').all().catch(() => [])).filter((x) => x.events).slice(0, 16).map((x) => ({ name: x.name, slug: x.slug, events: x.events })),
     photos,
     totals: { articles: n(tot.articles), words: n(tot.words), people: n(tot.people), wikis: n(tot.wikis), entries: n(tot.entries) },
     month: { entries: n(month.entries), words: n(month.words), people: n(month.people) },

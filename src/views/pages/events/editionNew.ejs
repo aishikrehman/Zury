@@ -32,6 +32,9 @@
           <div class="col-6 col-md-2"><label class="form-label" for="ne-end"><%= t('Ends') %></label><input class="form-control" type="date" id="ne-end" name="endDate"></div>
         <% } %>
       </div>
+      <% if (method !== 'copy' && directCount) { %>
+        <label class="form-check"><input class="form-check-input" type="checkbox" name="moveDirect" value="1"<%= list.length ? '' : ' checked' %>><span class="form-check-label"><%= tn('Move the series’ {n} event into it', 'Move the series’ {n} events into it', directCount) %></span></label>
+      <% } %>
       <% if (method === 'copy') { %>
         <div class="form-label"><%= t('What to copy') %></div>
         <div class="row g-2 mb-3">

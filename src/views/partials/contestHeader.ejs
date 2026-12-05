@@ -11,9 +11,15 @@
   if (tracked && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['tracking', t('Contributions'), '/tracking', 'activity']);
   // The jury's way in is a button in the header, not a tab.
   const canReview = typeDef.entries !== false && (can('reviewAssignedEntry') || (scope.wikisWith && scope.wikisWith('reviewAssignedEntry').length));
-  if (typeDef.entries !== false && (contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', t('Results'), '/results', 'trophy']);
-  // Participants: everyone who takes part (organizers and reviewers are on the overview).
-  tabs.push(['people', t('Participants'), '/participants', 'users', '']);
+  if (typeDef.entries !== false && ((typeof hiddenNow !== 'undefined' && hiddenNow) || contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', t('Results'), '/results', 'trophy']);
+  // People: everyone with a role here (organizers, reviewers, participants), filtered by role.
+  // The event's list (monuments, places, articles to cover): for everyone once it has items; for the organizers to set up before.
+  const listN = Number((/^{"n":(\d+)/.exec((typeof baseSettings !== 'undefined' && baseSettings && baseSettings.worklist) || '') || [])[1] || 0);
+  // The list tab is off unless turned on in the settings (events that already had a list keep it).
+  let listX; try { listX = JSON.parse(settings.extras || '{}').worklist; } catch (e) { listX = undefined; }
+  const listOn = typeof listX === 'boolean' ? listX : listN > 0;
+  if (listOn && listN) tabs.push(['list', t('List'), '/list', 'list-check']);
+  tabs.push(['people', t('People'), '/participants', 'users', '']);
   if (typeDef.entries !== false && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['statistics', t('Statistics'), '/statistics', 'chart-bar']);
   let appealsOpen = true; try { appealsOpen = ((JSON.parse(settings.participation || '{}').rules) || {}).appealsPublic !== 'no'; } catch (e) {}
   // The Patrol room: appeals, and articles that were deleted, redirected, moved or shrank. Staff always; others for appeals.
@@ -23,18 +29,24 @@
   const chatHere = currentUser && contest.status !== 'archived' && !(typeof linkedFrom !== 'undefined' && linkedFrom) && ((features.chat && chatX.chat !== false) || (features.juryChat && patrolStaff && chatX.juryChat !== false));
   // The event's own chat (everyone; reviewers and organizers have a room of their own).
   if (chatHere) tabs.push(['chat', t('Chat'), '/chat', 'messages']);
-  if (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser))) tabs.push(['appeals', t('Patrol room'), '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
+  if (!(typeof hiddenNow !== 'undefined' && hiddenNow) && (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser)))) tabs.push(['appeals', t('Patrol room'), '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
   // Review statistics: the team's (reviewers, organizers, those who assign), not everyone's.
-  if (typeDef.entries !== false && currentUser && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', t('Review statistics'), '/review-stats', 'chart-dots', 'team']);
+  if (typeDef.entries !== false && currentUser && !(typeof hiddenNow !== 'undefined' && hiddenNow) && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', t('Review statistics'), '/review-stats', 'chart-dots', 'team']);
+  if (['photo', 'photowalk'].includes(contest.type) && typeDef.entries !== false && can('manageEvent')) tabs.push(['rounds', t('Rounds'), '/rounds', 'stairs']);
+  if (listOn && !listN && !wikiScope && can('manageEvent')) tabs.push(['list', t('List'), '/list', 'list-check', 'team']);
   if (can('editEvent') || can('manageEvent')) tabs.push(['configuration', t('Configuration'), '/config', 'settings', 'team']);
-  const canSubmit = contest.status === 'active' && active !== 'submit' && typeDef.entries !== false;
+  // Entries the organizers import themselves: nobody else gets a submit button.
+  let importOnly = false; try { importOnly = ((JSON.parse(settings.participation || '{}') || {}).rules || {}).submitVia === 'organizers'; } catch (e) { importOnly = false; }
+  const canSubmit = contest.status === 'active' && active !== 'submit' && typeDef.entries !== false && !importOnly;
 %>
 <% const headProj = eventProject({ wikis: eventWikis, primaryWiki: contest.primaryWiki }); %>
     <%
       const shownWikis = wikiScope ? [wikiScope] : eventWikis;
     %>
-<header class="z-evhead d-print-none<%= contest.bannerUrl ? ' has-cover' : ' has-proj' %>" style="--z-proj: <%= headProj.color %>">
-  <% if (contest.bannerUrl) { %><div class="z-evhead-cover" style="background-image: url('<%= contest.bannerUrl %>')"></div><% } %>
+<%# Like the logo: the event's banner, else the edition's, else the series'. %>
+<% const headBanner = contest.bannerUrl || (contest.editionOf && (contest.editionOf.bannerUrl || (contest.editionOf.series && contest.editionOf.series.bannerUrl))) || (contest.series && contest.series.bannerUrl) || (typeof edition !== 'undefined' && edition && edition.bannerUrl) || (typeof series !== 'undefined' && series && series.bannerUrl) || ''; %>
+<header class="z-evhead d-print-none<%= headBanner ? ' has-cover' : ' has-proj' %>" style="--z-proj: <%= headProj.color %>">
+  <% if (headBanner) { %><div class="z-evhead-cover" style="background-image: url('<%= headBanner %>')"></div><% } %>
   <div class="container-xl">
     <div class="z-evhead-main">
       <%# No logo of its own: the edition's, else the series'. %>
@@ -60,6 +72,7 @@
             <span class="z-time-pill z-shield is-<%= color %>" title="<%= formatDate(contest.startDate, contest.timezone) %> – <%= formatDate(contest.endDate, contest.timezone) %>"><i class="z-pill-dot is-<%= color %>"></i><span class="z-pill-status"><%= t(st.label) %></span><span class="z-pill-sep">·</span><span class="z-pill-val"><%= tNow < tS ? tn('Starts in {n} day', 'Starts in {n} days', Math.ceil((tS - tNow) / 86400000)) : tNow <= tE ? tn('{n} day left', '{n} days left', tLeft) : tn('Ended {n} day ago', 'Ended {n} days ago', Math.max(1, Math.floor((tNow - tE) / 86400000))) %></span></span>
           <% } %>
           <% if (contest.visibility === 'private') { %><span><i class="ti ti-lock"></i><%= t('Private') %></span><% } %>
+          <% if (typeof roundNow !== 'undefined' && roundNow) { %><a class="z-round-link" href="<%= eventBase %><%= can('manageEvent') ? '/rounds' : '' %>"><%- include('roundNow') %></a><% } %>
         </div>
         <div class="z-evhead-facts">
           <% if (contest.startDate) { const calAdd = calLinks(contest); %>
@@ -72,7 +85,7 @@
             <% } else { %><span class="z-evhead-dates" title="<%= formatDateTime(contest.startDate, contest.timezone) %>"><i class="ti ti-calendar"></i><%= formatDate(contest.startDate, contest.timezone) %></span><% } %>
           <% } %>
           <span><i class="ti ti-<%= typeDef.icon || 'calendar-event' %>"></i><%= t(typeDef.label) %></span>
-          <% const headOrgs = orgEntries(contest.organizingCommunity).filter((e) => e.role === 'organizer'); if (headOrgs.length) { %><span class="z-evhead-orgs"><i class="ti ti-users-group"></i><% headOrgs.forEach((e, i) => { %><%= i ? ' · ' : '' %><a href="<%= orgHref(e.name) %>"><%= e.name %></a><% }) %></span><% } %>
+          <% const headOrgs = eventGroups(contest).filter((e) => e.role === 'organizer'); if (headOrgs.length) { %><span class="z-evhead-orgs"><i class="ti ti-users-group"></i><% headOrgs.forEach((e, i) => { %><%= i ? ' · ' : '' %><a href="<%= orgHref(e.name) %>"><%= e.name %></a><% }) %></span><% } %>
           <% if (shownWikis.length === 1) { %><span><i class="ti ti-world"></i><%= wikiLocal(shownWikis[0].wiki) %></span><% } else if (shownWikis.length > 1) { %><span><i class="ti ti-world"></i><%= tn('{n} wiki', '{n} wikis', shownWikis.length) %></span><% } %>
         </div>
       </div>
@@ -129,25 +142,31 @@
            const syncUrl = typeof syncSourceUrl !== 'undefined' ? syncSourceUrl : null;
            const syncAsk = syncName ? t('This event is run on {name}. Open it there?', { name: syncName }) : ''; %>
         <% if (canReview) { %>
-          <% if (syncFrom) { %><a href="<%= syncUrl %>" class="btn btn-outline-primary" target="_blank" rel="noopener" title="<%= syncTip %>" data-confirm="<%= syncAsk %>"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %><i class="ti ti-external-link ms-1"></i></a>
-          <% } else { %><a href="<%= base %>/review" class="btn btn-outline-primary"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a><% } %>
+          <% if (syncFrom) { %><a href="<%= syncUrl %>" class="btn z-btn-soft" target="_blank" rel="noopener" title="<%= syncTip %>" data-confirm="<%= syncAsk %>"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a>
+          <% } else { %><a href="<%= base %>/review" class="btn z-btn-soft"><i class="ti ti-grid-scan me-1"></i><%= t('Review') %></a><% } %>
         <% } %>
         <% const eventOver = ['completed', 'archived', 'cancelled'].includes(contest.status) || (contest.endDate && new Date(contest.endDate) < new Date()); %>
         <% const viaFountain = (pj.rules || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
            const viaFeather = (pj.rules || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);
            const organizerSubmit = !eventOver && currentUser && can('manageEvent') && typeDef.entries !== false && active !== 'submit'; %>
         <% if (syncFrom && !eventOver && typeDef.entries !== false && active !== 'submit' && (organizerSubmit || canSubmit || viaFeather || viaFountain)) { %>
-          <a href="<%= syncUrl %>" class="btn btn-primary" target="_blank" rel="noopener" title="<%= syncTip %>" data-confirm="<%= syncAsk %>"><i class="ti ti-upload me-1"></i><%= t('Submit entries') %><i class="ti ti-external-link ms-1"></i></a>
+          <a href="<%= syncUrl %>" class="btn btn-primary" target="_blank" rel="noopener" title="<%= syncTip %>" data-confirm="<%= syncAsk %>"><i class="ti ti-upload me-1"></i><%= t('Submit entries') %></a>
+        <% } else if (organizerSubmit && importOnly) { %>
+          <a href="<%= base %>/import" class="btn btn-primary"><i class="ti ti-file-import me-1"></i><%= t('Import entries') %></a>
         <% } else if (organizerSubmit) { %>
           <a href="<%= base %>/submit" class="btn btn-primary"><i class="ti ti-upload me-1"></i><%= t("Submit entries") %></a>
         <% } else if (!eventOver && viaFeather) { %>
-          <a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(viaFeather.featherCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-feather me-1"></i><%= t('Submit on Feather') %> <i class="ti ti-external-link ms-1"></i></a>
+          <a href="https://feather.toolforge.org/contests/<%= encodeURIComponent(viaFeather.featherCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-feather me-1"></i><%= t('Submit on Feather') %> </a>
         <% } else if (!eventOver && viaFountain) { %>
-          <a href="https://fountain.toolforge.org/editathons/<%= encodeURIComponent(viaFountain.fountainCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-droplet me-1"></i><%= t('Submit on Fountain') %> <i class="ti ti-external-link ms-1"></i></a>
+          <a href="https://fountain.toolforge.org/editathons/<%= encodeURIComponent(viaFountain.fountainCode) %>" class="btn btn-primary" target="_blank" rel="noopener"><i class="ti ti-droplet me-1"></i><%= t('Submit on Fountain') %> </a>
         <% } else if (!eventOver && canSubmit && !(currentUser && !(scope.eventRoles || []).length && joinable)) { %>
           <a href="<%= currentUser ? base + '/submit' : '/login' %>" class="btn btn-primary"><i class="ti ti-upload me-1"></i><%= t("Submit entries") %></a>
         <% } %>
 
+        <%# Photo events with a Commons category or campaign: the Upload Wizard, opened with them. %>
+        <% if (['photo', 'photowalk'].includes(contest.type) && !eventOver && !syncFrom) { let tcU = {}; try { tcU = JSON.parse(settings.typeConfig || '{}') || {}; } catch (e) { tcU = {}; } const catU = String(tcU.requiredCategory || '').trim().replace(/^(Category|বিষয়শ্রেণী|বিষয়শ্রেণি)s*:s*/i, ''); if (catU || tcU.uploadCampaign) { const qU = [tcU.uploadCampaign ? 'campaign=' + encodeURIComponent(String(tcU.uploadCampaign).trim()) : '', catU ? 'categories=' + encodeURIComponent(catU) : ''].filter(Boolean).join('&'); %>
+          <a href="https://commons.wikimedia.org/wiki/Special:UploadWizard?<%= qU %>" class="btn z-btn-soft" target="_blank" rel="noopener" title="<%= tcU.autoFromCategory ? t('Photos uploaded here come into the event by themselves.') : t('Upload on Commons') %>"><i class="ti ti-cloud-upload me-1"></i><%= t('Upload on Commons') %></a>
+        <% } } %>
         <%# Every tool of the event for its team, in groups: people, entries, the jury, what comes out.
             null marks a line between groups (a group with nothing in it leaves none). %>
         <% const entriesOn = typeDef.entries !== false;

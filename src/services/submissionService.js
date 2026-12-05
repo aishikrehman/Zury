@@ -90,6 +90,9 @@ async function prepare({ contest, settings, participantId, participantName = nul
 
   const existing = await activeKeys(contest.id, prisma, [...new Set(looked.filter((i) => i.meta).map((i) => pageKeyFor(i.meta)))]);
   const seen = new Set(existing);
+  // Photos: the same file under another name, already in the event or earlier in this batch.
+  const shaSeen = await sha1Taken(contest.id, looked.map((i) => i.meta && i.meta.file && i.meta.file.sha1).filter(Boolean));
+  const team = await teamNames(contest);
   let accepted = count;
   return looked.map((item) => {
     if (item.error) return { ...item, ok: false, reasons: [item.error], warnings: [] };
@@ -107,6 +110,8 @@ async function prepare({ contest, settings, participantId, participantName = nul
       existingKeys: seen,
       entriesByParticipant: accepted,
       allowedWikis: [eventWiki.wiki],
+      existingSha1: shaSeen,
+      teamNames: team,
     });
     if (!window.open && !lateAllowed && !bypassRules) result.hard.unshift(`${eventWiki.code}: ${window.reason}`);
     const auto = eff.settings.autoValidationEnabled;
@@ -116,6 +121,7 @@ async function prepare({ contest, settings, participantId, participantName = nul
     const warnings = bypassRules ? [...result.hard.filter((m) => !MUST.test(m)), ...result.rules, ...result.warnings] : result.warnings;
     const ok = blocking.length === 0;
     if (ok) {
+      if (item.meta.file && item.meta.file.sha1) shaSeen.add(item.meta.file.sha1);
       seen.add(pageKeyFor(item.meta));
       accepted += 1;
     }
@@ -123,14 +129,18 @@ async function prepare({ contest, settings, participantId, participantName = nul
   });
 }
 
-async function save({ actor, contest, settings, participant, items, ensureParticipant }) {
-  const created = await saveEntries({ actor, contest, settings, participant, items, ensureParticipant });
+async function save({ actor, contest, settings, participant, items, ensureParticipant, award = '' }) {
+  const created = await saveEntries({ actor, contest, settings, participant, items, ensureParticipant, award });
   // Shared out to reviewers at once when the event does that automatically.
   await require('./reviewService').autoAssign({ contest, settings, ids: created.map((c) => c.id) }).catch((err) => console.error('Automatic assignment failed:', err.message));
   return created;
 }
 
-async function saveEntries({ actor, contest, settings, participant, items, ensureParticipant }) {
+async function saveEntries({ actor, contest, settings, participant, items, ensureParticipant, award = '' }) {
+  // Photo events: the category the participant chose, else the one its Commons categories give.
+  const awardSvc = require('./awardService');
+  const awards = awardSvc.list(require('../events/eventTypes').readTypeConfig(contest.type, settings && settings.typeConfig));
+  const chosen = awardSvc.pick(award, awards);
   const valid = items.filter((i) => i.ok);
   if (!valid.length) throw new SubmissionError('None of these entries can be submitted.');
   return prisma.$transaction(async (tx) => {
@@ -157,6 +167,7 @@ async function saveEntries({ actor, contest, settings, participant, items, ensur
           kind: item.meta?.kind === 'improved' ? 'improved' : 'new',
           wordCount: improvement.countedWords(item.meta),
           revId: item.meta?.revId ?? null,
+          award: chosen || awardSvc.auto(item.meta, awards),
           validation: JSON.stringify({ errors: [], warnings: item.warnings }),
           checkedAt: new Date(),
           history: {
@@ -207,20 +218,33 @@ const SORTS = {
   words: (dir) => [{ wordCount: { sort: dir, nulls: 'last' } }],
 };
 
-async function list({ contestId, user, can, status, q, searchNames = false, mine, others = false, participant, kind, reviewed, skipOwn = false, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
+// Hidden until results: how an entry fares is not shown, so these read as waiting.
+const HIDDEN_AS_WAITING = ['approved', 'rejected', 'disqualified', 'under_review', 'appealed'];
+const maskStatus = (st) => (HIDDEN_AS_WAITING.includes(st) ? 'pending' : st);
+
+// hidden: the event is hidden until results for this person, who then sees only their own
+// entries and those they reviewed, with no decisions and only their own reviews.
+async function list({ hidden = false, contestId, user, can, status, q, searchNames = false, mine, others = false, participant, kind, award = '', reviewed, skipOwn = false, wiki, sort = 'submitted', dir = 'desc', page = 1, perPage = 25 }) {
   let base = visibilityWhere({ contestId, user, can });
   if (!base) return { items: [], total: 0, page, perPage, counts: {}, words: 0, participants: [] };
   if (wiki) base = { AND: [base, { wiki }] };
+  if (hidden) {
+    if (!user) return { items: [], total: 0, page, perPage, counts: {}, words: 0, participants: [] };
+    base = { AND: [base, { OR: [{ participantId: user.id }, { reviews: { some: { jurorId: user.id } } }] }] };
+    status = ''; if (sort === 'status') sort = 'submitted';
+  }
   const where = { AND: [base] };
   const GROUPS = { pending: ['pending', 'validated', 'invalid', 'under_review', 'appealed'], approved: ['approved'], rejected: ['rejected', 'disqualified'], withdrawn: ['withdrawn'] };
   if (GROUPS[status]) where.AND.push({ status: { in: GROUPS[status] } });
   else where.AND.push({ status: { not: 'withdrawn' } }); // removed or withdrawn: only under their own filter
   // The search box finds titles, and people by name where names are shown.
-  if (q) where.AND.push(searchNames ? { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }] } : { title: { contains: q } });
+  if (q) where.AND.push(searchNames ? { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }, { metadata: { contains: '"uploader":' + JSON.stringify(q) } }] } : { title: { contains: q } });
   if (mine && user) where.AND.push({ participantId: user.id });
   if (others && user) where.AND.push({ participantId: { not: user.id } });
   if (participant) where.AND.push({ participantId: participant });
   if (kind) where.AND.push({ kind });
+  // Photo events: one award category ('-' for entries in none).
+  if (award) where.AND.push({ award: award === '-' ? '' : award });
   // Reviewed: not by anyone yet, by me, or not by me yet.
   if (reviewed === 'none') where.AND.push({ reviews: { none: {} } });
   else if (reviewed === 'mine' && user) where.AND.push({ reviews: { some: { jurorId: user.id } } });
@@ -233,7 +257,7 @@ async function list({ contestId, user, can, status, q, searchNames = false, mine
       orderBy: [...(SORTS[sort] || SORTS.submitted)(dir === 'asc' ? 'asc' : 'desc'), { id: 'desc' }],
       skip: (page - 1) * perPage,
       take: perPage,
-      include: { participant: { select: { username: true } }, reviews: { select: { decision: true, comment: true, juror: { select: { username: true } } }, orderBy: { createdAt: 'asc' } } },
+      include: { participant: { select: { username: true } }, reviews: { select: { jurorId: true, decision: true, comment: true, source: true, juror: { select: { username: true } } }, orderBy: { createdAt: 'asc' } } },
     }),
     prisma.submission.count({ where }),
     prisma.submission.groupBy({ by: ['status'], where: base, _count: true }),
@@ -243,6 +267,10 @@ async function list({ contestId, user, can, status, q, searchNames = false, mine
     // Words per person by status (accepted / pending / not accepted).
     prisma.submission.groupBy({ by: ['participantId', 'status'], where: base, _sum: { wordCount: true }, _count: { _all: true } }),
   ]);
+  if (hidden) {
+    for (const it of items) { it.status = maskStatus(it.status); it.reviews = it.reviews.filter((r) => r.jurorId === user.id); }
+    for (const g of [...grouped, ...sums, ...personStatus]) g.status = maskStatus(g.status);
+  }
   const kindOf = (k) => (k === 'approved' || k === 'withdrawn' ? k : k === 'rejected' || k === 'disqualified' ? 'rejected' : 'pending');
   const wordsBy = { approved: 0, pending: 0, rejected: 0 };
   let words = 0;
@@ -265,6 +293,7 @@ async function list({ contestId, user, can, status, q, searchNames = false, mine
   const raw = Object.fromEntries(grouped.map((g) => [g.status, g._count]));
   const counts = { pending: 0, approved: 0, rejected: 0, withdrawn: 0 };
   for (const [k, n] of Object.entries(raw)) counts[k === 'approved' || k === 'withdrawn' ? k : k === 'rejected' || k === 'disqualified' ? 'rejected' : 'pending'] += n;
+  if (hidden) for (const p of participants) p.rank = null;
   return { items, total, page, perPage, counts, words, wordsBy, participants, people: byPerson.length };
 }
 
@@ -306,6 +335,23 @@ function withdraw({ actor, submission, contestId }) {
   return changeStatus({ actor, submission, contestId, status: 'withdrawn', action: 'withdrawn' });
 }
 
+// Checksums of photo files already entered in the event (withdrawn ones aside).
+// Photo events: the usernames (lower case) of the event's jury and organizers.
+async function teamNames(contest) {
+  if (!['photo', 'photowalk'].includes(contest.type)) return new Set();
+  const m = await prisma.contestMembership.findMany({ where: { contestId: contest.id, role: { in: ['organizer', 'jury'] }, status: 'active' }, select: { user: { select: { username: true } } } });
+  return new Set(m.map((x) => String(x.user.username).toLowerCase()));
+}
+
+async function sha1Taken(contestId, sums, exceptId = null) {
+  const out = new Set();
+  for (const sum of [...new Set(sums)].slice(0, 200)) {
+    const hit = await prisma.submission.findFirst({ where: { contestId, status: { not: 'withdrawn' }, metadata: { contains: `"sha1":"${sum}"` }, ...(exceptId && { NOT: { id: exceptId } }) }, select: { id: true } });
+    if (hit) out.add(sum);
+  }
+  return out;
+}
+
 // Fetches fresh metadata and re-runs the rules. Decided outcomes
 // (approved, rejected, …) are never changed automatically.
 async function revalidate({ actor, submission, contest, settings, eventWikis = [] }) {
@@ -322,6 +368,8 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
     settings: eff.settings,
     typeConfig: eff.typeConfig,
     existingKeys: others,
+    existingSha1: await sha1Taken(contest.id, meta.file && meta.file.sha1 ? [meta.file.sha1] : [], submission.id),
+    teamNames: await teamNames(contest),
     entriesByParticipant: 0,
     allowedWikis: eventWikis.length ? eventWikis.map((w) => w.wiki) : undefined,
   });
@@ -351,7 +399,11 @@ const MINE_SORTS = { newest: { submittedAt: 'desc' }, oldest: { submittedAt: 'as
 
 async function listMine(userId, { status = '', contestId = null, q = '', sort = 'newest' } = {}) {
   const base = { participantId: userId, contest: { deletedAt: null } };
-  const where = { ...base, ...(STATUSES.includes(status) && { status }), ...(contestId && { contestId }), ...(q && { title: { contains: q } }) };
+  // Events hidden until results: their entries all read as waiting.
+  const hiddenIds = await require('./reviewService').hiddenEventIds();
+  const shownBase = hiddenIds.length ? { ...base, contestId: { notIn: hiddenIds } } : base;
+  const decidedFilter = HIDDEN_AS_WAITING.includes(status) && hiddenIds.length;
+  const where = { ...(decidedFilter ? shownBase : base), ...(STATUSES.includes(status) && { status }), ...(contestId && { contestId }), ...(q && { title: { contains: q } }) };
   // Without a chosen event: running events and those waiting for results in full; from finished
   // events only what wasn't accepted (still worth an appeal or a look), so the page stays light.
   if (!contestId) {
@@ -366,14 +418,21 @@ async function listMine(userId, { status = '', contestId = null, q = '', sort = 
       where,
       orderBy: [MINE_SORTS[sort] || MINE_SORTS.newest, { id: 'desc' }],
       take: 500,
-      include: { contest: { select: { id: true, title: true, status: true, slug: true, path: true, series: { select: { slug: true } }, settings: { select: { wordCountEnabled: true, rankBy: true } } } }, reviews: { where: { comment: { not: '' } }, select: { comment: true }, orderBy: { createdAt: 'asc' } } },
+      include: { contest: { select: { id: true, title: true, status: true, slug: true, path: true, series: { select: { slug: true } }, settings: { select: { participation: true, wordCountEnabled: true, rankBy: true } } } }, reviews: { where: { comment: { not: '' } }, select: { comment: true }, orderBy: { createdAt: 'asc' } } },
     }),
     prisma.submission.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
-    prisma.submission.aggregate({ where: { ...base, status: 'approved' }, _sum: { wordCount: true } }),
+    prisma.submission.aggregate({ where: { ...shownBase, status: 'approved' }, _sum: { wordCount: true } }),
     prisma.submission.groupBy({ by: ['contestId'], where: base, _count: { _all: true } }),
   ]);
   const titles = await prisma.contest.findMany({ where: { id: { in: events.map((e) => e.contestId) } }, select: { id: true, title: true } });
-  const counts = Object.fromEntries(byStatus.map((g) => [g.status, g._count._all]));
+  let counts = Object.fromEntries(byStatus.map((g) => [g.status, g._count._all]));
+  if (hiddenIds.length) {
+    const hid = new Set(hiddenIds);
+    for (const it of items) if (hid.has(it.contestId)) { it.status = maskStatus(it.status); it.reviews = []; }
+    const inHidden = await prisma.submission.groupBy({ by: ['status'], where: { ...base, contestId: { in: hiddenIds } }, _count: { _all: true } });
+    for (const g of inHidden) { if (!HIDDEN_AS_WAITING.includes(g.status)) continue; counts[g.status] -= g._count._all; counts.pending = (counts.pending || 0) + g._count._all; }
+    counts = Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+  }
   return {
     items,
     counts,
@@ -402,13 +461,22 @@ async function myEntries(userId, contestId) {
   return { entries, counts };
 }
 
+// Hidden until results: the participant's own entries, all waiting, with no reviewers' words.
+function maskMine(m) {
+  const entries = m.entries.map((e) => ({ ...e, status: maskStatus(e.status), group: e.group === 'rejected' && e.status === 'invalid' ? 'rejected' : 'pending', comments: [], reviews: [] }));
+  const counts = { accepted: 0, pending: 0, rejected: 0 };
+  for (const e of entries) counts[e.group] += 1;
+  return { ...m, entries, counts };
+}
+
 // Per event: how many of this participant's entries are accepted, pending and not accepted.
 async function myCountsByEvent(userId) {
   const rows = await prisma.submission.groupBy({ by: ['contestId', 'status'], where: { participantId: userId, status: { not: 'withdrawn' }, contest: { deletedAt: null } }, _count: { _all: true } });
   const out = new Map();
+  const hid = new Set(await require('./reviewService').hiddenEventIds());
   for (const r of rows) {
     const c = out.get(r.contestId) || { accepted: 0, pending: 0, rejected: 0 };
-    c[groupOf(r.status)] += r._count._all;
+    c[groupOf(hid.has(r.contestId) ? maskStatus(r.status) : r.status)] += r._count._all;
     out.set(r.contestId, c);
   }
   return out;
@@ -471,7 +539,7 @@ function fillMissingDetails(items, contest) {
   });
 }
 
-module.exports = { fillMissingDetails,
+module.exports = { maskStatus, maskMine, fillMissingDetails,
   pinRevision,
   repin,
   myEntries,

@@ -6,6 +6,7 @@
   // Up to four short choices: clickable cards (radio buttons, same value sent); more: a plain list.
   // A few well-known ones carry an icon and one line of explanation.
   const CHOICE_ART = {
+    articleKind: { new: ['file-plus', 'Created during the event'], both: ['trending-up', 'New, or expanded during the event'], any: ['files', 'Any article, old or new'] },
     rankBy: { articles: ['file-check', 'Count of accepted articles'], words: ['align-left', 'Words in accepted articles'], points: ['star', 'The reviewers’ points'], both: ['stack-2', 'Words, then articles'] },
   };
   // One look everywhere: yes/no is a switch; two to four short choices one joined button group;
@@ -39,6 +40,9 @@
   const tvRaw = (k) => v('type_' + k);
   const tOn = (k) => { const x = tvRaw(k); return x === true || x === 'on' || x === 'true'; };
   const ruleOf = (k, d) => (v('rule_' + k) || d);
+  // A feature card: an icon, its name and one line on what it does, and its switch or short menu.
+  const feat = (icon, tone, label, hint, control, show = '') => `<div class="z-feat"${show ? ` data-show-when="${show}"` : ''}><span class="z-feat-ico is-${tone}"><i class="ti ti-${icon}"></i></span><span class="z-feat-txt"><b>${esc(t(label))}</b>${hint ? `<small>${esc(t(hint))}</small>` : ''}</span><span class="z-feat-ctl">${control}</span></div>`;
+  const featHead = (icon, label) => `<div class="z-feat-head"><i class="ti ti-${icon}"></i>${esc(t(label))}</div>`;
 %>
           <%# ── 2. Participation ── %>
           <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-participation" data-step="1">
@@ -68,11 +72,11 @@
               <div class="z-set-row"><span class="z-set-label"><%= t('Submissions') %><small class="d-block text-secondary"><%= t('Off: for the whole event') %></small></span><div class="z-set-control"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" name="sub_window"<%= v('submissionOpensAt') || v('submissionDeadline') ? ' checked' : '' %>><span class="form-check-label"><%= t('Their own dates') %></span></label></div></div>
               <div class="z-set-row" data-show-when="sub_window:on"><span class="z-set-label"><%= t('From – to') %></span><div class="z-set-control d-flex gap-2"><input type="datetime-local" class="form-control" name="submissionOpensAt" value="<%= v('submissionOpensAt') %>" aria-label="<%= t('Submissions open') %>"><input type="datetime-local" class="form-control" name="submissionDeadline" value="<%= v('submissionDeadline') %>" aria-label="<%= t('Submission deadline') %>"></div></div>
               <% if (type === 'writing') { %>
-                <div class="z-set-row"><span class="z-set-label"><%= t('Only articles created during the event') %></span><div class="z-set-control d-flex gap-2 align-items-center"><%- need('created', !tOn('createdDuringEventOnly')) %></div></div>
-                <div class="z-set-row"><span class="z-set-label"><%= t('Expansions of existing articles too') %></span><div class="z-set-control"><select class="form-select" name="type_allowExpansions"><option value=""><%= t('No') %></option><option value="on"<%= tOn('allowExpansions') ? ' selected' : '' %>><%= t('Yes') %></option></select></div></div>
-                <div class="z-set-row" data-show-when="type_allowExpansions:on"><span class="z-set-label"><i class="ti ti-trending-up me-1 text-green"></i><%= t('Words added at least') %></span><div class="z-set-control d-flex gap-2 align-items-center"><input type="number" min="0" class="form-control<%= inv('type_minAddedWords') %>" name="type_minAddedWords" value="<%= tvRaw('minAddedWords') || '' %>" placeholder="<%= t('Same as new') %>"></div></div>
-                <div class="z-set-row" data-show-when="type_allowExpansions:on"><span class="z-set-label"><i class="ti ti-trending-up me-1 text-green"></i><%= t('Bytes added at least') %></span><div class="z-set-control d-flex gap-2 align-items-center"><input type="number" min="0" class="form-control<%= inv('type_minAddedBytes') %>" name="type_minAddedBytes" value="<%= tvRaw('minAddedBytes') || '' %>" placeholder="<%= t('Same as new') %>"></div></div>
-                <div class="z-set-row" data-show-when="type_allowExpansions:on"><span class="z-set-label"><i class="ti ti-trending-up me-1 text-green"></i><%= t('Own share of the added text (%)') %></span><div class="z-set-control d-flex gap-2 align-items-center"><input type="number" min="0" max="100" class="form-control<%= inv('type_minOwnShare') %>" name="type_minOwnShare" value="<%= tvRaw('minOwnShare') || '' %>" placeholder="<%= t('Same as new') %>"><%- need('share', !Number(tvRaw('minOwnShare'))) %></div></div>
+                <% const kindNow = !tOn('createdDuringEventOnly') ? 'any' : tOn('allowExpansions') ? 'both' : 'new'; %>
+                <div class="z-set-row"><span class="z-set-label"><%= t('Which articles') %></span><div class="z-set-control"><%- sel('articleKind', [['new', 'New only'], ['both', 'New and improved'], ['any', 'Any']], kindNow) %></div></div>
+                <div class="z-set-row" data-show-when="articleKind:both"><span class="z-set-label"><i class="ti ti-trending-up me-1 text-green"></i><%= t('Words added at least') %></span><div class="z-set-control d-flex gap-2 align-items-center"><input type="number" min="0" class="form-control<%= inv('type_minAddedWords') %>" name="type_minAddedWords" value="<%= tvRaw('minAddedWords') || '' %>" placeholder="<%= t('Same as new') %>"></div></div>
+                <div class="z-set-row" data-show-when="articleKind:both"><span class="z-set-label"><i class="ti ti-trending-up me-1 text-green"></i><%= t('Bytes added at least') %></span><div class="z-set-control d-flex gap-2 align-items-center"><input type="number" min="0" class="form-control<%= inv('type_minAddedBytes') %>" name="type_minAddedBytes" value="<%= tvRaw('minAddedBytes') || '' %>" placeholder="<%= t('Same as new') %>"></div></div>
+                <div class="z-set-row" data-show-when="articleKind:both"><span class="z-set-label"><i class="ti ti-trending-up me-1 text-green"></i><%= t('Own share of the added text (%)') %></span><div class="z-set-control d-flex gap-2 align-items-center"><input type="number" min="0" max="100" class="form-control<%= inv('type_minOwnShare') %>" name="type_minOwnShare" value="<%= tvRaw('minOwnShare') || '' %>" placeholder="<%= t('Same as new') %>"><%- need('share', !Number(tvRaw('minOwnShare'))) %></div></div>
                 <div class="z-set-row"><span class="z-set-label"><%= t('Namespaces') %></span><div class="z-set-control d-flex gap-2 align-items-center"><select class="form-select<%= inv('eligibleNamespaces') %>" id="eligibleNamespaces" name="eligibleNamespaces" multiple data-picker="namespace" data-wiki-source="primaryWiki" placeholder="0"><% listVal('eligibleNamespaces').forEach((n) => { %><option value="<%= n %>" selected><%= n %></option><% }) %></select><%- need('namespace', !listVal('eligibleNamespaces').length) %></div></div>
                 <div class="z-set-row"><span class="z-set-label"><%= t('Articles that can be submitted') %></span><div class="z-set-control d-flex gap-2 align-items-center"><%- sel('eligible_source', [['none', 'Any'], ['page', 'Listed on a wiki page']], v('eligible_source') === 'page' ? 'page' : 'none') %><%- need('eligible', v('eligible_source') !== 'page') %></div></div>
                 <div class="z-set-row" data-show-when="eligible_source:page"><span class="z-set-label"><%= t('List page') %></span><div class="z-set-control"><input class="form-control<%= inv('eligible_value') %>" name="eligible_value" value="<%= v('eligible_value') || '' %>" placeholder="<%= t('E.g. Wikipedia:Asian Month 2026/Articles') %>"><%- err('eligible_value') %></div></div>
@@ -92,7 +96,7 @@
                     <% if (typeof eventBase !== 'undefined' && eventBase && typeof contest !== 'undefined' && contest && contest.id) { %><a class="btn btn-sm btn-ghost-primary ms-auto" href="<%= eventBase %>/talk-jobs"><i class="ti ti-message-plus me-1"></i><%= t('Talk-page templates') %></a><% } %>
                   </div><% } %>
                   <% td.fields.forEach((f) => { const name = 'type_' + f.key; const val = current ? form[name] : f.default; const isOn = val === true || val === 'on' || val === 'true'; %>
-                    <div class="<%= f.type === 'list' ? 'col-md-6' : 'col-sm-6 col-lg-4' %>">
+                    <div class="<%= ['list', 'choices'].includes(f.type) ? 'col-12' : 'col-sm-6 col-lg-4' %>">
                       <% if (f.type === 'bool') { %>
                         <label class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="<%= name %>"<%= isOn ? ' checked' : '' %>><span class="form-check-label"><%= t(f.label) %></span></label>
                       <% } else if (f.type === 'choices') { const selected = [].concat(val || []); %>
@@ -136,24 +140,44 @@
               <div class="z-set-row" data-show-when="reviewMethodChoice:yesno"><span class="z-set-label"><%= t('With more than one review') %></span><div class="z-set-control"><%- sel('decisionRule', [['unanimous', 'Everyone must accept'], ['any', 'One accept is enough'], ['majority', 'More than half accept'], ['last', 'The last review decides']], ['unanimous', 'any', 'majority', 'last'].includes(v('decisionRule')) ? v('decisionRule') : 'unanimous') %></div></div>
               <div class="z-set-row" data-show-when="reviewMethodChoice:stars,number,anynumber"><span class="z-set-label"><%= t('Pass mark (average)') %></span><div class="z-set-control"><input type="number" min="0" step="0.5" class="form-control" name="passScore" value="<%= v('passScore') || 0 %>"></div></div>
               <%- row('Words counted', sel('rule_ownWords', [['off', 'All words in the article'], ['on', "Only the participant's own words added during the event"]], ruleOf('ownWords', 'off'))) %>
-              <%- row("Reviewers see each other's reviews", sel('rule_seeOthers', [['yes', 'Yes'], ['no', 'No']], v('secretBallot') ? 'no' : 'yes')) %>
-              <%- row("Show reviewers' names", sel('rule_reviewerNames', [['yes', 'To everyone'], ['no', 'Only to organizers and reviewers']], ruleOf('reviewerNames', 'yes'))) %>
-              <%- row('Quick review', sel('rule_bulk', [['off', 'Off'], ['reviewers', 'Reviewers']], ruleOf('bulk', 'reviewers'))) %>
-              <%- row('Quick review on the entries page', sel('rule_quickOnEntries', [['off', 'Off'], ['on', 'On']], ruleOf('quickOnEntries', 'off'))) %>
-              <%- row('Where people submit', sel('rule_submitVia', [['zury', 'Here'], ['fountain', 'On Fountain'], ['feather', 'On Feather']], ruleOf('submitVia', 'zury'))) %>
+              <%- row("Reviewers see each other's reviews", sel('rule_seeOthers', [['yes', 'Yes'], ['no', 'No']], v('secretBallot') ? 'no' : 'yes'), 'rule_hidden:off') %>
+              <%- row("Show reviewers' names", sel('rule_reviewerNames', [['yes', 'To everyone'], ['no', 'Only to organizers and reviewers']], ruleOf('reviewerNames', 'yes')), 'rule_hidden:off') %>
+              <% if (['photo', 'photowalk'].includes(type)) { %><div class="z-set-row"><span class="z-set-label"><%= t('Rounds') %></span><div class="z-set-control small text-secondary"><i class="ti ti-stairs me-1"></i><%= t('The settings here are round 1. Add later rounds (stars, then a score) on the event’s Rounds tab.') %><% if (typeof eventBase !== 'undefined' && eventBase && typeof contest !== 'undefined' && contest && contest.id) { %> <a href="<%= eventBase %>/rounds"><%= t('Rounds') %> <i class="ti ti-arrow-right"></i></a><% } %></div></div><% } %>
+              <div class="z-set-row"><span class="z-set-label"><%= t('Review checklist') %></span><div class="z-set-control is-stack"><textarea class="form-control" name="participation_checklist" rows="3" maxlength="4000" placeholder="<%= t('Is the photo clear?') %>&#10;<%= t('Is there a copyright problem?') %> | yes"><%= v('participation_checklist') %></textarea><div class="small text-secondary mt-1"><i class="ti ti-info-circle me-1"></i><%= t('One question per line. A No rejects the entry; write | yes after a question when a Yes rejects it.') %></div></div></div>
+              <%- row('Where people submit', sel('rule_submitVia', [['zury', 'Here'], ['organizers', 'Nowhere: the organizers import them'], ['fountain', 'On Fountain'], ['feather', 'On Feather']], ruleOf('submitVia', 'zury'))) %>
               <%- row('When a reviewer is removed', sel('rule_jurorRemoved', [['keep', 'Their reviews stay; unfinished entries go back to the others'], ['delete', 'Their reviews are deleted and the entries decided again']], ruleOf('jurorRemoved', 'keep'))) %>
               <div class="z-set-head"><%= t('Results') %></div>
               <%- row('What the results count', sel('rankBy', [['words', 'Words'], ['articles', 'Articles'], ['points', 'Points'], ['both', 'Words and articles']], v('rankBy') || 'articles')) %>
-              <%- row('Reviewer statistics', sel('rule_stats', [['anyone', 'Anyone'], ['reviewers', 'Reviewers'], ['organizers', 'Organizers only'], ['off', 'Off']], ruleOf('stats', 'reviewers'))) %>
-              <%- row('Results and statistics', sel('rule_results', [['always', 'Always visible'], ['afterReview', 'When all reviews are done'], ['manual', 'When published']], ruleOf('results', 'always'))) %>
-              <div class="z-set-head"><%= t('Entries and appeals') %></div>
-              <%- row('Submitting for others', sel('rule_onBehalf', [['off', 'Off'], ['staff', 'Organizers and reviewers'], ['anyone', 'Anyone']], ruleOf('onBehalf', 'staff'))) %>
-              <%- row('Removing an entry', sel('rule_withdraw', [['off', 'Off'], ['reviewers', 'Reviewers'], ['participant', 'Participant'], ['both', 'Both']], ruleOf('withdraw', 'participant'))) %>
-              <%- row('Asking for another review', sel('rule_appeals', [['off', 'Off'], ['rejected', 'Only entries not accepted'], ['any', 'Any entry']], ruleOf('appeals', 'off'))) %>
-              <div class="z-set-row"><span class="z-set-label"><%= t('Appeals per entry') %></span><div class="z-set-control"><input type="number" class="form-control" name="rule_maxAppeals" min="1" max="10" value="<%= ruleOf('maxAppeals', 1) %>" style="max-width:7rem"></div></div>
-              <%- row('Who sees appeals', sel('rule_appealsPublic', [['yes', 'Everyone'], ['no', 'Organizers, reviewers and the participant']], ruleOf('appealsPublic', 'yes'))) %>
+              <%- row('Results and statistics', sel('rule_results', [['always', 'Always visible'], ['afterReview', 'When all reviews are done'], ['manual', 'When published']], ruleOf('results', 'always')), 'rule_hidden:off') %>
               <div class="z-set-head"><%= t('Settings') %></div>
               <%- row('Who can change the settings', sel('rule_editors', [['organizers', 'Organizers'], ['staff', 'Organizers and reviewers']], ruleOf('editors', 'organizers'))) %>
             </div>
           </section>
           <% } %>
+
+          <%# ── Features and tools: every part of the event that can be turned on or off, or given to some people, in one place ── %>
+          <section class="wizard-pane<%= pageMode ? '' : ' d-none' %>" id="step-features" data-step="<%= featuresStep %>">
+            <% if (judged) { %>
+            <%- featHead('grid-scan', 'Reviewing') %>
+            <div class="z-feats">
+              <%- feat('bolt', 'blue', 'Quick review', 'A button on each entry that opens it beside the list', sel('rule_quickOnEntries', [['off', 'Off'], ['on', 'On']], ruleOf('quickOnEntries', 'on'))) %>
+              <%- feat('eye-off', 'purple', 'Hidden until results', 'Until then only organizers see decisions and figures', sel('rule_hidden', [['off', 'Off'], ['on', 'On']], ruleOf('hidden', 'off'))) %>
+              <%- feat('user-off', 'gray', 'Blind judging', 'Reviewers do not see who made the entries', selList('rule_blind', [['auto', 'In photo events'], ['on', 'On'], ['off', 'Off']], ruleOf('blind', 'auto'))) %>
+              <%- feat('chart-bar', 'teal', 'Reviewer statistics', 'Who can see them', selList('rule_stats', [['anyone', 'Anyone'], ['reviewers', 'Reviewers'], ['organizers', 'Organizers only'], ['off', 'Off']], ruleOf('stats', 'reviewers')), 'rule_hidden:off') %>
+            </div>
+            <%- featHead('files', 'Entries and appeals') %>
+            <div class="z-feats">
+              <%- feat('user-share', 'blue', 'Submitting for others', 'Who can submit on someone’s behalf', selList('rule_onBehalf', [['off', 'Off'], ['staff', 'Organizers and reviewers'], ['anyone', 'Anyone']], ruleOf('onBehalf', 'staff'))) %>
+              <%- feat('trash', 'red', 'Removing an entry', 'Who can take an entry back', selList('rule_withdraw', [['off', 'Off'], ['reviewers', 'Reviewers'], ['participant', 'Participant'], ['both', 'Both']], ruleOf('withdraw', 'participant'))) %>
+              <%- feat('message-report', 'orange', 'Asking for another review', 'Appeals against a decision', selList('rule_appeals', [['off', 'Off'], ['rejected', 'Only entries not accepted'], ['any', 'Any entry']], ruleOf('appeals', 'off'))) %>
+              <%- feat('repeat', 'orange', 'Appeals per entry', '', `<input type="number" class="form-control" name="rule_maxAppeals" min="1" max="10" value="${esc(ruleOf('maxAppeals', 1))}" aria-label="${esc(t('Appeals per entry'))}">`, 'rule_appeals:rejected,any') %>
+              <%- feat('eye', 'orange', 'Who sees appeals', '', selList('rule_appealsPublic', [['yes', 'Everyone'], ['no', 'Organizers, reviewers and the participant']], ruleOf('appealsPublic', 'yes')), 'rule_appeals:rejected,any') %>
+            </div>
+            <% } %>
+            <%- featHead('layout-grid', 'Pages and talk') %>
+            <div class="z-feats">
+              <%- feat('messages', 'green', 'Chat for everyone', 'A chat button on every page of the event', sel('extras_chat', [['on', 'On'], ['off', 'Off']], form.extras_chat || 'on')) %>
+              <%- feat('message-2', 'green', 'Reviewers’ room', 'A chat of their own for organizers and reviewers', sel('extras_juryChat', [['on', 'On'], ['off', 'Off']], form.extras_juryChat || 'on')) %>
+              <%- feat('list-check', 'yellow', 'List tab', 'Places or articles to cover, as a tab of the event', sel('extras_worklist', [['on', 'On'], ['off', 'Off']], form.extras_worklist || 'off')) %>
+            </div>
+          </section>

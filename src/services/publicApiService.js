@@ -12,6 +12,13 @@ const publicStatus = (s) => PUBLIC_STATUS[s] || 'pending';
 const day = (d) => (d ? new Date(d).toISOString() : null);
 
 // An event's totals: participants, entries, accepted, words accepted.
+// The events here that are hidden until results right now.
+async function hiddenIds(contestIds) {
+  if (!contestIds.length) return [];
+  const rows = await prisma.contest.findMany({ where: { id: { in: contestIds }, resultsPublishedAt: null }, select: { id: true, settings: { select: { participation: true } } } });
+  return rows.filter((c) => reviewService.hiddenMode(c.settings)).map((c) => c.id);
+}
+
 async function totals(contestIds, wiki = null) {
   const where = { contestId: { in: contestIds }, status: { not: 'withdrawn' }, ...(wiki && { wiki }) };
   const [byStatus, people, words] = await Promise.all([
@@ -27,6 +34,8 @@ async function totals(contestIds, wiki = null) {
   }
   for (const r of people) out.get(r.contestId).participants += 1;
   for (const r of words) out.get(r.contestId).wordsAccepted = r._sum.wordCount || 0;
+  // Hidden until results: no accepted or not-accepted figures until the results are published.
+  for (const id of await hiddenIds(contestIds)) { const t = out.get(id); t.pending = t.entries; t.accepted = 0; t.notAccepted = 0; t.wordsAccepted = 0; }
   return out;
 }
 
@@ -67,6 +76,7 @@ async function event(req) {
 async function entries(req, { page = 1, perPage = 500 } = {}) {
   const c = req.contest; const wiki = req.wikiScope ? req.wikiScope.wiki : null;
   const anonymous = !!req.settings.anonymousParticipants;
+  const hidden = reviewService.hiddenMode(req.settings) && !c.resultsPublishedAt;
   const where = { contestId: c.id, status: { not: 'withdrawn' }, ...(wiki && { wiki }) };
   const [count, rows] = await Promise.all([
     prisma.submission.count({ where }),
@@ -90,7 +100,7 @@ async function entries(req, { page = 1, perPage = 500 } = {}) {
       wiki: s.wiki,
       url: `https://${dbnameToHost(s.wiki)}/wiki/${encodeURIComponent(s.title.replace(/ /g, '_'))}`,
       participant: anonymous ? null : s.participant.username,
-      status: publicStatus(s.status),
+      status: hidden ? 'pending' : publicStatus(s.status),
       words: s.wordCount,
       submitted: day(s.submittedAt),
     })),

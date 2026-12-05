@@ -12,36 +12,53 @@ const LEVEL_MESSAGES = {
   organizer: 'You were made an organizer of {name}.',
   jury: 'You were added to the reviewers of {name}.',
   viewer: 'You can now follow {name}.',
+  member: 'You were added to the team of {name}.',
 };
 
-const ROLES = ['organizer', 'jury', 'viewer'];
+// Two roles here: organizer (runs it) and member (part of its team, sees its drafts). Older reviewer and viewer
+// roles stay where they were given (a series reviewer still reviews its events) but are not given any more.
+const ROLES = ['organizer', 'member'];
 
 class ScopeRoleError extends Error {}
+// An edition with its groups (callers may pass one loaded without them).
+const groupsOf = async (edition) => (edition.organizingCommunity !== undefined && edition.seriesId ? edition : prisma.edition.findUnique({ where: { id: edition.id }, select: { id: true, seriesId: true, organizingCommunity: true } }));
 
 const platformRuns = (req) => !!req.user && req.permissions.has('manageAnyEvent');
 
 async function canRunSeries(req, seriesId) {
   if (!req.user) return false;
   if (platformRuns(req)) return true;
-  return !!(await prisma.scopeRole.findFirst({ where: { userId: req.user.id, role: 'organizer', seriesId } }));
+  if (await prisma.scopeRole.findFirst({ where: { userId: req.user.id, role: 'organizer', seriesId } })) return true;
+  return byGroup(req.user.id, { seriesId });
+}
+
+// Administrators of a group named as the organizer of the series (or the edition) run it, as its organizers do.
+async function byGroup(userId, { seriesId, edition }) {
+  const org = require('./organizerService');
+  const names = await org.adminNames(userId);
+  if (!names.size || (!seriesId && !edition)) return false;
+  const sr = await prisma.eventSeries.findUnique({ where: { id: seriesId || edition.seriesId }, select: { organizingCommunity: true } });
+  return org.organizedBy(names, sr && sr.organizingCommunity, edition && edition.organizingCommunity);
 }
 
 // An edition: its own organizers, or the series' organizers whose role applies to children.
 async function canRunEdition(req, edition) {
   if (!req.user) return false;
   if (platformRuns(req)) return true;
-  return !!(await prisma.scopeRole.findFirst({
+  if (await prisma.scopeRole.findFirst({
     where: { userId: req.user.id, role: 'organizer', OR: [{ editionId: edition.id }, { seriesId: edition.seriesId, appliesToChildren: true }] },
-  }));
+  })) return true;
+  return byGroup(req.user.id, { edition: await groupsOf(edition) });
 }
 
 // Who may see drafts at a level (any role there, including jury and viewers).
 async function canSeeEdition(req, edition) {
   if (!req.user) return false;
   if (platformRuns(req)) return true;
-  return !!(await prisma.scopeRole.findFirst({
+  if (await prisma.scopeRole.findFirst({
     where: { userId: req.user.id, OR: [{ editionId: edition.id }, { seriesId: edition.seriesId, appliesToChildren: true }] },
-  }));
+  })) return true;
+  return byGroup(req.user.id, { edition: await groupsOf(edition) });
 }
 
 // May this person put an event under the form's "Part of" (parsed.series)? A new series or
@@ -89,8 +106,8 @@ function list({ seriesId, editionIds = [] }) {
 async function grant({ actorId, username, role, level, appliesToChildren }) {
   if (!ROLES.includes(role)) throw new ScopeRoleError('Choose a role.');
   if (!!level.seriesId === !!level.editionId) throw new ScopeRoleError('Choose the series or one of its editions.');
-  const user = await prisma.user.findFirst({ where: { username: String(username || '').trim() } });
-  if (!user) throw new ScopeRoleError('No Zury user has that name. They need to log in to Zury once first.');
+  const user = await require('./userDirectoryService').findOrImport(username);
+  if (!user) throw new ScopeRoleError('No Wikimedia user has that name.');
   const where = { userId: user.id, role, seriesId: level.seriesId || null, editionId: level.editionId || null };
   const existing = await prisma.scopeRole.findFirst({ where });
   const row = existing

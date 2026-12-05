@@ -11,9 +11,42 @@ function entryTypeFor(wiki, ns) {
   return 'page';
 }
 
+// A photo's details for reviewers: uploader, when taken, author, description and camera settings.
+const plain = (v) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+function photoDetails(info) {
+  const ext = info.extmetadata || {};
+  const cm = Object.fromEntries((info.commonmetadata || []).filter((m) => m && typeof m.name === 'string' && (typeof m.value === 'string' || typeof m.value === 'number')).map((m) => [m.name, m.value]));
+  const num = (v) => { if (v == null || v === '') return null; const [a, b] = String(v).split('/').map(Number); const n = b ? a / b : a; return Number.isFinite(n) ? n : null; };
+  const exposure = num(cm.ExposureTime);
+  const camera = {
+    make: plain(cm.Make).slice(0, 60) || null,
+    model: plain(cm.Model).slice(0, 80) || null,
+    lens: plain(cm.LensModel || cm.Lens).slice(0, 80) || null,
+    exposure: exposure ? (exposure < 1 ? `1/${Math.round(1 / exposure)}` : String(Math.round(exposure * 10) / 10)) : null,
+    fNumber: num(cm.FNumber) ? Math.round(num(cm.FNumber) * 10) / 10 : null,
+    iso: num(cm.ISOSpeedRatings) || null,
+    focal: num(cm.FocalLength) ? Math.round(num(cm.FocalLength)) : null,
+  };
+  return {
+    uploader: info.user || null,
+    uploadedAt: info.timestamp || null,
+    taken: plain(ext.DateTimeOriginal?.value).slice(0, 40) || null,
+    artist: plain(ext.Artist?.value).slice(0, 120) || null,
+    description: plain(ext.ImageDescription?.value).slice(0, 600) || null,
+    credit: plain(ext.Credit?.value).slice(0, 200) || null,
+    nonFree: ext.NonFree ? String(ext.NonFree.value) === 'true' : false,
+    // Where it was taken, when the file says (for the map).
+    lat: Number.isFinite(Number(ext.GPSLatitude?.value)) && ext.GPSLatitude?.value !== '' && ext.GPSLatitude ? Math.round(Number(ext.GPSLatitude.value) * 1e5) / 1e5 : null,
+    lon: Number.isFinite(Number(ext.GPSLongitude?.value)) && ext.GPSLongitude?.value !== '' && ext.GPSLongitude ? Math.round(Number(ext.GPSLongitude.value) * 1e5) / 1e5 : null,
+    camera: Object.values(camera).some((v) => v != null) ? camera : null,
+  };
+}
+
 const safeThumb = (u) => {
   try {
-    return new URL(u).hostname === 'upload.wikimedia.org' ? u : null;
+    // Commons serves thumbnails from thumb.wikimedia.org now (upload.wikimedia.org before); no tracking query.
+    const url = new URL(u);
+    return ['upload.wikimedia.org', 'thumb.wikimedia.org'].includes(url.hostname) ? url.origin + url.pathname : null;
   } catch {
     return null;
   }
@@ -71,10 +104,10 @@ async function fetchEntryMetadata(ref, { language = 'en', wordCountMethod = 'aut
     rvlimit: '1',
     rvprop: 'timestamp|user',
     cllimit: 'max',
-    iiprop: 'size|mime|url|timestamp|user|extmetadata',
+    iiprop: 'size|mime|url|timestamp|user|sha1|extmetadata|commonmetadata',
     // Commons only serves standard thumbnail widths.
     iiurlwidth: '500',
-    iiextmetadatafilter: 'LicenseShortName',
+    iiextmetadatafilter: 'LicenseShortName|DateTimeOriginal|Artist|ImageDescription|Credit|NonFree|GPSLatitude|GPSLongitude',
     ...(isWikipedia(wiki) && { explaintext: '1', exlimit: '1' }),
   });
   const page = data.query?.pages?.[0];
@@ -111,8 +144,10 @@ async function fetchEntryMetadata(ref, { language = 'en', wordCountMethod = 'aut
       mime: info.mime,
       thumbUrl: safeThumb(info.thumburl),
       license: info.extmetadata?.LicenseShortName?.value || null,
-      url: /^https:\/\/upload\.wikimedia\.org\//.test(info.url || '') ? info.url : null,
+      sha1: /^[0-9a-f]{40}$/.test(info.sha1 || '') ? info.sha1 : null,
+      url: /^https:\/\/upload\.wikimedia\.org\//.test(info.url || '') ? info.url.split('?')[0] : null,
       duration: info.duration != null ? Math.round(Number(info.duration) * 10) / 10 : null,
+      ...photoDetails(info),
     };
   }
   if (wikisource && page.proofread) {
@@ -140,4 +175,4 @@ async function fetchEntryMetadata(ref, { language = 'en', wordCountMethod = 'aut
   return meta;
 }
 
-module.exports = { fetchEntryMetadata, countWords, entryTypeFor };
+module.exports = { photoDetails, fetchEntryMetadata, countWords, entryTypeFor };

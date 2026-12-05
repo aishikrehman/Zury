@@ -114,6 +114,10 @@
         next.classList.toggle('d-none', last);
         submit.classList.toggle('d-none', !last);
         count.textContent = zt('Step {n} of {total}', { n: i + 1, total: panes.length });
+        // A thin bar at the card's top fills as the steps go by; steps behind are marked done.
+        const card = form.closest('.z-config') || form;
+        card.style.setProperty('--z-step-pct', `${Math.round(((i + 1) / panes.length) * 100)}%`);
+        links.forEach((a, n) => (a.closest('.step-item') || a).classList.toggle('is-done', n < i));
         if (last) buildReview();
       }
       // The open tab is in the address, so a refresh (or a shared link) opens it again.

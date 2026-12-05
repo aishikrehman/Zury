@@ -5,11 +5,11 @@
    const hrefOf = (tr) => (tr.kind === 'dashboard' ? '/tools/tracking/dashboard/' + tr.code.split('/').map(encodeURIComponent).join('/') : ['fountain', 'feather'].includes(tr.kind) ? '/tools/tracking/' + tr.kind + '/' + encodeURIComponent(tr.code) : /^https?:/.test(tr.code) ? tr.code : '/tools/tracking');
    const can = typeof canRun === 'undefined' ? true : canRun; %>
 <div class="z-src2-head">
-  <span class="z-src2-ic is-track"><i class="ti ti-radar"></i></span>
-  <div class="min-w-0"><b><%= t('Track') %> <span class="badge bg-azure-lt">beta</span></b><small><%= t('Numbers only; nothing is copied') %></small></div>
-  <% if (can) { %><button class="btn btn-sm ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#add-track" aria-expanded="false"><i class="ti ti-plus me-1"></i><%= t('Track') %></button><% } %>
+  <span class="z-src2-ic"><i class="ti ti-radar"></i></span>
+  <div class="min-w-0"><b><%= t('Tracking') %><% if (trackers.length) { %><span class="z-src2-n"><%= formatNumber(trackers.length) %></span><% } %></b></div>
+  <% if (can && trackers.length) { %><button class="z-chat2-icon ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#add-track" aria-expanded="false" title="<%= t('Add') %>" aria-label="<%= t('Add') %>"><i class="ti ti-plus"></i></button><% } %>
 </div>
-<% if (!trackers.length) { %><p class="z-src2-empty"><%= t('Nothing tracked yet.') %></p><% } %>
+<% if (!trackers.length && !can) { %><div class="z-src2-blank"><i class="ti ti-radar"></i><span><%= t('Nothing yet.') %></span></div><% } %>
 <% if (trackers.length) { %>
   <ul class="z-src2-trk" data-src-nums="<%= trackAction %>/numbers">
     <% trackers.forEach((tr) => { %>
@@ -17,7 +17,7 @@
         <span class="z-src2-site"><%- icon(tr.kind) %></span>
         <div class="min-w-0 flex-fill">
           <a class="fw-semibold text-truncate d-block" href="<%= hrefOf(tr) %>" data-trk-name><%= tr.code %><%= tr.category ? ' · ' + tr.category : '' %></a>
-          <small class="text-secondary"><span class="z-src2-tag" data-trk-size><%= (SITES[tr.kind] || SITES.fountain)[0] %></span><span data-trk-n></span></small>
+          <small class="text-secondary"><span data-trk-size><%= t((SITES[tr.kind] || SITES.fountain)[0]) %></span><span data-trk-n></span></small>
         </div>
         <% if (can) { %><div class="z-src2-acts">
           <% if (tr.kind === 'fountain' || tr.kind === 'feather') { %><a class="z-chat2-icon" href="<%= hrefOf(tr) %>" title="<%= t('Words, people, quality') %>" aria-label="<%= t('Analysis') %>"><i class="ti ti-chart-dots"></i></a><% } %>
@@ -29,20 +29,10 @@
   </ul>
 <% } %>
 <% if (can) { %>
-  <%# One box per site; the site picked shows its box (what is typed in the others is kept and sent too). An umbrella or a single contest both work. %>
-  <form method="post" action="<%= trackAction %>" class="z-trk-form collapse" id="add-track">
+  <%# One box: each link's site (Feather, its umbrella, Fountain, Dashboard, CampWiz) is told from the link itself. Open when nothing is tracked yet. %>
+  <form method="post" action="<%= trackAction %>" class="z-trk-form<%= trackers.length ? ' collapse' : ' is-first' %>" id="add-track">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <div class="z-seg z-trk-pick" role="tablist">
-      <% Object.entries(SITES).forEach(([k, v], i) => { %><label><input type="radio" name="site" value="<%= k %>"<%= i ? '' : ' checked' %>><%- icon(k) %><%= t(v[0]) %></label><% }) %>
-    </div>
-    <div class="z-trk-sites">
-      <% Object.entries(SITES).forEach(([k, v]) => { %>
-        <label class="z-trk-site" data-site="<%= k %>">
-          <input type="hidden" name="kind" value="<%= k %>">
-          <textarea class="form-control" name="code" rows="2" placeholder="<%= t(v[1]) %>"></textarea>
-        </label>
-      <% }) %>
-    </div>
-    <div class="d-flex align-items-center gap-2 mt-2"><small class="text-secondary"><i class="ti ti-umbrella"></i> <%= t('An umbrella or a single contest') %></small><button class="btn btn-primary ms-auto" type="submit"><i class="ti ti-radar me-1"></i><%= t('Track') %></button></div>
+    <textarea class="form-control" name="code" rows="2" required aria-label="<%= t('Track') %>" placeholder="https://feather.toolforge.org/contests/…&#10;https://fountain.toolforge.org/editathons/…"></textarea>
+    <div class="d-flex align-items-center gap-2 mt-2"><button class="btn btn-primary ms-auto" type="submit"><%= t('Add') %></button></div>
   </form>
 <% } %>

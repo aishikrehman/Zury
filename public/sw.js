@@ -1,6 +1,6 @@
 // Zury's service worker: lets Zury be installed as an app, shows a page when there is no connection,
 // and shows push notifications. Pages themselves are never kept (they are personal and change).
-const CACHE = 'zury-v1';
+const CACHE = 'zury-v2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (e) => {
@@ -12,9 +12,12 @@ self.addEventListener('activate', (e) => {
 });
 
 // Only page loads are touched: from the network, or the offline page when it fails.
+// The offline page's own pictures come from the cache when the network fails.
+const KEPT = ['/images/logo.svg', '/images/app-192.png'];
 self.addEventListener('fetch', (e) => {
-  if (e.request.mode !== 'navigate') return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
+  if (e.request.mode === 'navigate') return e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
+  const url = new URL(e.request.url);
+  if (url.origin === self.location.origin && KEPT.includes(url.pathname)) e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
 
 self.addEventListener('push', (e) => {

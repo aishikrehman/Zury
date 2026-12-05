@@ -215,7 +215,15 @@ async function userStats(userId, now = new Date(), days = 30) {
     prisma.submission.findMany({ where: { participantId: userId, submittedAt: { gte: from }, contest: { deletedAt: null } }, select: { submittedAt: true } }),
     prisma.submission.groupBy({ by: ['status'], where: { participantId: userId, contest: { deletedAt: null } }, _count: { _all: true } }),
   ]);
-  return { series: dailySeries(rows.map((r) => r.submittedAt), from, now), status: toMap(byStatus, 'status') };
+  const status = toMap(byStatus, 'status');
+  // Events hidden until results: their decided entries count as waiting.
+  const hiddenIds = await require('./reviewService').hiddenEventIds();
+  if (hiddenIds.length) {
+    const { maskStatus } = require('./submissionService');
+    const inHidden = await prisma.submission.groupBy({ by: ['status'], where: { participantId: userId, contestId: { in: hiddenIds } }, _count: { _all: true } });
+    for (const g of inHidden) { const to = maskStatus(g.status); if (to === g.status) continue; status[g.status] -= g._count._all; if (!status[g.status]) delete status[g.status]; status[to] = (status[to] || 0) + g._count._all; }
+  }
+  return { series: dailySeries(rows.map((r) => r.submittedAt), from, now), status };
 }
 
 async function platformStats(now = new Date(), days = 30) {

@@ -36,7 +36,9 @@ async function setupEvent(req, res, next, contest, code) {
   // The series: its own, or its edition's.
   const series = editionOf ? editionOf.series : directSeries;
   const edition = editionOf || null;
-  const settings = rawSettings || { contestId: contest.id, ...defaultSettings(contest.type) };
+  const baseSettings = rawSettings || { contestId: contest.id, ...defaultSettings(contest.type) };
+  // Photo events judged in rounds review with the settings of the round under way.
+  const settings = require('../services/roundService').overlay(contest, baseSettings);
   const participating = wikis.filter((w) => w.status !== 'pending');
   let wikiScope = null;
   if (code) {
@@ -59,6 +61,15 @@ async function setupEvent(req, res, next, contest, code) {
 
   req.contest = rest;
   req.eventSettings = settings;
+  req.baseSettings = baseSettings;
+  res.locals.baseSettings = baseSettings;
+  // Photo events in rounds: the round under way and the one after it (header, review window).
+  res.locals.roundNow = null;
+  if (settings.roundsOn) {
+    const list = require('../services/roundService').all(contest, baseSettings);
+    const n = settings.currentRound;
+    res.locals.roundNow = { n, total: list.length, now: list[n - 1], next: list[n] ? { n: n + 1, ...list[n] } : null };
+  }
   req.settings = eff.settings;
   req.effective = eff;
   req.series = series;
@@ -76,13 +87,30 @@ async function setupEvent(req, res, next, contest, code) {
   req.permissions = scope.permissions;
   req.base = base;
   req.eventBase = eventBase;
+  // Photo events speak of photos, not articles.
+  if (['photo', 'photowalk'].includes(rest.type) && req.t && !req.t.photoWords) {
+    const pw = require('../i18n/photoWords');
+    req.t = pw.wrap(req.t, rest.type);
+    const t2 = pw.wrap(res.locals.t || req.t, rest.type);
+    res.locals.t = t2;
+    res.locals.tn = (one, other, n, values = {}) => t2(n === 1 ? one : other, { n, ...values });
+    res.locals.th = require('./i18n').htmlTranslator(t2);
+  }
   try {
     if (require('../services/participationService').read(settings).rules.editors === 'staff' && (scope.eventRoles || []).includes('jury')) scope.permissions.add('editEvent');
   } catch { /* settings without rules */ }
+  // Hidden until results: for everyone but the organizers, no statistics, reports or tracking figures anywhere.
+  req.hiddenNow = require('../services/reviewService').hiddenFor(req);
+  if (req.hiddenNow) {
+    req.settings = eff.settings = { ...eff.settings, publicStatisticsEnabled: false, juryStatsEnabled: false };
+    scope.permissions.delete('viewStatistics');
+  }
   // Views show the effective values for the wiki in context; eventContest is the event as stored.
   Object.assign(res.locals, {
     syncFrom: req.syncFrom,
+    hiddenNow: req.hiddenNow,
     linkedFrom: req.linkedFrom,
+    linkedSourceUrl: req.linkedFrom ? require('../utils/linkedSource').sourceUrl(participating, req.linkedFrom) : null,
     syncSourceUrl: req.syncFrom ? require('../utils/linkedSource').sourceUrl(participating, req.syncFrom) : null,
     contest: eff.contest,
     eventContest: rest,

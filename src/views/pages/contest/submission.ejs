@@ -15,7 +15,7 @@
           </div>
           <div class="card-actions btn-list">
             <%- include('../../partials/submissionStatus', { s: submission.status }) %>
-            <a class="btn btn-sm btn-outline-secondary" href="<%= submission.url %>" rel="noopener" target="_blank"><i class="ti ti-external-link me-1"></i><%= t("Open on wiki") %></a>
+            <a class="btn btn-sm btn-outline-secondary" href="<%= submission.url %>" rel="noopener" target="_blank"><i class="ti ti-world me-1"></i><%= t("Open on wiki") %></a>
           </div>
         </div>
         <% if (meta.file && meta.file.thumbUrl) { %>
@@ -63,7 +63,7 @@
             <div class="mb-3">
               <div class="small text-secondary mb-1"><%= f.where === 'talk' ? t('At the top of the talk page') : t('At the bottom of the article (above the first category)') %></div>
               <pre class="z-follow-text mb-2"><%= f.text %></pre>
-              <div class="d-flex gap-2"><button type="button" class="btn btn-sm" data-copy="<%= f.text %>"><i class="ti ti-copy me-1"></i><%= t('Copy') %></button><a class="btn btn-sm btn-primary" href="<%= f.url %>" target="_blank" rel="noopener"><i class="ti ti-external-link me-1"></i><%= t('Open the editor') %></a></div>
+              <div class="d-flex gap-2"><button type="button" class="btn btn-sm" data-copy="<%= f.text %>"><i class="ti ti-copy me-1"></i><%= t('Copy') %></button><a class="btn btn-sm btn-primary" href="<%= f.url %>" target="_blank" rel="noopener"><i class="ti ti-pencil me-1"></i><%= t('Open the editor') %></a></div>
             </div>
           <% }) %>
         </div></div>

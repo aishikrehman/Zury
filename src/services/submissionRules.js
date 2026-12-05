@@ -26,7 +26,10 @@ const within = (iso, start, end) => {
  * rules: event-rule problems; block when automatic validation is on.
  * warnings: worth a reviewer's attention but never block.
  */
-function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Set(), entriesByParticipant = 0, allowedWikis }) {
+// Free licences on Commons (by their short names); anything else is checked by a person.
+const FREE = /^(CC[ -]?(BY|0|Zero|PDM)|Public domain|PD|PD-|GFDL|FAL|Free Art|Attribution|ODbL|GPL|LGPL|MIT|BSD|Copyrighted free use|No restrictions)/i;
+
+function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Set(), entriesByParticipant = 0, allowedWikis, existingSha1 = new Set(), teamNames = new Set() }) {
   const hard = [];
   const rules = [];
   const warnings = [];
@@ -57,6 +60,15 @@ function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Se
         rule('resolution', `Resolution ${meta.file.megapixels ?? '?'} MP is below the ${typeConfig.minResolutionMegapixels} MP minimum.`);
       }
       if (meta.file.mime && !meta.file.mime.startsWith('image/')) rules.push('Only image files are accepted.');
+      // The same picture under another file name (Commons' checksum of the file).
+      if (meta.file.sha1 && existingSha1.has(meta.file.sha1)) rule('duplicate', 'The same photo is already in this event under another name.');
+      if (typeConfig.freeLicenceOnly !== false) {
+        if (meta.file.nonFree || (meta.file.license && !FREE.test(meta.file.license))) rule('licence', 'The file is not under a free licence.');
+        else if (!meta.file.license) warnings.push('The licence could not be read.');
+      }
+      // The event's own jury and organizers judge; their photos stay out (Montage does the same).
+      if (typeConfig.excludeTeam !== false && meta.file.uploader && teamNames.has(String(meta.file.uploader).toLowerCase())) rule('team', 'The photo was uploaded by a juror or organizer of this event.');
+      if (typeConfig.ownWorkOnly && !/own work|নিজের কাজ|eigenes werk|travail personnel|trabajo propio|opera propria/i.test(meta.file.credit || '')) rule('ownWork', 'The file is not marked as the uploader’s own work.');
     }
     const required = (typeConfig.requiredCategory || '').replace(/_/g, ' ').trim();
     if (required && !meta.categories.some((c) => c.replace(/_/g, ' ') === required)) rule('category', `Missing the required category “${required}”.`);

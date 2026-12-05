@@ -23,21 +23,21 @@
    // Shortcuts: an event's details, entries and numbers (their own line); a group's table of events and its numbers (beside View event).
    const isGroup = typeof communityCount !== 'undefined' && communityCount;
    const cuts = isGroup ? [[href + '?view=table', 'table', t('Table')], [href.split('/').filter(Boolean).length > 1 ? '/series' + href + '/statistics' : href + '/statistics', 'chart-bar', t('Statistics')]] : [[href, 'info-circle', t('Details')], over ? [href + '/results', 'trophy', t('Results')] : [href + '/submissions', 'files', t('Entries')], [href + '/statistics', 'chart-bar', t('Statistics')]];
-   const cutHtml = cuts.map(([u, ic, lb], ci) => '<a class="btn btn-sm btn-icon z-camp-cut' + (ci === 0 && !isGroup ? ' is-main' : '') + '" href="' + u + '" title="' + h(lb) + '" aria-label="' + h(lb) + '"><i class="ti ti-' + ic + '"></i><span>' + h(lb) + '</span></a>').join('');
    const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(c.startDate)) / span) * 100))) : 0; %>
 <div class="card h-100 z-ev2 z-camp<%= communities > 1 ? ' is-multi' : '' %> is-<%= stColor %> st-<%= c.status %>" style="--z-proj-c: <%= proj.color %>">
   <% if (typeof photo !== 'undefined' && photo) { %><img class="z-ev2-photo" src="<%= photo %>" alt="" loading="lazy" decoding="async"><% } %>
   <div class="card-body">
     <div class="z-camp-top">
       <span class="z-ev2-status is-<%= stColor %>"><i></i><%= t(st.label) %></span>
-      <% if (communities > 1) { %><span class="z-camp-multi" title="<%= t('Many communities, one campaign') %>"><i class="ti ti-world"></i><%= formatNumber(communities) %></span><% } %>
-      <span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span>
+      <% if (communities > 1) { %><span class="z-camp-multi" title="<%= t('Many communities, one campaign') %>"><i class="ti ti-world"></i><%= tn('{n} community', '{n} communities', communities) %></span><% } %>
+      <%# A campaign across communities says so by its stacked border; no words for it. %>
+      <% if (communities <= 1) { %><span class="z-camp-chip" title="<%= CONTEST_TYPES[c.type] || c.type %>"><span class="text-truncate"><%= kind %></span></span><% } %>
       <%- evSrcBadge(c) %>
       <% if (c.visibility === 'private') { %><span class="badge bg-yellow-lt"><%= t('Private') %></span><% } %>
       <% if (over && c.endDate) { %><span class="ms-auto small text-secondary text-nowrap"><%= short(c.endDate) %></span><% } %>
     </div>
     <div class="z-camp-head">
-      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><% } else { %><img class="is-proj" src="<%= proj.logo %>" alt="" loading="lazy"><% } %></span>
+      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><img class="z-camp-proj" src="<%= proj.logo %>" alt="<%= proj.label %>" loading="lazy"><% } else { %><img class="is-proj" src="<%= proj.logo %>" alt="" loading="lazy"><% } %></span>
       <h3 class="z-camp-title"><a href="<%= href %>" class="text-reset"><%= c.title %></a></h3>
     </div>
     <% if (!over) { %>
@@ -59,12 +59,8 @@
       <span class="ms-auto z-camp-comm" title="<%= tn('{n} community', '{n} communities', communities) %>"><% if (wikiList.length) { %><span class="z-camp-langs"><% wikiList.slice(0, 4).forEach((w) => { %><i title="<%= wikiLocal(w) %>"><%= code(w) %></i><% }) %><% if (communities > 4) { %><i class="is-more">+<%= formatNumber(communities - 4) %></i><% } %></span><% } else { %><i class="ti ti-world"></i><b><%= formatNumber(communities) %></b> <%= t('communities') %><% } %></span>
       <% } %>
     </div>
-    <% if (single && cuts.length) { %><div class="z-camp-cuts"><%- cutHtml %></div><% } %>
-    <% if (!single) { %>
-    <div class="z-camp-actions">
-      <a class="btn btn-primary btn-sm" href="<%= href %>"><i class="ti ti-eye me-1"></i><%= t('View event') %></a><%- cutHtml %>
-    </div>
-    <% } %>
+    <%# The way in: a link to the event on the left; its other pages as small icons on the right. %>
+    <div class="z-camp-cuts"><a class="z-camp-go" href="<%= href %>"><%= t('View event') %><i class="ti ti-arrow-right"></i></a><span class="z-camp-icons"><%- (isGroup ? cuts : cuts.slice(1)).map(([u, ic, lb]) => '<a class="z-camp-ico" href="' + u + '" title="' + h(lb) + '" aria-label="' + h(lb) + '"><i class="ti ti-' + ic + '"></i></a>').join('') %></span></div>
     <% if (typeof roles !== 'undefined' && roles.length) { %>
       <div class="mt-2"><% roles.forEach((r) => { %><span class="badge bg-blue-lt me-1"><%= EVENT_ROLES[r] ? t(EVENT_ROLES[r].label) : r %></span><% }) %></div>
     <% } %>

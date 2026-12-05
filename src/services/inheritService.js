@@ -35,7 +35,6 @@ const KEYS = {
   rankBy: { label: 'What the results count', type: 'enum', options: ['articles', 'words', 'points'] },
   reviewMethod: { label: 'How reviewers judge', type: 'enum', options: ['yesno', 'stars', 'number', 'marks'] },
   selfReview: { label: 'Reviewers may review their own entries', type: 'bool' },
-  bulkReviewEnabled: { label: 'Bulk review', type: 'bool' },
   juryStatsEnabled: { label: 'Reviewer statistics for everyone', type: 'bool' },
   wordCountMethod: { label: 'How words are counted', type: 'enum', options: ['auto', 'ztools', 'plain'] },
   // The event's on/off features, with the labels the event form uses.

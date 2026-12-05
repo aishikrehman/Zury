@@ -86,6 +86,13 @@
     } catch (e) { /* no storage */ }
     [...document.body.attributes].forEach((a) => document.body.removeAttribute(a.name));
     [...doc.body.attributes].forEach((a) => document.body.setAttribute(a.name, a.value));
+    // Filter pills keep the width they had (ui.js sets it), so nothing jumps while the scripts start.
+    document.querySelectorAll(':is(.z-pill, .z-ttf).is-locked > select[name]').forEach((sel) => {
+      const twin = doc.querySelector(`:is(.z-pill, .z-ttf) > select[name="${CSS.escape(sel.name)}"]`);
+      if (!twin) return;
+      const pill = sel.parentElement; const next = twin.parentElement;
+      next.dataset.w0 = pill.dataset.w0; next.style.width = pill.style.width; next.classList.add('is-locked');
+    });
     const scripts = doc.body.querySelectorAll('script');
     const keepScripts = [...scripts];
     scripts.forEach((s) => s.remove());
@@ -149,7 +156,8 @@
     if (method === 'get') {
       const q = new URLSearchParams([...data].filter(([, v]) => typeof v === 'string'));
       action.search = q.toString();
-      go(action.href, {}, { push: 'push', keepPlace: false }, () => { location.href = action.href; });
+      // Filters, sorting and pages of this same page: it stays where it is (no jump to the top).
+      go(action.href, {}, { push: 'push', keepPlace: action.pathname === location.pathname ? 'always' : false }, () => { location.href = action.href; });
     } else {
       const body = multipart ? data : new URLSearchParams([...data].filter(([, v]) => typeof v === 'string'));
       go(action.href, { method: 'POST', body }, { push: 'replace', keepPlace: true }, fallback);

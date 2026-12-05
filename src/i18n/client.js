@@ -3,7 +3,7 @@
 const CLIENT_STRINGS = [
   'Check again instead of using a kept result',
   'Exit full screen',
-  'Draft', 'Unmute', 'Mute on this device', '{n} found', 'Could not load.', 'Could not read it now. Try again later.', 'Feather bundle', 'Feather', '{n} people', '{n} articles', '{n} accepted', 'No accepted articles yet.', 'Installed on this device', 'This browser cannot do it.', 'Blocked in this browser’s settings.', 'Could not turn it on. Try again later.', 'times, the {n} biggest articles, since the event began', 'Not yet: the event has only begun.',
+  'Draft', 'Unmute', 'Mute on this device', '{n} found', 'Could not load.', 'Could not read it now. Try again later.', 'Feather bundle', 'Feather', '{n} people', '{n} articles', '{n} accepted', 'No accepted articles yet.', 'Installed on this device', 'This browser cannot do it.', 'Blocked in this browser’s settings.', 'Could not turn it on. Try again later.', 'times, the {n} biggest articles, since the event began', 'Not yet: the event has only begun.', 'on {n} pages', 'joined since {date}', 'No photos yet.', 'New', 'Commons could not be read just now.', 'Not saved.', 'Reported to the organizers.',
   '{n} red templates',
   '{n} errors in sources',
   'Marked as work in progress ({name})',

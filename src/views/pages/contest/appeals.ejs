@@ -3,6 +3,9 @@
 <div class="page-body"><div class="container-xl">
 <%
     const FLAGS = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] };
+    // Photos have no text to shrink, grow or lack sections.
+    const photoEv = ['photo', 'photowalk'].includes(contest.type);
+    if (photoEv) { delete FLAGS.shrunk; delete FLAGS.grew; }
     const openAppeals = appeals.filter((a) => a.status === 'open').length;
     const onMine = (a) => currentUser && (a.submission.reviews || []).some((rv) => rv.jurorId === currentUser.id);
     const mineCount = appeals.filter((a) => a.status === 'open' && onMine(a)).length;
@@ -13,7 +16,7 @@
 <%# The Patrol room: appeals first; below, the patrol list and reviewer progress as sections that fold. %>
 <% const flagOpen = show !== 'all' && !['appeals', 'mine'].includes(show); %>
 <% if (staff) { const vt = (k, icon, label) => `<a class="${(typeof view !== 'undefined' ? view : '') === k ? 'active' : ''}" href="${base}/patrol${k ? '?view=' + k : ''}" title="${h(label)}"><i class="ti ti-${icon}"></i><span>${h(label)}</span></a>`; %>
-<nav class="z-ptabs" aria-label="<%= t('Patrol room') %>"><%- vt('', 'shield-search', t('Patrol')) %><%- vt('decided', 'checks', t('My decisions')) %><%- vt('log', 'list-details', t('Activity')) %><%- vt('sections', 'section', t('Missing sections')) %></nav>
+<nav class="z-ptabs" aria-label="<%= t('Patrol room') %>"><%- vt('', 'shield-search', t('Patrol')) %><%- vt('decided', 'checks', t('My decisions')) %><%- vt('log', 'list-details', t('Activity')) %><% if (!photoEv) { %><%- vt('sections', 'section', t('Missing sections')) %><% } %></nav>
 <% } %>
 <% if (typeof view !== 'undefined' && view === 'jury') { %>
   <%- include('../../partials/juryHub', { jury }) %>
@@ -139,7 +142,7 @@
                   <% if (r.flags.includes('split')) { %><div class="small text-purple mt-1"><i class="ti ti-bulb me-1"></i><%= r.gap ? t('Points far apart: worth a look.') : r.status === 'under_review' ? t('A third look would settle it.') : t('Decided, but the reviewers did not agree: worth a second look.') %></div><% } %>
                 </div>
                 <div class="btn-list flex-nowrap">
-                  <a class="btn btn-sm btn-icon" href="<%= entryUrl(r) %>" target="_blank" rel="noopener" title="<%= t('Open on the wiki') %>" aria-label="<%= t('Open on the wiki') %>"><i class="ti ti-external-link"></i></a>
+                  <a class="btn btn-sm btn-icon" href="<%= entryUrl(r) %>" target="_blank" rel="noopener" title="<%= t('Open on the wiki') %>" aria-label="<%= t('Open on the wiki') %>"><i class="ti ti-world"></i></a>
                   <% if (r.flags.includes('shrunk') && r.revId) { %><a class="btn btn-sm btn-icon" href="<%= entryUrl(r).replace(/\/wiki\/.*$/, '') %>/w/index.php?diff=cur&oldid=<%= r.revId %>" target="_blank" rel="noopener" title="<%= t('Changes since the reviewed revision') %>" aria-label="<%= t('Changes since the reviewed revision') %>"><i class="ti ti-file-diff"></i></a><% } %>
                   <% if (r.flags.includes('deleted')) { %><a class="btn btn-sm btn-icon" href="<%= entryUrl(r).replace(/\/wiki\/.*$/, '') %>/w/index.php?title=Special:Log&type=delete&page=<%= encodeURIComponent(r.title) %>" target="_blank" rel="noopener" title="<%= t('Deletion log') %>" aria-label="<%= t('Deletion log') %>"><i class="ti ti-list-search"></i></a><% } %>
                   <% const act = (a, icon, label, cls, confirm, flag) => `<form method="post" action="${base}/patrol/${r.id}/${a}"${confirm ? ` data-confirm="${h(confirm)}"` : ''}><input type="hidden" name="_csrf" value="${csrfToken}"><input type="hidden" name="show" value="${show}">${flag ? `<input type="hidden" name="flag" value="${flag}">` : ''}<button class="btn btn-sm ${cls}" type="submit" title="${h(label)}"><i class="ti ti-${icon} me-1"></i>${h(label)}</button></form>`; %>

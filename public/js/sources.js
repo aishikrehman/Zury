@@ -37,12 +37,7 @@ document.addEventListener('click', (e) => {
         if (d.failed) { n.innerHTML = ' · <span class="text-danger"><i class="ti ti-alert-triangle"></i> ' + window.zEsc(zt('Could not read it now. Try again later.')) + '</span>'; return; }
         if (d.name) li.querySelector('[data-trk-name]').textContent = d.name;
         const size = li.querySelector('[data-trk-size]');
-        if (d.umbrella != null && !li.querySelector('.z-src2-tag + .z-src2-tag')) {
-          const tag = document.createElement('span');
-          tag.className = 'z-src2-tag' + (d.umbrella ? ' is-umb' : '');
-          tag.innerHTML = '<i class="ti ti-feather"></i>' + window.zEsc(zt(d.umbrella ? 'Feather bundle' : 'Feather'));
-          size.after(tag);
-        }
+        if (d.umbrella) size.textContent = zt('Feather bundle');
         const parts = [];
         if (d.participants != null) parts.push(zt('{n} people', { n: fmt(d.participants) }));
         if (d.articles != null) parts.push(zt('{n} articles', { n: fmt(d.articles) }));
@@ -53,3 +48,13 @@ document.addEventListener('click', (e) => {
     .catch(() => {});
   read(true);
 })();
+
+// A form already open (nothing added yet): its menu item just takes you there instead of closing it.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bs-toggle="collapse"][data-bs-target]');
+  const f = b && document.querySelector(b.getAttribute('data-bs-target') + '.is-first');
+  if (!f) return;
+  e.preventDefault(); e.stopPropagation();
+  f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const box = f.querySelector('textarea'); if (box) box.focus({ preventScroll: true });
+}, true);

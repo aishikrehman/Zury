@@ -160,7 +160,7 @@
       </div>
       <div class="z-cv-acts">
         ${inline ? `<a class="btn btn-sm btn-ghost-secondary btn-icon" href="${esc(toolUrl(q))}" title="${esc(zt('Open in the copy tool'))}" aria-label="${esc(zt('Open in the copy tool'))}"><i class="ti ti-arrows-maximize"></i></a>` : ''}
-        ${q.title || q.oldid ? `<a class="btn btn-sm btn-ghost-secondary btn-icon" href="${esc(reportUrl(q, q.mode === 'compare' ? q.url : ''))}" target="_blank" rel="noopener" title="Earwig" aria-label="Earwig"><i class="ti ti-external-link"></i></a>` : ''}
+        ${q.title || q.oldid ? `<a class="btn btn-sm btn-ghost-secondary btn-icon" href="${esc(reportUrl(q, q.mode === 'compare' ? q.url : ''))}" target="_blank" rel="noopener" title="Earwig" aria-label="Earwig"><i class="ti ti-report-search"></i></a>` : ''}
         ${busy ? '' : `<button type="button" class="btn btn-sm btn-ghost-secondary btn-icon" data-copy-again title="${esc(zt('Check again instead of using a kept result'))}" aria-label="${esc(zt('Check again instead of using a kept result'))}"><i class="ti ti-refresh"></i></button>`}
       </div>
     </div>`;

@@ -9,8 +9,10 @@ document.addEventListener('change', (e) => {
   if (!card || !window.fetch) { form.submit(); return; }
   // Filters in a live card: fetch the new list and swap it in, no page reload.
   const url = location.pathname + '?' + new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== '')).toString();
-  card.style.opacity = '.6';
+  // Dimmed only if the answer takes a moment, so a quick change does not flash.
+  const dim = setTimeout(() => { card.style.transition = 'opacity .2s'; card.style.opacity = '.6'; }, 350);
   fetch(url, { headers: { Accept: 'text/html' } }).then((r) => r.text()).then((html) => {
+    clearTimeout(dim);
     const next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-live]:not([data-chat])');
     if (!next) { location.href = url; return; }
     card.replaceWith(next);
@@ -152,6 +154,8 @@ document.addEventListener('change', (e) => {
   const boxes = [...document.querySelectorAll(`[data-check="${group}"]`)];
   if (box.dataset.checkAll) boxes.forEach((b) => { b.checked = box.checked; });
   const n = boxes.filter((b) => b.checked).length;
+  // The select-all box shows the rows: ticked when all are, half when some are.
+  document.querySelectorAll(`[data-check-all="${group}"]`).forEach((a) => { a.checked = n > 0 && n === boxes.length; a.indeterminate = n > 0 && n < boxes.length; });
   let bar = document.querySelector(`[data-live] [data-bulk-bar="${group}"]`) || document.querySelector(`[data-bulk-bar="${group}"]`);
   // On an event page the selection's buttons sit in the event header, not in a bar over the list.
   const head = document.querySelector('[data-live] .z-bulk-slot') || document.querySelector('.z-bulk-slot');
@@ -200,12 +204,13 @@ document.addEventListener('click', (e) => {
 });
 
 // Messages after an action float in a corner; good news fades by itself.
+// Also one brought in later (the review window loads the next entry in place).
 (function () {
-  const toast = document.querySelector('.z-toast');
-  if (!toast) return;
-  const hide = () => { toast.classList.add('is-hiding'); setTimeout(() => toast.remove(), 300); };
-  toast.querySelector('[data-toast-close]').addEventListener('click', hide);
-  if (toast.hasAttribute('data-autohide')) setTimeout(hide, 5000);
+  const hide = (toast) => { toast.classList.add('is-hiding'); setTimeout(() => toast.remove(), 300); };
+  const arm = (toast) => { if (toast.dataset.armed) return; toast.dataset.armed = '1'; if (toast.hasAttribute('data-autohide')) setTimeout(() => hide(toast), 5000); };
+  document.querySelectorAll('.z-toast').forEach(arm);
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-toast-close]'); if (b && b.closest('.z-toast')) hide(b.closest('.z-toast')); });
+  document.addEventListener('zury:review-swapped', () => document.querySelectorAll('.z-toast').forEach(arm));
 })();
 
 // Import from Fountain: the event type only matters for a new event.
@@ -323,9 +328,14 @@ document.querySelectorAll('form').forEach((form) => {
   const keep = () => {
     const folded = new Map([...live.querySelectorAll('[data-group-toggle]')].map((r) => [r.dataset.groupToggle, r.classList.contains('is-folded')]));
     const s = live.querySelector('.z-psort[aria-sort]');
-    return { folded, sort: s ? { i: s.dataset.psort, dir: s.getAttribute('aria-sort') } : null };
+    const ex = live.querySelector('[data-pexpand]');
+    const only = new Map([...live.querySelectorAll('[data-group-toggle][data-only]')].map((r) => [r.dataset.groupToggle, r.dataset.only]));
+    return { only, folded, sort: s ? { i: s.dataset.psort, dir: s.getAttribute('aria-sort') } : null, all: ex ? ex.getAttribute('aria-pressed') : null };
   };
-  const restore = ({ folded, sort }) => {
+  const restore = ({ only, folded, sort, all }) => {
+    if (only) only.forEach((v, id) => { const r = live.querySelector(`[data-group-toggle="${id}"]`); if (r) r.dataset.only = v; });
+    const ex = all && live.querySelector('[data-pexpand]');
+    if (ex) { const on = all === 'true'; ex.setAttribute('aria-pressed', String(on)); ex.querySelector('.ti').className = 'ti ' + (on ? 'ti-chevrons-up' : 'ti-chevrons-down'); const lb = ex.querySelector('[data-pexpand-label]'); if (lb) lb.textContent = zt(on ? 'Close all' : 'Open all'); }
     live.querySelectorAll('[data-group-toggle]').forEach((r) => {
       const id = r.dataset.groupToggle;
       if (!folded.has(id)) return;
@@ -345,10 +355,13 @@ document.querySelectorAll('form').forEach((form) => {
       const fresh = doc.querySelector('[data-live]:not([data-chat])');
       if (fresh) {
         const was = push ? null : keep();
+        // A quiet refresh redraws the list: no opening animation for what was already open.
+        if (!push) { live.classList.add('z-no-anim'); setTimeout(() => live.classList.remove('z-no-anim'), 3000); }
         live.innerHTML = fresh.innerHTML;
         if (push) history.pushState(null, '', String(url).replace(/\?$/, ''));
-        live.dispatchEvent(new CustomEvent('zury:refreshed', { bubbles: true }));
+        // Open groups first, then tell the page: the open people's entries are loaded again on that signal.
         if (was) restore(was);
+        live.dispatchEvent(new CustomEvent('zury:refreshed', { bubbles: true }));
       }
     } catch { /* keep the list as it is */ }
     busy = false;
@@ -519,8 +532,11 @@ function zuryStripe() {
     body.querySelectorAll('tr.z-group-row[data-group-toggle]').forEach((row) => {
       const alt = k++ % 2 === 1;
       row.classList.toggle('is-alt', alt);
-      const rows = body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`);
-      rows.forEach((r, i) => { r.classList.toggle('is-alt', alt); r.classList.toggle('is-last', i === rows.length - 1); });
+      const only = row.dataset.only || '';
+      const all = [...body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`)];
+      all.forEach((r) => r.classList.toggle('is-off', !!only && r.dataset.st !== only));
+      const rows = all.filter((r) => !r.classList.contains('is-off'));
+      rows.forEach((r, i) => { r.classList.toggle('is-alt', alt); r.classList.toggle('is-last', i === rows.length - 1); r.style.setProperty('--z-i', Math.min(i, 12)); });
     });
   });
 }
@@ -574,27 +590,53 @@ window.addEventListener('load', zuryStripe);
 
 // By participant: the reader's last choices (everyone open, the order) come back on this device.
 (() => {
-  const apply = () => {
+  // refreshed: a quiet refresh, which keeps each person open or closed as the reader left them (only the order is set again).
+  const apply = (refreshed) => {
     const table = document.querySelector('.z-subs-table.is-people');
     if (!table) return;
     let open = null, sort = null;
     try { open = localStorage.getItem('zury.popen'); sort = JSON.parse(localStorage.getItem('zury.psort') || 'null'); } catch (e) { /* fine */ }
     const ex = document.querySelector('[data-pexpand]');
-    if (ex && open === '1' && ex.getAttribute('aria-pressed') !== 'true') ex.click();
+    if (ex && open === '1' && refreshed !== true && ex.getAttribute('aria-pressed') !== 'true') ex.click();
     const b = sort && table.querySelector(`.z-group-head .z-psort[data-psort="${Number(sort.i)}"]`);
     if (b && b.getAttribute('aria-sort') !== sort.dir) { b.setAttribute('aria-sort', sort.dir === 'descending' ? 'ascending' : 'descending'); b.click(); }
   };
   apply();
-  window.addEventListener('load', apply);
-  document.addEventListener('zury:refreshed', apply);
+  window.addEventListener('load', () => apply());
+  document.addEventListener('zury:refreshed', () => apply(true));
 })();
 
 // By participant: a click on a person's row folds or unfolds their entries.
 document.addEventListener('click', (e) => {
   const head = e.target.closest && e.target.closest('[data-group-toggle]');
-  if (!head || e.target.closest('a, button, input, select, label')) return;
+  if (!head || e.target.closest('a, button:not(.z-ptab-all), input, select, label')) return;
   const id = head.dataset.groupToggle;
+  // A tap on one of the person's status cells (accepted, not accepted, pending) shows only those entries;
+  // the same cell again shows them all. Closing the person lets go of it.
+  if (e.target.closest('.z-ptab-all')) {
+    delete head.dataset.only;
+    if (head.classList.contains('is-folded')) {
+      head.classList.remove('is-folded');
+      document.querySelectorAll(`tr[data-group="${id}"]`).forEach((r) => { r.hidden = false; });
+      if (head.dataset.lazy === '1') zuryPeopleRows(head.closest('table'), [id]);
+    }
+    zuryStripe();
+    return;
+  }
+  const cell = e.target.closest('.z-pcell:is(.is-ok, .is-bad, .is-wait)');
+  if (cell && cell.dataset.n !== '0') {
+    const st = ['is-ok', 'is-bad', 'is-wait'].find((c) => cell.classList.contains(c));
+    if (head.dataset.only === st && !head.classList.contains('is-folded')) delete head.dataset.only; else head.dataset.only = st;
+    if (head.classList.contains('is-folded')) {
+      head.classList.remove('is-folded');
+      document.querySelectorAll(`tr[data-group="${id}"]`).forEach((r) => { r.hidden = false; });
+      if (head.dataset.lazy === '1') zuryPeopleRows(head.closest('table'), [id]);
+    }
+    zuryStripe();
+    return;
+  }
   const open = !head.classList.toggle('is-folded');
+  if (!open && head.dataset.only) { delete head.dataset.only; zuryStripe(); }
   document.querySelectorAll(`tr[data-group="${id}"]`).forEach((r) => { r.hidden = !open; });
   if (open && head.dataset.lazy === '1') zuryPeopleRows(head.closest('table'), [id]);
 });
@@ -652,45 +694,10 @@ document.addEventListener('change', (e) => {
     e.target.closest('.z-imp-tabs').querySelectorAll('.nav-link').forEach((l) => l.classList.toggle('active', l.contains(e.target)));
   }
   if (e.target.matches && e.target.matches('[data-imp-file]') && e.target.files[0]) {
-    const box = document.getElementById('imp-text');
+    const box = document.getElementById(e.target.dataset.impFile || 'imp-text');
     e.target.files[0].text().then((txt) => { box.value = txt; box.focus(); });
   }
 });
-
-// A reviewer's note: a click on its icon shows it under the icon, where it stays as the page
-// scrolls (it is placed on the page, so a scrolling table can't clip it). A click anywhere else,
-// or on the icon again, closes it.
-(() => {
-  let open = null;
-  const close = () => { if (open) { open.float.remove(); open.btn.classList.remove('is-open'); open = null; } };
-  const place = () => {
-    if (!open) return;
-    const r = open.btn.getBoundingClientRect();
-    const w = Math.min(352, document.documentElement.clientWidth - 24);
-    open.float.style.width = `${w}px`;
-    open.float.style.left = `${Math.max(12, Math.min(r.left - 8, document.documentElement.clientWidth - w - 12)) + window.scrollX}px`;
-    open.float.style.top = `${r.bottom + 6 + window.scrollY}px`;
-  };
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest && e.target.closest('[data-toggle-open]');
-    if (open && open.float.contains(e.target)) return;
-    if (btn && open && open.btn === btn) return close();
-    close();
-    if (!btn) return;
-    const pop = btn.querySelector('.z-note-pop');
-    if (!pop) return;
-    const float = document.createElement('div');
-    float.className = 'z-note-float small';
-    float.textContent = pop.textContent;
-    document.body.append(float);
-    btn.classList.add('is-open');
-    open = { btn, float };
-    place();
-  });
-  window.addEventListener('resize', place);
-  // Sliding a table sideways moves the icon: the note follows it.
-  document.addEventListener('scroll', (e) => { if (open && e.target !== document && e.target.contains && e.target.contains(open.btn)) place(); }, { capture: true, passive: true });
-})();
 
 // By participant: a click on a heading sorts the people (each keeps their entries under them).
 document.addEventListener('click', (e) => {
@@ -708,7 +715,15 @@ document.addEventListener('click', (e) => {
   if (e.isTrusted) { try { localStorage.setItem('zury.psort', JSON.stringify({ i, dir: desc ? 'descending' : 'ascending' })); } catch (err) { /* fine */ } }
   const groups = [...body.querySelectorAll('tr.z-group-row')].map((row) => ({ row, rows: [...body.querySelectorAll(`tr[data-group="${row.dataset.groupToggle}"]`)] }));
   const key = btn.dataset.key;
-  const val = (g) => { const cell = g.row.querySelector('.z-pgrid').children[i]; if (btn.dataset.kind !== 'num') return cell.textContent.trim().toLowerCase(); return Number((key ? cell.dataset[key] : cell.dataset.v) || 0); };
+  // The person's cells in heading order (name, rank, all, accepted, not accepted, pending); the row also holds
+  // phone-only pieces, so cells are found by kind, not by place.
+  const cellsOf = (row) => [...row.querySelectorAll('.z-pgrid > :is(.z-pg-name, [data-v], .z-pcell)')];
+  const val = (g) => {
+    const cell = cellsOf(g.row)[i];
+    if (!cell) return btn.dataset.kind === 'num' ? 0 : '';
+    if (btn.dataset.kind !== 'num') { const n = cell.querySelector('a, span:not(.z-pg-sub)') || cell; return n.textContent.trim().toLowerCase(); }
+    return Number((key ? cell.dataset[key] : cell.dataset.v) || 0);
+  };
   groups.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'number' ? x - y : x.localeCompare(y); return desc ? -c : c; });
   groups.forEach((g) => { body.appendChild(g.row); g.rows.forEach((r) => body.appendChild(r)); });
   if (typeof zuryStripe === 'function') zuryStripe();
@@ -1525,9 +1540,372 @@ document.addEventListener('click', (e) => {
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (!(t instanceof HTMLInputElement) || t.type !== 'checkbox') return;
-    if (t.dataset.checkAll) {
+    // A group of [data-check] boxes (the first handler) is not a form's: leave it alone.
+    if (t.dataset.checkAll && document.querySelector(`input[type="checkbox"][form="${t.dataset.checkAll}"]`)) {
       document.querySelectorAll(`input[type="checkbox"][form="${t.dataset.checkAll}"]`).forEach((b) => { if (!b.closest('[hidden]')) b.checked = t.checked; });
       sync(t.dataset.checkAll);
     } else if (t.getAttribute('form') && document.querySelector(`[data-check-count="${t.getAttribute('form')}"], [data-needs-check="${t.getAttribute('form')}"]`)) sync(t.getAttribute('form'));
+  });
+})();
+
+// Filter pills keep one width: the width the pill has with its first ("All …") choice. A longer
+// choice fades out before the arrow (the pill draws it) and shows whole on hover; the row never jumps.
+(function () {
+  const lock = (s) => {
+    const pill = s.parentElement;
+    if (pill.dataset.w0) return;
+    // Measured as it looks unchosen (first choice, not bold), so every state has the same width.
+    const i = s.selectedIndex;
+    const on = pill.classList.contains('is-on');
+    pill.classList.remove('is-on');
+    s.selectedIndex = 0;
+    const w = pill.getBoundingClientRect().width;
+    s.selectedIndex = i;
+    if (on) pill.classList.add('is-on');
+    if (!w) return;
+    pill.dataset.w0 = String(Math.ceil(w));
+    pill.style.width = pill.dataset.w0 + 'px';
+    pill.classList.add('is-locked');
+  };
+  const tip = (s) => { const o = s.selectedOptions[0]; s.title = o && s.selectedIndex > 0 ? o.text : ''; };
+  document.querySelectorAll('.z-pill > select, .z-ttf > select').forEach((s) => { lock(s); tip(s); });
+  document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.z-pill > select, .z-ttf > select')) tip(e.target); });
+})();
+
+
+
+// Rounds page: each round's fields follow its marking type and how entries go on.
+document.addEventListener('change', (e) => {
+  const row = e.target.closest && e.target.closest('.z-round-row');
+  if (!row) return;
+  if (e.target.name === 'method') row.querySelector('[data-round-range]').hidden = e.target.value !== 'number';
+  if (e.target.name === 'advance') row.querySelectorAll('[data-adv]').forEach((x) => { x.hidden = x.dataset.adv !== e.target.value; });
+  if (e.target.name === 'remove') row.classList.toggle('is-removed', e.target.checked);
+});
+
+// Photos by participant: each person's row scrolls sideways; the arrow shows while more is hidden.
+(function () {
+  const fit = (row) => { const go = row.parentElement.querySelector('[data-pstrip-go]'); if (go) go.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4; };
+  const all = () => document.querySelectorAll('[data-pstrip]').forEach(fit);
+  document.addEventListener('scroll', (e) => { if (e.target.matches && e.target.matches('[data-pstrip]')) fit(e.target); }, true);
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest && e.target.closest('[data-pstrip-go]');
+    if (!go) return;
+    const row = go.parentElement.querySelector('[data-pstrip]');
+    row.scrollBy({ left: row.clientWidth * 0.8, behavior: 'smooth' });
+  });
+  window.addEventListener('resize', all);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
+  window.addEventListener('load', all);
+})();
+
+// Photo viewer: a picture fills the screen; wheel or +/− zooms where the pointer is, drag moves
+// it, double-click zooms in or out; ←/→ go through the other pictures of the page; C pins the
+// one shown on the left to compare it, side by side, with the next ones (zoom and move together).
+// Opened by [data-view-open] inside an element carrying data-view="<large picture>" (and
+// data-view-title); the pictures of its [data-view-set] (else of the page) are the ones gone through.
+(function () {
+  let root = null; let list = []; let at = 0; let pin = -1;
+  let z = 1; let tx = 0; let ty = 0;
+  const T = (s) => (window.zt ? window.zt(s) : s);
+  const btn = (v, icon, label) => `<button type="button" data-v="${v}" title="${T(label)}" aria-label="${T(label)}"><i class="ti ti-${icon}"></i></button>`;
+  const build = () => {
+    root = document.createElement('div');
+    root.className = 'z-viewer';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.innerHTML = '<div class="z-viewer-stage"><figure class="z-viewer-pane" data-pane="pin" hidden><img alt=""><figcaption></figcaption></figure><figure class="z-viewer-pane" data-pane="main"><img alt=""><figcaption></figcaption></figure></div>'
+      + '<div class="z-viewer-bar">' + btn('prev', 'chevron-left', 'Previous') + '<span class="z-viewer-n"></span>' + btn('next', 'chevron-right', 'Next')
+      + '<span class="z-viewer-sep"></span>' + btn('out', 'zoom-out', 'Zoom out') + btn('in', 'zoom-in', 'Zoom in') + btn('fit', 'arrows-minimize', 'Fit')
+      + btn('pin', 'layout-columns', 'Compare side by side') + '<span class="z-viewer-sep"></span>' + btn('close', 'x', 'Close') + '</div>';
+    document.body.appendChild(root);
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b) return;
+      ({ prev: () => go(-1), next: () => go(1), in: () => zoomBy(1.5), out: () => zoomBy(1 / 1.5), fit: reset, pin: togglePin, close })[b.dataset.v]();
+    });
+    root.querySelectorAll('.z-viewer-pane').forEach((pane) => {
+      pane.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, pane, e.clientX, e.clientY); }, { passive: false });
+      pane.addEventListener('dblclick', (e) => { if (z > 1.05) reset(); else zoomBy(3, pane, e.clientX, e.clientY); });
+      let drag = null;
+      pane.addEventListener('pointerdown', (e) => { if (z <= 1) return; drag = { x: e.clientX, y: e.clientY, tx, ty }; pane.setPointerCapture(e.pointerId); pane.classList.add('is-drag'); });
+      pane.addEventListener('pointermove', (e) => { if (!drag) return; tx = drag.tx + e.clientX - drag.x; ty = drag.ty + e.clientY - drag.y; apply(); });
+      const end = () => { drag = null; pane.classList.remove('is-drag'); };
+      pane.addEventListener('pointerup', end);
+      pane.addEventListener('pointercancel', end);
+    });
+  };
+  const apply = () => root.querySelectorAll('.z-viewer-pane img').forEach((img) => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`; });
+  const reset = () => { z = 1; tx = 0; ty = 0; apply(); };
+  const zoomBy = (k, pane, cx, cy) => {
+    const p = (pane || root.querySelector('[data-pane="main"]')).getBoundingClientRect();
+    const x = cx == null ? p.width / 2 : cx - p.left;
+    const y = cy == null ? p.height / 2 : cy - p.top;
+    const z2 = Math.min(12, Math.max(1, z * k));
+    tx = x - (x - tx) * (z2 / z); ty = y - (y - ty) * (z2 / z); z = z2;
+    if (z === 1) { tx = 0; ty = 0; }
+    apply();
+  };
+  const fill = (pane, item) => {
+    const img = pane.querySelector('img');
+    pane.classList.add('is-busy');
+    img.onload = () => pane.classList.remove('is-busy');
+    img.onerror = () => pane.classList.remove('is-busy');
+    img.referrerPolicy = 'no-referrer';
+    img.src = item.dataset.view;
+    pane.querySelector('figcaption').textContent = item.dataset.viewTitle || '';
+  };
+  const show = () => {
+    fill(root.querySelector('[data-pane="main"]'), list[at]);
+    const pp = root.querySelector('[data-pane="pin"]');
+    pp.hidden = pin < 0;
+    if (pin >= 0) fill(pp, list[pin]);
+    root.classList.toggle('is-compare', pin >= 0);
+    root.querySelector('[data-v="pin"]').classList.toggle('is-on', pin >= 0);
+    root.querySelector('.z-viewer-n').textContent = list.length > 1 ? `${at + 1} / ${list.length}` : '';
+    root.querySelectorAll('[data-v="prev"], [data-v="next"], [data-v="pin"]').forEach((b) => { b.disabled = list.length < 2; });
+    reset();
+  };
+  const go = (d) => {
+    if (list.length < 2) return;
+    at = (at + d + list.length) % list.length;
+    if (at === pin) at = (at + d + list.length) % list.length;
+    show();
+  };
+  const togglePin = () => { if (pin >= 0) { pin = -1; show(); return; } if (list.length < 2) return; pin = at; go(1); };
+  const close = () => { root.hidden = true; document.documentElement.classList.remove('z-viewing'); pin = -1; };
+  const open = (item) => {
+    if (!root) build();
+    const scope = item.closest('[data-view-set]') || document;
+    list = [...scope.querySelectorAll('[data-view]')].filter((x) => x.dataset.view);
+    at = Math.max(0, list.indexOf(item)); pin = -1;
+    root.hidden = false;
+    document.documentElement.classList.add('z-viewing');
+    show();
+  };
+  window.zuryViewPhoto = open;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-view-open]');
+    if (!b) return;
+    const item = b.closest('[data-view]');
+    if (!item) return;
+    e.preventDefault(); e.stopPropagation();
+    open(item);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (!root || root.hidden) return;
+    const act = { Escape: close, ArrowLeft: () => go(-1), ArrowRight: () => go(1), '+': () => zoomBy(1.5), '=': () => zoomBy(1.5), '-': () => zoomBy(1 / 1.5), 0: reset, c: togglePin, C: togglePin }[e.key];
+    if (!act) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    act();
+  }, true);
+})();
+
+// A map of photos (Wikimedia Maps tiles, web Mercator): fits the pins, wheel or buttons zoom,
+// drag moves; a pin shows the photo with links to open it or see it large.
+(function () {
+  const el = document.querySelector('[data-map]');
+  if (!el) return;
+  let pts = []; try { pts = JSON.parse(el.dataset.points || '[]'); } catch { pts = []; }
+  const T = 256;
+  const px = (lat, lon, z) => { const n = T * 2 ** z; const s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
+  const tiles = document.createElement('div'); tiles.className = 'z-map-tiles';
+  const pins = document.createElement('div'); pins.className = 'z-map-pins';
+  const card = document.createElement('div'); card.className = 'z-map-card'; card.hidden = true;
+  const zoomBox = document.createElement('div'); zoomBox.className = 'z-map-zoom';
+  zoomBox.innerHTML = '<button type="button" data-z="1" aria-label="+">+</button><button type="button" data-z="-1" aria-label="−">−</button>';
+  el.append(tiles, pins, card, zoomBox);
+  let z = 2; let cx = 0; let cy = 0; // the map's centre, in pixels at zoom z
+  const fit = () => {
+    const w = el.clientWidth; const h = el.clientHeight;
+    if (!pts.length) { z = 2; [cx, cy] = px(23.7, 90.4, z); return; }
+    for (z = 17; z > 1; z -= 1) {
+      const xy = pts.map((p) => px(p.a, p.o, z));
+      const xs = xy.map((q) => q[0]); const ys = xy.map((q) => q[1]);
+      if (Math.max(...xs) - Math.min(...xs) < w - 80 && Math.max(...ys) - Math.min(...ys) < h - 80) { cx = (Math.max(...xs) + Math.min(...xs)) / 2; cy = (Math.max(...ys) + Math.min(...ys)) / 2; return; }
+    }
+    const xy = pts.map((p) => px(p.a, p.o, z)); cx = xy.reduce((a, q) => a + q[0], 0) / xy.length; cy = xy.reduce((a, q) => a + q[1], 0) / xy.length;
+  };
+  const draw = () => {
+    const w = el.clientWidth; const h = el.clientHeight; const n = 2 ** z;
+    const x0 = cx - w / 2; const y0 = cy - h / 2;
+    const html = [];
+    for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + h) / T); ty += 1) {
+      if (ty < 0 || ty >= n) continue;
+      for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + w) / T); tx += 1) {
+        const wx = ((tx % n) + n) % n;
+        html.push('<img alt="" draggable="false" src="https://maps.wikimedia.org/osm-intl/' + z + '/' + wx + '/' + ty + '.png" style="left:' + (tx * T - x0) + 'px;top:' + (ty * T - y0) + 'px">');
+      }
+    }
+    tiles.innerHTML = html.join('');
+    pins.innerHTML = '';
+    pts.forEach((p, i) => {
+      const [x, y] = px(p.a, p.o, z);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'z-map-pin is-' + (p.s || ''); b.dataset.i = i; b.title = p.t;
+      b.style.left = (x - x0) + 'px'; b.style.top = (y - y0) + 'px';
+      if (p.th) b.style.backgroundImage = 'url("' + p.th + '")';
+      pins.appendChild(b);
+    });
+  };
+  const zoomAt = (d, mx, my) => {
+    const z2 = Math.max(1, Math.min(18, z + d)); if (z2 === z) return;
+    const w = el.clientWidth; const h = el.clientHeight;
+    const ox = (mx == null ? w / 2 : mx) - w / 2; const oy = (my == null ? h / 2 : my) - h / 2;
+    const k = 2 ** (z2 - z);
+    cx = (cx + ox) * k - ox; cy = (cy + oy) * k - oy; z = z2;
+    card.hidden = true; draw();
+  };
+  el.addEventListener('wheel', (e) => { e.preventDefault(); const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  zoomBox.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (b) zoomAt(Number(b.dataset.z)); });
+  let drag = null; let moved = false;
+  el.addEventListener('pointerdown', (e) => { if (e.target.closest('.z-map-card, .z-map-zoom')) return; drag = { x: e.clientX, y: e.clientY, cx, cy }; moved = false; });
+  window.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; const dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; cx = drag.cx - dx; cy = drag.cy - dy; if (moved) { el.classList.add('is-drag'); draw(); } });
+  window.addEventListener('pointerup', () => { drag = null; el.classList.remove('is-drag'); });
+  el.addEventListener('click', (e) => {
+    if (moved) { moved = false; return; }
+    const pin = e.target.closest('.z-map-pin');
+    if (!pin) { if (!e.target.closest('.z-map-card, .z-map-zoom')) card.hidden = true; return; }
+    const p = pts[Number(pin.dataset.i)];
+    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    card.innerHTML = '<div data-view="' + esc(p.v) + '" data-view-title="' + esc(p.t) + '">' + (p.th ? '<img src="' + esc(p.th) + '" alt="" referrerpolicy="no-referrer">' : '') + '<div class="z-map-card-t">' + esc(p.t) + '</div><div class="z-map-card-a"><a href="' + esc(p.u) + '">' + esc(el.dataset.open) + '</a>' + (p.v ? '<button type="button" data-view-open>' + esc(el.dataset.viewLabel) + '</button>' : '') + '</div></div>';
+    card.style.left = pin.style.left; card.style.top = pin.style.top;
+    // Near the top edge the card opens below the pin, so it is not cut off.
+    card.classList.toggle('is-below', parseFloat(pin.style.top) < 250);
+    card.hidden = false;
+  });
+  window.addEventListener('resize', draw);
+  fit(); draw();
+})();
+
+// Copy a field's text: <button data-copy-from="#id">. The button says so for a moment.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-copy-from]');
+  if (!b) return;
+  const f = document.querySelector(b.dataset.copyFrom);
+  if (!f) return;
+  const done = () => { b.classList.add('btn-success'); setTimeout(() => b.classList.remove('btn-success'), 1200); };
+  if (navigator.clipboard) navigator.clipboard.writeText(f.value || f.textContent).then(done, () => { f.select(); document.execCommand('copy'); done(); });
+  else { f.select(); document.execCommand('copy'); done(); }
+});
+
+// A ranking board: drag photos into order, or move one with its arrows; the numbers follow.
+(function () {
+  const list = document.querySelector('[data-rank-list]');
+  if (!list) return;
+  const renumber = () => list.querySelectorAll('[data-rank-item]').forEach((li, i) => { li.querySelector('[data-rank-no]').textContent = (i + 1).toLocaleString(document.documentElement.lang || undefined); });
+  let dragged = null;
+  list.addEventListener('dragstart', (e) => { dragged = e.target.closest('[data-rank-item]'); if (dragged) { dragged.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; } });
+  list.addEventListener('dragend', () => { if (dragged) dragged.classList.remove('is-drag'); dragged = null; renumber(); });
+  list.addEventListener('dragover', (e) => {
+    if (!dragged) return;
+    e.preventDefault();
+    const over = e.target.closest('[data-rank-item]');
+    if (!over || over === dragged) return;
+    const r = over.getBoundingClientRect();
+    const after = (e.clientY - r.top) / r.height > 0.5 || ((e.clientY - r.top) / r.height > 0.2 && (e.clientX - r.left) / r.width > 0.5);
+    list.insertBefore(dragged, after ? over.nextSibling : over);
+  });
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rank-move]');
+    if (!b) return;
+    const li = b.closest('[data-rank-item]');
+    if (Number(b.dataset.rankMove) < 0 && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+    else if (Number(b.dataset.rankMove) > 0 && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+    renumber();
+    b.focus();
+  });
+})();
+
+// Photo grids: small, medium or large pictures ([data-thumb-size] buttons). Kept per browser.
+(function () {
+  const KEY = 'zury.thumb';
+  const set = (v) => { const h = document.documentElement; h.classList.remove('z-th-s', 'z-th-l'); if (v === 's' || v === 'l') h.classList.add('z-th-' + v); document.querySelectorAll('[data-thumb-size]').forEach((b) => b.classList.toggle('active', b.dataset.thumbSize === (v || 'm'))); };
+  let v = 'm'; try { v = localStorage.getItem(KEY) || 'm'; } catch { v = 'm'; }
+  set(v);
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-thumb-size]'); if (!b) return; try { localStorage.setItem(KEY, b.dataset.thumbSize); } catch { /* none */ } set(b.dataset.thumbSize); });
+  document.addEventListener('zury:review-swapped', () => { try { set(localStorage.getItem(KEY) || 'm'); } catch { set('m'); } });
+})();
+
+// A reviewer's note: the speech icon by their name. Pointing at it shows the note in a small card by the icon
+// (below, or above when there's no room); a click or tap keeps it open until a click elsewhere, Esc, or the
+// icon again. The card sits on the page, so a scrolling table can't clip it, and follows the icon as things scroll.
+(() => {
+  let tip = null; let btn = null; let pinned = false; let timer = 0;
+  const close = () => { if (tip) tip.remove(); if (btn) { btn.classList.remove('is-on'); btn.setAttribute('aria-expanded', 'false'); } tip = null; btn = null; pinned = false; };
+  const place = () => {
+    if (!tip) return;
+    if (!btn.isConnected) return close();
+    const r = btn.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const w = tip.offsetWidth; const h = tip.offsetHeight;
+    const cx = r.left + r.width / 2;
+    const left = Math.max(12, Math.min(cx - 22, vw - w - 12));
+    const up = r.bottom + 10 + h > window.innerHeight && r.top - 10 - h > 0;
+    tip.classList.toggle('is-up', up);
+    tip.style.left = left + 'px';
+    tip.style.top = (up ? r.top - 10 - h : r.bottom + 10) + 'px';
+    tip.style.setProperty('--ax', Math.max(12, Math.min(cx - left, w - 12)) + 'px');
+  };
+  const open = (b) => {
+    if (btn === b) return;
+    close();
+    const src = document.getElementById(b.dataset.noteOpen);
+    if (!src) return;
+    tip = document.createElement('div');
+    tip.className = 'z-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.innerHTML = src.innerHTML;
+    document.body.append(tip);
+    btn = b;
+    b.classList.add('is-on');
+    b.setAttribute('aria-expanded', 'true');
+    place();
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-note-open]');
+    if (b) {
+      e.preventDefault();
+      if (btn === b && pinned) return close();
+      open(b); pinned = true;
+      return;
+    }
+    if (tip && !tip.contains(e.target)) close();
+  });
+  const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+  document.addEventListener('mouseover', (e) => {
+    if (!fine.matches || pinned) return;
+    const b = e.target.closest && e.target.closest('[data-note-open]');
+    const inTip = tip && tip.contains(e.target);
+    clearTimeout(timer);
+    if (b) timer = setTimeout(() => open(b), 120);
+    else if (tip && !inTip) timer = setTimeout(close, 150);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tip) { const b = btn; close(); b.focus(); } });
+  window.addEventListener('resize', place);
+  document.addEventListener('scroll', place, { capture: true, passive: true });
+  document.addEventListener('zury:refreshed', () => {
+    if (!btn || btn.isConnected) return place();
+    const again = document.querySelector('[data-note-open="' + btn.dataset.noteOpen + '"]');
+    const keep = pinned;
+    close();
+    if (again && keep) { open(again); pinned = true; }
+  });
+})();
+
+
+// Tables on a phone: each row a small card, like the events list: the first cell as its title, the
+// others as "label value" (labels from the header). Tables with form fields, and grids, stay tables.
+(function () {
+  const skip = '.z-ev-table, .z-perm, .z-ss-matrix, .z-reach-grid, .z-subs-table, .z-no-stack';
+  document.querySelectorAll('table.card-table, table.z-an-table').forEach((tb) => {
+    if (tb.matches(skip) || tb.querySelector('input, select, textarea, form')) return;
+    const heads = [...tb.querySelectorAll('thead th')];
+    if (heads.length < 3) return;
+    const label = (th) => (th.textContent.trim() || th.getAttribute('title') || (th.querySelector('[title]') || {}).title || '');
+    tb.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((td, i) => { if (i && heads[i]) td.setAttribute('data-label', label(heads[i])); });
+    });
+    tb.classList.add('z-rtable');
   });
 })();

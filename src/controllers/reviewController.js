@@ -102,6 +102,8 @@ async function entries(req, res, next) {
 // The review window: one entry at a time.
 async function window(req, res, next) {
   try {
+    // A ranking round has its own board.
+    if (req.settings.reviewMethod === 'rank') return require('./roundController').rankPage(req, res, next);
     const wikis = judgedWikis(req);
     if (wikis && !wikis.length) {
       const err = new Error("You don't have permission to do that.");
@@ -200,7 +202,7 @@ async function window(req, res, next) {
         res.locals.entryAppeal = here ? { ...here.a, rights: here.r } : null;
       }
       // My reviews, newest first, for the list's second tab (opened in this same window).
-      res.locals.myList = await prisma.review.findMany({ where: { contestId: req.contest.id, jurorId: req.user.id }, orderBy: { updatedAt: 'desc' }, take: 300, select: { decision: true, submission: { select: { id: true, title: true, participant: { select: { username: true } } } } } }).catch(() => []);
+      res.locals.myList = await prisma.review.findMany({ where: { contestId: req.contest.id, jurorId: req.user.id }, orderBy: { updatedAt: 'desc' }, take: 300, select: { decision: true, points: true, comment: true, submission: { select: { id: true, title: true, metadata: true, status: true, participant: { select: { username: true } } } } } }).catch(() => []);
       // Entries given to this reviewer (by automatic assignment or by hand), still waiting for their review.
       const meId = viewer ? viewer.id : req.user.id;
       const [asg, myDec] = await Promise.all([
@@ -224,9 +226,28 @@ async function window(req, res, next) {
     res.locals.revChanged = revChanged;
     let minWords = 0;
     try { minWords = Number(require('../events/eventTypes').readTypeConfig(req.contest.type, (req.eventSettings || {}).typeConfig).minWordCount) || 0; } catch { minWords = 0; }
+    const blind = reviewService.blindFor(req, req.contest, req.eventSettings);
+    res.locals.hideNames = blind && ['photo', 'photowalk'].includes(req.contest.type);
+    if (['photo', 'photowalk'].includes(req.contest.type)) {
+      const fv = await prisma.fave.findMany({ where: { contestId: req.contest.id, userId: req.user.id }, orderBy: { createdAt: 'desc' }, take: 300, select: { submissionId: true } });
+      res.locals.myFaves = new Set(fv.map((f) => f.submissionId));
+      res.locals.faveList = fv.length ? await prisma.submission.findMany({ where: { id: { in: fv.map((f) => f.submissionId) } }, select: { id: true, title: true, metadata: true } }) : [];
+    }
+    if (blind) {
+      const strip = (s) => { if (s && typeof s === 'object') { if ('participant' in s) s.participant = null; if ('submittedBy' in s) s.submittedBy = null; } };
+      strip(entry);
+      ['pickList', 'assignedList'].forEach((k) => (res.locals[k] || []).forEach(strip));
+      (res.locals.myList || []).forEach((r) => strip(r.submission));
+      (res.locals.appealList || []).forEach((a) => { a.by = ''; });
+    }
     res.render('pages/contest/review', {
       title: `Review — ${req.contest.title}`,
+      blind,
+      reviewChecklist: require('../services/participationService').read(req.eventSettings || {}).checklist,
+      awards: require('../services/awardService').list(require('../events/eventTypes').readTypeConfig(req.contest.type, (req.eventSettings || {}).typeConfig)),
       minWords,
+      // Hidden until results: participants are not told of decisions, so no "tell the participant" choice.
+      hiddenEvent: reviewService.hiddenMode(req.eventSettings) && !req.contest.resultsPublishedAt,
       handTo,
       blocked,
       entry,
@@ -235,18 +256,18 @@ async function window(req, res, next) {
       validation: entry ? JSON.parse(entry.validation || '{}') : null,
       mine: entry ? entry.reviews.find((r) => r.jurorId === req.user.id) || null : null,
       // Secret ballot: other reviews stay hidden from reviewers until the entry is decided.
-      others: entry && !(req.eventSettings.secretBallot && ['pending', 'validated', 'under_review'].includes(entry.status) && !req.scope.permissions.has('manageEvent')) ? entry.reviews.filter((r) => r.jurorId !== req.user.id) : [],
+      others: entry && !reviewService.hiddenFor(req, req.contest, req.eventSettings) && !(req.eventSettings.secretBallot && ['pending', 'validated', 'under_review'].includes(entry.status) && !req.scope.permissions.has('manageEvent')) ? entry.reviews.filter((r) => r.jurorId !== req.user.id) : [],
       scheme: reviewService.markScheme(req.eventSettings),
       required: Math.max(1, req.eventSettings.requiredReviews || 1),
       queue: q,
       progress: await reviewService.progress(req.contest.id, { wiki: req.wikiScope?.wiki }),
       // Reviewer statistics: for everyone when the event shows them, else for its organizers.
-      activity: (() => { const r = require('../services/participationService').read(req.eventSettings).rules.stats; const org = req.scope.permissions.has('manageEvent'); return org ? r !== 'off' || true : r === 'anyone' || r === 'reviewers'; })() ? await reviewService.juryActivity(req.contest.id, { wiki: req.wikiScope?.wiki }) : [],
+      activity: !reviewService.hiddenFor(req, req.contest, req.eventSettings) && (() => { const r = require('../services/participationService').read(req.eventSettings).rules.stats; const org = req.scope.permissions.has('manageEvent'); return org ? r !== 'off' || true : r === 'anyone' || r === 'reviewers'; })() ? await reviewService.juryActivity(req.contest.id, { wiki: req.wikiScope?.wiki }) : [],
       position: id ? q.ids.indexOf(id) + 1 : 0,
       filters,
       filterQuery,
       // People with entries here, for the participant filter (the busiest 200).
-      writers: await prisma.submission.groupBy({ by: ['participantId'], where: { contestId: req.contest.id, ...(wikis && { wiki: { in: wikis } }) }, _count: { _all: true }, orderBy: { _count: { participantId: 'desc' } }, take: 200 })
+      writers: blind ? [] : await prisma.submission.groupBy({ by: ['participantId'], where: { contestId: req.contest.id, ...(wikis && { wiki: { in: wikis } }) }, _count: { _all: true }, orderBy: { _count: { participantId: 'desc' } }, take: 200 })
         .then(async (rows) => {
           const users = await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.participantId) } }, select: { id: true, username: true } });
           return users.sort((x, y) => x.username.localeCompare(y.username));
@@ -280,19 +301,22 @@ async function save(req, res, next) {
       notify: ['auto', 'bell', 'onwiki', 'none'].includes(req.body.notify) ? req.body.notify : 'auto',
       note: String(req.body.note || '').trim().slice(0, 2000),
       permissions: req.permissions,
+      checks: Object.fromEntries(Object.entries(req.body).filter(([k]) => /^check:\d+$/.test(k)).map(([k, v]) => [Number(k.slice(6)), String(v)])),
     });
     // An on-wiki message to the participant, with the reviewer's own login.
-    if (req.body.notify === 'onwiki' && req.session.wikimediaToken && result.decided) {
+    if (req.body.notify === 'onwiki' && req.session.wikimediaToken && result.decided && !(reviewService.hiddenMode(req.eventSettings) && !req.contest.resultsPublishedAt)) {
       const prismaDb = require('../config/prisma');
       const who = await prismaDb.user.findUnique({ where: { id: entry.participantId }, select: { id: true, username: true } }).catch(() => null);
       const text = String(req.body.note || '').trim() || req.t(result.status === 'approved' ? 'Your entry “{title}” in {event} was accepted.' : 'Your entry “{title}” in {event} was not accepted.', { title: entry.title, event: req.contest.title });
       const body = req.body.comment ? text + '\n\n' + req.body.comment : text;
       if (who) await require('../services/messageService').send({ actor: req.user, accessToken: req.session.wikimediaToken, contest: req.contest, method: 'talk', subject: entry.title, body, people: [{ ...who, wiki: entry.wiki }], fallbackWiki: entry.wiki }).catch(() => null);
     }
+    if (req.get('Accept')?.includes('json')) return res.json({ ok: true, status: result.status, decision: req.body.decision });
     req.session.lastReview = { contestId: req.contest.id, id, title: entry.title, decision: req.body.decision, at: Date.now(), status: entry.status, before: before ? { decision: before.decision, marks: before.marks, points: before.points, comment: before.comment } : null };
     res.redirect(`${req.base}/review?${filterQuery(reviewFilters(req), { after: id })}`);
   } catch (err) {
     if (!(err instanceof ReviewError)) return next(err);
+    if (req.get('Accept')?.includes('json')) return res.status(400).json({ ok: false, message: req.t(err.message), needReason: err.message === 'Give a reason to reject.' });
     req.flash('danger', err.message);
     res.redirect(`${req.base}/review?${filterQuery(reviewFilters(req), { entry: id })}`);
   }
@@ -305,10 +329,6 @@ async function bulkSave(req, res, next) {
   if (req.query.one) req.body.ids = [req.query.one];
   // A rejection from the list needs a reason; the chosen one is used, else a plain one.
   if (req.body.decision === 'reject' && !String(req.body.comment || '').trim()) req.body.comment = req.t('Not accepted in quick review.');
-  if (req.eventSettings.bulkReviewEnabled === false) {
-    req.flash('danger', req.t('Bulk review is off for this event.'));
-    return res.redirect(`${req.base}/submissions`);
-  }
   const ids = [].concat(req.body.ids || []).map(Number).filter(Boolean).slice(0, 500);
   const marks = {};
   for (const [key, value] of Object.entries(req.body)) if (key.startsWith('mark:')) marks[key.slice(5)] = value;
@@ -319,7 +339,7 @@ async function bulkSave(req, res, next) {
       const entry = await reviewService.entryForReview(req.contest.id, id);
       if (!entry || !canJudge(req, entry)) { problems.add('Some entries are not yours to review.'); continue; }
       try {
-        await reviewService.saveReview({ actor: req.user, contest: req.contest, settings: req.eventSettings, submission: entry, decision: req.body.decision, marks, comment: req.body.comment });
+        await reviewService.saveReview({ actor: req.user, contest: req.contest, settings: req.eventSettings, submission: entry, decision: req.body.decision, marks, comment: req.body.comment, source: req.query.one ? '' : 'bulk' });
         saved += 1;
       } catch (err) {
         if (!(err instanceof ReviewError)) throw err;
@@ -340,10 +360,13 @@ async function bulkSave(req, res, next) {
 // see it before that); the statistics follow the event's statistics setting.
 async function results(req, res, next) {
   try {
-    const insider = req.permissions.has('reviewEvent') || req.permissions.has('manageEvent');
+    // Hidden until results: everyone but the organizers waits, with a countdown to the announcement.
+    const hidden = reviewService.hiddenFor(req);
+    const insider = !hidden && (req.permissions.has('reviewEvent') || req.permissions.has('manageEvent'));
     const open = reviewService.resultsOpen(req.contest, req.settings);
-    const showRanking = open || insider;
-    const showStats = req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics');
+    const showRanking = !hidden && (open || insider);
+    const showStats = !hidden && (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics'));
+    if (hidden) return res.render('pages/contest/results', { title: `Results — ${req.contest.title}`, rows: [], showRanking: false, progress: null, stats: null, published: null, liveResults: false, showNames: false, waitUntil: (req.effective?.contest || req.contest).resultsAnnouncedAt || null });
     if (!showRanking && !showStats) {
       const err = new Error('The results have not been published yet.');
       err.status = 403;
@@ -361,9 +384,13 @@ async function results(req, res, next) {
       for (const r of rows) r.wordsBy = by[r.username] || { approved: 0, pending: 0, rejected: 0 };
       rows.withWordsBy = true;
     }
+    // Photo events: the best photos of the last round reached, overall and in each award category.
+    let winners = null;
+    if (showRanking && ['photo', 'photowalk'].includes(req.contest.type)) winners = await photoWinners(req, wiki);
     res.render('pages/contest/results', {
       title: `Results — ${req.contest.title}`,
       rows,
+      winners,
       // Events without word counts are ranked by points, with no word column.
       showRanking,
       progress: insider || req.eventSettings.juryStatsEnabled !== false ? await reviewService.progress(req.contest.id, { wiki }) : null,
@@ -375,6 +402,27 @@ async function results(req, res, next) {
   } catch (err) {
     next(err);
   }
+}
+
+// The best accepted photos (by score, then earliest), with ranks shared on equal scores:
+// { overall: [..10], awards: [{ name, items: [..3] }] }. Each item: id, title, by, score, rank, th, big.
+async function photoWinners(req, wiki) {
+  const round = req.settings.roundsOn ? req.settings.currentRound : null;
+  const subs = await prisma.submission.findMany({
+    where: { contestId: req.contest.id, status: 'approved', ...(round && { round }), ...(wiki && { wiki }) },
+    select: { id: true, title: true, score: true, award: true, metadata: true, participant: { select: { username: true } } },
+    orderBy: [{ score: 'desc' }, { id: 'asc' }],
+    take: 1000,
+  });
+  const item = (s) => {
+    let f = {}; try { f = JSON.parse(s.metadata || '{}').file || {}; } catch { f = {}; }
+    const th = f.thumbUrl ? f.thumbUrl.replace(/\/\d+px-/, '/500px-') : '';
+    return { id: s.id, file: 'File:' + s.title.replace(/^[^:]+:/, ''), title: s.title.replace(/^[^:]+:/, '').replace(/\.[a-z0-9]+$/i, ''), by: s.participant ? s.participant.username : '', score: s.score, award: s.award, th, big: f.thumbUrl ? (f.width >= 1920 ? f.thumbUrl.replace(/\/\d+px-/, '/1920px-') : (f.url || f.thumbUrl)) : '' };
+  };
+  const ranked = (list, n) => { const out = []; let rank = 0; let last; list.forEach((s, i) => { if (s.score == null || s.score !== last) { rank = i + 1; last = s.score; } if (rank <= n && out.length < n) out.push({ ...item(s), rank }); }); return out; };
+  let tc = {}; try { tc = JSON.parse(req.settings.typeConfig || '{}'); } catch { tc = {}; }
+  const awards = require('../services/awardService').list(tc).map((a) => ({ name: a.name, items: ranked(subs.filter((s) => s.award === a.name), 3) })).filter((a) => a.items.length);
+  return { overall: ranked(subs, 10), awards, round };
 }
 
 async function publish(req, res, next) {
@@ -407,7 +455,7 @@ const patrolStaff = (req) => req.permissions.has('reviewAppeal') || req.permissi
 // Review statistics: a tab of the team's (reviewers, organizers, those who assign).
 async function reviewStats(req, res, next) {
   try {
-    const team = ['reviewEvent', 'reviewAssignedEntry', 'manageEvent', 'manageJury', 'assignJury'].some((p) => req.permissions.has(p)) || (req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').length > 0);
+    const team = !reviewService.hiddenFor(req) && ['reviewEvent', 'reviewAssignedEntry', 'manageEvent', 'manageJury', 'assignJury'].some((p) => req.permissions.has(p)) || (req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').length > 0);
     const hub = team ? await require('./contestController').juryHubData(req).catch(() => null) : null;
     if (!team) return res.status(404).render('pages/404', { title: 'Not Found' });
     res.render('pages/contest/reviewStats', { title: `${req.t('Review statistics')} — ${req.contest.title}`, jury: hub ? hub.jury : null, roleOf: hub ? hub.roleOf : {}, canRebalance: hub ? hub.canRebalance : false, canReviewHere: hub ? hub.canReviewHere : false });
@@ -418,6 +466,8 @@ async function reviewStats(req, res, next) {
 
 async function appealsList(req, res, next) {
   try {
+    // Hidden until results: the Patrol room (appeals, decided entries' changes) is the organizers' alone.
+    if (reviewService.hiddenFor(req)) return res.status(404).render('pages/404', { title: 'Not Found' });
     const staff = patrolStaff(req);
     const open = require('../services/participationService').read(req.settings).rules.appealsPublic !== 'no';
     if (!staff && !req.settings.appealsEnabled) return res.status(404).render('pages/404', { title: 'Not Found' });
@@ -877,6 +927,25 @@ async function hold(req, res, next) {
 }
 module.exports.hold = hold;
 
+// Photo events: a reviewer moves an entry to another award category (or back to none).
+async function setAward(req, res, next) {
+  try {
+    const id = Number(req.params.submissionId);
+    const entry = await reviewService.entryForReview(req.contest.id, id);
+    if (!entry || !canJudge(req, entry)) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
+    const awardService = require('../services/awardService');
+    const awards = awardService.list(require('../events/eventTypes').readTypeConfig(req.contest.type, req.eventSettings.typeConfig));
+    const award = awardService.pick(String(req.body.award || ''), awards);
+    if (award !== entry.award) {
+      await prisma.submission.update({ where: { id }, data: { award } });
+      await require('../services/auditService').record({ actorId: req.user.id, contestId: req.contest.id, action: 'submission.award', entityType: 'Submission', entityId: id, details: { title: entry.title, from: entry.award, to: award } });
+    }
+    if (req.xhr || (req.get('accept') || '').includes('application/json')) return res.json({ ok: true, award });
+    res.redirect(`${req.base}/review?entry=${id}`);
+  } catch (err) { next(err); }
+}
+module.exports.setAward = setAward;
+
 // Undo the last decision (within 30 seconds): the reviewer's earlier review comes back, or none;
 // the entry is decided again from the reviews left. Opens that entry.
 async function undo(req, res, next) {
@@ -974,6 +1043,72 @@ async function wikitextPage(req, res, next) {
   }
 }
 module.exports.wikitextPage = wikitextPage;
+
+// A photo's details and metadata (EXIF and the file page's information), live from Commons, as a panel.
+async function photoMetadata(req, res, next) {
+  try {
+    const entry = await require('../config/prisma').submission.findFirst({ where: { id: Number(req.params.submissionId), contestId: req.contest.id } });
+    if (!entry || !canJudge(req, entry) || entry.entryType !== 'file') return res.status(404).end();
+    const data = await require('../wiki/wikiApi').get('commonswiki', { action: 'query', prop: 'imageinfo|categories', titles: entry.title, iiprop: 'size|mime|user|timestamp|extmetadata|commonmetadata', iimetadataversion: 'latest', cllimit: 'max', clshow: '!hidden' });
+    const page = data.query?.pages?.[0] || {};
+    const info = page.imageinfo?.[0];
+    const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const plain = (v) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+    if (!info) return res.type('html').send(`<p class="text-secondary">${esc(req.t('Nothing found on Commons.'))}</p>`);
+    const ext = info.extmetadata || {};
+    const flat = (list) => Object.fromEntries((list || []).filter((m) => m && typeof m.name === 'string' && ['string', 'number'].includes(typeof m.value)).map((m) => [m.name, m.value]));
+    const cm = flat(info.commonmetadata);
+    const num = (v) => { if (v == null || v === '') return null; const [x, y] = String(v).split('/').map(Number); const n = y ? x / y : x; return Number.isFinite(n) ? n : null; };
+    const exp = num(cm.ExposureTime);
+    const fmt = (n) => res.locals.formatNumber ? res.locals.formatNumber(n) : String(n);
+    const gps = cm.GPSLatitude != null && cm.GPSLongitude != null ? `${Number(cm.GPSLatitude).toFixed(5)}, ${Number(cm.GPSLongitude).toFixed(5)}` : '';
+    const blindMeta = reviewService.blindFor(req, req.contest, req.eventSettings);
+    const groups = [
+      ['File', 'file-info', [
+        ['Resolution', info.width && info.height ? `${info.width} × ${info.height} (${fmt(Math.round((info.width * info.height) / 1e5) / 10)} MP)` : ''],
+        ['Size', info.size ? `${fmt(Math.round(info.size / 1024 / 102.4) / 10)} MB` : ''],
+        ['Type', info.mime],
+        ['Uploaded by', blindMeta ? '' : info.user],
+        ['Uploaded', info.timestamp ? res.locals.formatDateTime ? res.locals.formatDateTime(info.timestamp, req.contest.timezone) : info.timestamp : ''],
+      ]],
+      ['Author and licence', 'license', [
+        ['Author', blindMeta ? '' : plain(ext.Artist?.value)],
+        ['Credit', blindMeta ? '' : plain(ext.Credit?.value)],
+        ['Licence', plain(ext.LicenseShortName?.value)],
+        ['Attribution required', ext.AttributionRequired?.value === 'true' ? req.t('Yes') : ext.AttributionRequired ? req.t('No') : ''],
+      ]],
+      ['Description', 'align-left', [['', plain(ext.ImageDescription?.value)]]],
+      ['Camera', 'camera', [
+        ['Taken', plain(ext.DateTimeOriginal?.value) || cm.DateTimeOriginal],
+        ['Camera', [cm.Make, cm.Model].filter(Boolean).join(' ')],
+        ['Lens', cm.LensModel || cm.Lens],
+        ['Exposure', exp ? (exp < 1 ? `1/${Math.round(1 / exp)} s` : `${Math.round(exp * 10) / 10} s`) : ''],
+        ['Aperture', num(cm.FNumber) ? `f/${Math.round(num(cm.FNumber) * 10) / 10}` : ''],
+        ['ISO', cm.ISOSpeedRatings],
+        ['Focal length', num(cm.FocalLength) ? `${Math.round(num(cm.FocalLength))} mm` : ''],
+        ['Flash', cm.Flash != null ? (Number(cm.Flash) & 1 ? req.t('Fired') : req.t('Did not fire')) : ''],
+        ['Software', cm.Software],
+        ['Location', gps],
+      ]],
+      ['Categories', 'category', [['', (page.categories || []).map((c) => c.title.replace(/^[^:]+:/, '')).join(' · ')]]],
+    ];
+    const shown = new Set(['ExposureTime', 'FNumber', 'ISOSpeedRatings', 'FocalLength', 'Make', 'Model', 'LensModel', 'Lens', 'Flash', 'Software', 'GPSLatitude', 'GPSLongitude', 'DateTimeOriginal']);
+    const rest = Object.entries(cm).filter(([k, v]) => !shown.has(k) && String(v).length < 300);
+    let html = '';
+    for (const [title, icon, rows] of groups) {
+      const items = rows.filter(([, v]) => v != null && String(v).trim() !== '');
+      if (!items.length) continue;
+      html += `<section><h4><i class="ti ti-${icon}"></i>${esc(req.t(title))}</h4><dl>${items.map(([k, v]) => (k ? `<dt>${esc(req.t(k))}</dt>` : '') + `<dd${k ? '' : ' class="is-wide"'}>${esc(v)}</dd>`).join('')}</dl></section>`;
+    }
+    if (rest.length) html += `<details><summary>${esc(req.t('All metadata'))} <small>(${rest.length})</small></summary><dl>${rest.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`;
+    html += `<a class="z-pm-more" href="${esc(entry.url)}#metadata" target="_blank" rel="noopener">${esc(req.t('Metadata on Commons'))}</a>`;
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.type('html').send(html);
+  } catch (err) {
+    next(err);
+  }
+}
+module.exports.photoMetadata = photoMetadata;
 
 // The wiki's own findings about an entry's page, for the review window's problem list (any language):
 // templates that don't exist (red templates), "work in progress" templates (matched through Wikidata, so

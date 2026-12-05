@@ -155,9 +155,20 @@
   // one links as the previous edition when that field is empty.
   const prev = $('previousEditionUrl');
   let autoPrev = null;
+  // The groups the chosen series and edition bring (the event is theirs too): shown under Organizers.
+  const inherited = document.querySelector('[data-inherited-groups]');
+  let picked = null;
+  function showGroups() {
+    if (!inherited) return;
+    const ed = picked && (picked.editionList || []).find((e) => e.slug === edition.value);
+    const names = [...new Set([...((ed && ed.groups) || []), ...((picked && picked.groups) || [])])];
+    inherited.hidden = !names.length;
+    inherited.querySelector('span').textContent = names.join(' · ');
+  }
   function fillEditions(item, keep, chosen) {
+    picked = item || null;
     const list = item?.editionList || [];
-    const options = [Object.assign(document.createElement('option'), { value: '', textContent: edition.dataset.noneLabel })];
+    const options = [Object.assign(document.createElement('option'), { value: '', textContent: series.value ? edition.dataset.noneLabel : '—' })];
     for (const e of list) {
       const o = Object.assign(document.createElement('option'), { value: e.slug, textContent: e.title && e.title !== e.slug ? `${e.slug} — ${e.title}` : e.slug });
       options.push(o);
@@ -169,9 +180,10 @@
     if (chosen) autoPrev = null;
     if (chosen && item?.latest && prev && !prev.value) prev.value = autoPrev = `${location.origin}/${item.value}/${item.latest}`;
     showAddress();
+    showGroups();
   }
   series.addEventListener('change', () => fillEditions(series.value && series.tomselect?.options[series.value], null, true));
-  edition.addEventListener('change', showAddress);
+  edition.addEventListener('change', () => { showAddress(); showGroups(); });
   // Opening the form with a series already chosen (editing, or a link from an edition page).
   if (series.value) {
     fetch(`/api/series?q=${encodeURIComponent(series.value)}`).then((r) => r.json()).then((rows) => {

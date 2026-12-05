@@ -1,50 +1,26 @@
-<%# One organizer: its profile, its events' numbers together and its events (newest first). Its people can change the profile. %>
+<%# One organizer's overview: about, its numbers, who runs its events, and its events (filtered in the page). %>
+<%- include('./head') %>
 <% const p = found.profile || {};
-   const kindName = { chapter: 'Chapter', usergroup: 'User group', affiliate: 'Affiliate', team: 'Team', other: 'Other' };
-   const kindIcon = { chapter: 'building-community', usergroup: 'users-group', affiliate: 'affiliate', team: 'users', other: 'flag' }; %>
-<header class="z-evhead d-print-none has-proj" style="--z-proj: var(--z-brand)">
-  <div class="container-xl">
-    <div class="z-evhead-main">
-      <% if (p.logoUrl) { %><span class="z-evhead-logo" style="background-image: url('<%= p.logoUrl %>')"></span><% } else { %><span class="z-evhead-logo z-org-ico"><i class="ti ti-<%= kindIcon[p.kind] || 'users-group' %>"></i></span><% } %>
-      <div class="z-evhead-text">
-        <nav class="z-evhead-path" aria-label="<%= t('Breadcrumb') %>"><a href="/organizers"><i class="ti ti-users-group" aria-hidden="true"></i><%= t('Organizers') %></a></nav>
-        <h1 class="z-evhead-title"><%= found.name %></h1>
-        <div class="z-evhead-facts">
-          <% if (p.localName && p.localName !== found.name) { %><span><%= p.localName %></span><% } %>
-          <% if (p.kind) { %><span><i class="ti ti-<%= kindIcon[p.kind] %>"></i><%= t(kindName[p.kind]) %></span><% } %>
-          <% if (p.website) { %><a href="<%= p.website %>" target="_blank" rel="noopener"><i class="ti ti-world"></i><%= p.website.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '') %></a><% } %>
-          <% if (p.wikiPage) { %><a href="<%= p.wikiPage %>" target="_blank" rel="noopener"><i class="ti ti-brand-wikipedia"></i><%= t('Wiki page') %></a><% } %>
-        </div>
-      </div>
-      <% if (editable) { %><div class="z-evhead-actions"><a class="btn btn-ghost-secondary" href="#org-edit" data-bs-toggle="collapse" role="button" aria-expanded="false"><i class="ti ti-pencil me-1"></i><%= t('Edit') %></a></div><% } %>
-    </div>
-  </div>
-</header>
+   const ROLE = { organizer: 'Organizer', partner: 'Partners', sponsor: 'Sponsors', supporter: 'Supported by' };
+   const roleOf = (c) => (found.roles[c.id] || ['organizer']);
+   const roleSet = [...new Set(events.flatMap(roleOf))];
+   const fields = lfEvFields(events).filter((f) => f.key !== 'org');
+   if (roleSet.length > 1) fields.unshift({ key: 'role', icon: 'id-badge', label: 'Role', all: 'All', opts: roleSet.map((r) => [r, t(ROLE[r])]) }); %>
 <div class="page-body"><div class="container-xl">
-  <% if (editable) { %>
-  <form method="post" action="/organizers/<%= encodeURIComponent(found.slug) %>" class="card mb-3 collapse" id="org-edit">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <div class="card-body row g-3">
-      <div class="col-md-6"><label class="form-label" for="og-name"><%= t('Name') %></label><input class="form-control" id="og-name" name="name" value="<%= p.name || found.name %>" maxlength="200" required></div>
-      <div class="col-md-6"><label class="form-label" for="og-local"><%= t('Name in another language') %></label><input class="form-control" id="og-local" name="localName" value="<%= p.localName || '' %>" maxlength="200"></div>
-      <div class="col-md-4"><label class="form-label" for="og-kind"><%= t('Kind') %></label><select class="form-select" id="og-kind" name="kind"><option value=""></option><% kinds.forEach((k) => { %><option value="<%= k %>"<%= p.kind === k ? ' selected' : '' %>><%= t(kindName[k]) %></option><% }) %></select></div>
-      <div class="col-md-8"><label class="form-label" for="og-logo"><%= t('Logo (image link)') %></label><input class="form-control" id="og-logo" name="logoUrl" type="url" value="<%= p.logoUrl || '' %>" placeholder="https://upload.wikimedia.org/…"></div>
-      <div class="col-md-6"><label class="form-label" for="og-web"><%= t('Website') %></label><input class="form-control" id="og-web" name="website" type="url" value="<%= p.website || '' %>" placeholder="https://"></div>
-      <div class="col-md-6"><label class="form-label" for="og-wiki"><%= t('Wiki page') %></label><input class="form-control" id="og-wiki" name="wikiPage" type="url" value="<%= p.wikiPage || '' %>" placeholder="https://meta.wikimedia.org/wiki/…"></div>
-      <div class="col-12"><label class="form-label" for="og-about"><%= t('About') %></label><textarea class="form-control" id="og-about" name="description" rows="3" maxlength="5000"><%= p.description || '' %></textarea></div>
-    </div>
-    <div class="card-footer text-end"><button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1"></i><%= t('Save') %></button></div>
-  </form>
-  <% } %>
-  <% if (p.description) { %><div class="card mb-3"><div class="card-body z-org-about"><%= p.description %></div></div><% } %>
+  <% if (p.description) { %><p class="text-secondary z-org-about mb-3"><%= p.description %></p><% } %>
   <div class="z-ss-figs mb-3">
     <% [[t('Events'), totals.events, 'calendar-event'], [t('Participants'), totals.participants, 'users'], [t('Entries'), totals.entries, 'files'], [t('Accepted'), totals.approved, 'circle-check'], [t('Accepted words'), totals.words, 'abc'], [t('Wikis'), totals.wikis, 'world']].forEach(([label, v, icon]) => { %>
       <div class="card card-sm"><div class="card-body"><i class="ti ti-<%= icon %>"></i><b><%= formatNumber(v || 0) %></b><span><%= label %></span></div></div>
     <% }) %>
   </div>
+  <%- include('../../partials/teamStrip', { team }) %>
+  <%# The series and editions it runs (all their events are its own too). %>
+  <% if ((found.places || []).length) { %><div class="z-org-eds mb-3"><i class="ti ti-stack-2 text-secondary" title="<%= t('Series') %>"></i><% found.places.forEach((l) => { %><a href="<%= l.href %>" title="<%= l.title %>"><%= l.title %></a><% }) %></div><% } %>
+  <h2 class="z-ev-section-head z-sr-head"><span class="z-ev-ico"><i class="ti ti-calendar-event"></i></span><span class="z-ev-ht"><span class="z-ev-title"><%= t('Events') %><span class="z-ev-count"><%= formatNumber(events.length) %></span></span></span><span class="z-ev-rule"></span></h2>
   <% if (!events.length) { %><div class="card"><%- include('../../partials/emptyArt', { spot: 'contest', title: t('No public events yet.') }) %></div><% } else { %>
-  <div class="row row-cards">
-    <% events.forEach((c) => { %><div class="col-md-6 col-xl-4"><%- include('../../partials/contestCard', { c, roles: [] }) %></div><% }) %>
+  <% if (events.length > 3) { %><%- include('../../partials/listFilter', { target: '#org-events', fields, sorts: [['', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']] }) %><% } %>
+  <div class="row row-cards" id="org-events">
+    <% events.forEach((c) => { %><div class="col-md-6 col-xl-4"<%- lfEv(c) %> data-lf-role="|<%= roleOf(c).join('|') %>|"><%- include('../../partials/contestCard', { c, roles: [] }) %></div><% }) %>
   </div>
   <% } %>
 </div></div>

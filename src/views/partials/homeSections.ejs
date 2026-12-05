@@ -25,7 +25,7 @@
   <div class="container-xl">
     <%- include('./homeHead', { icon: 'users-group', title: t('Who runs events on Zury'), sub: t('Communities and affiliates organizing public events.') }) %>
     <div class="z-communities">
-      <% H.communities.forEach((c) => { %><span class="z-community"><i class="ti ti-users-group"></i><%= c.name %> <small><%= tn('{n} event', '{n} events', c.events) %></small></span><% }) %>
+      <% H.communities.forEach((c) => { %><a class="z-community" href="/organizers/<%= encodeURIComponent(c.slug) %>"><i class="ti ti-users-group"></i><%= c.name %> <small><%= tn('{n} event', '{n} events', c.events) %></small></a><% }) %>
     </div>
   </div>
 </section>

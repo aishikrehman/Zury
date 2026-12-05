@@ -13,7 +13,8 @@
   if (settings.participationMode && settings.participationMode !== 'individual') who.push(['users-group', PARTICIPATION_MODES[settings.participationMode]]);
   if (pp.mode === 'onwiki' && pp.outsiders) who.push(['door-enter', t('Others may join too')]);
   if (D('registrationClosesAt')) who.push(['calendar-x', t('Joining closes on {d}', { d: D('registrationClosesAt') })]);
-  who.push([settings.anonymousParticipants ? 'eye-off' : 'eye', settings.anonymousParticipants ? t('Participants stay anonymous until the results') : t('Participants are shown by name')]);
+  const blindNow = !contest.resultsPublishedAt && (rules.blind === 'on' || ((rules.blind || 'auto') === 'auto' && ['photo', 'photowalk'].includes(contest.type)));
+  who.push([settings.anonymousParticipants || blindNow ? 'eye-off' : 'eye', settings.anonymousParticipants || blindNow ? t('Participants stay anonymous until the results') : t('Participants are shown by name')]);
   // What
   if (tc.minWordCount) what.push(['align-justified', t('At least {n} words', { n: n(tc.minWordCount) })]);
   if (tc.minBytes) what.push(['ruler', t('At least {n} bytes', { n: n(tc.minBytes) })]);
@@ -26,6 +27,10 @@
   if (tc.minResolutionMegapixels) what.push(['dimensions', t('At least {n} megapixels', { n: n(tc.minResolutionMegapixels) })]);
   if (tc.uploadedDuringEventOnly) what.push(['upload', t('Uploaded during the event')]);
   if (tc.requiredCategory) what.push(['category', t('In the category {c}', { c: tc.requiredCategory })]);
+  const photoEv = ['photo', 'photowalk'].includes(contest.type);
+  if (photoEv && tc.freeLicenceOnly !== false) what.push(['license', t('Under a free licence')]);
+  if (photoEv && tc.ownWorkOnly) what.push(['camera', t('Your own photos only')]);
+  if (photoEv && Array.isArray(tc.awardCategories) && tc.awardCategories.length) what.push(['award', t('Award categories: {list}', { list: tc.awardCategories.map((a) => String(a).split('|')[0].trim()).filter(Boolean).join(', ') })]);
   if (tc.minStatements) what.push(['list-details', t('At least {n} statements', { n: n(tc.minStatements) })]);
   if (pp.eligible && pp.eligible.source && pp.eligible.source !== 'none') what.push(['list-check', t({ page: 'Only articles listed on the event page', list: 'Only articles from the event list', category: 'Only articles in the event category', wikidata: 'Only articles from the event query' }[pp.eligible.source] || 'Only listed articles')]);
   if (D('submissionDeadline')) what.push(['clock', t('Submit by {d}', { d: D('submissionDeadline') })]);
@@ -34,13 +39,28 @@
   what.push(['users-plus', { staff: t('Organizers may submit for others'), anyone: t('Anyone may submit an article for its author'), off: t('Only you can submit your articles') }[rules.onBehalf] || t('Organizers may submit for others')]);
   what.push(['circle-minus', { participant: t('You can withdraw your own entries'), reviewers: t('Reviewers can remove entries'), both: t('You and the reviewers can remove entries'), off: t('Entries cannot be withdrawn') }[rules.withdraw] || t('You can withdraw your own entries')]);
   // How it is judged
+  // Photo events judged in rounds: each round's marking, and which photos go on to it.
+  let roundList = [];
+  if (photoEv && settings.juryReviewEnabled) { try { roundList = JSON.parse(settings.rounds || '[]'); } catch (e) { roundList = []; } }
+  if (roundList.length) {
+    const mName = (m) => t({ yesno: 'Yes / No', stars: 'Stars', number: 'Score', rank: 'Ranking' }[m] || 'Yes / No');
+    const first = (typeof baseSettings !== 'undefined' && baseSettings) ? baseSettings.reviewMethod : (settings.currentRound > 1 ? 'yesno' : settings.reviewMethod);
+    judge.push(['stairs', t('Judged in {n} rounds', { n: n(roundList.length + 1) })]);
+    judge.push(['circle-number-1', t('Round {n}', { n: n(1) }) + ': ' + mName(['stars', 'number'].includes(first) ? first : 'yesno') + (settings.currentRound === 1 || !settings.currentRound ? ' · ' + t('Under way') : '')]);
+    roundList.forEach((r, i) => {
+      const go = r.advance === 'accepted' ? t('All accepted entries') : r.advance === 'score' ? t('Score at least {n}', { n: n(r.minScore || 0) }) : t('Top {n}', { n: n(r.top || 10) });
+      judge.push(['circle-number-' + Math.min(i + 2, 9), t('Round {n}', { n: n(i + 2) }) + ': ' + mName(r.method) + ' · ' + go + (settings.currentRound === i + 2 ? ' · ' + t('Under way') : '')]);
+    });
+  }
   if (settings.juryReviewEnabled) {
-    judge.push(['grid-scan', t('Reviewers judge each entry: {m}', { m: t({ yesno: 'accept or reject', marks: 'accept or reject', stars: 'stars', number: 'a score' }[settings.reviewMethod] || 'accept or reject') })]);
+    if (!roundList.length) judge.push(['grid-scan', t('Reviewers judge each entry: {m}', { m: t({ yesno: 'accept or reject', marks: 'accept or reject', stars: 'stars', number: 'a score' }[settings.reviewMethod] || 'accept or reject') })]);
     if ((settings.requiredReviews || 1) > 1) judge.push(['users', t('{n} reviewers look at each entry', { n: n(settings.requiredReviews) })]);
     if (rules.maxReviews) judge.push(['lock', t('At most {n} reviews per entry', { n: n(rules.maxReviews) })]);
+    if (rules.blind === 'on' || ((rules.blind || 'auto') === 'auto' && photoEv)) judge.push(['eye-off', t('Reviewers do not see who made the entries')]);
+    if (settings.secretBallot) judge.push(['lock-square', t('Reviewers do not see each other’s marks')]);
     judge.push([rules.reviewerNames === 'no' ? 'user-off' : 'user-check', rules.reviewerNames === 'no' ? t("Reviewers' names are not shown") : t("Reviewers' names are shown")]);
   } else judge.push(['circle-check', t('No review: entries that meet the rules count')]);
-  judge.push(['trophy', settings.wordCountEnabled ? t('Results count accepted words') : settings.reviewMethod === 'stars' || settings.reviewMethod === 'number' ? t('Results count the reviewers\' scores') : t('Results count accepted articles')]);
+  judge.push(['trophy', roundList.length ? t('Winners come from the last round') : settings.wordCountEnabled ? t('Results count accepted words') : settings.reviewMethod === 'stars' || settings.reviewMethod === 'number' ? t('Results count the reviewers\' scores') : t('Results count accepted articles')]);
   judge.push(['speakerphone', D('resultsAnnouncedAt') ? t('Results on {d}', { d: D('resultsAnnouncedAt') }) : { always: t('Results show as reviews come in'), afterReview: t('Results show once reviewing is done'), manual: t('Results show when the organizers publish them') }[rules.results] || t('Results show as reviews come in')]);
   if (rules.appeals && rules.appeals !== 'off') judge.push(['scale', t('Appeals: {what}, up to {n} each', { what: rules.appeals === 'any' ? t('any decision') : t('rejected entries'), n: n(rules.maxAppeals || 1) }) + (D('appealDeadline') ? ' · ' + t('until {d}', { d: D('appealDeadline') }) : '')]);
   else judge.push(['scale-outline', t('No appeals')]);

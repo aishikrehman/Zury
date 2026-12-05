@@ -29,12 +29,19 @@ function eventWindow(req) {
   return windows.find((w) => w.open) || windows[0];
 }
 
+// Who may submit for someone else, by the event's "on behalf" setting: no one (site admins still can),
+// the event's staff (organizers, jury), or anyone signed in. The form, the check and "my articles" all ask this.
+function canSubmitOthers(req) {
+  if (!req.user) return false;
+  const rule = require('../services/participationService').read(req.settings).rules.onBehalf;
+  const staff = req.permissions.has('submitOthersEntry') || req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
+  return rule === 'anyone' ? true : rule === 'staff' ? staff : req.permissions.has('deleteAnything');
+}
+
 // Decides whose entries these are and whether they may be submitted now.
 async function resolveSubmitter(req) {
   const { contest, settings, user } = req;
-  const rules = require('../services/participationService').read(req.settings).rules;
-  const staff = req.permissions.has('submitOthersEntry') || req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
-  const canOthers = rules.onBehalf === 'anyone' ? !!req.user : rules.onBehalf === 'staff' ? staff : req.permissions.has('deleteAnything');
+  const canOthers = canSubmitOthers(req);
   const window = eventWindow(req);
   if (!window.open && !canOthers) throw new SubmissionError(window.reason);
 
@@ -69,7 +76,7 @@ async function resolveSubmitter(req) {
 
 // Whose entry it can be: a plain list of the event's participants (no wiki-wide username search).
 async function othersList(req) {
-  if (!req.permissions.has('submitOthersEntry')) return [];
+  if (!canSubmitOthers(req)) return [];
   try {
     const rows = await prisma.contestMembership.findMany({ where: { contestId: req.contest.id, role: 'participant', status: 'active', userId: { not: req.user.id } }, select: { user: { select: { username: true } } }, take: 3000 });
     return [...new Set(rows.map((r) => r.user && r.user.username).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -86,11 +93,12 @@ async function renderForm(req, res, { text = '', participant = '', items = null,
     participant,
     items,
     error,
-    canOthers: req.permissions.has('submitOthersEntry'),
+    canOthers: canSubmitOthers(req),
     others,
     window: eventWindow(req),
     typeDef: EVENT_TYPES[req.contest.type],
     typeConfig: readTypeConfig(req.contest.type, req.settings.typeConfig),
+    awards: require('../services/awardService').list(readTypeConfig(req.contest.type, req.settings.typeConfig)),
     maxBatch: submissionService.MAX_BATCH,
     eligibleList: !!require('../services/participationService').eligibleSet(req.settings),
   });
@@ -111,6 +119,9 @@ async function handleSubmit(req, res, next, { confirm }) {
   const text = [typeof req.body.entries === 'string' ? req.body.entries : '', ...picks].filter((x) => x.trim()).join('\n');
   const participantName = typeof req.body.participant === 'string' ? req.body.participant : '';
   res.locals.bypassOn = req.body.bypass === 'on';
+  // Photo events: the award category the participant chose (else one from the photo's Commons categories).
+  const award = typeof req.body.award === 'string' ? req.body.award.slice(0, 80) : '';
+  res.locals.awardChosen = award;
   try {
     // Someone who can't take part (a reviewer, say) may still submit another person's article: it goes to its author.
     let who;
@@ -155,6 +166,7 @@ async function handleSubmit(req, res, next, { confirm }) {
       participant: who.participant,
       items: ownItems,
       ensureParticipant: who.ensureParticipant,
+      award,
     }) : [];
     // Credited to the article's author (they join the event if they aren't in it yet).
     const authors = new Map();
@@ -163,7 +175,7 @@ async function handleSubmit(req, res, next, { confirm }) {
       const author = await userDirectory.findOrImport(name).catch(() => null);
       const roles = author ? await membershipService.activeRoles(req.contest.id, author.id) : [];
       // If the author can't be credited (unknown, or the save fails), the entry stays with the submitter.
-      const asSubmitter = () => submissionService.save({ actor: req.user, contest: req.contest, settings: req.settings, participant: who.participant, items: list, ensureParticipant: null });
+      const asSubmitter = () => submissionService.save({ actor: req.user, contest: req.contest, settings: req.settings, participant: who.participant, items: list, ensureParticipant: null, award });
       if (!author) { created.push(...(await asSubmitter())); continue; }
       created.push(...(await submissionService.save({
         actor: req.user,
@@ -171,6 +183,7 @@ async function handleSubmit(req, res, next, { confirm }) {
         settings: req.settings,
         participant: author,
         items: list,
+        award,
         ensureParticipant: roles.includes('participant') ? null : (tx) => membershipService.joinInTx(tx, { user: author, contest: req.contest, wiki: req.contextWiki?.wiki || '' }),
       }).catch((e) => { console.warn('credit author:', e.message); return asSubmitter(); })));
     }
@@ -215,29 +228,44 @@ async function index(req, res, next) {
       reviewed: req.user && ['none', 'mine', 'notmine'].includes(req.query.reviewed) ? req.query.reviewed : '',
       view: '',
     };
+    // Photo events: the award categories, to filter by one.
+    const awards = require('../services/awardService').list(readTypeConfig(req.contest.type, req.settings.typeConfig));
+    filters.award = typeof req.query.award === 'string' && (req.query.award === '-' || awards.some((a) => a.name === req.query.award)) ? req.query.award : '';
     // How the list is shown (plain, by participant, by reviewer): the last choice is remembered on this device.
-    const VIEWS = ['reviewers', 'people'];
-    const savedView = (String(req.headers.cookie || '').match(/(?:^|;\s*)zury_subs_view=(\w+)/) || [])[1];
-    if (typeof req.query.view === 'string') res.cookie('zury_subs_view', VIEWS.includes(req.query.view) ? req.query.view : 'list', { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+    // Photo events also have a gallery, and open with it; their choice is remembered apart.
+    const photos = ['photo', 'photowalk'].includes(req.contest.type);
+    const VIEWS = photos ? ['gallery', 'map', 'reviewers', 'people'] : ['reviewers', 'people'];
+    const viewCookie = photos ? 'zury_subs_view_photo' : 'zury_subs_view';
+    const savedView = (String(req.headers.cookie || '').match(photos ? /(?:^|;\s*)zury_subs_view_photo=(\w+)/ : /(?:^|;\s*)zury_subs_view=(\w+)/) || [])[1];
+    if (typeof req.query.view === 'string') res.cookie(viewCookie, VIEWS.includes(req.query.view) ? req.query.view : 'list', { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
     const wantView = typeof req.query.view === 'string' ? req.query.view : savedView;
-    // Nothing chosen yet: by participant, each person folded (their entries open from their row).
-    filters.view = VIEWS.includes(wantView) ? wantView : wantView ? '' : 'people';
+    // Nothing chosen yet: photos as a gallery; others by participant, each person folded (their entries open from their row).
+    filters.view = VIEWS.includes(wantView) ? wantView : wantView ? '' : photos ? 'gallery' : 'people';
     // <event>/user/<name>: the same page for one person.
     const personPage = res.locals.personPage || null;
-    if (personPage) { filters.participant = personPage.id; filters.mine = false; if (filters.view === 'people' || (filters.view === 'reviewers' && req.query.view !== 'reviewers')) filters.view = ''; }
+    if (personPage) { filters.participant = personPage.id; filters.mine = false; if (filters.view === 'people' || (filters.view === 'reviewers' && req.query.view !== 'reviewers')) filters.view = photos ? 'gallery' : ''; }
     const page = require('../utils/text').pageParam(req);
+    // Entries on a page: chosen under the list and remembered on this device.
+    const PER = [25, 50, 100, 200];
+    const wantPer = Number.parseInt(req.query.per, 10);
+    if (PER.includes(wantPer)) res.cookie('zury_per', String(wantPer), { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+    const savedPer = Number.parseInt((String(req.headers.cookie || '').match(/(?:^|;\s*)zury_per=(\d+)/) || [])[1], 10);
+    const perPage = PER.includes(wantPer) ? wantPer : PER.includes(savedPer) ? savedPer : 25;
+    res.locals.perChoices = PER;
     // Anonymous events don't let visitors pick out one person's entries.
-    const showNames = !req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions');
+    const showNames = (!req.settings.anonymousParticipants || req.permissions.has('viewAllSubmissions')) && !require('../services/reviewService').blindFor(req);
     if (!showNames && !personPage) filters.participant = null;
     // By participant, the page holds only the people; their entries come when a person is opened
     // (this address with rows=<person> or rows=all), so a big event does not send every entry at once.
     const rowsFor = filters.view === 'people' && !personPage && typeof req.query.rows === 'string' ? (req.query.rows === 'all' ? 'all' : Number.parseInt(req.query.rows, 10) || null) : null;
     if (typeof rowsFor === 'number') filters.participant = rowsFor;
-    const result = await submissionService.list({ contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, ...filters, skipOwn: !req.settings.selfReview, searchNames: showNames, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 3000 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
+    const hidden = require('../services/reviewService').hiddenFor(req);
+    const result = await submissionService.list({ hidden, contestId: req.contest.id, user: req.user, can: can(req), wiki: req.wikiScope?.wiki, page, perPage, ...filters, skipOwn: !req.settings.selfReview, searchNames: showNames, ...(filters.view === 'people' && { sort: 'participant', dir: 'asc', perPage: 3000 }), ...(filters.view === 'gallery' && { perPage: 48 }), ...(filters.view === 'map' && { perPage: 3000 }), ...(filters.view === 'reviewers' && { perPage: 300 }) });
     const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
     const staffView = req.permissions.has('manageEvent') || (req.scope.eventRoles || []).includes('jury');
     // Reviewers see each other's comments too (unless the event keeps reviews secret until decided).
-    res.locals.reviewerSees = (req.scope.eventRoles || []).includes('jury') || !!(req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').length);
+    res.locals.hiddenNow = hidden;
+    res.locals.reviewerSees = !hidden && (req.scope.eventRoles || []).includes('jury') || !!(req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').length);
     res.locals.secretReviews = !!req.eventSettings.secretBallot;
     res.locals.showReviewers = staffView || require('../services/participationService').read(req.settings).rules.reviewerNames === 'yes';
     const templateLink = (s) => (tc.entryTemplate ? require('../wiki/wikiUrls').templateEditUrl({ wiki: s.wiki, title: s.title, namespace: s.entryType === 'article' ? 0 : -1 }, tc.entryTemplate, tc.entryTemplateOnTalk !== false) : null);
@@ -250,9 +278,9 @@ async function index(req, res, next) {
     res.render('pages/contest/submissions', {
       rowsMode: !!rowsFor,
       lazyRows: filters.view === 'people' && !rowsFor,
-      keyStats: personPage || rowsFor ? null : (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').keyStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
+      keyStats: personPage || rowsFor || hidden ? null : (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics')) ? await require('../services/statsService').keyStats(req.contest, { wiki: req.wikiScope?.wiki }).catch(() => null) : null,
       intro: personPage || rowsFor ? undefined : {
-        myEntries: req.user ? await submissionService.myEntries(req.user.id, req.contest.id) : null,
+        myEntries: req.user ? await submissionService.myEntries(req.user.id, req.contest.id).then((m) => (hidden && m ? submissionService.maskMine(m) : m)) : null,
         signUp: showSignUp ? { url: ps.signUpUrl(req.contest, req.settings, req.user.username), onwiki: pp.mode === 'onwiki' } : null,
       },
       templateLink,
@@ -261,6 +289,7 @@ async function index(req, res, next) {
       title: personPage ? `${personPage.username} — ${req.contest.title}` : `Submissions — ${req.contest.title}`,
       result,
       filters,
+      awards,
       showNames,
       statuses: submissionService.STATUSES,
       // The wiki under each title only helps when entries come from several wikis.
@@ -314,6 +343,14 @@ async function show(req, res, next) {
     const submission = await load(req);
     if (!submission) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
     const isOwner = req.user?.id === submission.participantId;
+    // Hidden until results: only one's own entries and those one reviewed, without their fate or others' reviews.
+    const hidden = reviewService.hiddenFor(req);
+    if (hidden) {
+      const reviewedIt = req.user && (await prisma.review.count({ where: { submissionId: submission.id, jurorId: req.user.id } })) > 0;
+      if (!isOwner && !reviewedIt) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
+      submission.status = submissionService.maskStatus(submission.status);
+      submission.history = [];
+    }
     const tc2 = readTypeConfig(req.contest.type, req.settings.typeConfig);
     res.render('pages/contest/submission', {
       templateLink: tc2.entryTemplate ? require('../wiki/wikiUrls').templateEditUrl({ wiki: submission.wiki, title: submission.title, namespace: submission.entryType === 'article' ? 0 : -1 }, tc2.entryTemplate, tc2.entryTemplateOnTalk !== false) : null,
@@ -325,9 +362,9 @@ async function show(req, res, next) {
       validation: JSON.parse(submission.validation),
       isOwner,
       canWithdraw: isOwner && submissionService.WITHDRAWABLE.includes(submission.status),
-      canAppeal: reviewService.canAppeal({ submission, contest: req.effective.contest, settings: req.settings, user: req.user }),
+      canAppeal: !hidden && reviewService.canAppeal({ submission, contest: req.effective.contest, settings: req.settings, user: req.user }),
       // Jury verdicts: for the jury and organizers, and for the participant once results are out.
-      reviews:
+      reviews: hidden ? (req.user ? await prisma.review.findMany({ where: { submissionId: submission.id, jurorId: req.user.id }, include: { juror: { select: { username: true } } } }) : []) :
         // Organizers; reviewers of this wiki (unless reviews are secret while the entry waits); the author once results are open.
         req.permissions.has('reviewEvent') || (isOwner && reviewService.resultsOpen(req.contest, req.settings)) ||
         (((req.scope.eventRoles || []).includes('jury') || (req.scope.wikisWith && req.scope.wikisWith('reviewAssignedEntry').includes(submission.wiki))) &&
@@ -526,10 +563,10 @@ async function mine(req, res, next) {
     const tc = readTypeConfig(req.contest.type, req.settings.typeConfig);
     const takesImproved = req.contest.type === 'editathon' || !!tc.allowExpansions;
     const asked = typeof req.query.user === 'string' ? req.query.user.trim().slice(0, 255) : '';
-    const staff = req.permissions.has('submitOthersEntry') || req.permissions.has('manageEvent');
+    const staff = canSubmitOthers(req);
     let person = req.user;
     if (asked && asked.replace(/_/g, ' ').toLowerCase() !== String(req.user.username).toLowerCase()) {
-      if (!staff) return res.status(403).json({ error: req.t('Only organizers can do this.') });
+      if (!staff) return res.status(403).json({ error: req.t("You can't submit for someone else in this event.") });
       person = await userDirectory.findOrImport(asked).catch(() => null);
       if (!person) return res.status(404).json({ error: req.t('No Wikimedia user named “{name}” was found.', { name: asked }) });
     }

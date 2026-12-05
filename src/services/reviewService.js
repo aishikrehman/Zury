@@ -53,7 +53,7 @@ function verdict(settings, { decision, marks, score }) {
   if (method === 'stars' || method === 'number') {
     const n = Number(score);
     if (score === undefined || score === null || String(score).trim() === '' || !Number.isFinite(n)) throw new ReviewError('Give a score.');
-    if (method === 'stars' && (!Number.isInteger(n) || n < 1 || n > 5)) throw new ReviewError('Give one to five stars.');
+    if (method === 'stars' && (!Number.isInteger(n * 2) || n < 0.5 || n > 5)) throw new ReviewError('Give half a star to five stars.');
     if (method === 'number' && ((settings.scoreMin != null && n < settings.scoreMin) || (settings.scoreMax != null && n > settings.scoreMax))) {
       throw new ReviewError('The score is outside the allowed range.');
     }
@@ -162,6 +162,7 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
     ...(filters.reviews === 'some' && { reviews: { some: {} } }),
     ...(filters.checks === 'warnings' && { validation: { contains: '"warnings":["' } }),
     ...(!settings.selfReview && { NOT: { participantId: jurorId } }),
+    ...(settings.roundsOn && { round: settings.currentRound }),
   };
   // Conflicts of interest and banned participants: their entries stay out of this queue.
   const conflicted = (await prisma.reviewConflict.findMany({ where: { contestId, jurorId }, select: { participantId: true } })).map((c) => c.participantId);
@@ -293,6 +294,8 @@ async function reviewBlock(settings, submission, actorId, { contest = null, perm
   if (submission.reviews.some((r) => r.jurorId === actorId)) return null;
   const organizer = permissions && (permissions.has('manageEvent') || permissions.has('manageAppeals'));
   if (!REVIEWABLE.includes(submission.status) && !organizer) return 'This entry has already been decided.';
+  if (settings.roundPaused && !organizer) return 'This round is paused.';
+  if (settings.roundJurors && !organizer && !settings.roundJurors.includes(actorId)) return 'You are not on the jury of this round.';
   if (submission.participantId === actorId && !settings.selfReview) return "You can't review your own entry.";
   if (await prisma.reviewConflict.count({ where: { contestId: submission.contestId, jurorId: actorId, participantId: submission.participantId } })) return 'You have a conflict of interest with this participant.';
   if (assignedMode(settings)) {
@@ -332,8 +335,32 @@ async function locksAmong(ids, userId) {
   return new Map(rows.filter((r) => r.reviewLockBy !== userId).map((r) => [r.id, users.get(r.reviewLockBy) || '']));
 }
 
-async function saveReview({ actor, contest, settings, submission, decision, marks, score, comment, notify = 'auto', note = '', permissions = null }) {
-  const given = verdict(settings, { decision, marks, score });
+// Two saves of one review at once (a double click, two tabs): MariaDB says the row changed (1020,
+// Prisma P2034). The transaction is run again, a few times, before giving up.
+async function txRetry(fn, opts) {
+  for (let i = 0; ; i += 1) {
+    try { return await prisma.$transaction(fn, opts); } catch (err) {
+      const clash = err && (err.code === 'P2034' || /1020|Record has changed since last read|deadlock/i.test(String(err.message)));
+      if (!clash || i >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 40 * (i + 1)));
+    }
+  }
+}
+
+async function saveReview({ actor, contest, settings, submission, decision, marks, score, comment, source = '', notify = 'auto', note = '', permissions = null, checks = null }) {
+  // The event's checklist comes first: a failing answer rejects the entry (no stars or score needed),
+  // with the question as the reason. Only when every answer passes do the stars or the score decide.
+  // The checklist belongs to Yes / No marking (a photo event's screening round).
+  const list = checks && !['stars', 'number'].includes(settings.reviewMethod) ? require('./participationService').read(settings).checklist : [];
+  const failed = list.filter((c, i) => checks[i] === c.reject);
+  let given;
+  if (failed.length) {
+    given = { decision: 'reject', marks: {}, points: 0 };
+    if (!String(comment || '').trim()) comment = failed.map((c) => c.q).join(' · ');
+  } else {
+    // Accepting counts unanswered checklist questions as passed: only a failing answer stops it.
+    given = verdict(settings, { decision, marks, score });
+  }
   decision = given.decision;
   if (decision === 'reject' && !String(comment || '').trim()) throw new ReviewError('Give a reason to reject.');
   const blocked = await reviewBlock(settings, submission, actor.id, { contest, permissions });
@@ -341,8 +368,8 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
   const scored = given;
   const required = Math.max(1, settings.requiredReviews || 1);
 
-  return prisma.$transaction(async (tx) => {
-    const data = { decision, marks: JSON.stringify(scored.marks), points: scored.points, comment: String(comment || '').trim().slice(0, 2000) };
+  return txRetry(async (tx) => {
+    const data = { decision, marks: JSON.stringify(scored.marks), points: scored.points, comment: String(comment || '').trim().slice(0, 2000), source };
     // A changed decision keeps the earlier one in the entry's history.
     const earlier = submission.reviews.find((r) => r.jurorId === actor.id);
     if (earlier && earlier.decision !== decision) {
@@ -382,7 +409,8 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
     // Not accepted: the bell rings by itself. Otherwise the reviewer chooses (bell, on-wiki message or nothing).
     const said = String(comment || '').trim();
     const ring = notify === 'bell' || notify === 'onwiki' || (notify === 'auto' && (status === 'rejected' || said));
-    if (ring && (status !== submission.status || said) && ['approved', 'rejected'].includes(status) && settings.participantNotificationsEnabled !== false && submission.participantId !== actor.id) {
+    // Hidden until results: the participant hears nothing before the results are published.
+    if (ring && !(hiddenMode(settings) && !contest.resultsPublishedAt) && (status !== submission.status || said) && ['approved', 'rejected'].includes(status) && settings.participantNotificationsEnabled !== false && submission.participantId !== actor.id) {
       await notifications.notify(submission.participantId, {
         kind: 'entry.decided',
         message: note || (status === 'approved' ? (said ? 'Your entry “{title}” in {event} was accepted. Note: {note}' : 'Your entry “{title}” in {event} was accepted.') : (said ? 'Your entry “{title}” in {event} was not accepted. Reason: {note}' : 'Your entry “{title}” in {event} was not accepted.')),
@@ -455,7 +483,7 @@ async function leaderboard({ contest, settings, wiki }) {
       prisma.submission.groupBy({ by: ['participantId'], where: { ...where, status: { notIn: ['withdrawn'] } }, _count: { _all: true } }),
       prisma.submission.groupBy({
         by: ['participantId'],
-        where: { ...where, status: jury ? 'approved' : { in: ['validated', 'approved'] } },
+        where: { ...where, status: jury ? 'approved' : { in: ['validated', 'approved'] }, ...(settings.roundsOn && { round: settings.currentRound }) },
         _count: { _all: true },
         _sum: { score: true, wordCount: true },
       }),
@@ -504,7 +532,32 @@ function resultsFinal(contest, settings) {
 //   afterReview  — by themselves once reviewing is over (event completed or archived), or when published
 //   manual       — only when the organizers publish them
 function resultsMode(settings) {
+  if (hiddenMode(settings)) return 'manual';
   return require('./participationService').read(settings).rules.results || 'always';
+}
+// Hidden until results: everything about how entries fare stays with the organizers until the results are published.
+function hiddenMode(settings) {
+  return require('./participationService').read(settings).rules.hidden === 'on';
+}
+// The events hidden until results right now (for pages that span events: one's own entries, figures).
+async function hiddenEventIds() {
+  const rows = await prisma.contest.findMany({ where: { resultsPublishedAt: null, deletedAt: null, settings: { participation: { contains: '"hidden":"on"' } } }, select: { id: true } });
+  return rows.map((r) => r.id);
+}
+// Is it hidden from this person now? (Organizers always see.)
+function hiddenFor(req, contest = req.contest, settings = req.settings) {
+  if (!contest || !hiddenMode(settings) || contest.resultsPublishedAt) return false;
+  return !(req.permissions && req.permissions.has('manageEvent'));
+}
+// Blind judging: reviewers do not see who made the entries (by default in photo events) until the
+// results are published. Organizers still see everything.
+function blindOn(contest, settings) {
+  const r = require('./participationService').read(settings || {}).rules.blind || 'auto';
+  return r === 'on' || (r === 'auto' && ['photo', 'photowalk'].includes(contest && contest.type));
+}
+function blindFor(req, contest = req.contest, settings = req.settings) {
+  if (!contest || contest.resultsPublishedAt || !blindOn(contest, settings)) return false;
+  return !(req.permissions && req.permissions.has('manageEvent'));
 }
 function resultsOpen(contest, settings) {
   const mode = resultsMode(settings);
@@ -597,11 +650,13 @@ async function distribute({ actor, contest, settings, wiki, ids = null, exclude 
   const banned = new Set((await prisma.eventBlock.findMany({ where: { contestId: contest.id, liftedAt: null }, select: { userId: true } })).map((b) => b.userId));
   // Hardest to place first: entries with the fewest possible reviewers get theirs before the pool runs low.
   for (const e of entries) if (!jurorCache.has(e.wiki)) jurorCache.set(e.wiki, await jurorsFor(contest.id, e.wiki, settings));
+  const roundJury = settings.roundJurors ? new Set(settings.roundJurors) : null;
+  if (roundJury) for (const [k, v] of jurorCache) jurorCache.set(k, v.filter((id) => roundJury.has(id)));
   const options = (e) => jurorCache.get(e.wiki).filter((id) => id !== e.participantId && !conflicts.has(id + ':' + e.participantId)).length;
   entries.sort((x, y) => options(x) - options(y) || x.id - y.id);
   for (const e of entries) {
     if (banned.has(e.participantId)) continue;
-    if (!jurorCache.has(e.wiki)) jurorCache.set(e.wiki, await jurorsFor(contest.id, e.wiki, settings));
+    if (!jurorCache.has(e.wiki)) jurorCache.set(e.wiki, (await jurorsFor(contest.id, e.wiki, settings)).filter((id) => !roundJury || roundJury.has(id)));
     const taken = new Set([...e.assignments.map((a) => a.jurorId), ...e.reviews.map((r) => r.jurorId)]);
     let missing = required - taken.size;
     const pool = jurorCache.get(e.wiki).filter((id) => id !== e.participantId && !conflicts.has(id + ':' + e.participantId) && !taken.has(id) && !exclude.includes(id) && (loads.get(id) || 0) < cap);
@@ -806,6 +861,8 @@ const APPEALABLE = ['rejected', 'disqualified'];
 
 function canAppeal({ submission, contest, settings, user, now = new Date() }) {
   if (!user || submission.participantId !== user.id) return false;
+  // Hidden until results: nothing to appeal against before the results are out.
+  if (hiddenMode(settings) && !contest.resultsPublishedAt) return false;
   if (!settings.appealsEnabled || !APPEALABLE.includes(submission.status)) return false;
   const appealRule = require('./participationService').read(settings).rules.appeals;
   if (appealRule === 'off' || (appealRule === 'rejected' && submission.status !== 'rejected')) return false;
@@ -932,7 +989,9 @@ async function handOverChoices({ contest, settings, entry, me }) {
   return prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true }, orderBy: { username: 'asc' } });
 }
 
-module.exports = { disagreement, pointsGap, setAssignment, rebalance, conflicts, addConflict, removeConflict, takeLock, releaseLock, locksAmong, resultsMode, resultsOpen,
+module.exports = {
+  blindOn,
+  blindFor, disagreement, pointsGap, setAssignment, rebalance, conflicts, addConflict, removeConflict, takeLock, releaseLock, locksAmong, resultsMode, resultsOpen, hiddenMode, hiddenFor, hiddenEventIds,
   handOver, handOverChoices,
   reassignInactive,
   autoAssign,

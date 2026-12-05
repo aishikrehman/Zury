@@ -102,6 +102,7 @@ function fromChoices(input, type) {
     if (b.reviewMethodChoice === 'anynumber') { b.scoreMin = ''; b.scoreMax = ''; }
   }
   if (b.reviewersChoice) b.reviewers = { jury: ['jury'], admins: ['localAdmins'], anyone: ['jury', 'localAdmins', 'participants'] }[b.reviewersChoice] || ['jury'];
+  if (b.rule_hidden === 'on') Object.assign(b, { rule_seeOthers: 'no', rule_results: 'manual', rule_stats: 'organizers', rule_reviewerNames: 'no', rule_appealsPublic: 'no' });
   if (b.rule_seeOthers) b.secretBallot = b.rule_seeOthers === 'no' ? 'on' : '';
   if (b.rule_bulk) b.bulkReviewEnabled = b.rule_bulk !== 'off' ? 'on' : '';
   if (b.rule_stats) b.juryStatsEnabled = b.rule_stats === 'anyone' ? 'on' : '';
@@ -120,6 +121,12 @@ function fromChoices(input, type) {
 // Submission rules come as rule3_<key> = off | on | warn: off clears the rule, warn adds it to warnOnly.
 function applyRule3(raw) {
   const body = { ...raw };
+  // Which articles count, one choice of three: new only, new and improved, or any article.
+  if (['new', 'both', 'any'].includes(body.articleKind)) {
+    if (body.articleKind === 'any') delete body.type_createdDuringEventOnly; else body.type_createdDuringEventOnly = 'on';
+    if (body.articleKind === 'both') body.type_allowExpansions = 'on'; else delete body.type_allowExpansions;
+  }
+  delete body.articleKind;
   const keys = Object.keys(body).filter((k) => k.startsWith('rule3_'));
   if (!keys.length) return body;
   const warn = new Set([].concat(body.type_warnOnly || []).filter(Boolean));
@@ -408,7 +415,7 @@ function toForm(contest, settings) {
   for (const [key] of FEATURE_FIELDS) form[key] = s[key];
   const pp = require('./participationService').read(s);
   Object.assign(form, require('./extrasService').toForm(settings));
-  Object.assign(form, { participation_who: pp.who, participation_reg: pp.reg, participation_regWindow: pp.regWindow, participation_createdAfter: pp.createdAfter, participation_createdBefore: pp.createdBefore, participation_group: pp.group, ...Object.fromEntries(Object.entries(pp.rules).map(([k, x]) => ['rule_' + k, x == null ? '' : String(x)])), participation_mode: pp.mode, participation_ask: pp.ask, participation_page: pp.page, participation_users: pp.users.join(String.fromCharCode(10)), participation_outsiders: pp.outsiders, eligible_source: pp.eligible.source, eligible_value: pp.eligible.value, eligible_depth: String(pp.eligible.depth) });
+  Object.assign(form, { participation_who: pp.who, participation_reg: pp.reg, participation_regWindow: pp.regWindow, participation_createdAfter: pp.createdAfter, participation_createdBefore: pp.createdBefore, participation_group: pp.group, ...Object.fromEntries(Object.entries(pp.rules).map(([k, x]) => ['rule_' + k, x == null ? '' : String(x)])), participation_mode: pp.mode, participation_ask: pp.ask, participation_page: pp.page, participation_users: pp.users.join(String.fromCharCode(10)), participation_checklist: require('./participationService').checklistText(pp.checklist), participation_outsiders: pp.outsiders, eligible_source: pp.eligible.source, eligible_value: pp.eligible.value, eligible_depth: String(pp.eligible.depth) });
   const typeConfig = readTypeConfig(contest.type, s.typeConfig);
   for (const [key, value] of Object.entries(typeConfig)) form[`type_${key}`] = Array.isArray(value) ? value : value;
   return form;

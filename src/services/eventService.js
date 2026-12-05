@@ -63,6 +63,7 @@ async function create({ actorId, type, parsed, autoSlug }) {
     const contest = await tx.contest.create({
       data: {
         ...parsed.contest,
+        ...(require('./reviewService').hiddenMode(parsed.settings) && { resultsPublishedAt: null }),
         ...series,
         slug,
         type,
@@ -102,6 +103,9 @@ async function update({ actorId, contest, settings, parsed, autoSlug }) {
     const parent = await seriesFields(tx, parsed.series, parsed.contest.title, actorId, contest.id, newType);
     const slug = parent.editionId ? await editionSlug(tx, parent, parsed.contest.primaryWiki || contest.primaryWiki, contest.id) : await uniqueSlug(tx, parsed.contest.slug, { auto: autoSlug, excludeId: contest.id, parent });
     const data = { ...parsed.contest, ...parent, slug, ...(newType !== contest.type && { type: newType }) };
+    // Hidden until results, just turned on: the results wait to be published again.
+    const { hiddenMode } = require('./reviewService');
+    if (hiddenMode({ ...settings, ...parsed.settings }) && !hiddenMode(settings)) data.resultsPublishedAt = null;
     const changed = [...changedKeys(contest, data), ...changedKeys(settings, parsed.settings).filter((k) => k !== 'followed').map((k) => `settings.${k}`)];
     if (!changed.length) return contest;
 

@@ -1,0 +1,126 @@
+<%
+  const methodLabel = { yesno: t('Yes / No'), stars: t('Stars'), number: t('Score'), rank: t('Ranking') };
+  const methodIcon = { yesno: 'thumb-up', stars: 'star', number: 'number', rank: 'list-numbers' };
+  const ov = overview;
+  const cur = ov.current;
+  const roundName = (r, i) => r.name || `${t('Round')} ${i + 1}`;
+%>
+<%- include('../../partials/contestHeader', { active: 'rounds' }) %>
+<div class="page-body"><div class="container-xl">
+  <h2 class="mb-3"><i class="ti ti-stairs me-2"></i><%= t('Rounds') %></h2>
+
+  <div class="z-rounds">
+    <% ov.rounds.forEach((r, i) => { const c = ov.counts[i]; const n = i + 1; %>
+      <div class="z-round card<%= n === cur ? ' is-current' : n < cur ? ' is-done' : '' %>">
+        <div class="z-round-n"><%= n %></div>
+        <div class="z-round-body">
+          <div class="z-round-title">
+            <strong><%= roundName(r, i) %></strong>
+            <span class="badge bg-secondary-lt"><i class="ti ti-<%= methodIcon[r.method] %> me-1"></i><%= methodLabel[r.method] %></span>
+            <span class="text-secondary small" title="<%= t('Reviews each entry needs') %>"><i class="ti ti-users"></i> <%= r.requiredReviews %></span>
+            <% if (r.due) { %><span class="small<%= n === cur && new Date(r.due + 'T23:59:59Z') < new Date() ? ' text-red' : ' text-secondary' %>" title="<%= t('Judging due') %>"><i class="ti ti-calendar-due"></i> <%= formatDate(r.due) %></span><% } %>
+            <% if (n <= cur && c.total) { %><a class="small text-secondary" href="<%= base %>/rounds/votes.csv?round=<%= n %>" title="<%= t('Every vote of this round (CSV)') %>"><i class="ti ti-file-spreadsheet"></i></a><a class="small text-secondary" href="<%= base %>/rounds/photos.csv?round=<%= n %>" title="<%= t('The photos of this round and their results (CSV)') %>"><i class="ti ti-photo-down"></i></a><% } %>
+            <% const rm = roundMeta[i] || {}; if (rm.jurors && rm.jurors.length) { %><span class="small text-secondary" title="<%= jury.filter((j) => rm.jurors.includes(j.id)).map((j) => j.username).join(', ') %>"><i class="ti ti-gavel"></i> <%= rm.jurors.length %></span><% } %>
+            <% if (n === cur && rm.paused) { %><span class="badge bg-orange-lt"><i class="ti ti-player-pause me-1"></i><%= t('Paused') %></span><% } %>
+            <% if (i > 0) { %><span class="text-secondary small"><i class="ti ti-arrow-big-right-lines"></i> <%= r.advance === 'accepted' ? t('All accepted entries') : r.advance === 'score' ? t('Score at least {n}').replace('{n}', r.minScore) : t('Top {n}').replace('{n}', r.top) %></span><% } %>
+            <% if (n === cur) { %><span class="badge bg-green-lt ms-auto"><%= t('Under way') %></span><% } else if (n === cur + 1) { %><span class="badge bg-blue-lt ms-auto"><i class="ti ti-arrow-right me-1"></i><%= t('Next') %></span><% } else if (n < cur) { %><span class="badge bg-secondary-lt ms-auto"><i class="ti ti-check"></i></span><% } %>
+          </div>
+          <div class="z-round-counts">
+            <span title="<%= t('Entries') %>"><i class="ti ti-photo"></i> <%= c.total %></span>
+            <span class="text-orange" title="<%= t('Waiting for review') %>"><i class="ti ti-hourglass"></i> <%= c.open %></span>
+            <span class="text-green" title="<%= t('Accepted') %>"><i class="ti ti-circle-check"></i> <%= c.approved %></span>
+            <span class="text-red" title="<%= t('Not accepted') %>"><i class="ti ti-circle-x"></i> <%= c.rejected %></span>
+          </div>
+          <% const fg = figures[i]; if (fg && (fg.dist.votes || fg.jurors.length)) { const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0); %>
+            <details class="z-round-figs"><summary><i class="ti ti-chart-bar me-1"></i><%= t('Jury and votes') %> · <%= fg.dist.votes %></summary>
+              <div class="z-figs-votes">
+                <% if (fg.method === 'stars') { const top = Math.max(1, ...fg.dist.stars); fg.dist.stars.slice().reverse().forEach((k, j) => { const v = 5 - j; %>
+                  <div class="z-figs-row"><span class="z-figs-k"><%= v %> <i class="ti ti-star"></i></span><span class="z-figs-bar"><span style="width:<%= pc(k, top) %>%"></span></span><span class="z-figs-v"><%= k %></span></div>
+                <% }) } else if (fg.method === 'number') { %>
+                  <span title="<%= t('Lowest score') %>"><i class="ti ti-arrow-down"></i> <%= fg.dist.min %></span> <span title="<%= t('Average') %>"><i class="ti ti-math-avg"></i> <%= fg.dist.avg %></span> <span title="<%= t('Highest score') %>"><i class="ti ti-arrow-up"></i> <%= fg.dist.max %></span>
+                <% } else if (fg.method !== 'rank') { %>
+                  <span class="text-green" title="<%= t('Accept') %>"><i class="ti ti-check"></i> <%= fg.dist.accept %> (<%= pc(fg.dist.accept, fg.dist.votes) %>%)</span> <span class="text-red" title="<%= t('Reject') %>"><i class="ti ti-x"></i> <%= fg.dist.reject %> (<%= pc(fg.dist.reject, fg.dist.votes) %>%)</span>
+                <% } %>
+              </div>
+              <% if (fg.jurors.length) { %><div class="z-figs-jury">
+                <% fg.jurors.forEach((j) => { %><div class="z-figs-row"><span class="z-figs-k" title="<%= j.username %>"><%= j.username %></span><span class="z-figs-bar<%= j.total && j.done >= j.total ? ' is-done' : '' %>"><span style="width:<%= pc(j.done, j.total) %>%"></span></span><span class="z-figs-v"><%= j.done %>/<%= j.total %></span></div><% }) %>
+              </div><% } %>
+              <% if (fg.cut.length && fg.next && fg.next.advance !== 'accepted') { %>
+                <div class="z-figs-cut" title="<%= t('How many photos go on at each score') %>"><i class="ti ti-scissors"></i>
+                  <% fg.cut.forEach((l) => { const on = fg.next.advance === 'score' ? l.score === fg.next.minScore : l.count >= fg.next.top && (fg.cut.find((x) => x.count >= fg.next.top) === l); %><span class="z-figs-lvl<%= on ? ' is-on' : '' %>">≥ <%= l.score %> → <%= l.count %></span><% }) %>
+                </div>
+              <% } %>
+            </details>
+          <% } %>
+          <% if (n === cur && ov.next) { %>
+            <form method="post" action="<%= base %>/rounds/close" class="z-round-act" data-confirm="<%= t('Close this round? {count} photos by {people} photographers go to the next round.', { count: ov.going, people: ov.goingPeople }) %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-primary btn-sm" type="submit"<%= c.open ? ' disabled' : '' %>><i class="ti ti-player-track-next me-1"></i><%= t('Close round, {count} go on').replace('{count}', ov.going) %></button>
+              <span class="text-secondary small" title="<%= t('Photographers who go on') %>"><i class="ti ti-camera"></i> <%= ov.goingPeople %></span>
+              <% if (c.open) { %><span class="text-secondary small"><%= t('Finish reviewing this round first.') %></span><% } %>
+            </form>
+          <% } %>
+          <% if (n === cur) { %>
+            <form method="post" action="<%= base %>/rounds/pause" class="z-round-act">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="paused" value="<%= (roundMeta[i] || {}).paused ? '0' : '1' %>">
+              <button class="btn btn-sm" type="submit"><i class="ti ti-player-<%= (roundMeta[i] || {}).paused ? 'play' : 'pause' %> me-1"></i><%= (roundMeta[i] || {}).paused ? t('Go on') : t('Pause') %></button>
+            </form>
+          <% } %>
+          <% if (n === cur && ov.canReopen) { %>
+            <form method="post" action="<%= base %>/rounds/reopen" class="z-round-act" data-confirm="<%= t('Go back to the previous round?') %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm" type="submit"><i class="ti ti-arrow-back-up me-1"></i><%= t('Back to round {n}').replace('{n}', n - 1) %></button>
+            </form>
+          <% } %>
+          <% if (i === 0) { %><a class="small" href="<%= base %>/config"><i class="ti ti-settings me-1"></i><%= t('Set in the review settings') %></a><% } %>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
+  <form method="post" action="<%= base %>/rounds" class="card mt-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-adjustments me-2"></i><%= t('Next rounds') %></h3></div>
+    <div class="card-body z-round-edit">
+      <div class="z-round-row"><span class="z-round-n">1</span><span class="text-secondary small"><%= t('Round {n}', { n: 1 }) %></span><label class="z-round-f" title="<%= t('Judging due') %>"><i class="ti ti-calendar-due"></i><input class="form-control" type="date" name="round1Due" value="<%= ov.rounds[0].due || '' %>"></label></div>
+      <details class="z-round-more"><summary><i class="ti ti-gavel me-1"></i><%= t('Jury and directions') %><% const rmx = roundMeta[1 - 1] || {}; if (rmx.jurors && rmx.jurors.length) { %> · <%= rmx.jurors.length %><% } %></summary>
+          <div class="z-round-jury"><% if (!jury.length) { %><span class="small text-secondary"><%= t('Add jury members to the event first.') %></span><% } %><% jury.forEach((j) => { %><label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="jurors_1" value="<%= j.id %>"<%= (rmx.jurors || []).includes(j.id) ? ' checked' : '' %>><span class="form-check-label"><%= j.username %></span></label><% }) %></div>
+          <div class="small text-secondary mb-1"><%= t('None ticked: the whole jury.') %></div>
+          <textarea class="form-control" name="note_1" rows="2" maxlength="2000" placeholder="<%= t('Directions for the jury in this round') %>"><%= rmx.note || '' %></textarea>
+        </details>
+      <% if (!later.length) { %><p class="text-secondary m-0"><%= t('One round only. Add a round to judge the best entries again.') %></p><% } %>
+      <% later.forEach((r, i) => { const done = i + 2 <= cur; %>
+        <fieldset class="z-round-row<%= i + 2 < cur ? ' is-locked' : '' %>">
+          <span class="z-round-n"><%= i + 2 %></span>
+          <input class="form-control" name="name" value="<%= r.name %>" placeholder="<%= t('Round') %> <%= i + 2 %>" aria-label="<%= t('Name') %>">
+          <select class="form-select" name="method" aria-label="<%= t('Marking') %>">
+            <% ['yesno', 'stars', 'number', 'rank'].forEach((m) => { %><option value="<%= m %>"<%= r.method === m ? ' selected' : '' %>><%= methodLabel[m] %></option><% }) %>
+          </select>
+          <label class="z-round-f" title="<%= t('Reviews each entry needs') %>"><i class="ti ti-users"></i><input class="form-control" type="number" min="1" max="20" name="requiredReviews" value="<%= r.requiredReviews %>"></label>
+          <span class="z-round-f" data-round-range<%= r.method === 'number' ? '' : ' hidden' %>><input class="form-control" type="number" step="any" name="scoreMin" value="<%= r.scoreMin == null ? 0 : r.scoreMin %>" aria-label="<%= t('Lowest score') %>">–<input class="form-control" type="number" step="any" name="scoreMax" value="<%= r.scoreMax == null ? 10 : r.scoreMax %>" aria-label="<%= t('Highest score') %>"></span>
+          <label class="z-round-f" title="<%= t('Which entries go on to this round') %>"><i class="ti ti-arrow-big-right-lines"></i>
+            <select class="form-select" name="advance">
+              <option value="top"<%= r.advance === 'top' ? ' selected' : '' %>><%= t('Top') %></option>
+              <option value="score"<%= r.advance === 'score' ? ' selected' : '' %>><%= t('Score at least') %></option>
+              <option value="accepted"<%= r.advance === 'accepted' ? ' selected' : '' %>><%= t('All accepted entries') %></option>
+            </select>
+          </label>
+          <input class="form-control z-round-num" type="number" min="1" name="top" value="<%= r.top %>" aria-label="<%= t('Top') %>" data-adv="top"<%= r.advance === 'top' ? '' : ' hidden' %>>
+          <input class="form-control z-round-num" type="number" step="any" name="minScore" value="<%= r.minScore %>" aria-label="<%= t('Score at least') %>" data-adv="score"<%= r.advance === 'score' ? '' : ' hidden' %>>
+          <label class="z-round-f" title="<%= t('Judging due') %>"><i class="ti ti-calendar-due"></i><input class="form-control" type="date" name="due" value="<%= r.due || '' %>"></label>
+          <% if (!done) { %><label class="btn btn-sm btn-ghost-danger z-round-rm" title="<%= t('Remove') %>"><input type="checkbox" name="remove" value="<%= i %>" class="visually-hidden"><i class="ti ti-trash"></i></label><% } %>
+        </fieldset>
+        <details class="z-round-more"><summary><i class="ti ti-gavel me-1"></i><%= t('Jury and directions') %><% const rmx = roundMeta[i + 1] || {}; if (rmx.jurors && rmx.jurors.length) { %> · <%= rmx.jurors.length %><% } %></summary>
+          <div class="z-round-jury"><% if (!jury.length) { %><span class="small text-secondary"><%= t('Add jury members to the event first.') %></span><% } %><% jury.forEach((j) => { %><label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="jurors_<%= i + 2 %>" value="<%= j.id %>"<%= (rmx.jurors || []).includes(j.id) ? ' checked' : '' %>><span class="form-check-label"><%= j.username %></span></label><% }) %></div>
+          <div class="small text-secondary mb-1"><%= t('None ticked: the whole jury.') %></div>
+          <textarea class="form-control" name="note_<%= i + 2 %>" rows="2" maxlength="2000" placeholder="<%= t('Directions for the jury in this round') %>"><%= rmx.note || '' %></textarea>
+        </details>
+      <% }) %>
+      <p class="small text-secondary mb-0"><i class="ti ti-list-numbers me-1"></i><%= t('Ranking: each juror puts all the round’s photos in order; the first gets the most points. Best for a last round of up to 100 photos.') %></p>
+    </div>
+    <div class="card-footer d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1"></i><%= t('Save') %></button>
+      <button class="btn" type="submit" name="add" value="1"><i class="ti ti-plus me-1"></i><%= t('Add a round') %></button>
+    </div>
+  </form>
+</div></div>

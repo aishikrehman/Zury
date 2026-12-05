@@ -34,6 +34,17 @@ function statusOf(raw) {
   return null; // something unrecognised: shown as a problem in the preview
 }
 
+// Photo events: the files a page shows or links ([[File:…]], <gallery> lines, plain File: lines).
+const FILE_NS = /^(file|image|চিত্র|ফাইল)\s*:\s*/i;
+function filesFromWikitext(text) {
+  const out = [];
+  const add = (t) => { const name = String(t || '').split('|')[0].trim().replace(FILE_NS, ''); if (name && /\.[a-z0-9]{2,5}$/i.test(name)) out.push('File:' + name.replace(/_/g, ' ')); };
+  for (const m of String(text).matchAll(/\[\[\s*:?\s*((?:file|image|চিত্র|ফাইল)\s*:[^\]|]+)/gi)) add(m[1]);
+  for (const g of String(text).matchAll(/<gallery[^>]*>([\s\S]*?)<\/gallery>/gi)) for (const l of g[1].split(/\r?\n/)) if (l.trim()) add(l.trim());
+  for (const l of String(text).split(/\r?\n/)) { const x = l.replace(/^[*#:;\s]+/, '').trim(); if (FILE_NS.test(x)) add(x); }
+  return [...new Set(out)];
+}
+
 // A wiki page's list: [[links]] when the page has them, otherwise its plain lines.
 function titlesFromWikitext(text) {
   const links = [];
@@ -53,14 +64,46 @@ function titlesFromWikitext(text) {
   return [...new Set(lines)];
 }
 
-async function fromWikiPage(wiki, page) {
+async function fromWikiPage(wiki, page, { files = false } = {}) {
   const title = String(page || '').trim().replace(/^https?:\/\/[^/]+\/wiki\//, '').replace(/_/g, ' ');
   if (!title) throw new ImportError('Give the name of the wiki page.');
   const data = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', titles: decodeURIComponent(title), rvprop: 'content', rvslots: 'main', redirects: '1' });
   const p = data?.query?.pages?.[0];
   if (!p || p.missing) throw new ImportError(`No page named “${title}” on ${wiki}.`);
   const text = p.revisions?.[0]?.slots?.main?.content || '';
-  return titlesFromWikitext(text).map((article) => ({ article }));
+  return (files ? filesFromWikitext(text) : titlesFromWikitext(text)).map((article) => ({ article }));
+}
+
+// Photo events: the files in a Commons category (and its subcategories, to the depth asked).
+async function fromCategory(input, depth = 0) {
+  const name = String(input || '').trim().replace(/^https?:\/\/[^/]+\/wiki\//, '').replace(/^(category|বিষয়শ্রেণী)\s*:\s*/i, '').replace(/_/g, ' ');
+  if (!name) throw new ImportError('Give the name of the Commons category.');
+  const files = new Set();
+  const seen = new Set();
+  let level = [decodeURIComponent(name)];
+  for (let d = 0; d <= depth && level.length; d += 1) {
+    const next = [];
+    for (const cat of level) {
+      if (seen.has(cat)) continue;
+      seen.add(cat);
+      let cont = {};
+      for (let i = 0; i < 20 && files.size <= MAX_ROWS; i += 1) {
+        const data = await wikiApi.get('commonswiki', { action: 'query', list: 'categorymembers', cmtitle: 'Category:' + cat, cmtype: d < depth ? 'file|subcat' : 'file', cmlimit: 'max', ...cont });
+        for (const m of data.query?.categorymembers || []) {
+          if (m.ns === 6) files.add(m.title);
+          else if (m.ns === 14) next.push(m.title.replace(/^[^:]+:/, ''));
+        }
+        if (!data.continue) break;
+        cont = data.continue;
+      }
+    }
+    level = next;
+  }
+  if (!files.size && seen.size === 1) {
+    const info = await wikiApi.get('commonswiki', { action: 'query', titles: 'Category:' + decodeURIComponent(name) });
+    if (info.query?.pages?.[0]?.missing) throw new ImportError(`No category named “${name}” on Commons.`);
+  }
+  return [...files].map((article) => ({ article, wiki: 'commonswiki' }));
 }
 
 // CSV, TSV or semicolon lists; with a header row (article, participant, status, reviewer,
@@ -68,6 +111,8 @@ async function fromWikiPage(wiki, page) {
 function fromText(text) {
   const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
+  // A plain list of files: each line whole (file names often hold commas).
+  if (lines.every((l) => /\.(jpe?g|png|gif|tiff?|svg|webp|heic|ogg|ogv|webm|mp3|wav|flac|pdf|djvu|stl)\s*$/i.test(l))) return lines.map((l) => ({ article: l.trim(), participant: '', status: '', reviewer: '', note: '' }));
   const delim = ['\t', ';', ','].find((d) => lines[0].includes(d));
   const split = (line) => {
     if (!delim) return [line.trim()];
@@ -98,6 +143,58 @@ function fromText(text) {
     const get = (k) => (order[k] != null ? (c[order[k]] || '').trim() : '');
     return { article: get('article'), participant: get('participant'), status: get('status'), reviewer: get('reviewer'), note: get('note') };
   }).filter((r) => r.article);
+}
+
+// One CSV line into cells (quotes, doubled quotes).
+function csvCells(line, delim = ',') {
+  const out = [];
+  let cur = '';
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (ch === delim && !q) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+// Montage (montage.toolforge.org), a round's downloads:
+// - results: filename, average, then one column per juror with their vote ("tbv" = not voted yet);
+// - entries: img_name, img_user_text (the uploader), … — photos only, no votes.
+// A yes/no round votes 1 or 0; a rating round 0–1 (1 to 5 stars); a ranking round the rank, 0 first.
+// kind: auto (guessed from the votes), yesno, rating or ranking. pass: stars needed to accept.
+const MONTAGE_KINDS = ['auto', 'yesno', 'rating', 'ranking'];
+function fromMontage(text, kind = 'auto', pass = 3) {
+  const lines = String(text || '').replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) throw new ImportError('Paste or load a CSV downloaded from Montage.');
+  const delim = lines[0].includes('\t') ? '\t' : ',';
+  const head = csvCells(lines[0], delim).map((h) => h.toLowerCase());
+  const file = (n) => { const x = String(n || '').trim().replace(/_/g, ' '); return x ? (FILE_NS.test(x) ? 'File:' + x.replace(FILE_NS, '') : 'File:' + x) : ''; };
+  // The entries download: the photos and their uploaders.
+  if (head.includes('img_name')) {
+    const iName = head.indexOf('img_name');
+    const iUser = head.indexOf('img_user_text');
+    return lines.slice(1).map((l) => { const c = csvCells(l, delim); return { article: file(c[iName]), participant: iUser >= 0 ? c[iUser] || '' : '', status: '', wiki: 'commonswiki', source: 'montage' }; }).filter((r) => r.article);
+  }
+  if (head[0] !== 'filename' || head[1] !== 'average') throw new ImportError('This is not a Montage results or entries file: its first columns should be filename and average, or it should have img_name.');
+  const jurors = csvCells(lines[0], delim).slice(2);
+  const rows = lines.slice(1).map((l) => csvCells(l, delim)).filter((c) => c[0]);
+  const num = (v) => { const s = String(v == null ? '' : v).trim(); return s === '' || !/^-?\d+(\.\d+)?$/.test(s) ? null : Number(s); };
+  const all = rows.flatMap((c) => c.slice(2).map(num).filter((v) => v !== null));
+  let k = MONTAGE_KINDS.includes(kind) ? kind : 'auto';
+  if (k === 'auto') k = all.every((v) => v === 0 || v === 1) ? 'yesno' : all.every((v) => v >= 0 && v <= 1) ? 'rating' : 'ranking';
+  const N = rows.length;
+  return rows.map((c) => {
+    const reviews = [];
+    jurors.forEach((j, i) => {
+      const v = num(c[i + 2]);
+      if (v === null || !j) return;
+      if (k === 'yesno') reviews.push({ reviewer: j, decision: v >= 0.5 ? 'accept' : 'reject', points: v >= 0.5 ? 1 : 0, kind: k });
+      else if (k === 'rating') { const stars = Math.min(5, Math.max(1, Math.round(v * 4) + 1)); reviews.push({ reviewer: j, decision: stars >= pass ? 'accept' : 'reject', points: stars, kind: k }); }
+      else reviews.push({ reviewer: j, decision: 'accept', points: Math.max(0, N - v), marks: { rank: v + 1 }, kind: k });
+    });
+    return { article: file(c[0]), participant: '', status: '', reviews, wiki: 'commonswiki', source: 'montage', montageKind: k };
+  });
 }
 
 // A Fountain editathon: its articles, who added them, the decision and each juror's marks.
@@ -141,7 +238,7 @@ async function check({ req, rows }) {
   }
   const seen = new Set();
   const out = items.map(({ row, it }) => {
-    const given = row.reviews ? row.status : statusOf(row.status);
+    const given = row.reviews || row.source === 'montage' ? row.status : statusOf(row.status);
     const hard = (it.reasons || []).filter((r) => HARD.test(r) || !it.meta);
     const soft = (it.reasons || []).filter((r) => !hard.includes(r));
     const key = it.meta ? `${it.meta.wiki}:${it.meta.title}` : row.article;
@@ -152,8 +249,10 @@ async function check({ req, rows }) {
     const participant = row.participant || creator;
     // Pages started by an IP address or a bot come in only as someone's expansion (মানোন্নয়ন):
     // the source has to name the participant who expanded it.
-    const byAnon = it.meta && it.meta.creator && !creator;
-    const byBot = creator && /(bot\b|bot$|^bot|বট)/i.test(creator);
+    // Photos: the uploader is the photographer's account, bot or not (archives are often bot-uploaded).
+    const isFile = !!(it.meta && it.meta.file);
+    const byAnon = !isFile && it.meta && it.meta.creator && !creator;
+    const byBot = !isFile && creator && /(bot\b|bot$|^bot|বট)/i.test(creator);
     const problems = [...hard];
     if (repeated) problems.push('Listed twice in this import.');
     if (given === null) problems.push(`Unknown status “${row.status}”.`);
@@ -171,6 +270,8 @@ async function check({ req, rows }) {
       reviewer: row.reviewer || '',
       note: row.note || '',
       reviews: row.reviews || null,
+      source: row.source || null,
+      montageKind: row.montageKind || null,
       checks: given ? soft : [],
       reasons: given ? problems : [...problems, ...soft],
       warnings: it.warnings || [],
@@ -204,6 +305,7 @@ async function commit({ req, preview, source }) {
   }
   let created = 0;
   let reviewed = 0;
+  const decideLater = new Map();
   for (const { who, rows } of groups.values()) {
     const roles = await membershipService.activeRoles(req.contest.id, who.id);
     const items = rows.map((r) => ({ ok: true, input: r.article, meta: { ...r.meta, importedFrom: source }, warnings: [...r.warnings, ...r.checks], status: r.status || r.checkStatus || 'pending' }));
@@ -220,21 +322,33 @@ async function commit({ req, preview, source }) {
     for (const sub of saved) {
       const r = rows.find((x) => x.meta && x.meta.title === sub.title);
       if (!r) continue;
+      const from = r.source || (r.reviews ? 'fountain' : 'import');
       const list = r.reviews ? r.reviews : r.reviewer && r.status ? [{ reviewer: r.reviewer, decision: r.status === 'approved' ? 'accept' : 'reject', points: 0, comment: r.note }] : [];
       for (const rv of list) {
         const juror = await person(rv.reviewer);
         if (!juror) continue;
         await prisma.review.upsert({
           where: { submissionId_jurorId: { submissionId: sub.id, jurorId: juror.id } },
-          update: { decision: rv.decision, points: rv.points || 0, comment: String(rv.comment || '').slice(0, 2000), source: r.reviews ? 'fountain' : 'import' },
-          create: { contestId: req.contest.id, submissionId: sub.id, jurorId: juror.id, decision: rv.decision, points: rv.points || 0, comment: String(rv.comment || '').slice(0, 2000), source: r.reviews ? 'fountain' : 'import' },
+          update: { decision: rv.decision, points: rv.points || 0, comment: String(rv.comment || '').slice(0, 2000), source: from, ...(rv.marks ? { marks: JSON.stringify(rv.marks) } : {}) },
+          create: { contestId: req.contest.id, submissionId: sub.id, jurorId: juror.id, decision: rv.decision, points: rv.points || 0, comment: String(rv.comment || '').slice(0, 2000), source: from, ...(rv.marks ? { marks: JSON.stringify(rv.marks) } : {}) },
         });
+        if (r.source === 'montage') decideLater.set(sub.id, r.montageKind);
         reviewed += 1;
       }
+    }
+  }
+  // Montage votes: each photo is decided as the event decides (ranks and stars by their average).
+  if (decideLater.size) {
+    const { decide } = require('./reviewService');
+    const s = req.eventSettings || req.settings || {};
+    for (const [id, k] of decideLater) {
+      const reviews = await prisma.review.findMany({ where: { submissionId: id } });
+      const d = decide(reviews, k === 'yesno' ? { ...s, reviewMethod: 'yesno', requiredReviews: 1 } : k === 'rating' ? { ...s, reviewMethod: 'stars', passScore: Number(s.passScore) || 3 } : { ...s, reviewMethod: 'number', decisionRule: 'score', passScore: 0 });
+      await prisma.submission.update({ where: { id }, data: { status: d.status, score: d.score } });
     }
   }
   await require('./auditService').record({ actorId: actor.id, contestId: req.contest.id, action: 'entries.imported', entityType: 'Contest', entityId: req.contest.id, details: { source, created, reviewed } }).catch(() => null);
   return { created, reviewed };
 }
 
-module.exports = { ImportError, MAX_ROWS, statusOf, titlesFromWikitext, fromWikiPage, fromText, fromFountain, check, commit };
+module.exports = { MONTAGE_KINDS, fromMontage, ImportError, MAX_ROWS, statusOf, titlesFromWikitext, fromWikiPage, fromText, fromFountain, check, commit, fromCategory, filesFromWikitext };

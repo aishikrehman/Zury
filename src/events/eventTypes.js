@@ -7,13 +7,19 @@ const EVENT_TYPES = {
     description: 'Photographers submit their Wikimedia Commons uploads, e.g. Wiki Loves Monuments.',
     defaultWiki: 'commonswiki',
     defaultNamespaces: [6],
-    defaults: { juryReviewEnabled: true },
+    // Photo juries usually share the photos out and want several votes on each.
+    defaults: { juryReviewEnabled: true, secretBallot: true, reviewAssignment: 'equal', requiredReviews: 3, decisionRule: 'majority' },
     fields: [
       { key: 'maxEntriesPerParticipant', label: 'Maximum entries per participant', type: 'int', min: 0, max: 10000, default: 0, help: '0 means no limit.' },
       { key: 'minResolutionMegapixels', label: 'Minimum resolution (megapixels)', type: 'int', min: 0, max: 200, default: 2 },
       { key: 'requiredCategory', label: 'Required Commons category', type: 'string', maxLength: 255, default: '', help: 'Without the "Category:" prefix. Leave blank for none.' },
+      { key: 'autoFromCategory', label: 'Take in new photos from the category by themselves', type: 'bool', default: false, help: 'Every photo put in the category comes in as its uploader’s entry, checked by the rules above.' },
+      { key: 'uploadCampaign', label: 'Upload Wizard campaign', type: 'string', maxLength: 120, default: '', help: 'The campaign’s name on Commons, if it has one. The upload button opens it.' },
       { key: 'uploadedDuringEventOnly', label: 'Only files uploaded during the event', type: 'bool', default: true },
-      { key: 'awardCategories', label: 'Award categories', type: 'list', maxItems: 20, maxLength: 80, default: [], help: 'One per line, e.g. "Best monument", "Best interior".' },
+      { key: 'freeLicenceOnly', label: 'Only freely licensed files', type: 'bool', default: true },
+      { key: 'ownWorkOnly', label: 'Only the photographer’s own work', type: 'bool', default: true },
+      { key: 'excludeTeam', label: 'Leave out photos by the event’s jury and organizers', type: 'bool', default: true },
+      { key: 'awardCategories', label: 'Award categories', type: 'list', maxItems: 20, maxLength: 400, default: [], help: 'One per line. After a "|", Commons categories (comma-separated) that place a photo in it by themselves, e.g. "Architecture | Mosques in Bangladesh, Temples in Bangladesh".' },
     ],
   },
   writing: {
@@ -129,6 +135,8 @@ Object.assign(EVENT_TYPES, {
     fields: [
       { key: 'meetingPoint', label: 'Meeting point', type: 'string', maxLength: 200, default: '' },
       { key: 'requiredCategory', label: 'Upload category', type: 'string', maxLength: 255, default: '', help: 'Without the "Category:" prefix. Leave blank for none.' },
+      { key: 'autoFromCategory', label: 'Take in new photos from the category by themselves', type: 'bool', default: false, help: 'Every photo put in the category comes in as its uploader’s entry, checked by the rules above.' },
+      { key: 'uploadCampaign', label: 'Upload Wizard campaign', type: 'string', maxLength: 120, default: '', help: 'The campaign’s name on Commons, if it has one. The upload button opens it.' },
       { key: 'minResolutionMegapixels', label: 'Minimum resolution (megapixels)', type: 'int', min: 0, max: 200, default: 0 },
       { key: 'uploadedDuringEventOnly', label: 'Only files uploaded during the event', type: 'bool', default: true },
       { key: 'maxEntriesPerParticipant', label: 'Maximum entries per participant', type: 'int', min: 0, max: 10000, default: 0, help: '0 means no limit.' },
@@ -205,7 +213,7 @@ for (const [type, guide] of Object.entries(GUIDES)) EVENT_TYPES[type].guide = gu
 
 // Rules each type can be told to only warn about instead of blocking.
 const WARN_ONLY = {
-  photo: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date' },
+  photo: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date', licence: 'Licence', ownWork: 'Own work', duplicate: 'Same photo twice', team: 'Jury or organizer' },
   photowalk: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date' },
   writing: { size: 'Size', words: 'Word count', created: 'Created during the event', namespace: 'Namespace', eligible: 'Eligible list', language: 'Language section', sections: 'Required sections' },
   data: { properties: 'Required properties', statements: 'Number of statements', language: 'Language', senses: 'Senses', forms: 'Forms', created: 'Created during the event' },

@@ -1,0 +1,73 @@
+<%# The event's list: what it asks people to cover. A map of the items that have a place (covered ones
+    marked), then the table: each item, where it is on the wiki, and its entries or a way to make one. %>
+<%
+  const covered = items.filter((it) => it.entries.length).length;
+  const pct = items.length ? Math.round(covered * 100 / items.length) : 0;
+  const host = wikiHost(contest.primaryWiki);
+  let tcL = {}; try { tcL = JSON.parse(settings.typeConfig || '{}') || {}; } catch (e) { tcL = {}; }
+  const eventCat = String(tcL.requiredCategory || '').trim();
+  const thumb = (f) => f ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(f.replace(/ /g, '_')) + '?width=250' : '';
+  const itemUrl = (it) => it.id ? 'https://www.wikidata.org/wiki/' + it.id : it.article && host ? 'https://' + host + '/wiki/' + encodeURIComponent(it.article.replace(/ /g, '_')) : '';
+  const uploadUrl = (it) => 'https://commons.wikimedia.org/wiki/Special:UploadWizard?' + [tcL.uploadCampaign ? 'campaign=' + encodeURIComponent(tcL.uploadCampaign) : '', 'categories=' + encodeURIComponent([it.cat, eventCat].filter(Boolean).join('|')), it.id ? 'id=' + encodeURIComponent(it.id) : ''].filter(Boolean).join('&');
+  const pts = items.filter((it) => it.lat != null && it.lon != null).map((it) => ({ a: it.lat, o: it.lon, t: it.name, th: thumb(it.image), v: '', u: itemUrl(it), s: it.entries.length ? 'approved' : 'todo' }));
+%>
+<%- include('../../partials/contestHeader', { active: 'list' }) %>
+<div class="page-body"><div class="container-xl">
+  <% if (items.length) { %>
+    <div class="z-wl-head">
+      <span class="z-wl-n"><b><%= formatNumber(covered) %></b> / <%= formatNumber(items.length) %></span>
+      <span class="text-secondary"><%= t(photos ? 'have photos' : 'covered') %></span>
+      <div class="z-wl-bar" title="<%= formatNumber(pct) %>%"><i style="width: <%= pct %>%"></i></div>
+    </div>
+    <% if (pts.length) { %>
+      <div class="card mb-3"><div class="z-map-wrap">
+        <div class="z-map" data-map data-points="<%= JSON.stringify(pts) %>" data-open="<%= t('Open') %>" data-view-label=""></div>
+        <div class="z-map-foot small text-secondary"><span><i class="ti ti-map-pin me-1"></i><%= t('{n} on the map', { n: formatNumber(pts.length) }) %></span><span>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></div>
+      </div></div>
+    <% } %>
+    <div class="card mb-3">
+      <div class="table-responsive">
+        <table class="table card-table table-vcenter z-wl-table">
+          <thead><tr><th></th><th><%= t('Name') %></th><th><%= photos ? t('Commons category') : t('Article') %></th><th class="text-end"><%= t('Entries') %></th></tr></thead>
+          <tbody>
+            <% items.forEach((it) => { const done = it.entries.length; %>
+              <tr class="<%= done ? 'is-done' : '' %>">
+                <td class="z-wl-pic"><% if (it.image) { %><img src="<%= thumb(it.image).replace('width=250', 'width=80') %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } else { %><i class="ti ti-<%= photos ? 'photo' : 'file-text' %>"></i><% } %></td>
+                <td><% const u = itemUrl(it); %><% if (u) { %><a href="<%= u %>" target="_blank" rel="noopener"><%= it.name %></a><% } else { %><%= it.name %><% } %><% if (it.id) { %> <small class="text-secondary"><%= it.id %></small><% } %></td>
+                <td class="text-truncate" style="max-width: 18rem">
+                  <% if (photos && it.cat) { %><a href="https://commons.wikimedia.org/wiki/Category:<%= encodeURIComponent(it.cat.replace(/ /g, '_')) %>" target="_blank" rel="noopener"><%= it.cat %></a>
+                  <% } else if (!photos && it.article) { %><a href="https://<%= host %>/wiki/<%= encodeURIComponent(it.article.replace(/ /g, '_')) %>" target="_blank" rel="noopener"><%= it.article %></a>
+                  <% } else { %><span class="text-secondary">—</span><% } %>
+                </td>
+                <td class="text-end text-nowrap">
+                  <% if (done) { %>
+                    <a class="z-wl-done" href="<%= done === 1 ? base + '/submissions/' + it.entries[0].id : base + '/submissions?q=' + encodeURIComponent(photos ? it.cat : it.article) %>"><i class="ti ti-circle-check"></i><%= formatNumber(done) %></a>
+                  <% } else if (photos) { %>
+                    <a class="btn btn-sm z-btn-soft" href="<%= uploadUrl(it) %>" target="_blank" rel="noopener" title="<%= t('Upload on Commons') %>"><i class="ti ti-cloud-upload"></i></a>
+                  <% } else if (it.article && currentUser) { %>
+                    <a class="btn btn-sm z-btn-soft" href="<%= base %>/submit?entry=<%= encodeURIComponent(it.article) %>" title="<%= t('Submit entries') %>"><i class="ti ti-upload"></i></a>
+                  <% } else { %><span class="text-secondary">—</span><% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% } else { %>
+    <div class="empty py-4"><div class="empty-icon"><i class="ti ti-list-check"></i></div><p class="empty-title"><%= t('No list yet') %></p><p class="empty-subtitle text-secondary"><%= t('A list of monuments, places or articles for people to cover, with a map.') %></p></div>
+  <% } %>
+
+  <% if (canEdit) { %>
+    <details class="card mb-3 z-wl-edit"<%= items.length ? '' : ' open' %>>
+      <summary class="card-header"><h3 class="card-title"><i class="ti ti-pencil me-2"></i><%= t('Edit the list') %></h3><% if (w.at) { %><span class="text-secondary small ms-auto"><%= formatDate(w.at, contest.timezone) %></span><% } %></summary>
+      <form method="post" action="<%= base %>/list" class="card-body">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <textarea class="form-control font-monospace" name="text" rows="8" placeholder="SELECT ?item WHERE { ?item wdt:P1435 wd:Q17101470 }"><%= w.text %></textarea>
+        <div class="form-hint"><%= t('A Wikidata query (its first item column is used), or one Wikidata item or article title per line. Items bring their name, place, article, Commons category and picture.') %></div>
+        <% if (w.error) { %><div class="text-danger small mt-1"><%= t(w.error) %></div><% } %>
+        <button class="btn btn-primary mt-2" type="submit"><i class="ti ti-refresh me-1"></i><%= t('Save and fetch') %></button>
+      </form>
+    </details>
+  <% } %>
+</div></div>

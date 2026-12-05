@@ -167,9 +167,23 @@ async function inheritedRoles(userId, contest) {
   const levels = [];
   if (contest.editionId) levels.push({ editionId: contest.editionId });
   if (seriesId) levels.push({ seriesId });
-  if (!levels.length) return [];
-  const rows = await prisma.scopeRole.findMany({ where: { userId, appliesToChildren: true, OR: levels } });
-  return rows.map((r) => ({ role: r.role, wiki: '', status: 'active', inheritedFrom: r.editionId ? 'edition' : 'series' }));
+  const rows = levels.length ? await prisma.scopeRole.findMany({ where: { userId, appliesToChildren: true, OR: levels } }) : [];
+  // A team member of a series or edition follows its events (sees them as a viewer).
+  const out = rows.map((r) => ({ role: r.role === 'member' ? 'viewer' : r.role, wiki: '', status: 'active', inheritedFrom: r.editionId ? 'edition' : 'series' }));
+  // Administrators of a group named as organizer of the event, or of its live, approved edition or series, organize it.
+  const org = require('./organizerService');
+  const names = await org.adminNames(userId);
+  if (names.size) {
+    const live = (x) => x && !x.deletedAt && x.approval === 'approved';
+    const sel = { organizingCommunity: true, deletedAt: true, approval: true };
+    const [ed, sr] = await Promise.all([
+      contest.editionId ? (contest.editionOf && contest.editionOf.organizingCommunity !== undefined ? contest.editionOf : prisma.edition.findUnique({ where: { id: contest.editionId }, select: sel })) : null,
+      seriesId ? (contest.editionOf && contest.editionOf.series && contest.editionOf.series.organizingCommunity !== undefined ? contest.editionOf.series : contest.series && contest.series.organizingCommunity !== undefined ? contest.series : prisma.eventSeries.findUnique({ where: { id: seriesId }, select: sel })) : null,
+    ]);
+    const own = contest.organizingCommunity !== undefined ? contest.organizingCommunity : (await prisma.contest.findUnique({ where: { id: contest.id }, select: { organizingCommunity: true } }) || {}).organizingCommunity;
+    if (org.organizedBy(names, own, live(ed) && ed.organizingCommunity, live(sr) && sr.organizingCommunity)) out.push({ role: 'organizer', wiki: '', status: 'active', inheritedFrom: 'group' });
+  }
+  return out;
 }
 
 // The event's choice of reviewers (settings.reviewers: jury, localAdmins, participants) as roles:

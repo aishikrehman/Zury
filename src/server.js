@@ -66,6 +66,10 @@ const server = app.listen(env.port, () => {
   const watchNow = () => require('./services/articleWatchService').sweep().then((n) => n && console.log('Article watch: ' + n + ' entries changed.')).catch((err) => console.error('Article watch failed:', err.message));
   setTimeout(watchNow, 10 * 60 * 1000).unref();
   setInterval(watchNow, 60 * 60 * 1000).unref();
+  // Photo events that take their entries from a Commons category, every 15 minutes.
+  const intakeNow = () => require('./services/commonsIntakeService').sweep().then((n) => n && console.log('Commons intake: ' + n + ' new entries.')).catch((err) => console.error('Commons intake failed:', err.message));
+  setTimeout(intakeNow, 3 * 60 * 1000).unref();
+  setInterval(intakeNow, 15 * 60 * 1000).unref();
   // Participants hear 3 days and 1 day before a running event ends.
   setInterval(() => require('./services/reminderService').sweep().catch((err) => console.error('Reminders failed:', err.message)), 60 * 60 * 1000).unref();
 });

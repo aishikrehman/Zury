@@ -1,5 +1,6 @@
-// Submit page: articles found automatically (new and improved, with search, select N, sort), titles
-// written by hand (links and diff links become titles), and a check whose result shows on the right.
+// Submit page: one list of the articles found for the person (new and improved), with one box above it
+// that narrows the list and adds a title or link that is not in it (links and diff links become titles);
+// titles added so sit at the top, ticked. Then a check whose result shows on the right.
 (function () {
   const form = document.querySelector('form[data-sub2]');
   if (!form) return;
@@ -11,16 +12,6 @@
   const hosts = JSON.parse(form.dataset.hosts || '{}');
   const key = 'zury.submit.' + location.pathname;
   const store = { get() { try { return JSON.parse(sessionStorage.getItem(key) || '{}'); } catch { return {}; } }, set(v) { try { sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } } };
-
-  // ── Tabs (remembered) ──
-  const tabs = $$('[data-sub2-tab]');
-  const show = (name) => {
-    tabs.forEach((b) => { const on = b.dataset.sub2Tab === name; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
-    $$('[data-sub2-pane]').forEach((p) => { p.hidden = p.dataset.sub2Pane !== name; });
-    try { localStorage.setItem('zury.submitTab', name); } catch { /* ignore */ }
-  };
-  tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.sub2Tab)));
-  if (tabs.length) { let t = null; try { t = localStorage.getItem('zury.submitTab'); } catch { /* ignore */ } if (t === 'write' && !$('[data-write-lines]').value.trim()) t = 'auto'; show($('[data-write-lines]').value.trim() ? 'write' : (t || 'auto')); }
 
   // ── Written titles: links (also diff and old-revision links) become titles ──
   const lines = $('[data-write-lines]');
@@ -39,19 +30,48 @@
     } catch { return s; }
   };
   const written = () => [...new Set(lines.value.split(/\r?\n/).map(toTitle).filter(Boolean))];
+  // With a found list, the hand-added titles show as ticked rows at its top; unticking one takes it away.
+  const wbox = $('[data-written-list]');
+  const showWritten = () => {
+    if (!wbox) return;
+    const w = written();
+    wbox.hidden = !w.length;
+    wbox.innerHTML = w.map((v) => `<label class="z-auto-row is-written"><input type="checkbox" class="form-check-input m-0" checked data-written="${esc(v)}">`
+      + `<span class="z-kind is-written" title="${esc(S.written || '')}"><i class="ti ti-pencil"></i></span><span class="z-auto-t">${esc(decodeURIComponent(v.replace(/^https?:\/\/[^/]+\/wiki\//, '')).replace(/_/g, ' '))}</span></label>`).join('');
+  };
+  if (wbox) wbox.addEventListener('change', (e) => {
+    const c = e.target.closest('[data-written]'); if (!c || c.checked) return;
+    lines.value = written().filter((x) => x !== c.dataset.written).join('\n'); showWritten(); update();
+  });
   lines.addEventListener('blur', () => { const w = written(); if (w.join('\n') !== lines.value.trim()) lines.value = w.join('\n'); update(); });
   lines.addEventListener('input', () => update());
   const add = $('[data-write-add]');
-  const addLine = () => { const v = toTitle(add.value); if (!v) return; lines.value = [...written(), v].filter((x, i, a) => a.indexOf(x) === i).join('\n'); add.value = ''; update(); };
+  const addLine = (raw = add.value) => {
+    const vs = String(raw).split(/\r?\n/).map(toTitle).filter(Boolean);
+    if (!vs.length) return;
+    // A title that is in the found list is ticked there instead of added again.
+    const rest = vs.filter((v) => {
+      const row = body && $$('.z-auto-row', body).find((r) => !r.classList.contains('is-off') && r.dataset.q === v.toLowerCase());
+      if (row) { row.querySelector('input').checked = true; return false; }
+      return true;
+    });
+    lines.value = [...written(), ...rest].filter((x, i, a) => a.indexOf(x) === i).join('\n');
+    add.value = ''; filter(); showWritten(); update();
+  };
   if (add) {
     add.addEventListener('keydown', (e) => {
       const list = add.parentElement.querySelector('.z-suggest-list');
       if (e.key === 'Enter' && (!list || list.hidden || !list.querySelector('.active'))) { e.preventDefault(); addLine(); }
     });
+    // Several lines pasted at once: each becomes an entry.
+    add.addEventListener('paste', (e) => {
+      const txt = (e.clipboardData && e.clipboardData.getData('text')) || '';
+      if (/\n/.test(txt.trim())) { e.preventDefault(); addLine(txt); }
+    });
     // A suggestion picked with the mouse (or Enter on it) is added at once.
     const list = add.parentElement.querySelector('.z-suggest-list');
     if (list) list.addEventListener('mousedown', () => setTimeout(addLine, 0));
-    $('[data-write-plus]')?.addEventListener('click', addLine);
+    $('[data-write-plus]')?.addEventListener('click', () => addLine());
   }
 
   // ── On someone else's behalf ──
@@ -109,21 +129,19 @@
     } catch (err) { body.innerHTML = `<div class="z-auto-empty text-danger">${esc(err.message || S.fail)}</div>`; }
   }
   const filter = () => {
-    const q = ($('[data-auto-q]')?.value || '').trim().toLowerCase();
+    const raw = ($('[data-auto-q]')?.value || '').trim();
+    const q = /^https?:\/\//i.test(raw) ? '' : raw.toLowerCase();
     $$('.z-auto-row', body || form).forEach((r) => { r.hidden = !!q && !r.dataset.q.includes(q); });
   };
   if (body) {
-    $('[data-auto-q]').addEventListener('input', filter);
+    $('[data-auto-q]').addEventListener('input', () => { filter(); update(); });
     $$('[data-auto-reload]').forEach((b) => b.addEventListener('click', load));
     $('[data-auto-sort]').addEventListener('click', (e) => { desc = !desc; e.currentTarget.querySelector('i').className = desc ? 'ti ti-sort-descending' : 'ti ti-sort-ascending'; render(); });
-    $('[data-auto-none]').addEventListener('click', () => { $$('input[name=pick]', body).forEach((c) => { c.checked = false; }); update(); });
-    $('[data-auto-take]').addEventListener('change', (e) => {
-      let v = e.target.value; e.target.value = '';
-      if (!v) return;
-      if (v === 'custom') { v = window.prompt('#', '5'); if (!v || !/^\d+$/.test(v)) return; }
-      take(v === 'all' ? Infinity : Number(v));
+    // Select all: every free row now shown (the box may have narrowed the list); again to clear them.
+    $('[data-auto-all]').addEventListener('change', (e) => {
+      $$('input[name=pick]:not(:disabled)', body).filter((c) => !c.closest('.z-auto-row').hidden).forEach((c) => { c.checked = e.target.checked; });
+      update();
     });
-    const take = (k) => { $$('input[name=pick]:not(:disabled)', body).filter((c) => !c.closest('.z-auto-row').hidden).forEach((c, i) => { c.checked = i < k; }); update(); };
     body.addEventListener('change', update);
     load();
   }
@@ -135,7 +153,9 @@
     store.set({ picked: picks });
     const w = written().length;
     const n = picks.length + w;
-    const wt = $('[data-write-total]'); if (wt) { wt.textContent = w ? nf.format(w) : ''; wt.hidden = !w; }
+    const free = body ? $$('input[name=pick]:not(:disabled)', body).filter((c) => !c.closest('.z-auto-row').hidden) : [];
+    const all = $('[data-auto-all]');
+    if (all) { const k = free.filter((c) => c.checked).length; all.checked = !!free.length && k === free.length; all.indeterminate = k > 0 && k < free.length; $('[data-auto-count]').textContent = free.length ? nf.format(k) + '/' + nf.format(free.length) : ''; }
     $$('[data-g]', body || form).forEach((g) => { const k = g.querySelectorAll('input[name=pick]:checked').length; g.querySelector('[data-g-sel]').textContent = k ? '✓ ' + nf.format(k) : ''; });
     const btn = $('[data-sub2-check]'); btn.disabled = !n;
     const lab = $('[data-sub2-check-label]');
@@ -143,6 +163,7 @@
     if (lab.textContent && lab.textContent !== txt) { btn.classList.remove('is-bump'); void btn.offsetWidth; btn.classList.add('is-bump'); }
     lab.textContent = txt;
   }
+  showWritten();
   update();
 
   // ── Check: the result comes back into the right column; the left stays as it is ──

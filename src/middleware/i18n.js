@@ -126,4 +126,4 @@ function i18n(req, res, next) {
   next();
 }
 
-module.exports = { i18n, labelTables };
+module.exports = { i18n, labelTables, htmlTranslator };

@@ -70,8 +70,9 @@ async function show(req, res, next, view = 'pages/contest/show') {
     const isAbout = view === 'pages/contest/about';
     const entriesOn = EVENT_TYPES[req.contest.type]?.entries !== false;
     const wiki = req.wikiScope?.wiki;
+    const hiddenNow = require('../services/reviewService').hiddenFor(req);
     const juryShown = async () => {
-      if (isAbout || !entriesOn) return null;
+      if (isAbout || !entriesOn || hiddenNow) return null;
       const anyReview = req.settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: req.contest.id }, take: 1 })) > 0;
       const allowed = require('../services/participationService').read(req.settings).rules.stats === 'anyone' || roles.includes('jury') || ['manageEvent', 'manageJury', 'reviewEvent', 'assignJury'].some((p) => req.scope.permissions.has(p));
       if (!anyReview || !allowed) return null;
@@ -81,8 +82,9 @@ async function show(req, res, next, view = 'pages/contest/show') {
     };
     const [teamPeople, myEntries, juryProgress, parts, stats] = await Promise.all([
       // The team's table (roles, blocks, overrides) on the overview, for those who may change roles.
-      ['pages/contest/show', 'pages/contest/about'].includes(view) && Object.keys(EVENT_ROLES).some((r) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[r])) ? peopleData(req) : null,
-      req.user && entriesOn && !isAbout ? require('../services/submissionService').myEntries(req.user.id, req.contest.id) : null,
+      // (the about page only links to the People tab)
+      ['pages/contest/show', 'pages/contest/about'].includes(view) && Object.keys(EVENT_ROLES).some((r) => req.permissions.has(ROLE_MANAGEMENT_PERMISSION[r])) ? (view === 'pages/contest/about' ? true : peopleData(req)) : null,
+      req.user && entriesOn && !isAbout ? require('../services/submissionService').myEntries(req.user.id, req.contest.id).then((m) => (hiddenNow && m ? require('../services/submissionService').maskMine(m) : m)) : null,
       juryShown(),
       wikiParts(req, members),
       // Statistics sit on the overview for whoever may see them.
@@ -172,7 +174,7 @@ async function renderConfig(req, res, { form, errors = {}, status = 200 }) {
   } catch (err) {
     return req.next(err);
   }
-  const inherited = await require('../services/inheritService').viewFor(req.contest, req.eventSettings).catch(() => []);
+  const inherited = await require('../services/inheritService').viewFor(req.contest, req.baseSettings || req.eventSettings).catch(() => []);
   const editionAdmin = req.edition && !req.wikiScope && (await require('../services/scopeRoleService').canRunEdition(req, req.edition)) ? `/series/${req.series.slug}/${req.edition.slug}` : null;
   const places = req.wikiScope || !req.scope.global.has('manageEvent') ? [] : await require('../services/scopeRoleService').placesFor(req);
   res.status(status).render('pages/contest/config', {
@@ -205,7 +207,7 @@ async function updateWikiConfig(req, res, next) {
 }
 async function saveWikiConfig(req, res, next) {
   const type = req.contest.type;
-  const eventForm = contestForm.toForm({ ...req.contest, series: req.edition ? null : req.series, editionOf: req.edition ? { ...req.edition, series: req.series } : null }, req.eventSettings);
+  const eventForm = contestForm.toForm({ ...req.contest, series: req.edition ? null : req.series, editionOf: req.edition ? { ...req.edition, series: req.series } : null }, req.baseSettings || req.eventSettings);
   if (req.body.reset) {
     await eventWikiService.saveOverrides({ actorId: req.user.id, contest: req.contest, eventWiki: req.wikiScope, overrides: { contest: {}, settings: {}, typeConfig: {} } });
     req.flash('success', 'This wiki now follows the event settings.');
@@ -241,6 +243,8 @@ async function participationNotes(req, contest) {
   if (r.imported && r.imported.missing.length) req.flash('warning', req.t('Not added: {list}.', { list: r.imported.missing.slice(0, 20).join(', ') }));
   if (r.eligible) req.flash('success', req.t('{n} eligible articles.', { n: r.eligible }));
   if (r.eligibleError) req.flash('warning', req.t('The eligible articles could not be fetched: {error}', { error: r.eligibleError }));
+  // Photos taken in from a Commons category: a first look now, in the background.
+  require('../services/commonsIntakeService').runNow(contest.id).catch((err) => console.error('Commons intake failed:', err.message));
 }
 
 async function updateConfig(req, res, next) {
@@ -262,7 +266,7 @@ async function updateConfig(req, res, next) {
     return renderConfig(req, res, { form: parsed.form, errors: { seriesSlug: 'Only the organizers of that series or edition can add events to it.' }, status: 403 });
   }
   try {
-    await eventService.update({ actorId: req.user.id, contest: { ...req.contest, series: req.series }, settings: req.eventSettings, parsed, autoSlug: parsed.autoSlug });
+    await eventService.update({ actorId: req.user.id, contest: { ...req.contest, series: req.series }, settings: req.baseSettings || req.eventSettings, parsed, autoSlug: parsed.autoSlug });
     req.flash('success', 'Event settings saved.');
     await participationNotes(req, req.contest);
     if (parsed.lockedRefused && parsed.lockedRefused.length) req.flash('warning', req.t('Some settings are locked by the series or edition and were kept: {list}.', { list: parsed.lockedRefused.map((k) => req.t(require('../services/inheritService').KEYS[k].label)).join(', ') }));
@@ -359,7 +363,7 @@ async function peopleData(req) {
   // Each person's progress (shown to everyone instead of status and dates).
   const pg = await prisma.submission.groupBy({ by: ['participantId', 'status'], where: { contestId: req.contest.id, status: { not: 'withdrawn' }, ...(wiki ? { wiki } : {}) }, _count: { _all: true } });
   const progress = {};
-  for (const g of pg) { const r = (progress[g.participantId] ||= { entries: 0, accepted: 0 }); r.entries += g._count._all; if (g.status === 'approved') r.accepted += g._count._all; }
+  for (const g of pg) { const r = (progress[g.participantId] ||= { entries: 0, accepted: 0 }); r.entries += g._count._all; if (g.status === 'approved' && !require('../services/reviewService').hiddenFor(req)) r.accepted += g._count._all; }
   return {
     progress,
     fromWikis,
@@ -407,10 +411,10 @@ async function juryHubData(req) {
   };
 }
 
-// /participants: everyone taking part (organizers and reviewers are on the overview).
+// /participants: everyone with a role (organizers, reviewers, participants), filtered by role.
 async function people(req, res, next) {
   try {
-    res.render('pages/contest/participants', { ...(await peopleData(req)), title: `${res.locals.t('Participants')} — ${req.contest.title}` });
+    res.render('pages/contest/participants', { ...(await peopleData(req)), title: `${res.locals.t('People')} — ${req.contest.title}` });
   } catch (err) {
     next(err);
   }
@@ -575,10 +579,11 @@ async function unblockUser(req, res, next) {
   res.redirect(peopleBack(req));
 }
 
-const canSeeStats = (req) => req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics');
+const canSeeStats = (req) => !require('../services/reviewService').hiddenFor(req) && (req.settings.publicStatisticsEnabled || req.permissions.has('viewStatistics'));
 
 // Statistics and analysis: the event's numbers, wikis, reviewers, rules, and the charts.
 async function statistics(req, res, next) {
+  if (require('../services/reviewService').hiddenFor(req)) return res.status(404).render('pages/404', { title: 'Page Not Found' });
   if (!canSeeStats(req) && !req.permissions.has('reviewEvent') && !req.permissions.has('manageEvent')) return res.status(404).render('pages/404', { title: 'Page Not Found' });
   res.locals.compare = await require('../services/seriesService').compareWithPrevious(req.contest).catch(() => null);
   // Wikis that only track a Fountain editathon: its numbers, read from Fountain now.
