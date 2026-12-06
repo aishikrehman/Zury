@@ -8592,5 +8592,10 @@ html body .z-issues-list :is(li, a, button, span) { white-space: normal !importa
   html body .z-entry-top .z-toc-dd > .z-toc[hidden] { display: none !important; }
   html body .z-entry-top .z-issues.is-chip:not(.is-open) .z-issues-list { display: none !important; }
 }
-/* The marking bar runs under the queue too (768px and up), so the queue ends above it. */
-@media (min-width: 768px) { html body .z-review-side { padding-bottom: calc(var(--z-foot-h, 0px) + .5rem) !important; } }
+/* Tablet: the marking bar runs under the queue too, so the queue ends above it. */
+@media (min-width: 768px) and (max-width: 1199.98px) { html body .z-review-side { padding-bottom: calc(var(--z-foot-h, 0px) + .5rem) !important; } }
+/* The fade under the title bar: only once the figures have scrolled away (over the article, not them). */
+html body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top::after { opacity: 0; transition: opacity .15s; }
+html.z-top-fade body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top::after { opacity: 1; }
+/* The info button is for phones only: big screens always show the figures. */
+@media (min-width: 768px) { html body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn.z-info-btn.z-info-btn { display: none !important; } }

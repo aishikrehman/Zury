@@ -1617,10 +1617,10 @@ document.addEventListener('change', (e) => {
     if (!form || !entry || !WIDE.matches) { document.documentElement.style.removeProperty('--z-foot-w'); return; }
     const r = entry.getBoundingClientRect();
     const root = document.documentElement.style;
-    // With the queue beside the article, the bar runs under both, so it stays one row.
+    // Narrower than 1200px with the queue beside the article: the bar runs under both, so it stays one row.
     const side = document.querySelector('.z-review-shell > .z-review-side, .z-review-side');
     const s = side && side.getClientRects().length ? side.getBoundingClientRect() : null;
-    const right = s && s.left >= r.right - 2 ? s.right : r.right;
+    const right = !ROOM.matches && s && s.left >= r.right - 2 ? s.right : r.right;
     root.setProperty('--z-foot-l', Math.round(r.left) + 'px');
     root.setProperty('--z-foot-w', Math.round(right - r.left) + 'px');
     root.setProperty('--z-foot-h', Math.ceil(form.getBoundingClientRect().height) + 'px');
@@ -1729,3 +1729,23 @@ function markReasons() {
 document.addEventListener('input', (e) => { if (e.target && e.target.id === 'comment') markReasons(); });
 document.addEventListener('zury:review-swapped', markReasons);
 markReasons();
+
+// The soft white edge under the title bar shows only over the article scrolling beneath it, never over the
+// figures right under the bar.
+(function () {
+  let raf = 0;
+  const check = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const top = document.querySelector('.z-review-entry > .z-entry-top');
+      if (!top) return;
+      const b = document.querySelector('.z-review-entry > .z-entry-badges');
+      const r = b && b.getClientRects().length ? b.getBoundingClientRect() : null;
+      document.documentElement.classList.toggle('z-top-fade', !r || r.bottom <= top.getBoundingClientRect().bottom + 1);
+    });
+  };
+  document.addEventListener('scroll', check, { passive: true, capture: true });
+  window.addEventListener('resize', check);
+  document.addEventListener('zury:review-swapped', check);
+  check();
+})();
