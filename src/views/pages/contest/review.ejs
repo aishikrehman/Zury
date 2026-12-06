@@ -184,8 +184,8 @@
       <% if (asl.length) { %><a href="#" data-qside-tab="assigned" title="<%= t('Assigned to me') %>"><i class="ti ti-user-check"></i> <span><%= formatNumber(asl.length) %></span></a><% } %>
       <a href="#" data-qside-tab="mine" title="<%= t('My reviews') %>"><i class="ti ti-history"></i> <span><%= formatNumber(queue.reviewedByMe) %></span></a>
       <% const fvl = typeof faveList !== 'undefined' ? faveList : []; if (fvl.length) { %><a href="#" data-qside-tab="faves" title="<%= t('My favourites') %>"><i class="ti ti-heart"></i> <span><%= formatNumber(fvl.length) %></span></a><% } %>
-      <% const apl = typeof appealList !== 'undefined' ? appealList : []; if (apl.length) { %><a href="#" data-qside-tab="appeals" title="<%= t('Appeals') %>"><i class="ti ti-scale"></i> <span><%= formatNumber(apl.length) %></span></a><% } %>
-      <a href="<%= base %>/patrol" title="<%= t('Patrol room') %>"><i class="ti ti-shield-search"></i> <%= t('Patrol room') %></a>
+      <%# Appeals, with the patrol room linked at their top (always there, so the room is always one click away). %>
+      <% const apl = typeof appealList !== 'undefined' ? appealList : []; %><a href="#" data-qside-tab="appeals" title="<%= t('Appeals') %> · <%= t('Patrol room') %>"><i class="ti ti-scale"></i><% if (apl.length) { %> <span><%= formatNumber(apl.length) %></span><% } %></a>
     </nav>
     <% if (qAssigned) { %><span class="z-qside-done" title="<%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %>" data-live-done><%= formatNumber(done) %>%</span><% } %>
   </div>
@@ -193,6 +193,7 @@
   <% if (qAssigned) { %><div class="z-qside-bar"><i style="width: <%= done %>%" data-live-bar></i></div><% } %>
   <div class="z-qside-tools"><% if (['photo', 'photowalk'].includes(contest.type)) { %><button class="z-qside-filter" type="button" data-qside-gallery title="<%= t('Gallery') %>" aria-label="<%= t('Gallery') %>" aria-pressed="false"><i class="ti ti-layout-grid"></i></button><span class="z-qside-thumbs"><%- include('../../partials/thumbSize') %></span><% } %><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button><% const qPick = !(typeof viewingAs !== 'undefined' && viewingAs) && !['stars', 'number'].includes(settings.reviewMethod); if (qPick) { %><button class="z-qside-filter" type="button" data-qpick aria-pressed="false" title="<%= t('Select many') %>" aria-label="<%= t('Select many') %>"><i class="ti ti-checks"></i></button><% } %></div>
   <div class="z-qside-list" data-qside-appeals hidden>
+    <a class="z-qsrow z-qs-patrol" href="<%= base %>/patrol"><i class="ti ti-shield-search z-qsrow-dec"></i><span class="z-qsrow-t"><%= t('Patrol room') %></span><i class="ti ti-arrow-right"></i></a>
     <% (typeof appealList !== 'undefined' ? appealList : []).forEach((ap) => { %>
       <a class="z-qsrow<%= ap.sid === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= ap.sid %>" data-qrow data-find="<%= (nm({ id: ap.sid, title: ap.title }) + ' ' + ap.by).toLowerCase() %>" title="<%= ap.reason %>">
         <i class="ti ti-scale z-qsrow-dec"></i><span class="z-qsrow-t"><%= nm({ id: ap.sid, title: ap.title }) %></span><span class="z-qsrow-p"><%= ap.by %></span>
@@ -275,7 +276,7 @@
           <% if (ap.submission.reviews && ap.submission.reviews.length) { %><div class="z-appeal-revs"><% ap.submission.reviews.forEach((rv) => { %><span title="<%= rv.comment || '' %>"><i class="ti ti-<%= rv.decision === 'accept' ? 'check text-green' : 'x text-red' %>"></i><%= rv.juror ? rv.juror.username : '' %></span><% }) %></div><% } %>
           <form method="post" class="z-appeal-act" action="<%= base %>/appeals/<%= ap.id %>/dismiss">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <input class="form-control form-control-sm" name="response" maxlength="2000" placeholder="<%= t('Reply to the participant (optional)') %>">
+            <input class="form-control form-control-sm" name="response" maxlength="2000" placeholder="<%= t('Reply (optional)') %>" title="<%= t('Reply to the participant (optional)') %>" aria-label="<%= t('Reply to the participant (optional)') %>">
             <% if (r.accept) { %><button class="btn btn-sm btn-icon btn-success" type="submit" formaction="<%= base %>/appeals/<%= ap.id %>/accept" title="<%= t('Accept the entry') %>" aria-label="<%= t('Accept the entry') %>"><i class="ti ti-check"></i></button><% } %>
             <% if (r.uphold) { %><button class="btn btn-sm btn-icon" type="submit" formaction="<%= base %>/appeals/<%= ap.id %>/uphold" title="<%= t('Review again') %>" aria-label="<%= t('Review again') %>"><i class="ti ti-refresh"></i></button><% } %>
             <% if (r.dismiss) { %><button class="btn btn-sm btn-icon btn-outline-danger" type="submit" title="<%= t('Dismiss') %>" aria-label="<%= t('Dismiss') %>"><i class="ti ti-x"></i></button><% } %>
@@ -283,9 +284,12 @@
         </div>
         <% } %>
         <% if (blocked) { %>
-        <div class="card z-review-panel"><div class="card-body">
-          <div class="d-flex gap-2 text-secondary"><i class="ti ti-lock mt-1"></i><div><%= typeof blocked === 'string' ? t(blocked) : t(blocked.text, { name: blocked.name }) %> <%= t('It cannot be reviewed from here.') %></div></div>
-          <a class="btn w-100 mt-3" href="<%= base %>/review?<%= fq({ after: entry.id }) %>"><i class="ti ti-player-skip-forward me-1"></i><%= t('Next entry') %></a>
+        <%# Nothing to mark: the same bar at the foot says why, with the way on (and, for organizers, back to the reviewers). %>
+        <% const blockedText = (typeof blocked === 'string' ? t(blocked) : t(blocked.text, { name: blocked.name })) + ' ' + t('It cannot be reviewed from here.'); %>
+        <div class="card z-review-panel z-blocked-foot" data-review-foot><div class="card-body">
+          <div class="z-blocked-why text-secondary" title="<%= blockedText %>"><i class="ti ti-lock"></i><span><%= blockedText %></span></div>
+          <% if (orgTools && entry.reviews.length) { %><form method="post" action="<%= base %>/patrol/<%= entry.id %>/reopen" class="m-0" data-confirm="<%= t('Clear its reviews and send it back to the reviewers?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="review"><button class="btn btn-outline-primary" type="submit" title="<%= t('Open for review again') %>"><i class="ti ti-arrow-back-up me-1"></i><span><%= t('Open for review again') %></span></button></form><% } %>
+          <a class="btn" href="<%= base %>/review?<%= fq({ after: entry.id }) %>"><i class="ti ti-player-skip-forward me-1"></i><span><%= t('Next entry') %></span></a>
         </div></div>
         <% } else { %>
         <%# Common problems in the article, just above the decision (filled in by the browser once the article has loaded). %>
@@ -417,22 +421,17 @@
         <% } %>
 
         <% if (others.length) { %>
-          <div class="card">
-            <div class="card-header py-2"><h3 class="card-title small text-uppercase text-secondary"><%= t('Other reviewers') %></h3></div>
-            <div class="card-body py-2">
-              <% others.forEach((r) => { %>
-                <div class="small mb-2">
-                  <strong><%= r.juror.username %></strong>
-                  <span class="badge bg-<%= r.decision === 'accept' ? 'green' : 'red' %>-lt ms-1"><%= decisionLabel[r.decision] %></span>
-                  <span class="text-secondary"><%= t('{n} points', { n: r.points }) %></span>
-                  <% if (r.comment) { %><div class="text-secondary"><%= r.comment %></div><% } %>
-                  <% if (orgTools) { %><form method="post" action="<%= base %>/submissions/<%= entry.id %>/reviews/<%= r.id %>/delete" class="d-inline" data-confirm="<%= t('Delete this review? The entry is re-decided from the others.') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-link btn-sm p-0 text-danger" type="submit"><i class="ti ti-trash me-1"></i><%= t('Remove this review') %></button></form><% } %>
-                </div>
-              <% }) %>
-            </div>
+          <div class="card z-others-card">
+            <div class="z-others-h"><%= t('Other reviewers') %></div>
+            <% others.forEach((r) => { %>
+              <div class="z-others-row">
+                <div class="z-others-top"><strong><%= r.juror.username %></strong><span class="badge bg-<%= r.decision === 'accept' ? 'green' : 'red' %>-lt"><%= decisionLabel[r.decision] %></span><span class="text-secondary"><%= t('{n} points', { n: r.points }) %></span><% if (orgTools) { %><form method="post" action="<%= base %>/submissions/<%= entry.id %>/reviews/<%= r.id %>/delete" class="m-0 ms-auto" data-confirm="<%= t('Delete this review? The entry is re-decided from the others.') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-icon btn-ghost-danger z-rev-del" type="submit" title="<%= t('Remove this review') %>" aria-label="<%= t('Remove this review') %>"><i class="ti ti-trash"></i></button></form><% } %></div>
+                <% if (r.comment) { %><div class="text-secondary"><%= r.comment %></div><% } %>
+              </div>
+            <% }) %>
           </div>
         <% } %>
-        <% if (orgTools && entry.reviews.length) { %>
+        <% if (orgTools && entry.reviews.length && !blocked) { %>
           <form method="post" action="<%= base %>/patrol/<%= entry.id %>/reopen" class="mt-2" data-confirm="<%= t('Clear its reviews and send it back to the reviewers?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="review"><button class="btn btn-outline-primary w-100" type="submit"><i class="ti ti-arrow-back-up me-1"></i><%= t('Open for review again') %></button></form>
         <% } %>
 

@@ -34,7 +34,7 @@ document.addEventListener('click', (e) => {
         const n = li.querySelector('[data-trk-n]');
         // Still being read: once more a little later. Not readable: said so.
         if (d.pending) { if (again) setTimeout(() => read(false), 6000); return; }
-        if (d.failed) { n.innerHTML = ' · <span class="text-danger"><i class="ti ti-alert-triangle"></i> ' + window.zEsc(zt('Could not read it now. Try again later.')) + '</span>'; return; }
+        if (d.failed) { const why = window.zEsc(zt('Could not read it now. Try again later.')); n.innerHTML = ' · <span class="text-danger" title="' + why + '" aria-label="' + why + '" role="img"><i class="ti ti-alert-triangle"></i></span>'; return; }
         if (d.name) li.querySelector('[data-trk-name]').textContent = d.name;
         const size = li.querySelector('[data-trk-size]');
         if (d.umbrella) size.textContent = zt('Feather bundle');

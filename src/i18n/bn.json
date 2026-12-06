@@ -3671,5 +3671,6 @@
   "A shape with this id becomes the picture": "এই id-এর আকারটি ছবি হয়ে যাবে",
   "This already exists.": "এটি আগে থেকেই আছে।",
   "Conflict": "বিরোধ",
-  "This entry cannot be kept under review.": "এই নিবন্ধ বিবেচনাধীন রাখা যাবে না।"
+  "This entry cannot be kept under review.": "এই নিবন্ধ বিবেচনাধীন রাখা যাবে না।",
+  "Reply (optional)": "উত্তর (ঐচ্ছিক)"
 }

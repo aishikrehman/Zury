@@ -1,7 +1,7 @@
 // Review window: buttons set the decision; keys A (accept), R (reject), S (skip), 1–9 (values of
 // the first mark) and Ctrl+Enter (save). Saving and moving to another entry happen in place.
 (function () {
-  if (!document.querySelector('[data-review-form]')) return;
+  if (!document.querySelector('[data-review-form], .z-review-card')) return;
   const formNow = () => document.querySelector('[data-review-form]');
 
   document.addEventListener('click', (e) => {
@@ -22,7 +22,7 @@
     const box = document.getElementById('comment');
     if (!box) return;
     // A ready reason toggles: picked once it is added to the comment, picked again it is taken out.
-    const parts = box.value.split(/;s*/).map((x) => x.trim()).filter(Boolean), add = r.dataset.reason;
+    const parts = box.value.split(/;\s*/).map((x) => x.trim()).filter(Boolean), add = r.dataset.reason;
     const at = parts.indexOf(add);
     if (at >= 0) parts.splice(at, 1); else parts.push(add);
     box.value = parts.join('; ');
@@ -720,7 +720,10 @@ document.addEventListener('click', (e) => {
     if (tab === 'toc' && !document.querySelector('[data-qside-tab="toc"]')) tab = 'queue';
     document.querySelectorAll('[data-qside-toc]').forEach((l) => { l.hidden = tab !== 'toc'; });
     // An appeals tab that is gone (all settled): back to the queue.
-    if (tab === 'appeals' && !document.querySelector('[data-qside-tab="appeals"]')) { tab = 'queue'; apply(); }
+    if (tab === 'appeals' && !document.querySelector('[data-qside-tab="appeals"]')) { tab = 'queue'; apply(); return; }
+    // The open tab, for the page's look (the queue's figures show under the queue only) and for others to follow.
+    document.querySelectorAll('[data-qside]').forEach((q) => { q.dataset.qsideOn = tab; });
+    document.dispatchEvent(new CustomEvent('zury:qside-tab', { detail: tab }));
   };
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('[data-qside-tab]');
@@ -1561,7 +1564,7 @@ document.addEventListener('change', (e) => {
 (function () {
   const WIDE = window.matchMedia('(min-width: 768px)');
   const place = () => {
-    const form = document.querySelector('[data-review-form]');
+    const form = document.querySelector('[data-review-form], [data-review-foot]');
     const entry = document.querySelector('.z-review-entry');
     if (!form || !entry) return;
     if (!form._zHome) form._zHome = { parent: form.parentNode, mark: form.nextSibling };
@@ -1612,7 +1615,7 @@ document.addEventListener('change', (e) => {
   const WIDE = window.matchMedia('(min-width: 768px)');
   const ROOM = window.matchMedia('(min-width: 1200px)');
   const fit = () => {
-    const form = document.querySelector('[data-review-form].is-foot');
+    const form = document.querySelector('[data-review-form].is-foot, [data-review-foot].is-foot');
     const entry = document.querySelector('.z-review-entry');
     if (!form || !entry || !WIDE.matches) { document.documentElement.style.removeProperty('--z-foot-w'); return; }
     const r = entry.getBoundingClientRect();
@@ -1645,7 +1648,7 @@ document.addEventListener('change', (e) => {
   WIDE.addEventListener('change', all); ROOM.addEventListener('change', all);
   document.addEventListener('zury:review-swapped', () => setTimeout(all, 0));
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full], [data-side-hide]')) setTimeout(fit, 80); });
-  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); const watch = () => { ro.disconnect(); const en = document.querySelector('.z-review-entry'); const fm = document.querySelector('[data-review-form]'); if (en) ro.observe(en); if (fm) ro.observe(fm); }; watch(); document.addEventListener('zury:review-swapped', watch); }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); const watch = () => { ro.disconnect(); const en = document.querySelector('.z-review-entry'); const fm = document.querySelector('[data-review-form], [data-review-foot]'); if (en) ro.observe(en); if (fm) ro.observe(fm); }; watch(); document.addEventListener('zury:review-swapped', watch); }
 })();
 
 // The reviewer list (ask / hand to another reviewer) closes on a click elsewhere or Esc.
@@ -1723,7 +1726,7 @@ document.addEventListener('change', (e) => {
 // Ready reasons already in the comment show as picked (a tick, tinted).
 function markReasons() {
   const box = document.getElementById('comment');
-  const parts = box ? box.value.split(/;s*/).map((x) => x.trim()) : [];
+  const parts = box ? box.value.split(/;\s*/).map((x) => x.trim()) : [];
   document.querySelectorAll('[data-reason]').forEach((b) => { const on = parts.includes(b.dataset.reason); b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
 }
 document.addEventListener('input', (e) => { if (e.target && e.target.id === 'comment') markReasons(); });
@@ -1748,4 +1751,31 @@ markReasons();
   window.addEventListener('resize', check);
   document.addEventListener('zury:review-swapped', check);
   check();
+})();
+
+// Tablets and wide screens: the open entry's appeal and the other reviewers' decisions sit right under its row in
+// the queue list (in sight at the top), not at the far end of the side column; phones keep them in place.
+(function () {
+  const WIDE = window.matchMedia('(min-width: 768px)');
+  const boxes = () => [...document.querySelectorAll('.z-appeal-here, .z-others-card')];
+  const place = () => {
+    const items = boxes();
+    if (!items.length) return;
+    items.forEach((el) => { if (!el._zHome) el._zHome = { parent: el.parentNode, mark: el.nextSibling }; });
+    let wrap = document.querySelector('.z-qs-detail');
+    const list = document.querySelector('.z-qside .z-qside-list:not([hidden])');
+    const cur = WIDE.matches && list ? list.querySelector('.z-qsrow.is-current') : null;
+    if (!cur) {
+      items.forEach((el) => { if (el.parentNode !== el._zHome.parent) el._zHome.parent.insertBefore(el, el._zHome.mark && el._zHome.mark.parentNode === el._zHome.parent ? el._zHome.mark : null); });
+      if (wrap) wrap.remove();
+      return;
+    }
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'z-qs-detail'; }
+    if (wrap.previousElementSibling !== cur) cur.after(wrap);
+    items.forEach((el) => { if (el.parentNode !== wrap) wrap.appendChild(el); });
+  };
+  document.addEventListener('zury:qside-tab', () => setTimeout(place, 0));
+  WIDE.addEventListener('change', place);
+  document.addEventListener('zury:review-swapped', () => setTimeout(place, 0));
+  place();
 })();

@@ -18,7 +18,7 @@
   if (has('[data-chart]')) add('/js/charts.js');
   if (has('[data-wizard]')) add('/js/wizard.js');
   if (has('form[data-event-form]')) add('/js/eventForm.js');
-  if (has('[data-review-form]')) add('/js/review.js');
+  if (has('[data-review-form], [data-review-foot], .z-review-entry')) add('/js/review.js');
   if (has('[data-notifications]')) add('/js/notifications.js');
   if (has('[data-level-setting]')) add('/js/levelSettings.js');
   if (has('[data-chat]')) add('/js/chat.js');

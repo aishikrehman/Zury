@@ -8599,3 +8599,52 @@ html body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top::after { op
 html.z-top-fade body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top::after { opacity: 1; }
 /* The info button is for phones only: big screens always show the figures. */
 @media (min-width: 768px) { html body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn.z-info-btn.z-info-btn { display: none !important; } }
+/* An entry that cannot be marked: the same bar at the foot (why, the way on), not a box in the side. */
+.z-blocked-foot .card-body { display: flex; flex-direction: column; gap: .6rem; }
+.z-blocked-why { display: flex; gap: .5rem; align-items: flex-start; }
+.z-blocked-why .ti { margin-top: .15rem; flex: none; }
+.z-blocked-foot .btn { width: 100%; }
+@media (min-width: 768px) {
+  html body .z-review-entry > .z-blocked-foot.is-foot { position: fixed !important; bottom: 0 !important; left: var(--z-foot-l, 1rem); width: var(--z-foot-w, auto) !important; margin: 0 !important; z-index: 1030 !important; background: #fff !important; border: 0 !important; border-top: 1px dashed #8f959e !important; border-radius: 0 !important; box-shadow: none !important; }
+  html body .z-review-entry > .z-blocked-foot.is-foot .card-body { flex-direction: row; align-items: center; padding: .5rem .75rem; }
+  html body .z-review-entry > .z-blocked-foot.is-foot .z-blocked-why { flex: 1 1 auto; min-width: 0; align-items: center; }
+  html body .z-review-entry > .z-blocked-foot.is-foot .z-blocked-why > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html body .z-review-entry > .z-blocked-foot.is-foot :is(.btn, form) { width: auto; flex: none; white-space: nowrap; }
+  html body .z-review-entry:has(> .z-blocked-foot.is-foot) { padding-bottom: calc(var(--z-foot-h, 3.5rem) + .75rem) !important; }
+}
+/* Side boxes stay plain white with a border; the review delete button has room inside its border. */
+html body .z-review-side > :is(.card, .z-appeal-here) { background: #fff !important; border: 1px solid var(--tblr-border-color, #e6e7e9) !important; box-shadow: none !important; }
+html body .z-review-side > .card > .card-header { background: #fff !important; }
+html body .z-review-side .z-rev-del { padding: .2rem .5rem !important; margin-top: .3rem; }
+/* The appeal: who and when wrap under the title when there is no room; the reply takes its own line. */
+html body .z-appeal-top { flex-wrap: wrap; }
+html body .z-appeal-top > .ms-auto { white-space: nowrap; }
+html body .z-appeal-here .z-appeal-act { flex-wrap: wrap !important; justify-content: flex-end; }
+html body .z-appeal-here .z-appeal-act > .form-control { flex: 1 0 100% !important; }
+/* The patrol room, linked at the top of the appeals list. */
+html body .z-qside-list > .z-qs-patrol { color: var(--tblr-primary) !important; font-weight: 600; border-bottom: 1px dashed #8f959e !important; }
+html body .z-qside-list > .z-qs-patrol > .ti:last-child { margin-inline-start: auto; font-size: .95rem; }
+/* The side column never squeezes the queue to nothing: the queue keeps most of the height, and the boxes under it
+   (appeal, other reviewers, facts) scroll with the column. */
+@media (min-width: 768px) { html body .z-review-shell .z-review-wrap .z-review-side { overflow-y: auto !important; overscroll-behavior: contain; } html body .z-review-shell .z-review-wrap .z-review-side > .z-qside { min-height: min(26rem, 100%) !important; flex: 1 1 auto !important; } }
+@media (min-width: 768px) { html body .z-review-shell .z-review-wrap .z-review-layout > .z-review-side.z-review-side { overflow-y: auto !important; } html body .z-review-shell .z-review-wrap .z-review-layout > .z-review-side > .z-qside.z-qside { min-height: min(26rem, 100%) !important; flex: 1 1 auto !important; } }
+/* The open entry's appeal and other reviewers, right under its row in the queue. */
+html body .z-qside-list > .z-qs-detail { display: flex; flex-direction: column; gap: .5rem; padding: .4rem .25rem .6rem; border-bottom: 1px dashed #8f959e; }
+html body .z-qside-list > .z-qs-detail > :is(.z-appeal-here, .z-others-card) { margin: 0 !important; background: #fff !important; border: 1px solid var(--tblr-border-color, #e6e7e9) !important; border-radius: 10px !important; box-shadow: none !important; }
+/* The queue's figures belong to the queue: hidden under the other tabs. */
+html body .z-qside[data-qside-on]:not([data-qside-on="queue"]) > .z-rstat { display: none !important; }
+/* Appeal and other reviewers: compact. */
+html body .z-review-side .z-appeal-here { padding: .45rem .55rem !important; font-size: .8rem; }
+html body .z-review-side .z-appeal-top { flex-wrap: nowrap !important; gap: .35rem; min-width: 0; font-size: .82rem; }
+html body .z-review-side .z-appeal-top > .ms-auto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+html body .z-review-side .z-appeal-why { margin: .25rem 0 .2rem !important; font-size: .8rem; line-height: 1.4; }
+html body .z-review-side .z-appeal-revs { font-size: .74rem; }
+html body .z-review-side .z-appeal-here .z-appeal-act { flex-wrap: nowrap !important; margin-top: .35rem !important; gap: .3rem !important; }
+html body .z-review-side .z-appeal-here .z-appeal-act > .form-control { flex: 1 1 auto !important; min-width: 0; height: 1.8rem; font-size: .78rem; padding: .2rem .45rem; }
+html body .z-review-side .z-appeal-here .z-appeal-act > .btn { flex: none !important; width: 1.8rem !important; height: 1.8rem !important; min-height: 0 !important; padding: 0 !important; }
+html body .z-review-side .z-others-card { padding: .4rem .55rem !important; font-size: .78rem; }
+html body .z-review-side .z-others-h { font-size: .7rem; font-weight: 600; text-transform: uppercase; color: var(--z-fg-muted, #667085); margin-bottom: .25rem; }
+html body .z-review-side .z-others-row + .z-others-row { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid #eceef1; }
+html body .z-review-side .z-others-top { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+html body .z-review-side .z-others-top .badge { font-size: .68rem; }
+html body .z-review-side .z-rev-del.z-rev-del { width: 1.6rem !important; height: 1.6rem !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
