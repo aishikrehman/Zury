@@ -21,8 +21,12 @@
     if (!r) return;
     const box = document.getElementById('comment');
     if (!box) return;
-    const now = box.value.trim(), add = r.dataset.reason;
-    if (!now.split(/;s*/).includes(add)) box.value = now ? `${now}; ${add}` : add;
+    // A ready reason toggles: picked once it is added to the comment, picked again it is taken out.
+    const parts = box.value.split(/;s*/).map((x) => x.trim()).filter(Boolean), add = r.dataset.reason;
+    const at = parts.indexOf(add);
+    if (at >= 0) parts.splice(at, 1); else parts.push(add);
+    box.value = parts.join('; ');
+    markReasons();
     box.classList.remove('is-invalid');
     box.focus();
   });
@@ -217,11 +221,13 @@
   const set = (on) => {
     root.classList.toggle('z-review-full', on);
     const b2 = document.querySelector('[data-review-full]');
-    if (b2) { b2.setAttribute('aria-pressed', String(on)); b2.title = b2.ariaLabel = zt(on ? 'Leave full screen' : 'Full screen'); b2.querySelector('i').className = 'ti ' + (on ? 'ti-arrow-left' : 'ti-arrows-maximize'); const lb = b2.querySelector('[data-full-label]'); if (lb) lb.textContent = zt(on ? 'Back' : 'Full screen'); }
+    if (b2) { b2.setAttribute('aria-pressed', String(on)); b2.title = b2.ariaLabel = zt(on ? 'Leave full screen' : 'Full screen'); b2.querySelector('i').className = 'ti ' + (on ? 'ti-arrow-left' : 'ti-arrows-maximize'); const lb = b2.querySelector('[data-full-label]'); if (lb) lb.textContent = on ? (b2.dataset.event || zt('Back')) : zt('Full screen'); if (on && b2.dataset.event) b2.title = zt('Leave full screen') + ' · ' + b2.dataset.event; }
     try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
   };
   let start = false;
   try { start = localStorage.getItem(KEY) === '1'; } catch { /* default: in the page */ }
+  // Settings → Accessibility: always open the review in full screen.
+  if (root.classList.contains('zury-review-full')) start = true;
   if (start) set(true);
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full]')) set(!root.classList.contains('z-review-full')); });
   document.addEventListener('keydown', (e) => {
@@ -686,6 +692,14 @@ document.addEventListener('click', (e) => {
       ad.addEventListener('click', (e) => onArticleClick(e, ad));
     } catch { /* not ready */ }
   };
+  // The contents list brings the wikitext to the same heading.
+  window.zuryWikiHead = (h) => {
+    const sd = sideOf(); if (!sd) return;
+    const hk = key(h ? textOf(h) : '');
+    if (!hk) { const se = sd.scrollingElement || sd.documentElement; se.scrollTop = 0; return; }
+    const hit = [...sd.querySelectorAll('.h')].find((el) => key(cleanWiki(textOf(el))) === hk);
+    if (hit) goTo(sd, hit);
+  };
   document.addEventListener('load', (e) => { const f = e.target; if (f && f.tagName === 'IFRAME' && !f.matches('[data-wikitext-side]')) hook(f); }, true);
   document.addEventListener('zury:review-swapped', () => hook(document.querySelector('.z-review-frame iframe:not([data-wikitext-side])')));
   hook(document.querySelector('.z-review-frame iframe:not([data-wikitext-side])'));
@@ -703,6 +717,8 @@ document.addEventListener('click', (e) => {
     document.querySelectorAll('[data-qside-assigned]').forEach((l) => { l.hidden = tab !== 'assigned'; });
     document.querySelectorAll('[data-qside-appeals]').forEach((l) => { l.hidden = tab !== 'appeals'; });
     document.querySelectorAll('[data-qside-list]').forEach((l) => { l.hidden = tab !== 'queue'; });
+    if (tab === 'toc' && !document.querySelector('[data-qside-tab="toc"]')) tab = 'queue';
+    document.querySelectorAll('[data-qside-toc]').forEach((l) => { l.hidden = tab !== 'toc'; });
     // An appeals tab that is gone (all settled): back to the queue.
     if (tab === 'appeals' && !document.querySelector('[data-qside-tab="appeals"]')) { tab = 'queue'; apply(); }
   };
@@ -716,16 +732,19 @@ document.addEventListener('click', (e) => {
   apply();
 })();
 
-// Discussion: a conversation with the entry's participant in a panel at the side (their direct
+// Discussion: a conversation with the entry's participant in a small chat window at the bottom right (like a site's live chat) (their direct
 // messages; the first message starts with the entry's title and link).
 (function () {
   let panel = null;
-  const close = () => { if (!panel) return; panel.classList.remove('is-open'); const b = panel.querySelector('[data-chat]'); if (b && b._es) { try { b._es.close(); } catch (e) { /* gone */ } } if (b && b._sweep) clearInterval(b._sweep); };
+  const close = () => { document.querySelectorAll('[data-dm-open]').forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.classList.remove('is-on'); }); if (!panel) return; panel.classList.remove('is-open'); const b = panel.querySelector('[data-chat]'); if (b && b._es) { try { b._es.close(); } catch (e) { /* gone */ } } if (b && b._sweep) clearInterval(b._sweep); };
   const withChat = (done) => { if (window.zuryChat) return done(); const s = document.createElement('script'); s.src = '/js/chat.js'; s.onload = done; document.body.appendChild(s); };
   document.addEventListener('click', (e) => {
     const btn = e.target.closest && e.target.closest('[data-dm-open]');
     if (btn) {
       e.preventDefault();
+      // The same button again closes it (a toggle).
+      if (panel && panel.isConnected && panel.classList.contains('is-open')) { close(); return; }
+      btn.setAttribute('aria-pressed', 'true'); btn.classList.add('is-on');
       if (!panel || !panel.isConnected) { panel = document.createElement('aside'); panel.className = 'z-dm-panel'; document.body.appendChild(panel); }
       panel.innerHTML = '<div class="z-dm-wait"><span class="spinner-border spinner-border-sm"></span></div>';
       panel.classList.add('is-open');
@@ -742,21 +761,10 @@ document.addEventListener('click', (e) => {
       }).catch(() => { panel.innerHTML = '<div class="z-dm-wait text-secondary">' + (window.zt ? zt('Could not open the conversation.') : 'Could not open the conversation.') + '</div>'; });
       return;
     }
-    if (panel && e.target.closest && e.target.closest('.z-dm-panel [data-bs-dismiss]')) { e.preventDefault(); close(); }
+    if (panel && e.target.closest && e.target.closest('.z-dm-panel [data-dm-close]')) { e.preventDefault(); close(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.classList.contains('is-open')) close(); });
   document.addEventListener('zury:review-swapped', close);
-})();
-
-// The entry's less needed badges (size, revision, dates…) stay behind ⋯; the choice is remembered.
-(function () {
-  const root = document.documentElement;
-  try { if (localStorage.getItem('zury.bdgOpen')) root.classList.add('z-bdg-open'); } catch { /* none */ }
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest || !e.target.closest('[data-bdg-more]')) return;
-    const on = root.classList.toggle('z-bdg-open');
-    try { localStorage.setItem('zury.bdgOpen', on ? '1' : ''); } catch { /* not remembered */ }
-  });
 })();
 
 // Filters apply on their own, each as it is chosen: only the queue list (and its count) follows;
@@ -897,13 +905,11 @@ document.addEventListener('click', (e) => {
     setTimeout(() => el.classList.remove('z-flash'), 2200);
   };
   // One icon: a warning sign in the phone tools row, the stethoscope elsewhere.
-  const icon = (box) => { const i = box.querySelector("[data-issues-ico]"); if (i) { const chip = box.classList.contains("is-chip"); i.classList.toggle("ti-alert-triangle", chip); i.classList.toggle("ti-stethoscope", !chip); } };
-  // Wide screens: a bar at the bottom of the article (in the middle); phones: above the decision.
+  const icon = (box) => { const i = box.querySelector("[data-issues-ico]"); if (i) { i.classList.remove("ti-alert-triangle"); i.classList.add("ti-stethoscope"); } };
+  // One icon on the tools bar (every screen), with the number of problems; the list opens under it.
   const place = (box) => {
-    const entry = document.querySelector('.z-review-entry');
     const form = document.querySelector('[data-review-form]');
-    if (window.matchMedia('(min-width: 992px)').matches && entry) { if (box.parentElement !== entry) entry.appendChild(box); box.classList.add('is-bar'); }
-    else { const bar = document.querySelector('.z-entry-top > .z-mf-bar'); if (bar) { if (bar.firstElementChild !== box) bar.prepend(box); box.classList.remove('is-bar'); box.classList.add('is-chip'); icon(box); return; } if (form) { if (box.nextElementSibling !== form) form.before(box); box.classList.remove('is-bar'); } }
+    { const bar = document.querySelector('.z-entry-top > .z-mf-bar'); if (bar) { if (bar.firstElementChild !== box) bar.prepend(box); box.classList.remove('is-bar'); box.classList.add('is-chip'); icon(box); return; } if (form) { if (box.nextElementSibling !== form) form.before(box); box.classList.remove('is-bar'); } }
     box.classList.remove('is-chip'); icon(box);
   };
   window.addEventListener('resize', () => { const b = document.querySelector('[data-issues]'); if (b && !b.hidden) place(b); });
@@ -912,7 +918,7 @@ document.addEventListener('click', (e) => {
     box.hidden = false;
     box._doc = doc;
     const real = found.filter((f) => !f.quiet).length;
-    if (!found.length) { setTimeout(() => document.dispatchEvent(new Event('zury:issues')), 0); box.innerHTML = `<div class="z-issues-ok" title="${esc(zt('No common problems found'))}"><i class="ti ti-circle-check" aria-label="${esc(zt('No common problems found'))}"></i></div>`; return; }
+    if (!found.length) { setTimeout(() => document.dispatchEvent(new Event('zury:issues')), 0); box.innerHTML = `<div class="z-issues-head is-ok" title="${esc(zt('No common problems found'))}" aria-label="${esc(zt('No common problems found'))}"><i class="ti ti-stethoscope" data-issues-ico></i><b><i class="ti ti-check"></i></b></div>`; icon(box); return; }
     const addT = esc(zt('Add to the comment'));
     // The copy check's answer stays in sight beside the 🩺 button, even with the list folded or closed;
     // a tap opens the whole check.
@@ -1025,11 +1031,11 @@ document.addEventListener('click', (e) => {
   run();
 })();
 
-// Wide screens: the comment and the decision buttons sit in one bar at the bottom of the article column
+// Medium-wide screens (992–1199px): the comment and the decision buttons sit in one bar at the bottom of the article column
 // (in the middle, as Feather has it), with the problems just above. They stay inside the review form (so
 // saving and the shortcuts work as before); only their place on screen changes. Phones keep their own bar.
 (function () {
-  const WIDE = window.matchMedia('(min-width: 992px)');
+  const WIDE = window.matchMedia('(min-width: 992px) and (max-width: 1199.98px)');
   const root = document.documentElement;
   const measure = () => {
     const entry = document.querySelector('.z-review-entry');
@@ -1217,7 +1223,10 @@ document.addEventListener('change', (e) => {
     root.classList.toggle('z-qgal', !!btn && on);
     if (btn) { btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const cur = document.querySelector('[data-qside-list] .is-current');
-    if (cur) cur.scrollIntoView({ block: 'nearest' });
+    // Bring the current row into view inside the list only (scrollIntoView would also scroll the page
+    // down to the queue where it sits under the article, on tablets).
+    const box = cur && cur.closest('[data-qside-list]');
+    if (cur && box && box.scrollHeight > box.clientHeight) { const r = cur.getBoundingClientRect(), br = box.getBoundingClientRect(); if (r.top < br.top || r.bottom > br.bottom) box.scrollTop += r.top - br.top - (box.clientHeight - r.height) / 2; }
   };
   document.addEventListener('click', (e) => {
     if (!e.target.closest || !e.target.closest('[data-qside-gallery]')) return;
@@ -1350,3 +1359,373 @@ document.addEventListener('change', (e) => {
     const b = document.querySelector('[data-fave]'); if (b) { e.preventDefault(); toggleFave(b); }
   });
 })();
+
+// Wide screens (1200px and up): the right column is the decision desk. It always reaches the bottom of the
+// window, wherever it starts, so Accept / Reject stay in view.
+(function () {
+  const WIDE = window.matchMedia('(min-width: 1200px)');
+  let raf = 0;
+  const set = () => {
+    raf = 0;
+    const side = document.querySelector('.z-review-layout > .z-review-side');
+    if (!side) return;
+    if (!WIDE.matches) { side.style.removeProperty('--z-desk-h'); return; }
+    const top = Math.max(0, side.getBoundingClientRect().top);
+    side.style.setProperty('--z-desk-h', Math.max(360, Math.floor(window.innerHeight - top - 12)) + 'px');
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(set); };
+  window.addEventListener('scroll', later, { passive: true });
+  window.addEventListener('resize', later);
+  document.addEventListener('zury:review-swapped', () => setTimeout(set, 30));
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full]')) setTimeout(set, 60); });
+  set();
+})();
+
+// Select many, right in the queue: the ✓✓ button turns ticking on; a tap on a row ticks it instead of
+// opening it; one verdict for all the ticked rows, then the list comes back in place (no reload).
+(function () {
+  const side = () => document.querySelector('[data-qside]');
+  const rows = () => [...document.querySelectorAll('[data-qside-list] [data-qrow][data-id]')];
+  const sync = () => {
+    const bar = document.querySelector('[data-qpick-bar]');
+    if (!bar) return;
+    bar.querySelectorAll('input[name="ids"]').forEach((i) => i.remove());
+    const on = rows().filter((r) => r.classList.contains('is-picked'));
+    on.forEach((r) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = 'ids'; i.value = r.dataset.id; bar.appendChild(i); });
+    const n = bar.querySelector('[data-qpick-n]');
+    if (n) n.textContent = on.length.toLocaleString(window.zuryLocale || undefined);
+    bar.querySelectorAll('button[name="decision"]').forEach((b) => { b.disabled = !on.length; });
+  };
+  const set = (on) => {
+    const s = side(); const btn = document.querySelector('[data-qpick]'); const bar = document.querySelector('[data-qpick-bar]');
+    if (!s || !btn || !bar) return;
+    s.classList.toggle('is-picking', on);
+    btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('is-on', on);
+    bar.hidden = !on;
+    if (!on) rows().forEach((r) => r.classList.remove('is-picked'));
+    sync();
+  };
+  // On window, so it runs before the row's own handler (which opens the entry).
+  window.addEventListener('click', (e) => {
+    if (!e.target.closest) return;
+    if (e.target.closest('[data-qpick]')) { set(!side().classList.contains('is-picking')); return; }
+    if (e.target.closest('[data-qpick-all]')) {
+      const vis = rows().filter((r) => !r.hidden);
+      const all = vis.every((r) => r.classList.contains('is-picked'));
+      vis.forEach((r) => r.classList.toggle('is-picked', !all));
+      sync(); return;
+    }
+    const row = e.target.closest('[data-qside-list] [data-qrow][data-id]');
+    if (row && side() && side().classList.contains('is-picking')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      row.classList.toggle('is-picked'); sync();
+    }
+  }, true);
+  document.addEventListener('submit', async (e) => {
+    const f = e.target;
+    if (!f.matches || !f.matches('[data-qpick-bar]')) return;
+    e.preventDefault();
+    const data = new FormData(f, e.submitter || undefined);
+    const ids = data.getAll('ids');
+    if (!ids.length) return;
+    const card = document.querySelector('.z-review-card');
+    const cur = card ? card.dataset.entry : '';
+    f.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    try {
+      const res = await fetch(f.action, { method: 'POST', body: new URLSearchParams(data), headers: { Accept: 'application/json', 'X-Requested-With': 'zury' }, credentials: 'same-origin' });
+      if (!res.ok) throw new Error(String(res.status));
+      // The current entry decided too: open the next one; else this one again, with the new list.
+      const back = f.querySelector('[name="back"]').value;
+      const url = ids.includes(cur) ? back : location.href;
+      if (window.zuryReviewSwap) window.zuryReviewSwap(url); else location.href = url;
+    } catch { f.submit(); }
+  });
+  document.addEventListener('zury:review-swapped', () => set(false));
+})();
+
+// Contents (Vector-style): the article's headings under a button on the tools bar; a click goes to that part, and the
+// part being read is marked while scrolling.
+(function () {
+  const frame = () => document.querySelector('.z-review-frame iframe:not([data-wikitext-side])');
+  let heads = [];
+  const offset = () => { const t = document.querySelector('.z-entry-top'); return (t ? Math.max(0, t.getBoundingClientRect().bottom) : 0) + 16; };
+  const inner = (doc) => { const se = doc && doc.scrollingElement; return se && se.scrollHeight - se.clientHeight > 200; };
+  // What scrolls the page: the window, or (full screen) the card around the article.
+  const scroller = (f) => {
+    for (let el = f.parentElement; el && el !== document.body; el = el.parentElement) {
+      const o = getComputedStyle(el).overflowY;
+      if ((o === 'auto' || o === 'scroll') && el.scrollHeight - el.clientHeight > 4) return el;
+    }
+    return null;
+  };
+  const scrollBy = (f, dy) => {
+    const box = scroller(f);
+    if (box) box.scrollTo({ top: Math.max(0, box.scrollTop + dy), behavior: 'smooth' });
+    else window.scrollTo({ top: Math.max(0, scrollY + dy), behavior: 'smooth' });
+  };
+  const go = (i) => {
+    const f = frame(); const h = i < 0 ? {} : heads[i]; if (!f || !h) return;
+    const doc = f.contentDocument;
+    if (window.zuryWikiHead) window.zuryWikiHead(i < 0 ? null : h.el);
+    if (i < 0 || !h.el) { if (inner(doc)) doc.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }); scrollBy(f, f.getBoundingClientRect().top - offset() - 60); return; }
+    if (inner(doc)) { doc.scrollingElement.scrollTo({ top: h.el.getBoundingClientRect().top + doc.scrollingElement.scrollTop - 8, behavior: 'smooth' }); return; }
+    scrollBy(f, f.getBoundingClientRect().top + h.el.getBoundingClientRect().top - offset());
+  };
+  const mark = () => {
+    const nav = document.querySelector('[data-qside-toc]'); const f = frame();
+    if (!nav || nav.hidden || !f || !heads.length) return;
+    const doc = f.contentDocument;
+    const line = inner(doc) ? 12 : offset() + 8 - f.getBoundingClientRect().top;
+    let at = 0;
+    heads.forEach((h, i) => { if (h.el && h.el.getBoundingClientRect().top <= line) at = i; });
+    nav.querySelectorAll('[data-toc]').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.toc) === at));
+  };
+  const build = () => {
+    const nav = document.querySelector('[data-qside-toc]'); const f = frame();
+    if (!nav) return;
+    let doc = null; try { doc = f && f.contentDocument; } catch { doc = null; }
+    if (!doc || !doc.body) return;
+    const list = [...doc.querySelectorAll('h2, h3, h4')].filter((el) => !el.closest('#toc, .toc, .navbox, .catlinks, .mw-references-wrap'));
+    heads = [{ el: null, text: zt('(Top)'), lv: 1 }].concat(list.map((el) => { const c = el.cloneNode(true); c.querySelectorAll('.mw-editsection, sup').forEach((x) => x.remove()); return { el, text: c.textContent.replace(/\s+/g, ' ').trim(), lv: Number(el.tagName[1]) - 1 }; }).filter((h) => h.text));
+    const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    nav.innerHTML = heads.map((h, i) => `<button type="button" class="z-toc-i is-l${h.lv}" data-toc="${i}" title="${esc(h.text)}">${esc(h.text)}</button>`).join('');
+    try { doc.defaultView.addEventListener('scroll', mark, { passive: true }); } catch { /* none */ }
+    mark();
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-toc]');
+    const nav = document.querySelector('[data-qside-toc]');
+    const open = e.target.closest && e.target.closest('[data-toc-open]');
+    const show = (on) => { if (!nav) return; nav.hidden = !on; const ob = document.querySelector('[data-toc-open]'); if (ob) ob.setAttribute('aria-expanded', String(on)); if (on) mark(); };
+    if (b) { go(Number(b.dataset.toc) === 0 ? -1 : Number(b.dataset.toc)); show(false); return; }
+    if (open) { show(nav && nav.hidden); return; }
+    if (nav && !nav.hidden && !(e.target.closest && e.target.closest('[data-qside-toc]'))) show(false);
+  });
+  document.addEventListener('scroll', mark, { passive: true, capture: true });
+  document.addEventListener('keydown', (e) => { const nav = document.querySelector('[data-qside-toc]'); if (e.key === 'Escape' && nav && !nav.hidden) { nav.hidden = true; const ob = document.querySelector('[data-toc-open]'); if (ob) ob.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IFRAME' && !e.target.matches('[data-wikitext-side]')) build(); }, true);
+  document.addEventListener('zury:review-swapped', () => setTimeout(build, 50));
+  build();
+})();
+
+// Full screen: one icon hides the side column (and brings it back); remembered on this device.
+// The icon sits on the side column's left border (a small round tab that follows it); hidden, at the
+// article's right edge. Icons: ti-chevron-right, ti-chevron-left.
+(function () {
+  const root = document.documentElement;
+  const KEY = 'zury.sideHidden';
+  const mark = () => {
+    const on = root.classList.contains('z-side-hidden');
+    document.querySelectorAll('[data-side-hide]').forEach((b) => { b.setAttribute('aria-pressed', String(on)); b.title = b.ariaLabel = zt(on ? 'Show the side panel' : 'Hide the side panel'); b.querySelector('i').className = 'ti ti-chevron-' + (on ? 'left' : 'right'); });
+    pin();
+  };
+  let raf = 0;
+  const pin = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const b = document.querySelector('[data-side-hide]');
+      if (!b || getComputedStyle(b).display === 'none') return;
+      const side = document.querySelector('.z-review-side');
+      const entry = document.querySelector('.z-review-entry');
+      const s = side && side.getClientRects().length ? side.getBoundingClientRect() : null;
+      const e = entry ? entry.getBoundingClientRect() : null;
+      const head = document.querySelector('.z-review-entry > .z-entry-top');
+      // Hidden: just inside the scrolling box, never over its scroll bar.
+      const box = document.querySelector('.z-review-card');
+      const br = box ? box.getBoundingClientRect() : null;
+      const inner = br ? br.left + box.clientLeft + box.clientWidth : document.documentElement.clientWidth;
+      const x = s ? s.left : Math.min(document.documentElement.clientWidth, inner) - 2;
+      const lead = document.querySelector('.z-full-lead');
+      const lr = lead && lead.getClientRects().length ? lead.getBoundingClientRect() : null;
+      const top = lr ? lr.top + lr.height / 2 - 40 : (s ? s.top : (head ? head.getBoundingClientRect().bottom - 26 : (e ? e.top : 0)));
+      root.style.setProperty('--z-sidetab-x', Math.round(x) + 'px');
+      root.style.setProperty('--z-sidetab-y', Math.round(Math.max(top + 40, 20)) + 'px');
+    });
+  };
+  window.addEventListener('resize', pin);
+  window.addEventListener('scroll', pin, { passive: true });
+  try { if (localStorage.getItem(KEY)) root.classList.add('z-side-hidden'); } catch { /* none */ }
+  mark();
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-side-hide]')) return;
+    const on = root.classList.toggle('z-side-hidden');
+    try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
+    mark();
+    window.dispatchEvent(new Event('resize'));
+  });
+  document.addEventListener('zury:review-swapped', mark);
+})();
+
+// Tablets and wide screens: the decision is a bar at the bottom of the article (it stays in sight at the foot of the
+// window while reading); smaller screens keep it where it was written.
+(function () {
+  const WIDE = window.matchMedia('(min-width: 768px)');
+  const place = () => {
+    const form = document.querySelector('[data-review-form]');
+    const entry = document.querySelector('.z-review-entry');
+    if (!form || !entry) return;
+    if (!form._zHome) form._zHome = { parent: form.parentNode, mark: form.nextSibling };
+    if (WIDE.matches) { if (form.parentNode !== entry) entry.appendChild(form); form.classList.add('is-foot'); }
+    else if (form.parentNode !== form._zHome.parent) { form._zHome.parent.insertBefore(form, form._zHome.mark && form._zHome.mark.parentNode === form._zHome.parent ? form._zHome.mark : null); form.classList.remove('is-foot'); }
+  };
+  place();
+  WIDE.addEventListener('change', place);
+  document.addEventListener('zury:review-swapped', place);
+})();
+
+// Wide screens: the full-screen / back button sits at the right end of the tools, just left of the
+// side-panel icon; phones keep it beside the title.
+(function () {
+  const WIDE = window.matchMedia('(min-width: 992px)');
+  const place = () => {
+    const btn = document.querySelector('.z-full-lead');
+    const bar = document.querySelector('.z-entry-top > .z-mf-bar');
+    if (!btn || !bar) return;
+    if (!btn._zHome) btn._zHome = { parent: btn.parentNode, mark: btn.nextSibling };
+    if (WIDE.matches) { const side = bar.querySelector(':scope > [data-side-hide]'); if (btn.parentNode !== bar || (side && btn.nextElementSibling !== side)) bar.insertBefore(btn, side); btn.classList.add('is-end'); }
+    else if (btn.parentNode !== btn._zHome.parent) { btn._zHome.parent.insertBefore(btn, btn._zHome.mark); btn.classList.remove('is-end'); }
+  };
+  place();
+  WIDE.addEventListener('change', place);
+  document.addEventListener('zury:review-swapped', place);
+})();
+
+// Phones: the figures box folds to its first line with one icon; the choice is remembered in this browser.
+(function () {
+  const root = document.documentElement;
+  const KEY = 'zury.bdgShut';
+  const mark = () => { const shut = root.classList.contains('z-bdg-shut'); document.querySelectorAll('[data-bdg-fold]').forEach((b) => { b.setAttribute('aria-expanded', String(!shut)); b.title = b.ariaLabel = zt(shut ? 'Expand' : 'Collapse'); b.querySelector('i').className = 'ti ti-chevron-' + (shut ? 'down' : 'up'); }); };
+  try { if (localStorage.getItem(KEY)) root.classList.add('z-bdg-shut'); } catch { /* none */ }
+  mark();
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-bdg-fold]')) return;
+    const on = root.classList.toggle('z-bdg-shut');
+    try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* not remembered */ }
+    mark();
+  });
+  document.addEventListener('zury:review-swapped', mark);
+})();
+
+// Wide screens: the marking bar is fixed at the foot of the window, lined up with the article column, so it
+// never shifts at the top or the end of the page; everything in ⋯ (hold, hand over, report, remove) comes out as labelled buttons.
+(function () {
+  const WIDE = window.matchMedia('(min-width: 768px)');
+  const ROOM = window.matchMedia('(min-width: 1200px)');
+  const fit = () => {
+    const form = document.querySelector('[data-review-form].is-foot');
+    const entry = document.querySelector('.z-review-entry');
+    if (!form || !entry || !WIDE.matches) { document.documentElement.style.removeProperty('--z-foot-w'); return; }
+    const r = entry.getBoundingClientRect();
+    const root = document.documentElement.style;
+    // With the queue beside the article, the bar runs under both, so it stays one row.
+    const side = document.querySelector('.z-review-shell > .z-review-side, .z-review-side');
+    const s = side && side.getClientRects().length ? side.getBoundingClientRect() : null;
+    const right = s && s.left >= r.right - 2 ? s.right : r.right;
+    root.setProperty('--z-foot-l', Math.round(r.left) + 'px');
+    root.setProperty('--z-foot-w', Math.round(right - r.left) + 'px');
+    root.setProperty('--z-foot-h', Math.ceil(form.getBoundingClientRect().height) + 'px');
+  };
+  const tools = () => {
+    const decide = document.querySelector('[data-review-form] .z-decide');
+    const more = decide && decide.querySelector('.z-decide-more');
+    if (!more) return;
+    const menu = more.querySelector('.dropdown-menu');
+    const items = [...menu.querySelectorAll('.dropdown-item'), ...decide.querySelectorAll(':scope > .z-decide-tool')];
+    items.forEach((el) => {
+      if (!el._zHome) el._zHome = { parent: el.parentNode, mark: el.nextSibling, cls: el.className };
+      if (ROOM.matches) {
+        if (el.parentNode !== decide) { decide.insertBefore(el, more); el.className = 'btn z-decide-tool' + (/text-danger/.test(el._zHome.cls) ? ' is-danger' : ''); el.title = el.textContent.trim(); }
+      } else if (el.parentNode !== el._zHome.parent) { el._zHome.parent.insertBefore(el, el._zHome.mark); el.className = el._zHome.cls; }
+    });
+    more.hidden = ROOM.matches && !menu.querySelector('.dropdown-item');
+  };
+  const all = () => { tools(); fit(); };
+  all();
+  window.addEventListener('resize', fit);
+  WIDE.addEventListener('change', all); ROOM.addEventListener('change', all);
+  document.addEventListener('zury:review-swapped', () => setTimeout(all, 0));
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full], [data-side-hide]')) setTimeout(fit, 80); });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); const watch = () => { ro.disconnect(); const en = document.querySelector('.z-review-entry'); const fm = document.querySelector('[data-review-form]'); if (en) ro.observe(en); if (fm) ro.observe(fm); }; watch(); document.addEventListener('zury:review-swapped', watch); }
+})();
+
+// The reviewer list (ask / hand to another reviewer) closes on a click elsewhere or Esc.
+(function () {
+  const shut = () => { const d = document.querySelector('.z-review-handover'); if (d && !d.hidden) { d.hidden = true; d.open = false; } };
+  document.addEventListener('click', (e) => { if (e.target.closest && !e.target.closest('.z-review-handover, [data-open-handover]')) shut(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+})();
+
+// Phones: the figures sit open under the title at the start; the info icon in the tools (always there) hides
+// or shows them in place, and further down opens them as a panel right under the title bar (closed by the
+// icon again, a tap elsewhere, Esc or scrolling on). Icon: ti-info-circle.
+(function () {
+  const root = document.documentElement;
+  const PHONE = window.matchMedia('(max-width: 767.98px)');
+  root.classList.remove('z-bdg-shut');
+  const box = () => document.querySelector('.z-review-entry > .z-entry-badges');
+  const edge = () => { const t = document.querySelector('.z-review-entry > .z-entry-top'); return t ? t.getBoundingClientRect().bottom : 0; };
+  // Where the page scrolls (in full screen it is the review card, not the window).
+  const scroller = () => { const c = document.querySelector('.z-review-card'); return c && c.scrollHeight > c.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(c).overflowY) ? c : null; };
+  const down = () => { const c = scroller(); return c ? c.scrollTop : (window.scrollY || 0); };
+  let limit = 0, from = 0, raf = 0;
+  const mark = () => { const on = root.classList.contains('z-info-float') || (!root.classList.contains('z-info-away') && !root.classList.contains('z-info-hide')); document.querySelectorAll('[data-info-open]').forEach((b) => { b.setAttribute('aria-pressed', String(on)); b.classList.toggle('is-on', on); }); };
+  const shut = () => { if (!root.classList.contains('z-info-float')) return; root.classList.remove('z-info-float'); mark(); };
+  const check = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const b = box();
+      if (!b || !PHONE.matches) { root.classList.remove('z-info-away', 'z-info-float'); return; }
+      root.style.setProperty('--z-info-top', Math.round(edge()) + 'px');
+      if (!root.classList.contains('z-info-float')) limit = b.getBoundingClientRect().bottom - edge() + down();
+      const away = down() > Math.max(limit, 0) + 4;
+      const was = root.classList.contains('z-info-away');
+      root.classList.toggle('z-info-away', away);
+      if (!away) shut();
+      if (was !== away) mark();
+      else if (root.classList.contains('z-info-float') && Math.abs(down() - from) > 60) shut();
+    });
+  };
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-info-open]');
+    const b = box();
+    if (!t) {
+      if (b && !b.contains(e.target)) shut();
+      // One tool open at a time: opening another menu folds the info away.
+      if (b && PHONE.matches && e.target.closest && e.target.closest('.z-mf-bar :is([data-toc-open], .z-issues-head, [data-issues-fold], [data-bs-toggle="dropdown"], [data-dm-open])') && !root.classList.contains('z-info-away') && !root.classList.contains('z-info-hide')) { root.classList.add('z-info-hide'); mark(); }
+      return;
+    }
+    if (!b || !PHONE.matches) return;
+    if (root.classList.contains('z-info-float')) { shut(); return; }
+    if (!root.classList.contains('z-info-away')) { root.classList.toggle('z-info-hide'); mark(); return; }
+    root.style.setProperty('--z-info-top', Math.round(edge()) + 'px');
+    root.classList.add('z-info-float');
+    from = down();
+    mark();
+  });
+  document.addEventListener('scroll', check, { passive: true, capture: true });
+  window.addEventListener('resize', check);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+  document.addEventListener('zury:review-swapped', () => { root.classList.remove('z-info-float'); mark(); check(); });
+  PHONE.addEventListener('change', check);
+  mark(); check();
+})();
+
+// The queue's tabs stay on top, its search right under them: tell CSS how tall the tabs are.
+(function () {
+  const set = () => { const h = document.querySelector('.z-qside > .z-qside-head'); if (h) document.documentElement.style.setProperty('--z-qhead-h', h.offsetHeight + 'px'); };
+  set();
+  window.addEventListener('resize', set);
+  document.addEventListener('zury:review-swapped', set);
+  const h = document.querySelector('.z-qside > .z-qside-head');
+  if (h && window.ResizeObserver) new ResizeObserver(set).observe(h);
+})();
+
+// Ready reasons already in the comment show as picked (a tick, tinted).
+function markReasons() {
+  const box = document.getElementById('comment');
+  const parts = box ? box.value.split(/;s*/).map((x) => x.trim()) : [];
+  document.querySelectorAll('[data-reason]').forEach((b) => { const on = parts.includes(b.dataset.reason); b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+}
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'comment') markReasons(); });
+document.addEventListener('zury:review-swapped', markReasons);
+markReasons();

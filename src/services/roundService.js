@@ -150,11 +150,12 @@ async function close({ actor, contest, settings }) {
   if (ov.counts[ov.current - 1].open) throw Object.assign(new Error('Some entries of this round are still waiting for review.'), { status: 400 });
   const going = await advancing(contest, ov.current, ov.next);
   const ids = going.map((e) => e.id);
-  const reviews = ids.length ? await prisma.review.findMany({ where: { submissionId: { in: ids } }, include: { submission: { select: { status: true, score: true } } } }) : [];
   await prisma.$transaction(async (tx) => {
     // Claim the close first: a second click finds the round already moved on.
     const claimed = await tx.contestSettings.updateMany({ where: { contestId: contest.id, currentRound: ov.current }, data: { currentRound: ov.current + 1 } });
     if (claimed.count !== 1) throw Object.assign(new Error('This round was already closed.'), { status: 409 });
+    // Read inside the close, so a review changed a moment ago is kept with the round, not lost.
+    const reviews = ids.length ? await tx.review.findMany({ where: { submissionId: { in: ids } }, include: { submission: { select: { status: true, score: true } } } }) : [];
     if (reviews.length) {
       await tx.roundReview.createMany({
         data: reviews.map((r) => ({ contestId: contest.id, submissionId: r.submissionId, jurorId: r.jurorId, round: ov.current, decision: r.decision, marks: r.marks || '{}', points: r.points || 0, comment: r.comment || '', status: r.submission.status, score: r.submission.score, createdAt: r.createdAt })),

@@ -227,7 +227,8 @@ async function index(req, res, next) {
     const VIEWS = photos ? ['gallery', 'map', 'reviewers', 'people'] : ['reviewers', 'people'];
     const viewCookie = photos ? 'zury_subs_view_photo' : 'zury_subs_view';
     const savedView = (String(req.headers.cookie || '').match(photos ? /(?:^|;\s*)zury_subs_view_photo=(\w+)/ : /(?:^|;\s*)zury_subs_view=(\w+)/) || [])[1];
-    if (typeof req.query.view === 'string') res.cookie(viewCookie, VIEWS.includes(req.query.view) ? req.query.view : 'list', { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+    // ?once=1: this view for this visit only (the review queue's link to all entries), the saved one kept.
+    if (typeof req.query.view === 'string' && !req.query.once) res.cookie(viewCookie, VIEWS.includes(req.query.view) ? req.query.view : 'list', { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
     const wantView = typeof req.query.view === 'string' ? req.query.view : savedView;
     // Nothing chosen yet: photos as a gallery; others by participant, each person folded (their entries open from their row).
     filters.view = VIEWS.includes(wantView) ? wantView : wantView ? '' : photos ? 'gallery' : 'people';

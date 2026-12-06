@@ -112,7 +112,7 @@ Register an **OAuth 1.0a consumer** on Meta-Wiki ([Special:OAuthConsumerRegistra
 ## Your data is safe
 
 - `npm start` only ever runs `prisma migrate deploy`. It **never resets** the database.
-- Before every start (when there is data), once a day, and on demand from **Admin → Database**, Zury writes a compressed JSON backup of **every table** except sign-in sessions. The newest 14 are kept in `ZURY_BACKUP_DIR` (default `backups/`, which is git-ignored).
+- Before every start (when there is data), once a day, and on demand from **Admin → Database**, Zury writes a compressed JSON backup of **every table** except sign-in sessions. The newest 14 daily and 14 on-demand backups, and the newest 5 taken at start, are kept in `ZURY_BACKUP_DIR` (default `backups/`, which is git-ignored).
 - A restore only runs into an empty database, so it can't overwrite anything.
 
 ## Deploying to Toolforge

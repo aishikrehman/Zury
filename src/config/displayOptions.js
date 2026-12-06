@@ -9,6 +9,7 @@ const SWITCHES = {
   spacing: { cls: 'zury-spacing', label: 'Easier reading (more spacing)', icon: 'line-height' },
   targets: { cls: 'zury-targets', label: 'Bigger buttons and links', icon: 'hand-click' },
   motion: { cls: 'zury-still', label: 'Reduce motion', icon: 'player-pause' },
+  reviewFull: { cls: 'zury-review-full', label: 'Always review in full screen', icon: 'arrows-maximize' },
 };
 const THEMES = ['auto', 'light', 'dark'];
 // Colours for statuses and figures: full colour, softer colours, or one colour.

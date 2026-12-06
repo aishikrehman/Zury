@@ -1067,7 +1067,7 @@ document.addEventListener('change', (e) => {
 
 // Side-scrolling rows (tab strips, badge rows): a mouse can move them too, with the wheel or by dragging.
 (function () {
-  var SEL = '.z-evhead-tabs, .z-lvl-nav, .z-entry-top > .z-entry-badges, .z-subs-table.is-people tr.z-group-head .z-pgrid';
+  var SEL = '.z-evhead-tabs, .z-lvl-nav, .z-review-entry > .z-entry-badges, .z-subs-table.is-people tr.z-group-head .z-pgrid';
   var canSide = function (el) { return el.scrollWidth > el.clientWidth + 2; };
   document.addEventListener('wheel', function (e) {
     var el = e.target.closest && e.target.closest(SEL);
@@ -1569,7 +1569,7 @@ document.addEventListener('click', (e) => {
   if (!nav) return;
   const set = () => {
     const h = getComputedStyle(nav).display === 'none' ? 0 : nav.getBoundingClientRect().height;
-    document.documentElement.style.setProperty('--z-mnav-h', h ? (h - 1) + 'px' : '');
+    document.documentElement.style.setProperty('--z-mnav-h', h ? h + 'px' : '');
   };
   set();
   window.addEventListener('resize', set);
@@ -1588,6 +1588,7 @@ document.addEventListener('click', (e) => {
     const cfixed = com && getComputedStyle(com).position === 'fixed';
     document.documentElement.style.setProperty('--z-comment-h', cfixed ? com.getBoundingClientRect().height + 'px' : '0px');
     if (com && window.ResizeObserver && !com._zRO) { com._zRO = new ResizeObserver(set); com._zRO.observe(com); }
+    if (window.ResizeObserver && !dec._zRO) { dec._zRO = new ResizeObserver(set); dec._zRO.observe(dec); }
   };
   set();
   window.addEventListener('resize', set);
@@ -2543,3 +2544,28 @@ function zuryDayStart() {
 }
 zuryDayStart();
 document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('select[name="timezone"]')) zuryDayStart(); });
+
+// Every dropdown sits against its own button: where the placement library's sums are off (a menu inside a
+// small positioned box, a fixed bar), the menu is nudged back so its edge lines up with the button's, and
+// kept inside the window.
+document.addEventListener('shown.bs.dropdown', (e) => {
+  const t = e.target;
+  const wrap = t && t.closest('.dropdown, .dropup, .dropstart, .dropend, .btn-group');
+  const m = wrap && wrap.querySelector(':scope > .dropdown-menu.show');
+  if (!m) return;
+  m.style.translate = '';
+  requestAnimationFrame(() => {
+    const tr = t.getBoundingClientRect(), mr = m.getBoundingClientRect();
+    if (m.closest('.navbar, .z-nav') && !m.classList.contains('dropdown-menu-end')) return;
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    let dx = m.classList.contains('dropdown-menu-end') ? tr.right - mr.right : tr.left - mr.left;
+    const left = mr.left + dx;
+    if (left < 8) dx += 8 - left; else if (left + mr.width > vw - 8) dx -= left + mr.width - (vw - 8);
+    const up = wrap.classList.contains('dropup') || mr.bottom <= tr.top + 2;
+    let dy = up ? (tr.top - 4) - mr.bottom : (tr.bottom + 4) - mr.top;
+    const top = mr.top + dy;
+    if (top < 4) dy += 4 - top; else if (top + mr.height > vh - 4 && !up) dy -= Math.min(top + mr.height - (vh - 4), top - 4);
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) m.style.translate = Math.round(dx) + 'px ' + Math.round(dy) + 'px';
+  });
+});
+document.addEventListener('hidden.bs.dropdown', (e) => { const w = e.target && e.target.closest('.dropdown, .dropup, .dropstart, .dropend, .btn-group'); const m = w && w.querySelector(':scope > .dropdown-menu'); if (m) m.style.translate = ''; });

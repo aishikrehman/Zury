@@ -145,7 +145,7 @@ async function level(seriesSlug, editionSlug = null) {
   const events = await prisma.contest.findMany({ where, select: { ...EVENT_SELECT, editionId: true }, orderBy: [{ startDate: 'desc' }, { title: 'asc' }] });
   const t = await totals(events.map((e) => e.id));
   const sum = (k) => events.reduce((n, e) => n + t.get(e.id)[k], 0);
-  const editions = edition ? null : await prisma.edition.findMany({ where: { seriesId: series.id, visibility: { not: 'private' }, NOT: { slug: { startsWith: '~' } } }, select: { id: true, slug: true, title: true, status: true, startDate: true, endDate: true }, orderBy: [{ startDate: 'desc' }, { slug: 'desc' }] });
+  const editions = edition ? null : await prisma.edition.findMany({ where: { seriesId: series.id, deletedAt: null, status: { not: 'draft' }, visibility: { not: 'private' }, NOT: { slug: { startsWith: '~' } } }, select: { id: true, slug: true, title: true, status: true, startDate: true, endDate: true }, orderBy: [{ startDate: 'desc' }, { slug: 'desc' }] });
   return {
     series: { slug: series.slug, title: series.title, url: `${SITE}/${series.slug}`, description: series.shortDescription || '', logo: series.logoUrl || null },
     ...(edition && { edition: { slug: edition.slug, title: edition.title, status: edition.status, start: day(edition.startDate), end: day(edition.endDate), url: `${SITE}/${series.slug}/${edition.slug}`, logo: edition.logoUrl || null } }),

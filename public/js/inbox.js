@@ -1,4 +1,4 @@
-// The chat page (/inbox): the whole window when asked, search inside the open chat, mute a chat on
+// The chat page (/inbox): always the whole window, search inside the open chat, mute a chat on
 // this device, drafts and mutes marked in the list, and keys (Ctrl+K find, Alt+↑/↓ next chat, Esc back).
 (function () {
   const root = document.querySelector('.z-msg2');
@@ -9,12 +9,16 @@
   };
   const zt = (s, v) => (window.zt ? window.zt(s, v) : s.replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m)));
 
-  // Full screen: remembered in a cookie (so the next chat opens full screen too), never in the address.
-  const full = (on) => {
-    root.classList.toggle('is-full', on);
-    document.cookie = 'zury_msgfull=' + (on ? '1' : '0') + '; path=/; max-age=' + (on ? 31536000 : 0) + '; samesite=lax';
-    const b = root.querySelector('[data-msg-full]');
-    if (b) { b.querySelector('.ti').className = 'ti ti-' + (on ? 'arrows-minimize' : 'arrows-maximize'); b.title = on ? zt('Exit full screen') : zt('Full screen'); }
+  // Leaving: back to the page the chat was opened from (kept for this tab while moving between chats),
+  // else the dashboard.
+  const FROM = 'zury.chatFrom';
+  try {
+    const ref = document.referrer ? new URL(document.referrer) : null;
+    if (ref && ref.origin === location.origin && !/^\/(inbox|notifications|chat)\b/.test(ref.pathname)) sessionStorage.setItem(FROM, ref.pathname + ref.search + ref.hash);
+  } catch (e) { /* no referrer */ }
+  const leave = () => {
+    let to = null; try { to = sessionStorage.getItem(FROM); sessionStorage.removeItem(FROM); } catch (e) { to = null; }
+    location.href = to && to.startsWith('/') && !to.startsWith('//') ? to : (root.querySelector('[data-msg-leave]') || {}).href || '/';
   };
 
   // The filters (all, unread, people, events): the list changes in place.
@@ -88,10 +92,10 @@
 
   applyFilter();
   document.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-msg-full], [data-msg-filter], [data-msg-mute], [data-msg-find], [data-msg-find-close]');
+    const t = e.target.closest && e.target.closest('[data-msg-leave], [data-msg-filter], [data-msg-mute], [data-msg-find], [data-msg-find-close]');
     if (!t) return;
     e.preventDefault();
-    if (t.matches('[data-msg-full]')) full(!root.classList.contains('is-full'));
+    if (t.matches('[data-msg-leave]')) leave();
     else if (t.matches('[data-msg-filter]')) { filter = t.dataset.msgFilter; applyFilter(); }
     else if (t.matches('[data-msg-mute]')) {
       const m = muted();
@@ -124,7 +128,6 @@
     } else if (e.key === 'Escape') {
       if (bar && !bar.hidden) { openFind(false); return; }
       if (typing) { e.target.blur(); return; }
-      if (root.classList.contains('is-full')) { full(false); return; }
       const back = root.querySelector('.z-msg-back');
       if (back && getComputedStyle(back).display !== 'none') back.click();
     }

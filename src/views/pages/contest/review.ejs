@@ -24,6 +24,15 @@
     <button class="btn<%= filtered ? ' btn-primary' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>" data-filter-btn><i class="ti ti-filter"></i><span class="z-tool-label"><%= t('Filter') %></span></button>
     <span class="z-head-acts">
     <div class="dropdown z-review-more"><button class="btn btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots-vertical"></i><span class="z-tool-label"><%= t('More') %></span></button><div class="dropdown-menu dropdown-menu-end">
+      <%# Tools that open the wiki (and the entry's link): here, out of the way; Zury's own review tools stay on the bar. %>
+      <% if (typeof entry !== 'undefined' && entry) { const wB = entry.url.split('/wiki/')[0]; const wT = encodeURIComponent(entry.title.replace(/ /g, '_')); %>
+      <% if (!noNames) { %><a class="dropdown-item" href="<%= entry.url %>" target="_blank" rel="noopener"><i class="ti ti-external-link me-2"></i><%= t('Open on wiki') %></a>
+      <a class="dropdown-item" href="<%= wB %>/w/index.php?title=<%= wT %>&action=history" target="_blank" rel="noopener"><i class="ti ti-history me-2"></i><%= t('View history') %></a>
+      <% if (entry.entryType === 'article') { %><a class="dropdown-item" href="<%= wB %>/wiki/Talk:<%= wT %>" target="_blank" rel="noopener"><i class="ti ti-messages me-2"></i><%= t('Talk page') %></a><% } %>
+      <a class="dropdown-item" href="<%= wB %>/w/index.php?title=<%= wT %>&action=edit" target="_blank" rel="noopener"><i class="ti ti-pencil me-2"></i><%= t('Edit') %></a><% } %>
+      <button type="button" class="dropdown-item" data-copy="<%= base %>/review?entry=<%= entry.id %>"><i class="ti ti-link me-2"></i><%= t('Copy link') %></button>
+      <div class="dropdown-divider"></div>
+      <% } %>
       <a class="dropdown-item" href="<%= base %>/submissions?view=list&status=pending"><i class="ti ti-checkbox me-2"></i><%= t('Pick many') %></a>
       <a class="dropdown-item" href="<%= base %>/review?held=1"><i class="ti ti-player-pause me-2"></i><%= t('Entries on hold') %></a>
       <a class="dropdown-item" href="<%= base %>/submissions"><i class="ti ti-list me-2"></i><%= t('All entries') %></a>
@@ -69,18 +78,32 @@
         <div class="z-entry-top">
         <div class="z-entry-head z-mf-head">
           <%# Phones: a thin progress line on top, and a way back to the event. %>
-          <a class="z-mback has-text" href="<%= base %>/submissions" title="<%= t('All entries') %>"><i class="ti ti-arrow-left"></i><span><%= t('All entries') %></span></a>
-          <button class="z-full-lead" type="button" data-review-full aria-pressed="false" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i><span data-full-label><%= t('Full screen') %></span></button>
-          <h2 class="z-entry-title" title="<%= nm(entry) %>"><%= nm(entry) %></h2>
+          <a class="z-mback has-text" href="<%= base %>/submissions" title="<%= t('All entries') %> · <%= contest.title %>"><i class="ti ti-arrow-left"></i><span><%= contest.title %></span></a>
+          <button class="z-full-lead" type="button" data-review-full aria-pressed="false" data-event="<%= contest.title %>" title="<%= t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-arrows-maximize"></i><span data-full-label><%= t('Full screen') %></span></button>
+          <%# Title block: the title on top, the username under it with a small user icon (none in blind review); the creator after a dot when someone else created it. %><% const byU = entry.participant && !noNames ? entry.participant.username : ''; const crU = !noNames && meta.creator && !(typeof blind !== 'undefined' && blind) && meta.creator !== byU ? meta.creator : ''; %><h2 class="z-entry-title" title="<%= nm(entry) %>"><span class="z-entry-name"><%= nm(entry) %></span><span class="z-entry-sub2"><% if (byU) { %><a class="z-entry-by" href="/users/<%= encodeURIComponent(byU) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= byU %></a><% } %><% if (crU) { %><span class="z-entry-by is-creator"><%= t('Created by') %> <a href="/users/<%= encodeURIComponent(crU) %>"><%= crU %></a></span><% } %></span></h2>
         </div>
-        <%# The badges scroll away with the page; only the title (with back and full screen) stays on top. %>
+          <% const eBase = entry.url.split('/wiki/')[0]; const eTitle = encodeURIComponent(entry.title.replace(/ /g, '_')); %>
+        <div class="z-mf-bar">
+          <span class="z-entry-links">
+            <%# The article's contents (its headings), like the contents button of the wiki's Vector skin; filled once the article loads. %>
+            <button type="button" class="z-info-btn" data-info-open aria-pressed="true" title="<%= t('Info') %>" aria-label="<%= t('Info') %>"><i class="ti ti-info-circle"></i></button><% if (entry.entryType === 'article' && preview) { %><span class="z-toc-dd"><button type="button" data-toc-open aria-expanded="false" title="<%= t('Contents') %>" aria-label="<%= t('Contents') %>"><i class="ti ti-list-tree"></i></button><nav class="z-toc" data-qside-toc hidden aria-label="<%= t('Contents') %>"></nav></span><% } %>
+            <% if (entry.entryType === 'file' && typeof myFaves !== 'undefined') { const fv = myFaves.has(entry.id); %><button type="button" class="z-fave<%= fv ? ' is-on' : '' %>" data-fave="<%= base %>/review/<%= entry.id %>/fave" aria-pressed="<%= fv %>" title="<%= t('My favourite') %> (F)" aria-label="<%= t('My favourite') %>"><i class="ti ti-heart"></i></button><% } %>
+            <% if (entry.entryType === 'file') { %><button type="button" data-photo-meta="<%= base %>/review/<%= entry.id %>/metadata" title="<%= t('Photo details and metadata') %>" aria-label="<%= t('Metadata') %>"><i class="ti ti-file-info"></i><span class="z-link-label"><%= t('Metadata') %></span></button><% const lookUrl = encodeURIComponent(meta.file && meta.file.thumbUrl ? meta.file.thumbUrl.replace(/\/500px-/, '/1280px-') : (meta.file && meta.file.url) || ''); %><span class="dropdown z-find-copies"><button type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('Find this photo elsewhere on the web') %>"><i class="ti ti-photo-search"></i><span class="z-link-label"><%= t('Find copies') %></span></button><span class="dropdown-menu"><a class="dropdown-item" href="https://lens.google.com/uploadbyurl?url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Google Lens</a><a class="dropdown-item" href="https://tineye.com/search?url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">TinEye</a><a class="dropdown-item" href="https://www.bing.com/images/search?view=detailv2&amp;iss=sbi&amp;q=imgurl:<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Bing</a><a class="dropdown-item" href="https://yandex.com/images/search?rpt=imageview&amp;url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Yandex</a></span></span><% } else { %><button type="button" data-wikitext-split data-src="<%= base %>/review/<%= entry.id %>/wikitext?v=5" title="<%= t('Article and wikitext side by side') %>" aria-label="<%= t('Article and wikitext side by side') %>"><i class="ti ti-code"></i><span class="z-link-label"><%= t('Wikitext') %></span></button><% } %>
+            <% if (!(typeof blind !== 'undefined' && blind) && features.directMessages && currentUser && entry.participantId && entry.participantId !== currentUser.id) { const pa = Math.min(currentUser.id, entry.participantId); const pb = Math.max(currentUser.id, entry.participantId); %><button type="button" data-dm-open="/chat/panel?c=d<%= pa %>.<%= pb %>" data-dm-about="«<%= entry.title %>» " title="<%= t('Message the participant') %>"><i class="ti ti-message-dots"></i><span class="z-link-label"><%= t('Discussion') %></span></button><% } %>
+          </span>
+          <div class="z-entry-tools" data-bar-slot></div>
+          <%# Full screen only: hide the side column to read wider; again to bring it back. %>
+          <button type="button" class="z-side-hide" data-side-hide aria-pressed="false" title="<%= t('Hide the side panel') %>" aria-label="<%= t('Hide the side panel') %>"><i class="ti ti-layout-sidebar-right-collapse"></i></button>
+        </div>
+        </div>
+        <%# The badges: not sticky, right before the article, so they are in sight on landing. %>
         <div class="z-entry-badges"><% { const wN = entry.wordCount != null ? entry.wordCount : meta.wordCount; const isCreator = meta.creator && entry.participant && meta.creator === entry.participant.username; const wikiB = entry.url.split('/wiki/')[0]; const startsAt = contest.startDate ? new Date(contest.startDate) : null; const createdAt = meta.createdAt ? new Date(meta.createdAt) : null; const expansion = startsAt && createdAt && createdAt < startsAt; %>
           <%# Everything about the entry on one line under its title: who, how big, which revision, when, what kind. %>
+          <%# Phones: a "Info" heading with the fold arrow at its right; wide screens show the figures without it. %>
+          <div class="z-bdg-head"><span><%= t('Info') %></span><button type="button" class="z-bdg-fold" data-bdg-fold aria-expanded="true" title="<%= t('Collapse') %>" aria-label="<%= t('Collapse') %>"><i class="ti ti-chevron-up"></i></button></div>
           <span class="z-entry-sub">
             <%# Where the entry came from (Feather or Fountain), first among its badges. %>
             <% const srcM = srcMark(entry); if (srcM) { %><span class="z-bdg z-bdg-src"><%- srcM %><%= /feather/.test(srcM) ? 'Feather' : 'Fountain' %></span><% } %>
-            <% if (entry.participant) { %><a class="z-bdg z-bdg-who" href="/users/<%= encodeURIComponent(entry.participant.username) %>" title="<%= t('Participant') %>"><i class="ti ti-user"></i><%= entry.participant.username %><% if (isCreator) { %><i class="ti ti-rosette-discount-check z-sub-ok" title="<%= t('Creator') %>"></i><% } %></a><% } %>
-            <% if (!isCreator && meta.creator && !(typeof blind !== 'undefined' && blind)) { %><span class="z-bdg z-bdg-x" title="<%= t('Created by') %>"><i class="ti ti-pencil"></i><%= meta.creator %></span><% } %>
             <% if (entry.submittedBy && entry.submittedBy.id !== entry.participantId) { %><span class="z-bdg z-bdg-x" title="<%= t('Submitted by') %>"><i class="ti ti-user-share"></i><%= entry.submittedBy.username %></span><% } %>
             <% const impR = meta.improvement; if (impR) { %><span class="z-bdg z-bdg-strong z-bdg-added" title="<%= t('Words added during the event') %> / <%= t('Words in the article') %>"><i class="ti ti-trending-up"></i>+<%= formatNumber(impR.addedWords) %> <small>/ <%= formatNumber(meta.wordCount || 0) %></small></span><span class="z-bdg" title="<%= t("Participant's share of the added text") %>"><i class="ti ti-user-edit"></i><%= formatNumber(impR.ownShare) %>%</span><a class="z-bdg" href="<%= wikiB %>/w/index.php?diff=<%= entry.revId || meta.revId %>&oldid=<%= impR.baseRevId %>" target="_blank" rel="noopener" title="<%= t('Changes since the event began') %>"><i class="ti ti-arrows-diff"></i><%= t('Diff') %></a>
             <% } else if (wN != null) { %><span class="z-bdg z-bdg-strong" title="<%= t('Words') %>"><i class="ti ti-align-justified"></i><%= t('{n} words', { n: formatNumber(wN) }) %></span><% } %>
@@ -93,29 +116,13 @@
             <% if (cam) { %><span class="z-bdg z-bdg-x" title="<%= [cam.make, cam.model, cam.lens].filter(Boolean).join(' · ') %>"><i class="ti ti-aperture"></i><%= [cam.model || cam.make, cam.focal ? cam.focal + 'mm' : '', cam.fNumber ? 'f/' + cam.fNumber : '', cam.exposure ? cam.exposure + 's' : '', cam.iso ? 'ISO ' + cam.iso : ''].filter(Boolean).join(' · ') %></span><% } %>
             <% if (ph.license) { %><span class="z-bdg z-bdg-x" title="<%= t('Licence') %>"><i class="ti ti-license"></i><%= ph.license %></span><% } %>
             <%# Photo events: the award category; a reviewer can move it to another. %>
-            <% if (typeof awards !== 'undefined' && awards.length) { %><form method="post" action="<%= base %>/review/<%= entry.id %>/award" class="z-bdg z-bdg-award" title="<%= t('Award category') %>" data-award-form><input type="hidden" name="_csrf" value="<%= csrfToken %>"><i class="ti ti-award"></i><select name="award" aria-label="<%= t('Award category') %>"<%= typeof viewer !== 'undefined' && viewer ? ' disabled' : '' %>><option value=""><%= t('No award category') %></option><% awards.forEach((a) => { %><option value="<%= a.name %>"<%= entry.award === a.name ? ' selected' : '' %>><%= a.name %></option><% }) %></select></form><% } %>
+            <% if (typeof awards !== 'undefined' && awards.length) { %><form method="post" action="<%= base %>/review/<%= entry.id %>/award" class="z-bdg z-bdg-award" title="<%= t('Award category') %>" data-award-form><input type="hidden" name="_csrf" value="<%= csrfToken %>"><i class="ti ti-award"></i><select name="award" aria-label="<%= t('Award category') %>"<%= typeof viewingAs !== 'undefined' && viewingAs ? ' disabled' : '' %>><option value=""><%= t('No award category') %></option><% awards.forEach((a) => { %><option value="<%= a.name %>"<%= entry.award === a.name ? ' selected' : '' %>><%= a.name %></option><% }) %></select></form><% } %>
             <% if (meta.proofread) { %><span class="z-bdg" title="<%= t('Proofreading level') %>"><i class="ti ti-checks"></i><%= meta.proofread.label || meta.proofread.level %></span><% } %>
             <% if (!problems.length) { %><span class="z-bdg z-kind-new" title="<%= t('Passed automatic checks') %>"><i class="ti ti-circle-check"></i><%= t('Checks passed') %></span><% } %>
             <span class="z-bdg z-bdg-x" title="<%= t('Revision') %>"><i class="ti ti-git-commit"></i><% if (revMode === 'latest' || !entry.revId) { %><%= t('Latest') %><% } else { %><a href="<%= wikiB %>/w/index.php?oldid=<%= entry.revId %>" target="_blank" rel="noopener">#<%= entry.revId %></a><% } %></span>
             <% if (createdAt) { %><span class="z-bdg z-bdg-x" title="<%= t('Created') %>"><i class="ti ti-calendar-plus"></i><%= formatDateTime(createdAt, contest.timezone) %></span><% } %>
             <span class="z-bdg z-bdg-x" title="<%= t('Submitted') %>"><i class="ti ti-send"></i><%= formatDateTime(entry.submittedAt, contest.timezone) %></span>
-            <button type="button" class="z-bdg z-bdg-dots" data-bdg-more title="<%= t('More') %>" aria-label="<%= t('More') %>"><i class="ti ti-dots"></i></button>
           </span><% } %><% if (meta && meta.hold) { %><span class="badge bg-yellow-lt" title="<%= meta.hold.by %><%= meta.hold.note ? ': ' + meta.hold.note : '' %>"><i class="ti ti-player-pause me-1"></i><%= t('On hold') %></span><% } %><% if (typeof lockedBy !== 'undefined' && lockedBy) { %><span class="badge bg-orange-lt z-lock-badge" title="<%= t('Open in {name}’s review window until {time}', { name: lockedBy.username, time: formatDateTime(lockedBy.until, contest.timezone) }) %>"><i class="ti ti-lock me-1"></i><%= t('{name} is reviewing', { name: lockedBy.username }) %></span><% } %><% { const wst = (meta && meta.watch) || {}; const WB = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'] }[wst.state]; if (WB) { %><span class="badge bg-<%= WB[2] %>-lt ms-1 z-watch-badge" title="<%= wst.movedFrom ? wst.movedFrom + ' →' : '' %>"><i class="ti ti-<%= WB[1] %> me-1"></i><%= t(WB[0]) %></span><% } if (wst.shrunk) { %><span class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i><%= formatNumber(wst.shrunk.from) %> → <%= formatNumber(wst.shrunk.to) %></span><% } } %>
-          <% const eBase = entry.url.split('/wiki/')[0]; const eTitle = encodeURIComponent(entry.title.replace(/ /g, '_')); %>
-        </div>
-        <div class="z-mf-bar">
-          <span class="z-entry-links">
-            <% if (!noNames) { %><a href="<%= entry.url %>" target="_blank" rel="noopener" title="<%= t('Open on wiki') %>"><i class="ti ti-external-link"></i><span class="z-link-label"><%= t('Open on wiki') %></span></a>
-            <a href="<%= eBase %>/w/index.php?title=<%= eTitle %>&action=history" target="_blank" rel="noopener" title="<%= t('History') %>"><i class="ti ti-history"></i><span class="z-link-label"><%= t('View history') %></span></a>
-            <% if (entry.entryType === 'article') { %><a href="<%= eBase %>/wiki/Talk:<%= eTitle %>" target="_blank" rel="noopener" title="<%= t('Talk page') %>"><i class="ti ti-messages"></i><span class="z-link-label"><%= t('Talk page') %></span></a><% } %>
-            <a href="<%= eBase %>/w/index.php?title=<%= eTitle %>&action=edit" target="_blank" rel="noopener" title="<%= t('Edit') %>"><i class="ti ti-pencil"></i><span class="z-link-label"><%= t('Edit') %></span></a><% } %>
-            <% if (entry.entryType === 'file' && typeof myFaves !== 'undefined') { const fv = myFaves.has(entry.id); %><button type="button" class="z-fave<%= fv ? ' is-on' : '' %>" data-fave="<%= base %>/review/<%= entry.id %>/fave" aria-pressed="<%= fv %>" title="<%= t('My favourite') %> (F)" aria-label="<%= t('My favourite') %>"><i class="ti ti-heart"></i></button><% } %>
-            <% if (entry.entryType === 'file') { %><button type="button" data-photo-meta="<%= base %>/review/<%= entry.id %>/metadata" title="<%= t('Photo details and metadata') %>" aria-label="<%= t('Metadata') %>"><i class="ti ti-file-info"></i><span class="z-link-label"><%= t('Metadata') %></span></button><% const lookUrl = encodeURIComponent(meta.file && meta.file.thumbUrl ? meta.file.thumbUrl.replace(/\/500px-/, '/1280px-') : (meta.file && meta.file.url) || ''); %><span class="dropdown z-find-copies"><button type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="<%= t('Find this photo elsewhere on the web') %>"><i class="ti ti-photo-search"></i><span class="z-link-label"><%= t('Find copies') %></span></button><span class="dropdown-menu"><a class="dropdown-item" href="https://lens.google.com/uploadbyurl?url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Google Lens</a><a class="dropdown-item" href="https://tineye.com/search?url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">TinEye</a><a class="dropdown-item" href="https://www.bing.com/images/search?view=detailv2&amp;iss=sbi&amp;q=imgurl:<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Bing</a><a class="dropdown-item" href="https://yandex.com/images/search?rpt=imageview&amp;url=<%= lookUrl %>" target="_blank" rel="noopener noreferrer">Yandex</a></span></span><% } else { %><button type="button" data-wikitext-split data-src="<%= base %>/review/<%= entry.id %>/wikitext?v=5" title="<%= t('Article and wikitext side by side') %>" aria-label="<%= t('Article and wikitext side by side') %>"><i class="ti ti-code"></i><span class="z-link-label"><%= t('Wikitext') %></span></button><% } %>
-            <% if (!(typeof blind !== 'undefined' && blind) && features.directMessages && currentUser && entry.participantId && entry.participantId !== currentUser.id) { const pa = Math.min(currentUser.id, entry.participantId); const pb = Math.max(currentUser.id, entry.participantId); %><button type="button" data-dm-open="/chat/panel?c=d<%= pa %>.<%= pb %>" data-dm-about="«<%= entry.title %>» " title="<%= t('Message the participant') %>"><i class="ti ti-message-dots"></i><span class="z-link-label"><%= t('Discussion') %></span></button><% } %>
-            <button type="button" data-copy="<%= base %>/review?entry=<%= entry.id %>" title="<%= t('Copy link to this entry') %>"><i class="ti ti-link"></i><span class="z-link-label"><%= t('Copy link') %></span></button>
-          </span>
-          <div class="z-entry-tools" data-bar-slot></div>
-        </div>
         </div>
         <%# The copy check of this article (More → Copy check), above the article; copycheck.js fills it. %>
         <% const copyOn = typeof features === 'undefined' || features.copyCheck !== false; %>
@@ -171,18 +178,6 @@
 <%# The queue as a list, right above the decision; a row opens that entry in place. Beside it: my reviews and the patrol room. %>
 <% const asl = typeof assignedList !== 'undefined' ? assignedList : []; const ms = typeof myStats !== 'undefined' ? myStats : null; const qAssigned = ['assigned', 'equal', 'fixed'].includes(settings.reviewAssignment); %>
 <aside class="z-qside" data-qside aria-label="<%= t('Entries') %>"<% if (asl.length && !qAssigned) { %> data-qside-start="assigned"<% } %>>
-  <%# Review figures at a glance: the event's progress, then this reviewer's own work. %>
-  <div class="z-rstat">
-    <%# Photo events judged in rounds: the round under way, first. %>
-    <%- include('../../partials/roundNow', { rnClass: 'is-compact' }) %>
-    <span title="<%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %>"><i class="ti ti-chart-pie"></i><b><%= formatNumber(done) %>%</b></span>
-    <span title="<%= t('Waiting') %>"><i class="ti ti-hourglass"></i><b><%= formatNumber(progress.waiting) %></b></span>
-    <% if (ms) { %>
-      <span class="is-ok" title="<%= t('Accepted') %>"><i class="ti ti-circle-check"></i><b><%= formatNumber(ms.accepted) %></b></span>
-      <span class="is-no" title="<%= t('Rejected') %>"><i class="ti ti-circle-x"></i><b><%= formatNumber(ms.rejected) %></b></span>
-      <% if (ms.assigned) { %><span class="is-asg" title="<%= t('Assigned to me: {a} of {b} left', { a: formatNumber(ms.assignedLeft), b: formatNumber(ms.assigned) }) %>"><i class="ti ti-user-check"></i><b><%= formatNumber(ms.assignedLeft) %>/<%= formatNumber(ms.assigned) %></b></span><% } %>
-    <% } %>
-  </div>
   <div class="z-qside-head">
     <nav class="z-qside-tabs">
       <a class="is-active" href="<%= base %>/review" data-qside-tab="queue"><%= t('Queue') %> <span><% if (position) { %><%= formatNumber(position) %>/<% } %><b data-live-remaining><%= formatNumber(queue.remaining) %></b></span></a>
@@ -196,7 +191,7 @@
   </div>
   <%# Progress: only where reviews are assigned (each reviewer has a share to finish). %>
   <% if (qAssigned) { %><div class="z-qside-bar"><i style="width: <%= done %>%" data-live-bar></i></div><% } %>
-  <div class="z-qside-tools"><% if (['photo', 'photowalk'].includes(contest.type)) { %><button class="z-qside-filter" type="button" data-qside-gallery title="<%= t('Gallery') %>" aria-label="<%= t('Gallery') %>" aria-pressed="false"><i class="ti ti-layout-grid"></i></button><span class="z-qside-thumbs"><%- include('../../partials/thumbSize') %></span><% } %><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button><% if (can('manageEvent')) { %><a class="z-qside-filter" href="<%= base %>/submissions?status=pending" title="<%= t('Select many') %>" aria-label="<%= t('Select many') %>"><i class="ti ti-checks"></i></a><% } %></div>
+  <div class="z-qside-tools"><% if (['photo', 'photowalk'].includes(contest.type)) { %><button class="z-qside-filter" type="button" data-qside-gallery title="<%= t('Gallery') %>" aria-label="<%= t('Gallery') %>" aria-pressed="false"><i class="ti ti-layout-grid"></i></button><span class="z-qside-thumbs"><%- include('../../partials/thumbSize') %></span><% } %><label class="z-qside-find"><i class="ti ti-search"></i><input type="search" data-qfind placeholder="<%= t('Title or participant') %>" aria-label="<%= t('Search') %>"></label><button class="z-qside-filter<%= filtered ? ' is-on' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#review-filters" aria-expanded="<%= filtered %>" aria-controls="review-filters" title="<%= t('Filter') %>" aria-label="<%= t('Filter') %>"><i class="ti ti-adjustments-horizontal"></i><% if (filtered) { %><b></b><% } %></button><% const qPick = !(typeof viewingAs !== 'undefined' && viewingAs) && !['stars', 'number'].includes(settings.reviewMethod); if (qPick) { %><button class="z-qside-filter" type="button" data-qpick aria-pressed="false" title="<%= t('Select many') %>" aria-label="<%= t('Select many') %>"><i class="ti ti-checks"></i></button><% } %></div>
   <div class="z-qside-list" data-qside-appeals hidden>
     <% (typeof appealList !== 'undefined' ? appealList : []).forEach((ap) => { %>
       <a class="z-qsrow<%= ap.sid === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?entry=<%= ap.sid %>" data-qrow data-find="<%= (nm({ id: ap.sid, title: ap.title }) + ' ' + ap.by).toLowerCase() %>" title="<%= ap.reason %>">
@@ -240,12 +235,35 @@
   </div>
   <div class="z-qside-list" data-qside-list>
     <% qsl.forEach((s) => { const lk = typeof pickLocks !== 'undefined' && pickLocks.get(s.id); %>
-      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-find="<%= (nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>"<%- s.id === entry.id ? ' aria-current="true"' : '' %>>
+      <a class="z-qsrow<%= s.id === entry.id ? ' is-current' : '' %>" href="<%= base %>/review?<%= fq({ entry: s.id }) %>" data-qrow data-id="<%= s.id %>" data-find="<%= (nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase() %>"<%- s.id === entry.id ? ' aria-current="true"' : '' %>>
         <% if (['photo', 'photowalk'].includes(contest.type)) { let th = ''; let qf = {}; try { qf = JSON.parse(s.metadata || '{}').file || {}; th = qf.thumbUrl || ''; } catch { th = ''; } if (th) { %><img class="z-qsrow-img" data-view="<%= qf.width >= 1920 ? th.replace(/\/\d+px-/, '/1920px-') : (qf.url || th) %>" data-view-title="<%= nm(s, true) %>" src="<%= th.replace(/\/500px-/, '/250px-') %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } } %><span class="z-qsrow-t"><% if (typeof assignedIds !== 'undefined' && assignedIds.has(s.id) && !qAssigned) { %><i class="ti ti-user-check z-qsrow-asg" title="<%= t('Assigned to me') %>"></i><% } %><%- srcMark(s) %><%= nm(s) %></span><% if (s.participant) { %><span class="z-qsrow-p"><%= s.participant.username %></span><% } %><% if (lk) { %><i class="ti ti-lock z-qsrow-lock" title="<%= t('{name} is reviewing', { name: lk }) %>"></i><% } %>
       </a>
     <% }) %>
     <% if (!qsl.length) { %><div class="z-qfoot"><%= t('Nothing is waiting for you.') %></div><% } %>
     <% if (typeof pickMore !== 'undefined' && pickMore) { %><div class="z-qfoot"><%= t('{n} more: use the filter', { n: formatNumber(pickMore) }) %></div><% } %>
+  </div>
+  <%# Select many: tick rows in the queue, then one verdict for all of them (saved as a "bulk" review each). %>
+  <% if (qPick) { %><form class="z-qpick-bar" method="post" action="<%= base %>/review/bulk" data-qpick-bar hidden>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="comment"><input type="hidden" name="back" value="<%= base %>/review?<%= fq() %>">
+    <button type="button" class="z-qpick-all" data-qpick-all title="<%= t('Select all') %>" aria-label="<%= t('Select all') %>"><i class="ti ti-square-check"></i><b data-qpick-n>0</b></button>
+    <% scheme.forEach((m) => { %><select class="form-select form-select-sm" name="mark:<%= m.name %>" aria-label="<%= m.name %>" title="<%= m.name %>" required><option value=""><%= m.name %>…</option><% m.values.forEach((val) => { %><option value="<%= val.label %>"><%= val.label %> (<%= formatNumber(val.points) %>)</option><% }) %></select><% }) %>
+    <button class="btn btn-sm btn-icon btn-success" type="submit" name="decision" value="accept" title="<%= t('Accept selected') %>" aria-label="<%= t('Accept selected') %>" disabled><i class="ti ti-check"></i></button>
+    <button class="btn btn-sm btn-icon btn-danger" type="submit" name="decision" value="reject" data-ask="comment" data-ask-text="<%= t('Why are they not accepted?') %>" title="<%= t('Reject selected') %>" aria-label="<%= t('Reject selected') %>" disabled><i class="ti ti-x"></i></button>
+    <% if (can('manageEvent')) { %><a class="btn btn-sm btn-icon" href="<%= base %>/submissions?status=pending&view=list&once=1" title="<%= t('All entries') %>" aria-label="<%= t('All entries') %>"><i class="ti ti-table"></i></a><% } %>
+  </form><% } %>
+  <%# At the foot of the queue: the event's progress (a bar and how many are decided), then this
+      reviewer's own work, each figure with its name. %>
+  <div class="z-rstat">
+    <%- include('../../partials/roundNow', { rnClass: 'is-compact' }) %>
+    <div class="z-rstat-prog" title="<%= t('Progress') %>"><span class="z-rstat-track"><i style="width: <%= Math.max(0, Math.min(100, done)) %>%"></i></span><b><%= formatNumber(done) %>%</b><small><%= t('{a} of {b} decided', { a: formatNumber(progress.decided), b: formatNumber(total) }) %></small></div>
+    <div class="z-rstat-row">
+      <span class="is-wait"><b><%= formatNumber(progress.waiting) %></b><small><%= t('Waiting') %></small></span>
+      <% if (ms) { %>
+        <span class="is-ok"><b><%= formatNumber(ms.accepted) %></b><small><%= t('Accepted') %></small></span>
+        <span class="is-no"><b><%= formatNumber(ms.rejected) %></b><small><%= t('Rejected') %></small></span>
+        <% if (ms.assigned) { %><span class="is-asg" title="<%= t('Assigned to me: {a} of {b} left', { a: formatNumber(ms.assignedLeft), b: formatNumber(ms.assigned) }) %>"><b><%= formatNumber(ms.assignedLeft) %>/<%= formatNumber(ms.assigned) %></b><small><%= t('Assigned to me') %></small></span><% } %>
+      <% } %>
+    </div>
   </div>
 </aside>
 <% } %>
@@ -307,7 +325,7 @@
                     <% readyReasons.forEach((r) => { %><button type="button" class="dropdown-item" data-reason="<%= r %>"><%= r %></button><% }) %>
                   </div>
                 </div>
-                <textarea class="form-control form-control-sm mt-1" id="comment" name="comment" rows="2" maxlength="2000" placeholder="<%= t('Comment (needed to reject)') %>"><%= mine ? mine.comment : '' %></textarea>
+                <textarea class="form-control form-control-sm mt-1" id="comment" name="comment" rows="2" maxlength="2000" placeholder="<%= t('Comment') %>"><%= mine ? mine.comment : '' %></textarea>
               </div>
                 <% if (typeof hiddenEvent !== 'undefined' && hiddenEvent) { %><input type="hidden" name="notify" id="notify" value="none"><% } else { %>
                 <div class="dropdown dropup z-notify">
@@ -328,7 +346,7 @@
             <% const scored = method === 'stars' || method === 'number'; %>
             <div class="z-decide">
           <%# The event's checklist, in the marking bar: a failing answer rejects the entry. %>
-          <% const checklist = typeof reviewChecklist !== 'undefined' ? reviewChecklist : []; if (checklist.length && !scored && !(typeof viewer !== 'undefined' && viewer)) { %>
+          <% const checklist = typeof reviewChecklist !== 'undefined' ? reviewChecklist : []; if (checklist.length && !scored && !(typeof viewingAs !== 'undefined' && viewingAs)) { %>
             <span class="z-bar-checks" data-checklist>
               <% checklist.forEach((c, ci) => { %>
                 <span class="z-check-row" data-check-row data-reject="<%= c.reject %>">
@@ -347,10 +365,11 @@
               <button type="submit" class="btn btn-success<%= myPick === 'accept' ? ' is-chosen' : myPick ? ' is-other' : '' %>" data-decide="accept" title="<%= t('Accept') %> (A)" aria-label="<%= t('Accept') %>"<% if (myPick) { %> aria-pressed="<%= myPick === 'accept' %>"<% } %>><% if (myPick === 'accept') { %><i class="ti ti-check"></i><% } %><%= t('Accepted?') %></button>
               <button type="submit" class="btn btn-danger<%= myPick === 'reject' ? ' is-chosen' : myPick ? ' is-other' : '' %>" data-decide="reject" title="<%= t('Reject') %> (R)" aria-label="<%= t('Reject') %>"<% if (myPick) { %> aria-pressed="<%= myPick === 'reject' %>"<% } %>><% if (myPick === 'reject') { %><i class="ti ti-check"></i><% } %><%= t('Not accepted?') %></button>
               <% } %>
+              <%# Under review (on hold): kept by this reviewer for up to 3 days; only where an entry needs one review. %>
+              <% const held = meta && meta.hold; if (Number(settings.requiredReviews || 1) <= 1 && !scored) { %><button type="submit" class="btn btn-warning z-hold-btn<%= held ? ' is-chosen' : '' %>" formaction="<%= base %>/review/<%= entry.id %>/hold" formnovalidate data-hold title="<%= held ? t('Release from hold') : t('Under review by me: others cannot review it for up to 3 days') %> (H)" aria-label="<%= held ? t('Release from hold') : t('Considering') %>"><i class="ti ti-<%= held ? 'player-play' : 'clock-pause' %> me-1"></i><%= held ? t('Release from hold') : t('Considering') %></button><% } %>
               <a class="btn" href="<%= base %>/review?<%= fq({ after: entry.id }) %>" data-review-skip title="<%= t('Next') %> (S)" aria-label="<%= t('Next') %>"><i class="ti ti-chevron-right"></i></a>
               <%# The rarely needed actions (on hold, hand over) sit behind ⋯ on every screen. %>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="<%= t('More') %>"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">
-                <% const held = meta && meta.hold; %><button type="submit" class="dropdown-item" formaction="<%= base %>/review/<%= entry.id %>/hold" formnovalidate data-hold><i class="ti ti-player-pause me-2"></i><%= held ? t('Release from hold') : t('On hold') %> <kbd class="ms-auto">H</kbd></button>
                 <% if (['photo', 'photowalk'].includes(contest.type)) { %><button type="button" class="dropdown-item" data-flag="<%= base %>/review/<%= entry.id %>/flag" data-flag-ask="<%= t('What is wrong with this photo? The organizers will be told.') %>" data-flag-done="<%= t('Reported to the organizers.') %>"><i class="ti ti-flag me-2"></i><%= t('Report a problem') %></button><% } %>
                 <% if (handTo.length) { %><button type="button" class="dropdown-item" data-open-handover><i class="ti ti-arrows-exchange me-2"></i><%= settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') %></button><% } %>
                 <% if (can('manageEvent')) { %><div class="dropdown-divider"></div><button type="submit" form="remove-entry" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i><%= t('Remove from the event') %></button><% } %>

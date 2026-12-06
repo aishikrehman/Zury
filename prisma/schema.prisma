@@ -554,6 +554,7 @@ model Submission {
   @@index([contestId, kind])
   @@index([contestId, round])
   @@index([participantId])
+  @@index([submittedAt])
 }
 
 // The reviews of a round already closed, with what the entry came to in it.
@@ -646,7 +647,7 @@ model AuditLog {
   action     String
   entityType String
   entityId   String?
-  // JSON-encoded; SQLite has no native JSON column in Prisma 5.
+  // JSON-encoded text.
   details    String?  @db.Text
   createdAt  DateTime @default(now())
 
@@ -655,6 +656,8 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([contestId])
+  @@index([entityType, entityId])
+  @@index([action])
 }
 
 // A person barred from one event: they can't join, submit or hold a role there.

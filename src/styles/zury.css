@@ -4243,20 +4243,20 @@ html .z-review-layout .z-entry-top { position: sticky; top: 0; z-index: 30; back
 html .z-review-layout .z-entry-top > .z-entry-head.z-mf-head { position: static !important; border-bottom: 0 !important; box-shadow: none !important; }
 html.z-review-full .z-review-layout .z-entry-top > .z-entry-head { position: static !important; }
 .z-entry-top > .z-mf-bar { border-bottom: 0 !important; }
-.z-entry-top > .z-entry-badges { padding: .1rem 0 .35rem; }
+.z-review-entry > .z-entry-badges { padding: .1rem 0 .35rem; }
 @media (max-width: 991.98px) { .z-review-frame.is-split > iframe[data-wikitext-side] { position: static; height: 60vh !important; } }
 @media (max-width: 767.98px) {
   .z-review-layout > .z-review-entry > .z-entry-top { order: 1; }
   html .z-review-layout .z-entry-top > .z-entry-head.z-mf-head { padding: .3rem 0 .2rem !important; gap: .35rem; }
   html .z-review-layout .z-entry-top .z-entry-title { font-size: 1.1rem !important; white-space: nowrap !important; }
   .z-entry-top .z-mback, .z-entry-top .z-full-lead { width: 1.85rem !important; height: 1.85rem !important; }
-  .z-entry-top > .z-entry-badges { padding: 0 0 .25rem; }
-  .z-entry-top > .z-entry-badges, .z-entry-top .z-entry-sub { display: flex; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; gap: .3rem; }
-  .z-entry-top > .z-entry-badges::-webkit-scrollbar, .z-entry-top .z-entry-sub::-webkit-scrollbar { display: none; }
-  .z-entry-top .z-entry-sub > * { flex: none; }
+  .z-review-entry > .z-entry-badges { padding: 0 0 .25rem; }
+  .z-review-entry > .z-entry-badges, .z-review-entry > .z-entry-badges .z-entry-sub { display: flex; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; gap: .3rem; }
+  .z-review-entry > .z-entry-badges::-webkit-scrollbar, .z-review-entry > .z-entry-badges .z-entry-sub::-webkit-scrollbar { display: none; }
+  .z-review-entry > .z-entry-badges .z-entry-sub > * { flex: none; }
   .z-entry-top > .z-mf-bar { padding: .15rem 0 .3rem !important; overflow-x: auto; scrollbar-width: none; }
   .z-entry-top .z-entry-links { flex-wrap: nowrap !important; gap: 1rem; }
-  html.z-qlist-on .z-entry-top > .z-entry-badges, html.z-qlist-on .z-entry-top > .z-mf-bar { display: none !important; }
+  html.z-qlist-on .z-review-entry > .z-entry-badges, html.z-qlist-on .z-entry-top > .z-mf-bar { display: none !important; }
 }
 /* Full screen: the box has top padding; the sticky top rises into it so nothing shows above. Less room inside too. */
 html.z-review-full .z-review-layout .z-entry-top { top: 0; padding-top: .35rem; }
@@ -4964,9 +4964,9 @@ html.z-theme-dark { --z-glass: var(--tblr-bg-surface); --z-glass-line: rgba(255,
    and the tool icons spread across the width with full-size tap areas. */
 @media (max-width: 767.98px) {
   html .z-review-layout .z-entry-top > .z-entry-head.z-mf-head { padding: .55rem 0 .5rem !important; }
-  .z-entry-top > .z-entry-badges { padding: .1rem 0 .55rem !important; }
-  .z-entry-top > .z-entry-badges, .z-entry-top .z-entry-sub { gap: .45rem !important; }
-  .z-entry-top .z-entry-sub .z-bdg { padding: .25rem .6rem; border-radius: 8px; }
+  .z-review-entry > .z-entry-badges { padding: .1rem 0 .55rem !important; }
+  .z-review-entry > .z-entry-badges, .z-review-entry > .z-entry-badges .z-entry-sub { gap: .45rem !important; }
+  .z-review-entry > .z-entry-badges .z-entry-sub .z-bdg { padding: .25rem .6rem; border-radius: 8px; }
   .z-entry-top > .z-mf-bar { justify-content: space-between !important; padding: .2rem .25rem !important; border-top: 1px solid var(--z-border) !important; }
   .z-entry-top > .z-mf-bar a, .z-entry-top > .z-mf-bar button, .z-entry-top > .z-mf-bar .btn { min-width: 2.5rem; height: 2.6rem; justify-content: center; }
 }
@@ -4985,7 +4985,7 @@ html.z-theme-dark { --z-glass: var(--tblr-bg-surface); --z-glass-line: rgba(255,
 @media (max-width: 767.98px) {
   html .z-review-layout .z-mf-head > .z-entry-title { font-size: 1.15rem !important; font-weight: 700 !important; line-height: 1.3 !important; white-space: normal !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   html .z-review-layout .z-entry-top > .z-entry-head.z-mf-head { padding: .5rem 0 .3rem !important; }
-  .z-entry-top > .z-entry-badges { padding-top: 0 !important; margin-top: 0 !important; }
+  .z-review-entry > .z-entry-badges { padding-top: 0 !important; margin-top: 0 !important; }
 }
 @media (max-width: 767.98px) {
   html .z-review-layout .z-mf-head > .z-entry-title { overflow: hidden !important; max-height: 2.6em !important; text-overflow: ellipsis !important; }
@@ -5096,10 +5096,10 @@ html.z-theme-dark { --z-glass: var(--tblr-bg-surface); --z-glass-line: rgba(255,
 @media (max-width: 767.98px) { .z-evhead-main > .z-evhead-text { flex: 1 1 100%; min-width: 0; } .z-evhead-main { row-gap: .75rem; } }
 /* Review badges on phones: one scrolling row, every badge in it (the watch badges too), none on top of another. */
 @media (max-width: 767.98px) {
-  .z-entry-top > .z-entry-badges { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; gap: .45rem !important; }
-  .z-entry-top > .z-entry-badges > .z-entry-sub { display: contents !important; }
-  .z-entry-top > .z-entry-badges > * { flex: none !important; margin: 0 !important; position: static !important; }
-  .z-entry-top > .z-entry-badges > .badge { display: inline-flex; align-items: center; padding: .25rem .6rem; border-radius: 8px; font-weight: 500; font-size: .78rem; }
+  .z-review-entry > .z-entry-badges { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; gap: .45rem !important; }
+  .z-review-entry > .z-entry-badges > .z-entry-sub { display: contents !important; }
+  .z-review-entry > .z-entry-badges > * { flex: none !important; margin: 0 !important; position: static !important; }
+  .z-review-entry > .z-entry-badges > .badge { display: inline-flex; align-items: center; padding: .25rem .6rem; border-radius: 8px; font-weight: 500; font-size: .78rem; }
 }
 .z-search-menu kbd { display: none; }
 /* Entries list: the status badge is an even pill (its colour around the word on both sides). */
@@ -7605,7 +7605,7 @@ tr.z-group-row[aria-busy="true"] .z-group-caret { animation: z-busy-pulse .5s ea
 }
 /* Rows of chips and pills: what doesn't fit goes on the next line — never slid sideways or cut off.
    (Tab bars and photo strips still slide.) */
-html body :is(.z-camp-cuts, .z-camp-stats, .z-events-head, .z-events-pills, .z-entry-top > .z-entry-badges, .z-entry-top .z-entry-sub, .z-issues.is-bar .z-issues-list, .z-sub2-rules, .z-sub3 .z-sub2-rules, .z-table-tools .z-tt-filters, .z-wt-recent-list, .z-cv-recents, .z-src-chips, .z-bar-checks, .z-org-people) {
+html body :is(.z-camp-cuts, .z-camp-stats, .z-events-head, .z-events-pills, .z-review-entry > .z-entry-badges, .z-review-entry > .z-entry-badges .z-entry-sub, .z-issues.is-bar .z-issues-list, .z-sub2-rules, .z-sub3 .z-sub2-rules, .z-table-tools .z-tt-filters, .z-wt-recent-list, .z-cv-recents, .z-src-chips, .z-bar-checks, .z-org-people) {
   flex-wrap: wrap !important; overflow-x: visible !important; -webkit-mask-image: none !important; mask-image: none !important; }
 /* Phones: a table row is a card, its cells spread over it — a pointer or a tap shades the whole card, never patches
    behind each cell. Holds for every table. */
@@ -7640,7 +7640,7 @@ html body :is(.z-camp-cuts, .z-camp-stats, .z-events-head, .z-events-pills, .z-e
 }
 /* Phones: a row of chips that wraps fills the whole width — each line's chips grow to meet the edge. */
 @media (max-width: 767.98px) {
-  html body :is(.z-camp-cuts, .z-camp-stats, .z-events-pills, .z-entry-top > .z-entry-badges, .z-entry-top .z-entry-sub, .z-issues.is-bar .z-issues-list, .z-sub2-rules, .z-sub3 .z-sub2-rules, .z-wt-recent-list, .z-cv-recents, .z-src-chips, .z-bar-checks, .z-org-people) > * { flex-grow: 1 !important; justify-content: center; }
+  html body :is(.z-camp-cuts, .z-camp-stats, .z-events-pills, .z-review-entry > .z-entry-badges, .z-review-entry > .z-entry-badges .z-entry-sub, .z-issues.is-bar .z-issues-list, .z-sub2-rules, .z-sub3 .z-sub2-rules, .z-wt-recent-list, .z-cv-recents, .z-src-chips, .z-bar-checks, .z-org-people) > * { flex-grow: 1 !important; justify-content: center; }
   html body :is(.z-camp-cuts, .z-camp-stats, .z-events-pills) > .ms-auto { margin-inline-start: 0 !important; }
 }
 /* The list's pager: the count on the left, the pages as one rounded group on the right — the current page a filled
@@ -7944,3 +7944,653 @@ html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is
 html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::after { animation: z-load-in .15s .25s forwards, z-dots .9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { html::after { animation-duration: .15s, 2.4s !important; } }
 @media print { html::before, html::after { display: none; } }
+
+/* Review, wide screens (1200px and up): a reading desk. The entry's title, figures and tools share one line at
+   the top; the article takes the whole height; the right column is the decision desk — the queue above, and
+   under it, always in view, the checks, the comment and Accept / Reject. */
+@media (min-width: 1200px) {
+  html body .z-review-shell .z-review-wrap .z-review-layout > .z-review-side { display: flex !important; flex-direction: column !important; gap: .6rem !important; overflow: hidden !important; height: var(--z-desk-h, calc(100vh - 1.5rem)) !important; max-height: none !important; padding-bottom: 0 !important; }
+  html body .z-review-shell .z-review-wrap .z-review-side > .z-qside { flex: 1 1 auto !important; min-height: 0 !important; overflow: hidden; }
+  html body .z-review-shell .z-review-wrap .z-review-side > :is(.z-appeal-here, .z-facts-card, .card:not(.z-review-panel), form:not(#review-form)) { flex: none; }
+  html body .z-review-shell .z-review-wrap .z-review-side > #review-form { flex: none !important; margin-top: auto !important; border: 1px solid var(--z-border) !important; border-radius: 14px !important; background: var(--tblr-bg-surface) !important; box-shadow: 0 6px 20px -10px rgba(15, 23, 42, .18) !important; padding: .6rem !important; }
+  html body .z-review-shell .z-review-wrap .z-review-side > #review-form > .card-body { padding: 0 !important; display: flex; flex-direction: column; gap: .5rem; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment { visibility: visible !important; position: static !important; margin: 0 !important; padding: 0 !important; border: 0 !important; width: auto !important; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment > summary, html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment > .z-pop-close { display: none !important; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment > div { position: static !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; display: block !important; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment .z-reason-row, html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment .z-comment-box { display: flex !important; align-items: flex-start; gap: .35rem; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment .z-comment-box { flex: 1; min-width: 0; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-review-comment textarea { flex: 1; min-width: 0; margin: 0 !important; min-height: 4.2rem; resize: vertical; border-radius: 10px; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-decide, html body .z-review-shell .z-review-wrap .z-review-side .z-decide > * { visibility: visible !important; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-decide { position: static !important; display: flex !important; align-items: center; gap: .35rem !important; width: auto !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; flex-wrap: wrap; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-decide > [data-decide] { flex: 1 1 0; min-width: 0; height: 2.6rem; font-weight: 600; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-decide > .btn:not([data-decide]), html body .z-review-shell .z-review-wrap .z-review-side .z-decide > .dropdown > .btn { flex: none; width: 2.6rem; height: 2.6rem; padding: 0; justify-content: center; }
+  html body .z-review-shell .z-review-wrap .z-review-side .z-decide > .z-bar-checks { flex: 1 0 100%; order: -1; }
+  html body .z-review-entry::after { display: none !important; }
+  html body .z-review-entry { padding-bottom: .5rem !important; }
+  /* The title with the tools on its right; the figures on the line below. */
+  html body .z-entry-top { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: .9rem; row-gap: .3rem; }
+  html body .z-entry-top > .z-entry-head { order: 1; flex: 1 1 auto; min-width: 0; margin: 0 !important; }
+  html body .z-entry-top > .z-mf-bar :is(.z-link-label, .z-tool-label) { display: none !important; }
+  /* The article's problems: one slim line at the foot of the article, scrolling sideways. */
+  html body .z-review-entry .z-issues.is-bar { display: inline-flex !important; max-width: 100%; }
+  html body .z-review-entry .z-issues.is-bar .z-issues-list { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  html body .z-entry-top > .z-mf-bar { order: 2; flex: none; margin: 0 0 0 auto !important; border: 0 !important; padding: 0 !important; }
+  html body .z-entry-top .z-link-label { display: none !important; }
+  html body .z-entry-top > .z-mf-bar { display: flex !important; align-items: center; gap: .6rem; }
+  html body .z-entry-top > .z-mf-bar > .z-entry-links { display: flex !important; align-items: center; gap: .1rem; }
+  html body .z-entry-top > .z-mf-bar > .z-entry-tools { display: flex !important; align-items: center; }
+  /* Links that open the wiki first; then, after a thin line, Zury's own tools (wikitext beside the article,
+     message, photo details …) as small toggle buttons. */
+  html body .z-entry-top .z-entry-links > :is(a, [data-copy]) { order: 0; padding: .25rem .35rem !important; border-radius: 8px; }
+  html body .z-entry-top .z-entry-links > :is(a, [data-copy]):hover { background: var(--z-hover, #f1f3f6); }
+  html body .z-entry-top .z-entry-links::after { content: ''; order: 1; flex: none; width: 1px; height: 1.3rem; margin: 0 .4rem; background: var(--z-border); }
+  html body .z-entry-top .z-entry-links:not(:has(> button:not([data-copy])))::after { display: none; }
+  html body .z-entry-top .z-entry-links > button:not([data-copy]) { order: 2; border: 1px solid var(--z-border) !important; border-radius: 8px !important; padding: .2rem .45rem !important; margin-inline-start: .2rem; background: var(--tblr-bg-surface); }
+  html body .z-entry-top .z-entry-links > button:not([data-copy]):is([aria-pressed="true"], .is-on, .active) { border-color: var(--tblr-primary) !important; color: var(--tblr-primary) !important; background: color-mix(in srgb, var(--tblr-primary) 8%, var(--tblr-bg-surface)); }
+}
+
+/* Review: under the title, small, the participant (none in blind review); in full screen also the event. */
+html .z-review-layout .z-entry-title .z-entry-sub2 { display: flex; align-items: center; gap: .9rem; min-width: 0; margin-top: .1rem; font-family: var(--tblr-font-sans-serif); font-size: .8rem !important; font-weight: 400; line-height: 1.4; white-space: nowrap; overflow: hidden; }
+html .z-review-layout .z-entry-title .z-entry-sub2:empty { display: none; }
+.z-entry-sub2 > a { display: inline-flex; align-items: center; gap: .25rem; min-width: 0; color: var(--tblr-secondary) !important; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+.z-entry-sub2 > a:hover { color: var(--tblr-primary) !important; }
+.z-entry-sub2 .ti { flex: none; font-size: .9rem; }
+/* The figures: right before the article, not sticky. */
+html .z-review-entry > .z-entry-badges { padding: .5rem 0 .6rem !important; }
+/* The article's problems: one icon on the tools bar with their number (green tick when there are none). */
+html .z-entry-top .z-issues.is-chip { position: relative; display: inline-flex !important; align-items: center; }
+html .z-entry-top .z-issues.is-chip .z-issues-copy { display: none !important; }
+html .z-entry-top .z-issues.is-chip .z-issues-head { position: relative; min-width: 2.2rem; height: 2.2rem; cursor: pointer; border-radius: 8px; }
+html .z-entry-top .z-issues.is-chip .z-issues-head:hover { background: var(--z-hover, #f1f3f6); }
+html .z-entry-top .z-issues.is-chip .z-issues-head > .ti { font-size: 1.2rem; color: var(--tblr-body-color); }
+html .z-entry-top .z-issues.is-chip .z-issues-head > b { position: absolute; top: -.1rem; right: -.2rem; display: inline-flex; align-items: center; justify-content: center; min-width: 1.05rem; height: 1.05rem; padding: 0 .2rem; border-radius: 999px; background: var(--z-orange, #f76707) !important; color: #fff !important; font-size: .62rem; font-weight: 700; line-height: 1; }
+html .z-entry-top .z-issues.is-chip .z-issues-head.is-ok > b { background: var(--tblr-green, #2fb344) !important; }
+html .z-entry-top .z-issues.is-chip .z-issues-head.is-ok > b .ti { font-size: .65rem; color: #fff; }
+@media (min-width: 768px) {
+  html .z-entry-top .z-issues.is-chip .z-issues-list { left: auto; right: 0; width: min(24rem, 80vw); }
+}
+/* The tools bar holds only Zury's own tools now: no divider. */
+html body .z-entry-top .z-entry-links::after { display: none !important; }
+
+/* Review queue, select many: a tick box on every row, and the verdict bar under the list. */
+.z-qside.is-picking [data-qside-list] .z-qsrow[data-id] { position: relative; padding-inline-start: 2rem !important; cursor: pointer; }
+.z-qside.is-picking [data-qside-list] .z-qsrow[data-id]::before { content: ''; position: absolute; left: .55rem; top: 50%; width: 1rem; height: 1rem; margin-top: -.5rem; border: 1.5px solid var(--tblr-border-color-dark, #c4c9d2); border-radius: 4px; background: #fff; }
+.z-qside.is-picking [data-qside-list] .z-qsrow.is-picked { background: color-mix(in srgb, var(--tblr-primary) 8%, #fff) !important; }
+.z-qside.is-picking [data-qside-list] .z-qsrow.is-picked::before { border-color: var(--tblr-primary); background: var(--tblr-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") center / .75rem no-repeat; }
+.z-qside-filter.is-on { color: var(--tblr-primary) !important; border-color: var(--tblr-primary) !important; background: color-mix(in srgb, var(--tblr-primary) 8%, #fff) !important; }
+.z-qpick-bar { display: flex; align-items: center; gap: .35rem; padding: .45rem .5rem; border-top: 1px solid var(--z-border); background: #fff; }
+.z-qpick-bar[hidden] { display: none !important; }
+.z-qpick-bar .form-select { flex: 1 1 0; min-width: 0; }
+.z-qpick-all { display: inline-flex; align-items: center; gap: .25rem; margin-inline-end: auto; padding: .2rem .45rem; border: 1px solid var(--z-border); border-radius: 8px; background: #fff; font-size: .85rem; }
+.z-qpick-all .ti { font-size: 1.05rem; color: var(--tblr-primary); }
+.z-qpick-bar:has(.form-select) .z-qpick-all { margin-inline-end: 0; }
+/* Full screen: the back button carries the event's name (one button, not two). */
+html.z-review-full .z-full-lead { max-width: 22rem; }
+html.z-review-full .z-full-lead [data-full-label] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The entry's figures, like a wiki infobox: one plain box, always open, each figure a cell with its
+   name small above its value; one icon (top right) folds the box. */
+html body .z-review-entry > .z-entry-badges { position: relative; display: block !important; overflow: visible !important; margin: .5rem 0 .75rem !important; padding: .7rem .9rem !important; border: 1px solid var(--tblr-border-color-dark, #d0d5dd); border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
+html body .z-review-entry > .z-entry-badges > .z-entry-sub { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .45rem .9rem !important; overflow: visible !important; flex-wrap: wrap !important; }
+html body .z-entry-sub .z-bdg-x { display: inline-flex !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { display: grid !important; grid-template-columns: auto 1fr; align-content: start; column-gap: .35rem; row-gap: 0; min-width: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; font-size: .85rem; font-weight: 500; color: var(--tblr-body-color); text-align: start; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg[title]::before { content: attr(title); grid-column: 1 / -1; font-size: .68rem; font-weight: 400; line-height: 1.3; color: var(--tblr-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg > .ti:first-of-type { grid-row: 2; font-size: .95rem; color: var(--tblr-secondary); align-self: center; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg :is(a, select) { min-width: 0; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-kind-new { color: var(--tblr-green, #2fb344); }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-kind-exp { color: var(--tblr-orange, #f76707); }
+/* The figures, easy to see: larger values, coloured icons, a thin line between cells. */
+html body .z-review-entry > .z-entry-badges > .z-entry-sub { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)) !important; gap: .6rem 0 !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { padding: 0 .9rem !important; border-inline-start: 1px solid var(--z-border, #e6e7e9) !important; font-size: .86rem !important; font-weight: 600 !important; line-height: 1.35; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg[title]::before { font-size: .7rem !important; font-weight: 500 !important; margin-bottom: .1rem; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg > .ti:first-of-type { font-size: .95rem !important; color: var(--tblr-primary) !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-kind-new > .ti:first-of-type { color: var(--tblr-green, #2fb344) !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-kind-exp > .ti:first-of-type { color: var(--tblr-orange, #f76707) !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg small { font-weight: 400; color: var(--tblr-secondary); }
+/* The open entry in the queue: a soft tint only; no side bar, no boxed name. */
+html body .z-qside .z-qsrow.is-current { background: color-mix(in srgb, var(--z-brand) 8%, #fff) !important; box-shadow: none !important; border-left-color: transparent !important; }
+html body .z-qside .z-qsrow.is-current .z-qsrow-p { background: transparent !important; box-shadow: none !important; color: var(--z-brand) !important; }
+html body .z-qside .z-qsrow .z-qsrow-p { background: transparent !important; box-shadow: none !important; padding-inline: 0 !important; }
+/* Figure cells: values stay on one line, cut with … if a cell is too narrow. */
+html body .z-review-entry > .z-entry-badges > .z-entry-sub { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)) !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { overflow-wrap: anywhere; }
+/* Contents, Vector-style: plain lines, sub-headings indented, the part being read in bold blue. */
+.z-toc { padding: .3rem 0; }
+.z-toc-i { display: block; width: 100%; padding: .3rem .75rem; border: 0; background: none; text-align: start; font-size: .875rem; line-height: 1.35; color: var(--tblr-body-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 6px; }
+.z-toc-i:hover { background: var(--z-hover, #f1f3f6); color: var(--tblr-primary); }
+.z-toc-i.is-l2 { padding-inline-start: 1.6rem; font-size: .84rem; }
+.z-toc-i.is-l3 { padding-inline-start: 2.4rem; font-size: .8rem; color: var(--tblr-secondary); }
+.z-toc-i.is-on { color: var(--tblr-primary); font-weight: 700; }
+/* Select many belongs to the queue: its bar hides on the other tabs. */
+.z-qside:has(> [data-qside-list][hidden]) .z-qpick-bar { display: none !important; }
+/* The side-panel icon: full screen only (wide screens); hidden, the article takes the whole width. */
+.z-side-hide { display: none; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; border: 0; border-radius: 8px; background: none; color: var(--tblr-body-color); font-size: 1.2rem; }
+.z-side-hide:hover { background: var(--z-hover, #f1f3f6); }
+@media (min-width: 992px) {
+  html.z-review-full .z-side-hide { display: inline-flex; }
+  html.z-review-full.z-side-hidden body .z-review-shell .z-review-wrap .z-review-layout > .z-review-side, html.z-review-full.z-side-hidden body .z-review-shell .z-review-wrap .z-review-layout > aside.z-review-side, html.z-review-full.z-side-hidden .z-side-toggle { display: none !important; }
+  html.z-review-full.z-side-hidden body .z-review-wrap:has(> .z-review-layout) { grid-template-columns: minmax(0, 1fr) !important; }
+}
+/* Wide screens: no separate progress line over the side panel (its figure is right under it). */
+@media (min-width: 1200px) { html body .z-review-wrap > .z-rprog { display: none !important; } }
+/* Discussion with the participant: a small chat window at the bottom right, like a site's live chat. */
+html body .z-dm-panel { top: auto !important; left: auto; right: 1rem; bottom: 1rem; width: min(22rem, calc(100vw - 2rem)); height: min(32rem, calc(100vh - 6rem)); border: 1px solid var(--z-border, #e6e7e9); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 48px -12px rgba(15, 23, 42, .35); transform: translateY(1.5rem) scale(.96); opacity: 0; visibility: hidden; transition: transform .18s ease, opacity .18s ease, visibility 0s .18s; }
+html body .z-dm-panel.is-open { transform: none; opacity: 1; visibility: visible; transition: transform .18s ease, opacity .18s ease; }
+@media (max-width: 575.98px) { html body .z-dm-panel { right: .5rem; bottom: .5rem; width: calc(100vw - 1rem); height: min(70vh, 32rem); } }
+/* Wide screens: the decision as one bar at the foot of the article, staying at the bottom of the window. */
+@media (min-width: 992px) {
+  html body .z-review-entry > #review-form.is-foot { position: sticky !important; bottom: .6rem; z-index: 30; display: block !important; width: auto !important; max-width: none !important; margin: .75rem 0 0 !important; padding: 0 !important; border: 1px solid var(--tblr-border-color-dark, #d0d5dd) !important; border-radius: 14px !important; background: #fff !important; box-shadow: 0 10px 30px -10px rgba(15, 23, 42, .3) !important; visibility: visible !important; transform: none !important; }
+  html body .z-review-entry > #review-form.is-foot > .card-body { display: flex !important; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .55rem .7rem !important; }
+  html body .z-review-entry > #review-form.is-foot > .card-body > .mb-3 { margin: 0 !important; }
+  html body .z-review-entry > #review-form.is-foot .z-review-comment { flex: 1 1 18rem; min-width: 0; margin: 0 !important; position: static !important; display: block !important; visibility: visible !important; border: 0 !important; box-shadow: none !important; background: none !important; padding: 0 !important; }
+  html body .z-review-entry > #review-form.is-foot .z-review-comment > summary, html body .z-review-entry > #review-form.is-foot .z-review-comment > .z-pop-close { display: none !important; }
+  html body .z-review-entry > #review-form.is-foot .z-review-comment > div { padding: 0 !important; }
+  html body .z-review-entry > #review-form.is-foot .z-reason-row, html body .z-review-entry > #review-form.is-foot .z-comment-box { display: flex !important; align-items: center; gap: .35rem; }
+  html body .z-review-entry > #review-form.is-foot .z-comment-box { flex: 1; min-width: 0; }
+  html body .z-review-entry > #review-form.is-foot textarea { flex: 1; min-width: 0; min-height: 2.5rem; height: 2.5rem; margin: 0 !important; resize: none; border-radius: 10px; }
+  html body .z-review-entry > #review-form.is-foot textarea:focus { height: 5rem; }
+  html body .z-review-entry > #review-form.is-foot .z-decide { position: static !important; display: flex !important; align-items: center; gap: .4rem !important; flex: none; width: auto !important; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; visibility: visible !important; transform: none !important; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > * { visibility: visible !important; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > [data-decide] { height: 2.5rem; min-width: 7rem; font-weight: 600; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > .z-bar-checks { flex: none; order: -1; }
+  /* The side column now holds the queue only, top to bottom. */
+  html body .z-review-shell .z-review-wrap .z-review-layout > .z-review-side > .z-qside { flex: 1 1 auto; }
+}
+/* The title panel: an icon for the kind of entry, the title beside it, the participant (a letter badge) under it. */
+html .z-review-layout .z-entry-head > .z-entry-title { display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: .7rem; align-items: center; }
+.z-entry-title > .z-entry-ico { grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: color-mix(in srgb, var(--tblr-primary) 10%, #fff); color: var(--tblr-primary); font-size: 1.35rem; }
+.z-entry-title > .z-entry-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-entry-title > .z-entry-sub2 { grid-column: 2; }
+.z-entry-title:has(> .z-entry-sub2:empty) > .z-entry-ico { grid-row: 1; }
+.z-entry-by .z-av { display: inline-flex; align-items: center; justify-content: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--tblr-primary); color: #fff; font-size: .62rem; font-weight: 700; line-height: 1; }
+.z-entry-by.is-creator .ti { color: var(--tblr-secondary); }
+@media (max-width: 767.98px) { .z-entry-title > .z-entry-ico { width: 2.1rem; height: 2.1rem; font-size: 1.1rem; border-radius: 10px; } }
+/* Tidy: the figures on one even row (sideways scroll if the column is narrow), the same size throughout. */
+html body .z-review-entry > .z-entry-badges { padding: .6rem .4rem !important; }
+html body .z-review-entry > .z-entry-badges > .z-entry-sub { display: flex !important; flex-wrap: nowrap !important; gap: 0 !important; overflow-x: auto !important; scrollbar-width: none; }
+html body .z-review-entry > .z-entry-badges > .z-entry-sub::-webkit-scrollbar { display: none; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { flex: 1 0 auto; padding: 0 .85rem !important; white-space: nowrap; font-size: .84rem !important; }
+html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg:first-child { border-inline-start: 0 !important; }
+/* Tidy: the title block (icon, title, name) and the tools on one centred line. */
+html body .z-entry-top { align-items: center !important; padding-block: .5rem !important; }
+html .z-review-layout .z-entry-head > .z-entry-title { row-gap: .1rem; margin: 0 !important; font-size: 1.3rem !important; line-height: 1.3 !important; }
+.z-entry-title > .z-entry-ico { width: 2.5rem; height: 2.5rem; font-size: 1.3rem; }
+.z-entry-title > .z-entry-sub2 { margin: 0 !important; }
+.z-entry-by { gap: .35rem !important; }
+html body .z-entry-top > .z-mf-bar { align-self: center; }
+/* The full-screen / back button at the end of the tools row (wide screens). */
+html body .z-entry-top > .z-mf-bar > .z-full-lead.is-end { order: 0; margin: 0 0 0 .25rem !important; flex: none; position: static !important; }
+/* The title panel, wiki-like: the title in the wiki's serif, the participant as a small pill with a
+   coloured letter badge (each name its own colour). */
+html .z-review-layout .z-entry-head > .z-entry-title { display: flex !important; flex-direction: column; align-items: flex-start; gap: .3rem; font-family: 'Linux Libertine', 'Georgia', 'Noto Serif Bengali Variable', 'Noto Serif Bengali', 'Times', serif !important; font-size: 1.7rem !important; font-weight: 400 !important; line-height: 1.25 !important; color: #202122 !important; }
+.z-entry-title > .z-entry-name { max-width: 100%; }
+html .z-review-layout .z-entry-title .z-entry-sub2 { gap: .4rem; margin: 0 !important; }
+.z-entry-sub2 > .z-entry-by { gap: .4rem !important; padding: .12rem .6rem .12rem .14rem; border-radius: 999px; background: var(--tblr-bg-surface-secondary, #f3f4f6); color: var(--tblr-body-color) !important; font-size: .8rem; font-weight: 500; }
+.z-entry-sub2 > .z-entry-by:hover { background: color-mix(in srgb, var(--tblr-primary) 10%, #fff); color: var(--tblr-primary) !important; }
+.z-entry-sub2 > .z-entry-by.is-creator { padding-inline-start: .5rem; }
+.z-entry-by .z-av { width: 1.35rem !important; height: 1.35rem !important; background: hsl(var(--z-av-h, 210) 55% 45%) !important; font-size: .7rem !important; }
+@media (max-width: 767.98px) { html .z-review-layout .z-entry-head > .z-entry-title { font-size: 1.3rem !important; } }
+html body .z-entry-top > .z-mf-bar > .z-entry-tools { flex: none !important; width: auto !important; min-width: 0 !important; max-width: none !important; gap: .1rem; }
+/* Title block: a large letter badge, the title over the username, parts joined by dots. */
+html .z-review-layout .z-entry-head > .z-entry-title.has-av { display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: .8rem; row-gap: .15rem; align-items: center; }
+.z-entry-title > .z-entry-av { grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: 50%; background: hsl(var(--z-av-h, 210) 55% 45%); color: #fff !important; font-family: var(--tblr-font-sans-serif); font-size: 1.35rem; font-weight: 700; text-decoration: none; box-shadow: 0 0 0 3px #fff, 0 0 0 4px hsl(var(--z-av-h, 210) 55% 45% / .35); }
+.z-entry-title.has-av > .z-entry-name, .z-entry-title.has-av > .z-entry-sub2 { grid-column: 2; }
+.z-entry-sub2 > .z-entry-by, .z-entry-sub2 > .z-entry-by:hover { padding: 0 !important; background: none !important; border-radius: 0; }
+.z-entry-sub2 > .z-entry-by { color: var(--tblr-secondary) !important; font-size: .82rem; font-weight: 500; }
+.z-entry-sub2 > a.z-entry-by:hover, .z-entry-sub2 > .z-entry-by a:hover { color: var(--tblr-primary) !important; }
+.z-entry-sub2 > .z-entry-by a { color: inherit; font-weight: 600; text-decoration: none; }
+.z-entry-sub2 > .z-entry-by + .z-entry-by::before { content: '·'; margin-inline-end: .45rem; color: var(--tblr-secondary); font-weight: 700; }
+html .z-review-layout .z-entry-title .z-entry-sub2 { gap: .45rem !important; }
+@media (max-width: 767.98px) { .z-entry-title > .z-entry-av { width: 2.3rem; height: 2.3rem; font-size: 1.05rem; } }
+.z-entry-sub2 > .z-entry-by > .ti-user { font-size: .85rem; margin-inline-end: .2rem; }
+/* Between the title and the username: a short accent dash before the name, a dotted line after it. */
+html .z-review-layout .z-entry-title .z-entry-sub2 { align-self: stretch; width: 100%; overflow: visible; }
+html .z-review-layout .z-entry-title .z-entry-sub2::before { content: ''; flex: none; width: 1.6rem; height: 3px; border-radius: 3px; background: var(--tblr-primary); }
+html .z-review-layout .z-entry-title .z-entry-sub2::after { content: ''; flex: 1 1 auto; min-width: 1.5rem; max-width: 14rem; height: 0; border-top: 2px dotted color-mix(in srgb, var(--tblr-primary) 35%, var(--z-border, #e6e7e9)); }
+/* The tools: one rounded group with thin lines between the buttons; full screen beside it as a pill. */
+@media (min-width: 992px) {
+  html body .z-entry-top > .z-mf-bar { gap: .5rem !important; }
+  html body .z-entry-top > .z-mf-bar > .z-issues.is-chip, html body .z-entry-top > .z-mf-bar > .z-entry-links, html body .z-entry-top > .z-mf-bar > .z-entry-tools { margin: 0 !important; }
+  html body .z-entry-top > .z-mf-bar:has(> .z-entry-links) { gap: 0 !important; }
+  html body .z-entry-top > .z-mf-bar > :is(.z-issues.is-chip, .z-entry-links, .z-entry-tools) { height: 2.3rem; padding: 0 .15rem !important; border-block: 1px solid var(--tblr-border-color, #e6e7e9); background: #fff; }
+  html body .z-entry-top > .z-mf-bar > .z-issues.is-chip { border-inline-start: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 999px 0 0 999px; padding-inline-start: .35rem !important; }
+  html body .z-entry-top > .z-mf-bar > .z-entry-tools { border-inline-end: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 0 999px 999px 0; padding-inline-end: .35rem !important; }
+  html body .z-entry-top > .z-mf-bar > .z-entry-links:first-child { border-inline-start: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 999px 0 0 999px; }
+  html body .z-entry-top .z-entry-links > button:not([data-copy]), html body .z-entry-top .z-entry-tools .z-review-more > .btn, html body .z-entry-top .z-issues.is-chip .z-issues-head { width: 2rem !important; min-width: 2rem !important; height: 2rem !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 999px !important; background: none !important; box-shadow: none !important; display: inline-flex !important; align-items: center; justify-content: center; color: var(--tblr-body-color) !important; }
+  html body .z-entry-top .z-entry-links > button:not([data-copy]):hover, html body .z-entry-top .z-entry-tools .z-review-more > .btn:hover, html body .z-entry-top .z-issues.is-chip .z-issues-head:hover { background: var(--z-hover, #f1f3f6) !important; }
+  html body .z-entry-top .z-entry-links > button:not([data-copy]):is([aria-pressed="true"], .is-on, .active) { background: color-mix(in srgb, var(--tblr-primary) 12%, #fff) !important; color: var(--tblr-primary) !important; }
+  html body .z-entry-top .z-entry-links > button .ti, html body .z-entry-top .z-entry-tools .btn .ti { font-size: 1.1rem; }
+  html body .z-entry-top > .z-mf-bar > .z-entry-links { display: flex !important; align-items: center; gap: .1rem !important; }
+  html body .z-entry-top > .z-mf-bar > .z-entry-links::before, html body .z-entry-top > .z-mf-bar > .z-entry-tools::before { content: ''; width: 1px; height: 1.2rem; margin: 0 .2rem; background: var(--tblr-border-color, #e6e7e9); }
+  html body .z-entry-top > .z-mf-bar > .z-entry-links:first-child::before, html body .z-entry-top > .z-mf-bar > .z-entry-links:empty::before { display: none; }
+  html body .z-entry-top > .z-mf-bar > .z-full-lead.is-end { margin-inline-start: .5rem !important; height: 2.3rem; border-radius: 999px !important; }
+}
+/* The sticky title bar stands apart from the article under it: a line below when it is stuck. */
+html body .z-review-entry > .z-entry-top { background: #fff; border-bottom: 1px solid var(--tblr-border-color, #e6e7e9) !important; z-index: 20; }
+/* The marking bar: a plain bordered bar, no shadow. */
+@media (min-width: 768px) { html body .z-review-entry > #review-form.is-foot { box-shadow: none !important; border-color: var(--tblr-border-color-dark, #d0d5dd) !important; } }
+/* Contents: a list under its button on the tools bar, over the article. */
+html body .z-entry-top .z-entry-links > .z-toc-dd > button { width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 999px; background: none; display: inline-flex; align-items: center; justify-content: center; color: var(--tblr-body-color); }
+html body .z-entry-top .z-entry-links > .z-toc-dd > button:hover, html body .z-entry-top .z-entry-links > .z-toc-dd > button[aria-expanded="true"] { background: var(--z-hover, #f1f3f6); }
+html body .z-entry-top .z-entry-links > .z-toc-dd > button .ti { font-size: 1.1rem; }
+.z-toc-dd > .z-toc.dropdown-menu { width: 18rem; max-height: min(70vh, 34rem); overflow-y: auto; padding: .4rem; border-radius: 12px; }
+.z-toc-dd { position: relative; display: inline-flex; }
+.z-toc-dd > .z-toc { position: absolute; top: calc(100% + .45rem); right: -.5rem; z-index: 60; width: 18rem; max-height: min(70vh, 34rem); overflow-y: auto; padding: .4rem; background: #fff; border: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(15, 23, 42, .25); }
+.z-toc-dd > .z-toc[hidden] { display: none; }
+/* Phones and tablets (the entry box opened up): the figures come after the title bar, before the article. */
+@media (max-width: 991.98px) { html body .z-review-entry > .z-entry-badges { order: 2 !important; } }
+/* Phones: every figure in sight, two to a row (no sideways scroll). */
+@media (max-width: 767.98px) {
+  html body .z-review-entry > .z-entry-badges { margin: .5rem 0 !important; padding: .55rem .2rem !important; }
+  html body .z-review-entry > .z-entry-badges > .z-entry-sub { display: grid !important; grid-template-columns: 1fr 1fr; gap: .55rem 0 !important; overflow: visible !important; }
+  html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { padding: 0 .7rem !important; white-space: normal; border-inline-start: 0 !important; }
+  html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg:nth-child(even) { border-inline-start: 1px solid var(--z-border, #e6e7e9) !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges { display: block !important; overflow: visible !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges > .z-entry-sub { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+}
+/* 1. No progress line on top. */
+html body .z-review-wrap > .z-rprog, html body .z-rprog { display: none !important; }
+/* The figures' fold icon: phones only. */
+.z-bdg-fold { display: none; }
+@media (max-width: 767.98px) {
+  /* 2-3. One line under the title bar (no second line, no shadow), a little room below the tools. */
+  html body .z-review-entry > .z-entry-top { box-shadow: none !important; border-bottom: 1px solid var(--tblr-border-color, #e6e7e9) !important; padding-bottom: .4rem !important; }
+  html body .z-review-entry > .z-entry-top > .z-entry-head, html body .z-review-entry > .z-entry-top > .z-entry-head > * { border-bottom: 0 !important; box-shadow: none !important; }
+  html body .z-review-entry > .z-entry-top > .z-mf-bar { border-top: 0 !important; box-shadow: none !important; }
+  html body .z-review-entry > .z-entry-top::after, html body .z-review-entry > .z-entry-top::before { display: none !important; }
+  /* 4. The fold icon in the box's top right corner; folded, only the first two figures show. */
+  html body .z-review-shell .z-review-entry > .z-entry-badges { position: relative; padding-inline-end: 2.2rem !important; }
+  .z-entry-sub > .z-bdg-fold { display: inline-flex; position: absolute; top: .35rem; right: .35rem; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: 999px; background: none; color: var(--tblr-secondary); font-size: 1.1rem; }
+  .z-entry-sub > .z-bdg-fold:active { background: var(--z-hover, #f1f3f6); }
+  html.z-bdg-shut body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg:nth-child(n+3), html.z-bdg-shut body .z-review-shell .z-review-entry > .z-entry-badges > :not(.z-entry-sub) { display: none !important; }
+}
+@media (max-width: 767.98px) { html body .z-review-entry > .z-entry-top > .z-entry-head::after { display: none !important; } }
+/* The marking bar (wide screens): fixed at the foot of the window over the article column; the article
+   keeps room for it at its end. A smaller comment, bigger buttons. */
+@media (min-width: 768px) {
+  html body .z-review-entry > #review-form.is-foot { position: fixed !important; bottom: .75rem; left: var(--z-foot-l, 1rem); width: var(--z-foot-w, auto) !important; margin: 0 !important; }
+  html body .z-review-entry:has(> #review-form.is-foot) { padding-bottom: calc(var(--z-foot-h, 4rem) + 1.5rem) !important; }
+  html body .z-review-entry > #review-form.is-foot .z-review-comment { flex: 0 1 24rem; }
+  html body .z-review-entry > #review-form.is-foot .z-decide { flex: 1 1 auto; justify-content: flex-end; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > [data-decide] { height: 2.75rem; min-width: 9rem; padding-inline: 1.2rem; font-size: 1rem; border-radius: 12px; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > :is(.btn:not([data-decide]), .dropdown > .btn) { width: 2.75rem; height: 2.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > .z-decide-tool kbd { display: none; }
+  html body .z-review-entry > #review-form.is-foot .z-decide > .z-decide-more[hidden] { display: none !important; }
+}
+/* Full screen: a long event name on the back button is cut with … */
+html body .z-full-lead { display: inline-flex !important; align-items: center; min-width: 0; max-width: 18rem; overflow: hidden; }
+html body .z-full-lead > [data-full-label] { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .z-full-lead > .ti { flex: none; }
+@media (min-width: 768px) {
+  html body .z-review-entry > #review-form.is-foot .z-decide > * { flex: 0 0 auto !important; }
+  html body .z-review-entry > #review-form.is-foot .z-review-comment { flex: 1 1 14rem !important; max-width: 30rem; }
+}
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > [data-decide] { min-width: 8.5rem !important; width: auto !important; height: 2.75rem !important; font-size: 1rem !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > :is(.btn:not([data-decide]), .dropdown > .btn, .dropdown) { width: 2.75rem !important; height: 2.75rem !important; }
+}
+@media (min-width: 768px) { html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-more > .btn { width: 2.75rem !important; height: 2.75rem !important; border-radius: 12px !important; } }
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot > .card-body { flex-wrap: nowrap !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-tool { width: auto !important; height: 2.75rem !important; padding: 0 .75rem !important; gap: .35rem; font-size: .85rem; font-weight: 500; white-space: nowrap; border-radius: 12px !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-tool .ti { margin: 0 !important; font-size: 1.05rem; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-tool.is-danger { color: var(--tblr-danger) !important; }
+}
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot { z-index: 1030 !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .btn.z-decide-tool { width: auto !important; min-width: 0 !important; padding: 0 .75rem !important; }
+}
+/* The title bar: no shadow on any screen; a clean line under it, with a short blue mark at its start. */
+html body .z-review-shell .z-review-entry > .z-entry-top { box-shadow: none !important; border-bottom: 1px solid var(--tblr-border-color, #e6e7e9) !important; }
+html body .z-review-shell .z-review-entry > .z-entry-top::after { content: '' !important; display: block !important; position: absolute; left: 0; bottom: -1px; width: 3.5rem; height: 2px; border-radius: 2px; background: var(--tblr-primary); box-shadow: none !important; }
+html body .z-review-shell .z-review-entry > .z-entry-top { position: sticky; }
+/* The marking bar: smaller buttons. */
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > [data-decide] { min-width: 6.5rem !important; height: 2.3rem !important; padding-inline: .9rem !important; font-size: .9rem !important; border-radius: 10px !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > :is(.btn:not([data-decide]), .dropdown > .btn, .dropdown), html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-more > .btn { width: 2.3rem !important; height: 2.3rem !important; border-radius: 10px !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .btn.z-decide-tool { height: 2.3rem !important; padding: 0 .6rem !important; font-size: .8rem; border-radius: 10px !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot textarea { height: 2.3rem; min-height: 2.3rem; }
+}
+/* The marking bar's order: the rarely used buttons, then the comment, then ‹ Accept Reject ›. */
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide { display: contents !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-tool { order: 1; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-comment { order: 2; flex: 1 1 12rem !important; max-width: none; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > :not(.z-decide-tool, .z-bar-checks) { order: 3; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-bar-checks { order: 0; flex: 1 0 100% !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot > .card-body { gap: .4rem !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-comment { margin-inline: .3rem !important; }
+}
+@media (min-width: 768px) { html body .z-review-shell .z-review-entry > #review-form.is-foot > .card-body { flex-wrap: wrap !important; } }
+@media (min-width: 768px) { html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .btn.z-decide-tool.z-decide-tool { width: auto !important; min-width: 0 !important; flex: none !important; padding: 0 .6rem !important; } }
+@media (min-width: 768px) { html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > :is([data-review-prev], [data-decide], [data-review-skip], .z-decide-more, .z-stars, .z-bar-stars) { order: 3 !important; } html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .z-decide-tool { order: 1 !important; } html body .z-review-shell .z-review-entry > #review-form.is-foot > .card-body > .z-review-comment { order: 2 !important; } }
+/* No blue mark under the title bar, no dash before the username. */
+html body .z-review-shell .z-review-entry > .z-entry-top::after { content: none !important; display: none !important; }
+html .z-review-layout .z-entry-title .z-entry-sub2::before { content: none !important; display: none !important; }
+/* Wide screens: the reviewer list opens as a small panel above the marking bar, not inside it. */
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover { position: absolute; left: .7rem; bottom: calc(100% + .5rem); z-index: 5; width: 21rem; margin: 0 !important; padding: .75rem .8rem; background: #fff; border: 1px solid var(--tblr-border-color-dark, #d0d5dd); border-radius: 12px; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover[hidden] { display: none !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover > summary { list-style: none; pointer-events: none; font-size: .85rem; font-weight: 600; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover > summary::-webkit-details-marker { display: none; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover > div { align-items: center; padding-top: .55rem !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover :is(select, .btn) { height: 2.3rem; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover .btn { flex: none; }
+}
+/* The title bar: a full-width double line under it, softly blue. */
+html body .z-review-shell .z-review-entry > .z-entry-top { border-bottom: 3px double color-mix(in srgb, var(--tblr-primary) 45%, #d0d5dd) !important; }
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover { display: block; background: #fff !important; border: 1px solid var(--tblr-border-color-dark, #d0d5dd) !important; border-radius: 12px !important; padding: .75rem .8rem !important; box-shadow: none !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover > summary { display: block !important; }
+}
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover { width: 21rem !important; max-width: calc(100vw - 2rem); }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-review-handover select { flex: 1 1 auto; min-width: 0; }
+}
+/* The marking bar sits flush on the bottom of the window: square, no gap under it, one line on top. */
+@media (min-width: 768px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot { bottom: 0 !important; border-radius: 0 !important; border-width: 1px 0 0 !important; border-style: solid !important; border-color: var(--tblr-border-color, #e6e7e9) !important; box-shadow: none !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot > .card-body { border-radius: 0 !important; padding: .55rem .75rem !important; }
+  html body .z-review-shell .z-review-entry:has(> #review-form.is-foot) { padding-bottom: calc(var(--z-foot-h, 4rem) + .75rem) !important; }
+  html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > .btn.z-hold-btn.z-hold-btn { width: auto !important; min-width: 6.5rem !important; padding-inline: .9rem !important; font-size: .9rem !important; }
+}
+/* Phone: "back" is a small labelled pill on its own line above the title; a line above the tools row. */
+@media (max-width: 767.98px) {
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text { order: 0 !important; flex: 0 0 auto !important; width: auto !important; height: 1.6rem !important; padding: 0 .6rem 0 .45rem !important; gap: .25rem; border-radius: 999px !important; font-size: .75rem !important; font-weight: 500; color: var(--tblr-secondary, #667085) !important; }
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text > .ti { font-size: .9rem !important; }
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text > span { display: inline !important; }
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-entry-title { order: 3 !important; flex: 1 1 100% !important; min-width: 0; }
+  html body .z-review-layout .z-entry-top .z-entry-head { row-gap: .35rem !important; }
+  html body .z-review-layout .z-entry-top > .z-mf-bar { border-top: 1px solid var(--tblr-border-color, #e6e7e9) !important; margin-top: .5rem !important; padding-top: .4rem !important; }
+}
+/* বিবেচনাধীন sits right after Accept and Reject, in the side and in the bottom bar. */
+html body .z-decide > [data-hold] { order: 3 !important; }
+html body .z-review-wrap .z-decide > [data-hold] { flex: 1 1 0; min-width: 0; height: 2rem; border-radius: 999px; font-size: .8125rem; white-space: nowrap; }
+@media (min-width: 768px) { html body .z-review-shell .z-review-entry > #review-form.is-foot .z-decide > [data-hold] { order: 3 !important; height: 2.3rem !important; border-radius: 10px !important; } }
+/* Under the sticky title bar: the figures are a flat strip, not a rounded box; one line under it. */
+html body .z-review-shell .z-review-entry > .z-entry-badges { border: 0 !important; border-bottom: 1px solid var(--tblr-border-color, #e6e7e9) !important; border-radius: 0 !important; margin: 0 0 .75rem !important; padding: .55rem .25rem !important; background: transparent !important; box-shadow: none !important; }
+html body .z-review-shell .z-review-entry > .z-entry-badges :is(.z-entry-sub, .z-bdg) { border-radius: 0 !important; box-shadow: none !important; }
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges { padding: .5rem .1rem !important; margin-top: 0 !important; }
+  html body .z-review-layout .z-entry-top > .z-mf-bar { margin-top: .45rem !important; padding-top: .35rem !important; }
+}
+/* Full screen: the side-panel icon is a small round tab on the side column's left border. */
+html body .z-review-shell .z-side-hide[data-side-hide] { position: fixed !important; left: var(--z-sidetab-x, auto); top: var(--z-sidetab-y, 5rem); transform: translateX(-50%); z-index: 1035; width: 1.6rem !important; height: 1.6rem !important; min-width: 0; padding: 0 !important; margin: 0 !important; align-items: center; justify-content: center; border: 1px solid var(--tblr-border-color, #d0d5dd) !important; border-radius: 50% !important; background: #fff !important; color: var(--tblr-secondary, #667085) !important; font-size: .9rem; transition: color .15s, border-color .15s; }
+html body .z-review-shell .z-side-hide[data-side-hide]:hover { color: var(--tblr-primary) !important; border-color: var(--tblr-primary) !important; }
+html body .z-review-shell .z-side-hide[data-side-hide] .ti { font-size: .9rem; margin: 0; }
+html.z-side-hidden body .z-review-shell .z-side-hide[data-side-hide] { transform: translateX(-100%); border-radius: 999px 0 0 999px !important; border-right: 0 !important; width: 1.5rem !important; }
+@media (min-width: 992px) { html.z-review-full body .z-review-shell .z-review-side { border-left: 1px solid var(--tblr-border-color, #e6e7e9) !important; } }
+/* Every line of the review header is one bold grey dash: under the title (phone), the sticky edge, under
+   the figures, the marking bar's top and the side column's edge. */
+html body .z-review-shell .z-review-entry > .z-entry-top { border-bottom: 1px dashed #8f959e !important; }
+html body .z-review-shell .z-review-entry > .z-entry-top::after { content: none !important; }
+html body .z-review-shell .z-review-entry > .z-entry-badges { border-bottom: 1px dashed #8f959e !important; }
+@media (max-width: 767.98px) { html body .z-review-layout .z-entry-top > .z-mf-bar { border-top: 1px dashed #8f959e !important; } }
+@media (min-width: 992px) {
+  html body .z-review-shell .z-review-entry > #review-form.is-foot { border-top: 1px dashed #8f959e !important; }
+  html.z-review-full body .z-review-shell .z-review-side { border-left: 1px dashed #8f959e !important; }
+}
+/* No dotted line after the username. */
+html body .z-review-shell .z-entry-title .z-entry-sub2::after { content: none !important; display: none !important; }
+/* The side tab only in full screen on wide screens. */
+html body .z-review-shell .z-side-hide[data-side-hide] { display: none !important; }
+@media (min-width: 992px) { html.z-review-full body .z-review-shell .z-side-hide[data-side-hide] { display: inline-flex !important; } }
+/* Phone and tablet: বিবেচনাধীন is a round icon beside Accept and Reject, so the row fits. */
+@media (max-width: 991.98px) {
+  html body .z-decide > .btn.z-hold-btn[data-hold] { flex: 0 0 auto !important; width: 2.3rem !important; min-width: 0 !important; height: 2.3rem; padding: 0 !important; font-size: 0 !important; border-radius: 50% !important; display: inline-flex; align-items: center; justify-content: center; }
+  html body .z-decide > .btn.z-hold-btn[data-hold] > .ti { font-size: 1.1rem !important; margin: 0 !important; }
+}
+/* Tablet: the tools are a row of their own there too, so the same dashed line sits above them. */
+@media (min-width: 768px) and (max-width: 991.98px) { html body .z-review-layout .z-entry-top > .z-mf-bar { border-top: 1px dashed #8f959e !important; margin-top: .45rem !important; padding-top: .35rem !important; } }
+/* Side hidden: the tab hangs on the window's right edge, below the title bar. */
+html.z-side-hidden body .z-review-shell .z-side-hide[data-side-hide] { border-right: 0 !important; }
+/* The line right under the title bar: solid and thick. */
+html body .z-review-shell .z-review-entry > .z-entry-top { border-bottom: 2px solid #8f959e !important; }
+/* Side tab: centred on the back button's line, larger and clearer. */
+html body .z-review-shell .z-side-hide[data-side-hide] { width: 1.9rem !important; height: 1.9rem !important; transform: translate(-50%, -50%); border: 1.5px solid #8f959e !important; color: var(--tblr-primary) !important; font-size: 1.05rem; }
+html body .z-review-shell .z-side-hide[data-side-hide] .ti { font-size: 1.05rem; }
+html.z-side-hidden body .z-review-shell .z-side-hide[data-side-hide] { transform: translate(-100%, -50%); width: 1.75rem !important; }
+/* Phone: a tighter header and figures without their labels (the label shows on hold, as the title). */
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-top { padding: .3rem 0 .15rem !important; }
+  html body .z-review-layout .z-entry-top .z-entry-head { padding: 0 !important; row-gap: .15rem !important; }
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text { height: 1.4rem !important; }
+  html body .z-review-layout .z-entry-top .z-entry-title { font-size: 1.15rem !important; line-height: 1.25 !important; margin: 0 !important; }
+  html body .z-review-layout .z-entry-top > .z-mf-bar { margin-top: .3rem !important; padding: .15rem 0 0 !important; min-height: 0 !important; }
+  html body .z-review-layout .z-entry-top > .z-mf-bar :is(button, a, .btn) { height: 2.1rem !important; min-height: 0 !important; }
+  html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg[title]::before { content: none !important; display: none !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges { padding: .35rem .1rem !important; }
+  html body .z-review-entry > .z-entry-badges .z-entry-sub { row-gap: .3rem !important; column-gap: .6rem !important; }
+  html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { font-size: .8rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 0 !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { display: flex !important; align-items: center; gap: .3rem; grid-template-columns: none !important; }
+  html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg > .ti { order: -1; flex: none; margin: 0 !important; grid-row: auto !important; }
+}
+/* Full screen: room between the back button and the side tab on the border. */
+@media (min-width: 992px) { html.z-review-full body .z-review-shell .z-review-entry > .z-entry-top { padding-right: 1.4rem !important; } }
+@media (max-width: 767.98px) { html body .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { justify-content: flex-start !important; text-align: start !important; } }
+/* A little white room under the title bar line, so the article never touches it while scrolling. */
+html body .z-review-layout .z-review-shell .z-review-entry > .z-entry-top, html body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top { box-shadow: 0 .6rem 0 0 var(--tblr-bg-surface, #fff) !important; }
+/* Under the title bar line the article fades out (white to clear) instead of a hard white strip. */
+html body .z-review-layout .z-review-shell .z-review-entry > .z-entry-top, html body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top { box-shadow: none !important; }
+html body .z-review-shell .z-review-entry > .z-entry-top.z-entry-top::after { content: '' !important; display: block !important; position: absolute !important; left: 0 !important; right: 0 !important; top: 100% !important; bottom: auto !important; width: auto !important; height: 2.25rem !important; margin-top: 2px; border-radius: 0 !important; pointer-events: none; box-shadow: none !important; background: linear-gradient(var(--tblr-bg-surface, #fff) 0%, color-mix(in srgb, var(--tblr-bg-surface, #fff) 85%, transparent) 30%, color-mix(in srgb, var(--tblr-bg-surface, #fff) 40%, transparent) 65%, color-mix(in srgb, var(--tblr-bg-surface, #fff) 0%, transparent) 100%) !important; }
+/* Phone figures: one calm wrapping line, one colour; grey icons, dark values. */
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub { display: flex !important; flex-wrap: wrap !important; align-items: center; gap: .3rem .9rem !important; grid-template-columns: none !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg { flex: 0 1 auto !important; width: auto !important; color: var(--tblr-body-color, #1b2330) !important; font-weight: 500 !important; font-size: .78rem !important; background: none !important; border: 0 !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg :is(a, span) { color: inherit !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg > .ti { color: #8f959e !important; font-size: .9rem !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg-fold { margin-left: auto !important; order: 99; }
+}
+@media (max-width: 767.98px) { html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { justify-content: flex-start !important; } html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg, html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg * { color: var(--tblr-body-color, #1b2330) !important; } html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg > .ti.ti { color: #8f959e !important; } }
+/* Phone: the contents list opens as a panel across the screen under the tools, never off the edge. */
+@media (max-width: 767.98px) { html body .z-entry-top .z-toc-dd { position: static; } html body .z-entry-top .z-toc-dd > .z-toc { position: absolute; left: .5rem; right: .5rem; top: calc(100% + .3rem); width: auto; max-height: 60vh; box-shadow: none; } }
+/* Contents list rows: left-aligned, compact, with a thin rail showing the levels (the tools row's
+   centred, tall tap targets never reach into it). */
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i { display: block !important; width: 100% !important; height: auto !important; min-height: 0 !important; padding: .32rem .7rem .32rem .9rem !important; text-align: start !important; justify-content: flex-start !important; font-size: .86rem !important; line-height: 1.35 !important; border-radius: 0 !important; border-left: 2px solid var(--tblr-border-color, #e6e7e9) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l2 { padding-left: 1.6rem !important; font-size: .82rem !important; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3 { padding-left: 2.3rem !important; font-size: .78rem !important; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-on { border-left-color: var(--tblr-primary) !important; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i:first-child { font-weight: 600; color: var(--tblr-secondary) !important; }
+html body .z-entry-top .z-toc-dd > .z-toc { text-align: start !important; padding: .5rem .4rem !important; }
+/* Phone figures: two even columns, every item on one line, the fold arrow apart at the top right. */
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: .35rem .9rem !important; position: relative; padding-right: 1.8rem !important; align-items: center; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg { width: 100% !important; min-width: 0 !important; overflow: hidden; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg-fold { position: absolute !important; right: 0; top: 50%; transform: translateY(-50%); margin: 0 !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg > .ti.ti { width: 1rem; text-align: center; }
+}
+/* Phone: the issue count badge clear of the dashed line above the tools. */
+@media (max-width: 767.98px) { html body .z-review-layout .z-entry-top > .z-mf-bar { padding-top: .45rem !important; } }
+/* Wikitext beside the article: a plain icon like the others; when on, a soft blue round fill. */
+html body .z-entry-top .z-entry-links > button[data-wikitext-split][aria-pressed="true"] { background: color-mix(in srgb, var(--tblr-primary) 14%, #fff) !important; color: var(--tblr-primary) !important; border-radius: 999px !important; }
+/* The figures' heading ("Info") with the fold arrow: phones only. */
+.z-bdg-head { display: none; }
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges > .z-bdg-head { display: flex !important; align-items: center; justify-content: space-between; margin: 0 0 .3rem; font-size: .78rem; font-weight: 600; color: var(--tblr-secondary, #667085); }
+  html body .z-review-shell .z-review-entry > .z-entry-badges > .z-bdg-head > .z-bdg-fold { position: static !important; transform: none !important; margin: 0 !important; width: 1.6rem; height: 1.6rem; border: 0; background: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--tblr-secondary, #667085); }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { padding-right: 0 !important; }
+  html.z-bdg-shut body .z-review-shell .z-review-entry > .z-entry-badges > .z-bdg-head { display: flex !important; margin: 0; }
+  html.z-bdg-shut body .z-review-shell .z-review-entry > .z-entry-badges > .z-entry-sub.z-entry-sub { display: none !important; }
+}
+/* Phone bottom stack: comment, decision buttons, tabs: three white rows, a dashed line above each. */
+@media (max-width: 767.98px) {
+  html body .z-review-wrap .z-review-side .z-review-comment.z-review-comment { background: var(--tblr-bg-surface, #fff) !important; padding: .4rem .6rem !important; border-top: 1px dashed #8f959e !important; box-shadow: none !important; }
+  html body .z-review-wrap .z-review-side .z-decide.z-decide { border-top: 1px dashed #8f959e !important; padding-top: .45rem !important; padding-bottom: .45rem !important; }
+  html body .z-review-wrap .z-mnav.z-mnav { border-top: 1px dashed #8f959e !important; }
+}
+/* Phone figures as a small spec sheet: two columns of cells split by hairlines, each with its icon in a
+   soft round chip. */
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { gap: 1px !important; background: var(--tblr-border-color, #e6e7e9) !important; border: 1px solid var(--tblr-border-color, #e6e7e9) !important; border-radius: 10px !important; overflow: hidden; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg { background: var(--tblr-bg-surface, #fff) !important; padding: .4rem .5rem !important; gap: .45rem !important; font-size: .78rem !important; line-height: 1.3; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg > .ti.ti { width: 1.55rem !important; height: 1.55rem; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #f1f3f6; color: #667085 !important; font-size: .85rem !important; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges > .z-bdg-head { font-size: .8rem; color: var(--tblr-body-color, #1b2330); }
+}
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub > .z-bdg.z-bdg > .ti.ti { background: none !important; border-radius: 0 !important; width: 1rem !important; height: auto; }
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { border-radius: 0 !important; }
+}
+@media (min-width: 768px) { html body .z-review-shell .z-review-entry > #review-form.is-foot > .card-body { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: .4rem !important; } }
+/* Phones: the info icon in the tools replaces the "Info" heading and its fold arrow. */
+.z-info-btn { display: none; }
+@media (max-width: 767.98px) {
+  html body .z-entry-top .z-entry-links > .z-info-btn { display: inline-flex !important; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--tblr-body-color); }
+  html body .z-entry-top .z-entry-links > .z-info-btn .ti { font-size: 1.15rem; }
+  html body .z-entry-top .z-entry-links > .z-info-btn.is-on { background: color-mix(in srgb, var(--tblr-primary) 14%, #fff); color: var(--tblr-primary); }
+  html body .z-review-shell .z-review-entry > .z-entry-badges > .z-bdg-head.z-bdg-head { display: none !important; }
+  html.z-bdg-shut body .z-review-shell .z-review-entry > .z-entry-badges { display: none !important; }
+  html.z-info-float body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { display: block !important; position: fixed !important; left: .5rem; right: .5rem; top: var(--z-info-top, 9rem); z-index: 30; margin: 0 !important; padding: .5rem !important; background: var(--tblr-bg-surface, #fff) !important; border: 1px solid #8f959e !important; }
+  html.z-info-float body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { display: grid !important; }
+}
+/* A long article name stays in its place: at most two lines, then …; the username one line. The full
+   name shows on hold (title). */
+html body .z-review-shell .z-entry-top .z-entry-title { min-width: 0; max-width: 100%; }
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-name { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal !important; overflow-wrap: anywhere; }
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-sub2 { display: flex !important; min-width: 0; max-width: 100%; overflow: hidden; }
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-sub2 > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-sub2 > .z-entry-by { flex: 0 1 auto; max-width: 100%; }
+/* Phone: "All entries" is a plain small link with an arrow, not a pill. */
+@media (max-width: 767.98px) {
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text.has-text { border: 0 !important; background: none !important; padding: 0 !important; height: auto !important; gap: .2rem; color: var(--tblr-primary) !important; font-size: .78rem !important; font-weight: 500; border-radius: 0 !important; }
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text.has-text > .ti { font-size: .95rem !important; }
+}
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-name { height: auto !important; max-height: none !important; line-height: 1.3 !important; padding-bottom: .05em; }
+html body .z-review-shell .z-entry-top .z-entry-title { height: auto !important; max-height: none !important; overflow: visible !important; }
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-sub2 > .z-entry-by { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+html body .z-review-shell .z-entry-top .z-entry-title .z-entry-sub2 > .z-entry-by > .ti { vertical-align: -2px; }
+/* Phone info: no frame around the cells; opened from the icon it hangs flush under the title bar, across
+   it, with only the usual dashed line below. */
+@media (max-width: 767.98px) {
+  html body .z-review-shell .z-review-entry > .z-entry-badges .z-entry-sub.z-entry-sub { border: 0 !important; }
+  html.z-info-float body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { left: 0 !important; right: 0 !important; border: 0 !important; border-bottom: 1px dashed #8f959e !important; padding: .45rem .75rem !important; }
+}
+/* Phone info icon: only once the figures have scrolled out of sight. */
+@media (max-width: 767.98px) {
+  html:not(.z-info-away) body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn { display: none !important; }
+  html.z-bdg-shut body .z-review-shell .z-review-entry > .z-entry-badges { display: block !important; }
+}
+/* Phone bottom stack: tighter rows, a clear line between each. */
+@media (max-width: 767.98px) {
+  html body .z-review-wrap .z-review-side .z-review-comment.z-review-comment { padding: .3rem .6rem !important; border-top: 1px solid #c4c8ce !important; }
+  html body .z-review-wrap .z-review-side .z-decide.z-decide { padding-top: .3rem !important; padding-bottom: .3rem !important; border-top: 1px solid #c4c8ce !important; }
+  html body .z-review-wrap .z-mnav.z-mnav { border-top: 1px solid #c4c8ce !important; }
+}
+@media (max-width: 767.98px) {
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text.has-text { max-width: 100%; min-width: 0; }
+  html body .z-review-layout .z-entry-top .z-entry-head > .z-mback.has-text.has-text > span { display: block !important; min-width: 0; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 767.98px) {
+  /* The comment row sits right on the decision row, no gap. */
+  html body .z-review-wrap .z-review-side .z-review-comment.z-review-comment { bottom: calc(var(--z-mnav-h, 2.6rem) + var(--z-decide-h, 3rem)) !important; }
+  /* The info button floats: small and round, hanging at the right just under the title bar. */
+  html.z-info-away body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn { position: fixed !important; top: calc(var(--z-info-top, 9rem) + .4rem); right: .6rem; z-index: 31; width: 1.9rem !important; height: 1.9rem !important; background: var(--tblr-bg-surface, #fff) !important; border: 1px solid #c4c8ce !important; border-radius: 50% !important; color: var(--tblr-secondary, #667085) !important; }
+  html.z-info-away body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn .ti { font-size: 1.05rem; }
+  html.z-info-away.z-info-float body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn { color: var(--tblr-primary) !important; border-color: var(--tblr-primary) !important; }
+}
+@media (max-width: 767.98px) { html.z-info-float body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { padding-right: 3rem !important; } }
+@media (max-width: 767.98px) {
+  /* The active tab's mark lies right on the separator line above the tabs, across the whole tab. */
+  html body .z-review-wrap .z-mnav.z-mnav > button { position: relative; }
+  html body .z-review-wrap .z-mnav.z-mnav > button.is-active::after { top: -1px !important; left: 0 !important; right: 0 !important; height: 2px !important; border-radius: 0 !important; }
+  /* The open info panel sits under the title bar's layer, so the floating info button stays on top of it. */
+  html.z-info-float body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { z-index: 19 !important; }
+}
+@media (max-width: 767.98px) { html body .z-review-wrap .z-mnav.z-mnav > button.is-active::after { height: 1px !important; } }
+/* Phone queue: tighter rows, a hairline between them. */
+@media (max-width: 767.98px) {
+  html body .z-review-wrap [data-qside-list] > .z-qsrow.z-qsrow { padding: .35rem .5rem !important; min-height: 0 !important; border-bottom: 1px solid #eceef1 !important; border-radius: 0 !important; line-height: 1.3; }
+}
+/* Queue figures at the foot of the queue: a thin progress bar with the share decided, then each figure
+   with its name in an even row. */
+html body .z-qside > .z-rstat { display: block !important; overflow: visible; margin-top: auto; padding: .6rem .25rem .3rem !important; border-top: 1px dashed #8f959e; font-size: .8rem; }
+.z-rstat-prog { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.z-rstat-track { flex: 1 1 auto; height: 4px; background: #e6e8ec; overflow: hidden; }
+.z-rstat-track > i { display: block; height: 100%; background: var(--tblr-primary); }
+.z-rstat-prog > b { color: var(--z-fg); font-weight: 600; }
+.z-rstat-prog > small { color: var(--z-fg-muted); white-space: nowrap; }
+.z-rstat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 0; }
+html body .z-rstat-row > span { display: flex; flex-direction: column; align-items: center; gap: 0; padding: .3rem .2rem; border-radius: 0; background: none !important; border-left: 1px solid #eceef1; line-height: 1.2; }
+html body .z-rstat-row > span:first-child { border-left: 0; }
+.z-rstat-row > span .ti { font-size: 1rem; color: var(--z-fg-muted); }
+.z-rstat-row > span b { font-size: .95rem; color: var(--z-fg); font-weight: 600; }
+.z-rstat-row > span small { font-size: .7rem; color: var(--z-fg-muted); white-space: nowrap; }
+.z-rstat-row > span.is-ok .ti { color: var(--tblr-green); }
+.z-rstat-row > span.is-no .ti { color: var(--tblr-red); }
+.z-rstat-row > span.is-asg .ti { color: var(--z-brand); }
+/* The queue's tabs and search stay on top while the list scrolls. */
+html body .z-qside > .z-qside-head { position: sticky; top: 0; z-index: 4; background: var(--tblr-bg-surface, #fff); }
+html body .z-qside > .z-qside-tools { position: sticky; top: var(--z-qhead-h, 2.5rem); z-index: 4; background: var(--tblr-bg-surface, #fff); }
+/* Phone info icon: always in the tools (no floating, nothing appearing out of nowhere). */
+@media (max-width: 767.98px) {
+  html body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn.z-info-btn { display: inline-flex !important; position: static !important; width: 2.1rem !important; height: 2.1rem !important; border: 0 !important; border-radius: 50% !important; background: none !important; color: var(--tblr-body-color) !important; }
+  html body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn.z-info-btn.is-on { background: color-mix(in srgb, var(--tblr-primary) 14%, #fff) !important; color: var(--tblr-primary) !important; }
+  html.z-info-hide:not(.z-info-float) body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { display: none !important; }
+  html.z-info-float body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { padding-right: .75rem !important; }
+  /* The queue view on phones shows the queue only. */
+  html.z-qlist-on body .z-review-shell .z-review-entry > .z-entry-badges.z-entry-badges { display: none !important; }
+}
+/* Queue tabs and search: the search sits right under the tabs. */
+html body .z-review-wrap .z-qside > .z-qside-tools.z-qside-tools { top: var(--z-qhead-h, 2.5rem) !important; }
+/* Queue figures: no icons; the numbers carry the colour (waiting amber, accepted green, rejected red). */
+.z-rstat-row > span.is-wait b { color: #b7791f; }
+.z-rstat-row > span.is-ok b { color: var(--tblr-green); }
+.z-rstat-row > span.is-no b { color: var(--tblr-red); }
+.z-rstat-row > span.is-asg b { color: var(--z-brand); }
+html body .z-rstat-row > span { padding: .2rem .2rem; }
+.z-rstat-row > span b { font-size: 1.05rem; }
+.z-rstat-prog > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.z-rstat-track { min-width: 3rem; }
+/* Phones: the figures stay in sight at the foot of the queue, right above the tabs. */
+@media (max-width: 767.98px) {
+  html body .z-review-wrap .z-qside > .z-rstat { position: sticky; bottom: var(--z-mnav-h, 2.6rem); z-index: 4; background: var(--tblr-bg-surface, #fff); border-top: 1px solid #c4c8ce; padding: .45rem .5rem .3rem !important; }
+}
+/* Contents as a tree: top headings as plain rows; the ones under them hang from a thin line with a
+   branch to each (└ for the last of a group). */
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i { position: relative; border-left: 0 !important; padding: .3rem .7rem .3rem .7rem !important; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l1 { font-weight: 500; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l2 { padding-left: 2rem !important; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3 { padding-left: 3rem !important; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i:is(.is-l2, .is-l3)::before { content: ''; position: absolute; top: 0; bottom: 0; left: 1.1rem; border-left: 1px solid #b9bec6; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i:is(.is-l2, .is-l3)::after { content: ''; position: absolute; top: 50%; left: 1.1rem; width: .65rem; border-top: 1px solid #b9bec6; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3::before, html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3::after { left: 2.1rem; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3 { background-image: linear-gradient(#b9bec6, #b9bec6); background-size: 1px 100%; background-position: 1.1rem 0; background-repeat: no-repeat; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l2:is(:last-child, :has(+ .is-l1))::before { bottom: 50%; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3:is(:last-child, :has(+ .is-l1), :has(+ .is-l2))::before { bottom: 50%; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-l3:is(:last-child, :has(+ .is-l1)) { background-size: 1px 50%; }
+html body .z-entry-top .z-toc-dd > .z-toc .z-toc-i.z-toc-i.is-on { color: var(--tblr-primary) !important; font-weight: 600; background-color: color-mix(in srgb, var(--tblr-primary) 8%, #fff); }
+/* Picked items in every menu: tinted, in the brand colour, with a tick at the end. */
+html body .dropdown-menu .dropdown-item:is(.active, .is-active, [aria-pressed="true"], [aria-checked="true"], [aria-current="true"], [aria-current="page"]) { background: color-mix(in srgb, var(--tblr-primary) 12%, #fff) !important; color: var(--tblr-primary) !important; font-weight: 600; }
+html body .dropdown-menu .dropdown-item:is(.is-active, [aria-pressed="true"], [aria-checked="true"]) { display: flex !important; align-items: center; justify-content: space-between; gap: .5rem; }
+html body .dropdown-menu .dropdown-item:is(.is-active, [aria-pressed="true"], [aria-checked="true"])::after { content: '\2713'; font-weight: 700; flex: none; }
+/* Toolbar icons: a pressed or open one is a perfect circle. */
+html body .z-entry-top .z-entry-links > :is(button, .z-toc-dd > button, a) { aspect-ratio: 1 / 1; }
+html body .z-entry-top .z-entry-links > :is(.z-info-btn, button[data-wikitext-split]), html body .z-entry-top .z-entry-links > .z-toc-dd > button { width: 2.1rem !important; height: 2.1rem !important; min-width: 2.1rem; padding: 0 !important; border-radius: 50% !important; flex: none !important; }
+/* Phone: the problems list opens from the stethoscope at the left, wide enough to read. */
+@media (max-width: 991.98px) {
+  html body .z-entry-top .z-issues.is-chip .z-issues-list.z-issues-list { left: 0 !important; right: auto !important; width: min(22rem, calc(100vw - 1rem)) !important; max-width: none !important; }
+}
+/* Pressed toolbar icons: a stronger blue circle. */
+html body .z-entry-top .z-entry-links > .z-info-btn.z-info-btn.z-info-btn.is-on, html body .z-entry-top .z-entry-links > button[data-wikitext-split][aria-pressed="true"], html body .z-entry-top .z-entry-links > .z-toc-dd > button[aria-expanded="true"] { background: color-mix(in srgb, var(--tblr-primary) 26%, #fff) !important; color: var(--tblr-primary) !important; }
+html body .z-entry-top .z-issues.is-chip .z-issues-list.z-issues-list, html body .z-entry-top .z-issues.is-chip .z-issues-list.z-issues-list * { text-align: start !important; justify-content: flex-start; }
+/* Every popup (menus, lists, panels) reads from the start of the line, never centred by the bar it opens
+   from; long lines wrap instead of being cut. */
+html body :is(.dropdown-menu, .z-toc, .z-issues-list, .popover, [role="menu"], [role="listbox"]) { text-align: start !important; }
+html body :is(.dropdown-menu, .z-issues-list) :is(.dropdown-item, li, a, button, label) { text-align: start !important; }
+html body .dropdown-menu > .dropdown-item:not(.btn-icon), html body .dropdown-menu > li > .dropdown-item:not(.btn-icon), html body .z-issues-list > li { justify-content: flex-start; }
+html body .z-issues-list :is(li, a, button, span) { white-space: normal !important; overflow-wrap: anywhere; }
+/* Phones: every menu from the tools (contents, problems, ⋯) opens the way the info does: flush under
+   the title bar, across it, no frame, only the dashed line below. */
+@media (max-width: 767.98px) {
+  html body .z-entry-top :is(.z-toc-dd > .z-toc, .z-issues.is-chip .z-issues-list.z-issues-list, .z-mf-bar .dropdown-menu.show) {
+    position: fixed !important; inset: auto !important; top: var(--z-info-top, 9rem) !important; left: 0 !important; right: 0 !important; width: auto !important; max-width: none !important;
+    max-height: 60vh !important; overflow-y: auto; margin: 0 !important; transform: none !important; translate: none !important;
+    padding: .35rem .75rem !important; background: var(--tblr-bg-surface, #fff) !important; border: 0 !important; border-bottom: 1px dashed #8f959e !important; border-radius: 0 !important; box-shadow: none !important; z-index: 25 !important; }
+  html body .z-entry-top .z-toc-dd > .z-toc[hidden] { display: none !important; }
+  html body .z-entry-top .z-issues.is-chip:not(.is-open) .z-issues-list { display: none !important; }
+}
+/* The marking bar runs under the queue too (768px and up), so the queue ends above it. */
+@media (min-width: 768px) { html body .z-review-side { padding-bottom: calc(var(--z-foot-h, 0px) + .5rem) !important; } }

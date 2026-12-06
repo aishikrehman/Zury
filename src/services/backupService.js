@@ -80,7 +80,9 @@ async function write(reason = 'daily', client = prisma) {
     fs.rmSync(part, { force: true });
     throw err;
   }
-  const old = fs.readdirSync(DIR).filter((f) => /^zury-.*\.json\.gz$/.test(f)).sort().reverse().slice(KEEP);
+  // Kept per kind: restarts (before-start) never push the daily backups out.
+  const kind = (f) => (f.match(/-([a-z-]+)\.json\.gz$/) || [])[1] || '';
+  const old = fs.readdirSync(DIR).filter((f) => /^zury-.*\.json\.gz$/.test(f) && kind(f) === reason).sort().reverse().slice(reason === 'before-start' ? 5 : KEEP);
   for (const f of old) fs.rmSync(path.join(DIR, f), { force: true });
   return file;
 }

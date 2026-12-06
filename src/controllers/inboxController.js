@@ -70,9 +70,7 @@ async function page(req, res, next) {
       const evs = evIds.length ? await prisma.contest.findMany({ where: { id: { in: evIds } }, select: { id: true, title: true } }) : [];
       notes = { page: n, perPage: PER_PAGE, total, items: items.map((x) => ({ id: x.id, text: notifications.text(req.t, x), when: x.createdAt, unread: !x.readAt, event: (evs.find((e) => e.id === x.contestId) || {}).title || '' })) };
     }
-    // Full screen is remembered in a cookie (set by the page's button), never in the address.
-    const full = mode === 'chats' && /(?:^|;\s*)zury_msgfull=1/.test(req.headers.cookie || '');
-    res.render('pages/account/inbox', { title: mode === 'notes' ? 'Notifications' : 'Chat', mode, rooms, open, chatBox, notes, unreadNotes, f, full });
+    res.render('pages/account/inbox', { title: mode === 'notes' ? 'Notifications' : 'Chat', mode, rooms, open, chatBox, notes, unreadNotes, f });
   } catch (err) { next(err); }
 }
 

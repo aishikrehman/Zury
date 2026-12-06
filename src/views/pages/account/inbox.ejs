@@ -49,16 +49,16 @@
   // Filters work in place (no new address): all, unread, people, events.
   const chips = [['all', t('All'), 0], ['unread', t('Unread'), unreadOf(() => true)], ['direct', t('People'), unreadOf((r) => r.room === 'direct')], ['events', t('Events'), unreadOf(isEvent)], ['archive', t('Archive'), 0]];
 %>
-<%# Regular size in the page; the corner button opens it full screen, remembered on this device. %>
+<%# Always the whole window; the corner button leaves the chat. %>
 <div class="page-body"><div class="container-xl">
-  <div class="z-msg z-msg2<%= open ? ' is-open' : '' %><%= grouped ? ' has-topics' : '' %><%= full ? ' is-full' : '' %>">
+  <div class="z-msg z-msg2<%= open ? ' is-open' : '' %><%= grouped ? ' has-topics' : '' %> is-full">
     <aside class="z-msg-list">
       <div class="z-msg-head">
         <h2 class="m-0"><%= t('Chat') %></h2>
         <span class="badge bg-purple-lt"><%= t('Beta') %></span>
         <span class="z-msg-head-tools">
           <a class="z-chat2-icon" href="/notifications" title="<%= t('Notifications') %>" aria-label="<%= t('Notifications') %>"><i class="ti ti-bell"></i><% if (unreadNotes) { %><b class="z-msg-count"><%= formatNumber(unreadNotes) %></b><% } %></a>
-          <button class="z-chat2-icon" type="button" data-msg-full title="<%= full ? t('Exit full screen') : t('Full screen') %>" aria-label="<%= t('Full screen') %>"><i class="ti ti-<%= full ? 'arrows-minimize' : 'arrows-maximize' %>"></i></button>
+          <a class="z-chat2-icon" href="/dashboard" data-msg-leave title="<%= t('Close') %>" aria-label="<%= t('Close') %>"><i class="ti ti-x"></i></a>
         </span>
       </div>
       <%# Find a conversation, or someone to write to (Enter starts a new one). %>

@@ -27,7 +27,7 @@ const within = (iso, start, end) => {
  * warnings: worth a reviewer's attention but never block.
  */
 // Free licences on Commons (by their short names); anything else is checked by a person.
-const FREE = /^(CC[ -]?(BY|0|Zero|PDM)|Public domain|PD|PD-|GFDL|FAL|Free Art|Attribution|ODbL|GPL|LGPL|MIT|BSD|Copyrighted free use|No restrictions)/i;
+const FREE = /^(CC[ -]?(BY|0|Zero|PDM)|Public domain|PD\b|PD-|GFDL|FAL|Free Art|Attribution|ODbL|GPL|LGPL|MIT|BSD|Copyrighted free use|No restrictions)/i;
 
 function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Set(), entriesByParticipant = 0, allowedWikis, existingSha1 = new Set(), teamNames = new Set() }) {
   const hard = [];

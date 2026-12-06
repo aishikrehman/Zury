@@ -36,7 +36,7 @@
       <% if (over && c.endDate) { %><span class="ms-auto small text-secondary text-nowrap"><%= short(c.endDate) %></span><% } %>
     </div>
     <div class="z-camp-head">
-      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><img class="z-camp-proj" src="<%= proj.logo %>" alt="<%= proj.label %>" loading="lazy"><% } else { %><img class="is-proj" src="<%= proj.logo %>" alt="" loading="lazy"><% } %></span>
+      <span class="z-camp-logo" title="<%= proj.label %>"><% if (logo) { %><img src="<%= logo %>" alt="" loading="lazy"><% } else { %><img class="is-proj" src="<%= proj.logo %>" alt="" loading="lazy"><% } %></span>
       <h3 class="z-camp-title"><a href="<%= href %>" class="text-reset"><%= c.title %></a></h3>
     </div>
     <% if (!over) { %>

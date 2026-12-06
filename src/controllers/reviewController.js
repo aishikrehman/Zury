@@ -130,6 +130,7 @@ async function window(req, res, next) {
     const viewer = asId && canViewAs ? await prisma.user.findUnique({ where: { id: asId }, select: { id: true, username: true } }) : null;
     res.locals.viewingAs = viewer;
     res.locals.viewAsChoices = false && canViewAs ? (await prisma.contestMembership.findMany({ where: { contestId: req.contest.id, role: 'jury', status: 'active' }, distinct: ['userId'], select: { user: { select: { id: true, username: true } } } })).map((m) => m.user) : [];
+    await reviewService.releaseStaleHolds(req.contest.id).catch(() => null);
     const q = await reviewService.queue({ contestId: req.contest.id, settings: req.eventSettings, jurorId: viewer ? viewer.id : req.user.id, wikis: viewer ? null : wikis, after, filters });
     const id = Number(req.query.entry) || q.nextId;
     const nextIds = id ? (() => { const at = q.ids.indexOf(id); return at >= 0 ? q.ids.slice(at + 1, at + 3) : q.ids.filter((x) => x !== id).slice(0, 2); })() : [];
@@ -183,7 +184,9 @@ async function window(req, res, next) {
     // The entry dropdown: a plain list of the queue's first 300 (this entry kept in).
     {
       const ids = q.ids.slice(0, 300);
-      if (entry && !ids.includes(entry.id)) ids.unshift(entry.id);
+      // Kept in only while nothing is filtered: a filter shows just what matches it.
+      const filtered = !!(filters.held || filters.participantId || filters.q || filters.minWords || filters.maxWords || filters.wiki || filters.status || filters.reviews || filters.checks || (filters.by || []).length || filters.from || filters.to);
+      if (entry && !filtered && !ids.includes(entry.id)) ids.unshift(entry.id);
       const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, status: true, metadata: true, participant: { select: { username: true } }, _count: { select: { reviews: true } } } }) : [];
       const byId = new Map(rows.map((r) => [r.id, r]));
       res.locals.pickList = ids.map((id) => byId.get(id)).filter(Boolean);
@@ -340,7 +343,7 @@ async function bulkSave(req, res, next) {
       const entry = await reviewService.entryForReview(req.contest.id, id);
       if (!entry || !canJudge(req, entry)) { problems.add('Some entries are not yours to review.'); continue; }
       try {
-        await reviewService.saveReview({ actor: req.user, contest: req.contest, settings: req.eventSettings, submission: entry, decision: req.body.decision, marks, comment: req.body.comment, source: req.query.one ? '' : 'bulk' });
+        await reviewService.saveReview({ actor: req.user, contest: req.contest, settings: req.eventSettings, submission: entry, decision: req.body.decision, marks, comment: req.body.comment, source: req.query.one ? '' : 'bulk', permissions: req.permissions });
         saved += 1;
       } catch (err) {
         if (!(err instanceof ReviewError)) throw err;
@@ -929,13 +932,24 @@ async function hold(req, res, next) {
     const entry = await reviewService.entryForReview(req.contest.id, id);
     if (!entry || !canJudge(req, entry)) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
     let m = {}; try { m = JSON.parse(entry.metadata || '{}'); } catch { m = {}; }
+    // Someone else's hold that has lapsed counts as none.
+    if (m.hold && !reviewService.holdOf(entry) && m.hold.byId !== req.user.id) delete m.hold;
     const release = !!m.hold;
+    // Only the one who holds it (or an organizer) lets it go; holding obeys the same rules as reviewing.
+    const organizer = req.permissions.has('manageEvent') || req.permissions.has('manageAppeals');
+    if (release && m.hold.byId && m.hold.byId !== req.user.id && !organizer) return res.status(403).render('pages/error', { title: 'Access Denied', message: req.t("You don't have permission to do that.") });
+    if (!release) {
+      const scored = ['stars', 'number'].includes((req.eventSettings || {}).reviewMethod);
+      const block = scored ? 'This entry cannot be kept under review.' : await reviewService.reviewBlock(req.eventSettings, entry, req.user.id, { contest: req.effective.contest, permissions: req.permissions });
+      if (block) { req.flash('warning', req.t(typeof block === 'string' ? block : block.text, typeof block === 'string' ? {} : { name: block.name })); return res.redirect(`${req.base}/review?entry=${id}`); }
+    }
+    if (!release && Number((req.eventSettings || {}).requiredReviews || 1) > 1) { req.flash('warning', req.t('Entries need more than one review here, so they cannot be kept under review.')); return res.redirect(`${req.base}/review?entry=${id}`); }
     // At most three entries on hold per reviewer in an event.
     if (!release) {
       const mine = await prisma.submission.count({ where: { contestId: req.contest.id, metadata: { contains: '"hold":' + JSON.stringify({ by: req.user.username }).slice(0, -1) } } });
       if (mine >= 3) { req.flash('warning', req.t('You already have 3 entries on hold. Release one first.')); return res.redirect(`${req.base}/review?entry=${id}`); }
     }
-    if (release) delete m.hold; else m.hold = { by: req.user.username, at: new Date().toISOString(), note: String(req.body.note || req.body.comment || '').trim().slice(0, 500) };
+    if (release) delete m.hold; else m.hold = { by: req.user.username, byId: req.user.id, at: new Date().toISOString(), note: String(req.body.note || req.body.comment || '').trim().slice(0, 500) };
     await prisma.submission.update({ where: { id }, data: { metadata: JSON.stringify(m) } });
     await require('../services/auditService').record({ actorId: req.user.id, contestId: req.contest.id, action: release ? 'submission.released' : 'submission.held', entityType: 'Submission', entityId: id, details: { title: entry.title, note: m.hold ? m.hold.note : undefined } });
     reviewService.releaseLock(id, req.user.id).catch(() => null);
@@ -951,6 +965,7 @@ async function setAward(req, res, next) {
     const id = Number(req.params.submissionId);
     const entry = await reviewService.entryForReview(req.contest.id, id);
     if (!entry || !canJudge(req, entry)) return res.status(404).render('pages/404', { title: 'Submission Not Found' });
+    if (reviewService.archivedFor(req.effective.contest, req.permissions)) return res.status(403).render('pages/error', { title: 'Access Denied', message: req.t('This event is over: it can no longer change.') });
     const awardService = require('../services/awardService');
     const awards = awardService.list(require('../events/eventTypes').readTypeConfig(req.contest.type, req.eventSettings.typeConfig));
     const award = awardService.pick(String(req.body.award || ''), awards);

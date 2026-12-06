@@ -289,10 +289,30 @@ async function entryForReview(contestId, submissionId) {
 // not assigned to them (assigned modes), or it already has the most reviews the event allows.
 // Someone who already reviewed it can always correct their review.
 // Organizers may change any decision; reviewers may change their own at any time.
+// "Under review" (on hold): one reviewer keeps an entry for up to three days; others cannot review it
+// meanwhile. Only where an entry needs one review; at most three per reviewer in an event.
+const HOLD_DAYS = 3;
+const holdOf = (submission) => { let m = {}; try { m = JSON.parse(submission.metadata || '{}'); } catch { m = {}; } const h = m.hold; return h && h.at && Date.now() - new Date(h.at).getTime() < HOLD_DAYS * 864e5 ? h : null; };
+// Holds older than three days lapse: the entry goes back to the queue.
+// Looked at most every ten minutes per event (the page asks on every view).
+const holdSweeps = new Map();
+async function releaseStaleHolds(contestId) {
+  if (Date.now() - (holdSweeps.get(contestId) || 0) < 600000) return;
+  holdSweeps.set(contestId, Date.now());
+  const held = await prisma.submission.findMany({ where: { contestId, metadata: { contains: '"hold":{' } }, select: { id: true, metadata: true } });
+  for (const s of held) {
+    if (holdOf(s)) continue;
+    let m = {}; try { m = JSON.parse(s.metadata || '{}'); } catch { continue; }
+    delete m.hold;
+    await prisma.submission.update({ where: { id: s.id }, data: { metadata: JSON.stringify(m) } });
+  }
+}
+
 async function reviewBlock(settings, submission, actorId, { contest = null, permissions = null } = {}) {
   if (contest && archivedFor(contest, permissions)) return 'This event is over: it can no longer change.';
   if (submission.reviews.some((r) => r.jurorId === actorId)) return null;
   const organizer = permissions && (permissions.has('manageEvent') || permissions.has('manageAppeals'));
+  { const h = holdOf(submission); if (h && h.byId && h.byId !== actorId && !organizer) return { text: '{name} is considering this entry.', name: h.by }; }
   if (!REVIEWABLE.includes(submission.status) && !organizer) return 'This entry has already been decided.';
   if (settings.roundPaused && !organizer) return 'This round is paused.';
   if (settings.roundJurors && !organizer && !settings.roundJurors.includes(actorId)) return 'You are not on the jury of this round.';
@@ -998,6 +1018,7 @@ async function handOverChoices({ contest, settings, entry, me }) {
 }
 
 module.exports = {
+  HOLD_DAYS, holdOf, releaseStaleHolds,
   blindOn,
   blindFor, disagreement, pointsGap, setAssignment, rebalance, conflicts, addConflict, removeConflict, takeLock, releaseLock, locksAmong, resultsMode, resultsOpen, hiddenMode, hiddenFor, hiddenEventIds,
   handOver, handOverChoices,
