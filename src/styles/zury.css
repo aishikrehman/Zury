@@ -7694,13 +7694,6 @@ html body .z-f-reset.z-f-reset { flex: none !important; align-self: center; widt
    top of the page. Tools, tabs and the header stay as they are. */
 [data-live].is-loading { cursor: progress; }
 [data-live].is-loading :is(tbody, .z-gal, .z-pstrips, .z-pager) { pointer-events: none; }
-[data-live].is-loading tbody td :is(a, span, b, small, i, img, .badge, button):not(:has(*)),
-[data-live].is-loading tbody td > :is(a, span, b, small):only-child,
-[data-live].is-loading :is(.z-gal-img, .z-pager .page-link, .z-pager .z-pager-sum) {
-  color: transparent !important; background: var(--z-hover, #eef1f4) !important; border-color: transparent !important; box-shadow: none !important; border-radius: 6px; animation: z-skel .8s ease-in-out infinite alternate; }
-[data-live].is-loading tbody td img, [data-live].is-loading .z-gal-img img { opacity: 0; }
-[data-live].is-loading tbody td .ti::before { visibility: hidden; }
-@keyframes z-skel { from { opacity: 1; } to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { [data-live].is-loading * { animation: none !important; } }
 /* Moving between pages: no bar at the top. Pages fade quickly into each other and the top menu stays put, and
    the pressed link dims a little so you see it was taken. */
@@ -7930,3 +7923,24 @@ html:not(.zury-underline) a:hover, html:not(.zury-underline) a:focus { text-deco
 .z-ctool-opt.is-at, .z-ctool-opt:hover { background: color-mix(in srgb, var(--z-brand) 8%, transparent); }
 .z-ctool-opt.is-cur > span { font-weight: 600; color: var(--z-brand); }
 .z-ctool-none { padding: .6rem; color: var(--z-fg-muted); font-size: .85rem; }
+
+/* Loading: one place only. Whatever is busy (a page or list loading, a preview, a save), a single white pill
+   with three dots shows in the middle of the screen after a short wait; the busy things themselves show no spinner. */
+html body .spinner-border:not([hidden], [hidden] *) { display: none !important; }
+a.is-going::after, .z-frame-loading::after, .z-viewer-pane.is-busy::after { content: none !important; display: none !important; }
+:is(.btn-icon, .page-link).is-going > * { animation: none !important; }
+[data-live].is-loading :is(tbody, .z-gal, .z-pstrips, .z-pager) { opacity: .45; transition: opacity .15s; }
+@keyframes z-dots {
+  0%, 100% { background: var(--z-dot-off); box-shadow: -.75rem 0 0 0 currentColor, .75rem 0 0 0 var(--z-dot-off); }
+  33% { background: currentColor; box-shadow: -.75rem 0 0 0 var(--z-dot-off), .75rem 0 0 0 var(--z-dot-off); }
+  66% { background: var(--z-dot-off); box-shadow: -.75rem 0 0 0 var(--z-dot-off), .75rem 0 0 0 currentColor; }
+}
+@keyframes z-load-in { to { opacity: 1; } }
+html::before, html::after { content: ''; position: fixed; left: 50%; z-index: 3000; pointer-events: none; opacity: 0; visibility: hidden; }
+html::before { top: 50%; width: 4rem; height: 2rem; margin: -1rem 0 0 -2rem; border-radius: 999px; background: #fff; border: 1px solid var(--tblr-border-color, #e6e7e9); box-shadow: 0 4px 14px rgba(29, 39, 59, .12); }
+html::after { top: 50%; width: .5rem; height: .5rem; margin: -.25rem 0 0 -.25rem; border-radius: 50%; color: var(--tblr-primary, var(--z-brand)); --z-dot-off: color-mix(in srgb, currentColor 22%, transparent); background: var(--z-dot-off); }
+html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::before,
+html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::after { visibility: visible; animation: z-load-in .15s .25s forwards; }
+html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::after { animation: z-load-in .15s .25s forwards, z-dots .9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { html::after { animation-duration: .15s, 2.4s !important; } }
+@media print { html::before, html::after { display: none; } }
