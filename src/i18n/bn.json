@@ -3672,5 +3672,12 @@
   "This already exists.": "এটি আগে থেকেই আছে।",
   "Conflict": "বিরোধ",
   "This entry cannot be kept under review.": "এই নিবন্ধ বিবেচনাধীন রাখা যাবে না।",
-  "Reply (optional)": "উত্তর (ঐচ্ছিক)"
+  "Reply (optional)": "উত্তর (ঐচ্ছিক)",
+  "Word count is taken": "শব্দগণনা",
+  "Throughout the event": "পুরো ইভেন্ট জুড়ে",
+  "At review": "পর্যালোচনার সময়",
+  "At submission": "জমার সময়",
+  "Always": "সার্বক্ষণিক",
+  "The article as it was when reviewed counts": "পর্যালোচনার সময় নিবন্ধটি যেমন ছিল, তা গোনা হয়",
+  "Chat inside the page, not full screen": "আলাপ সাধারণ আকারে"
 }

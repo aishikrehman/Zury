@@ -17,6 +17,11 @@
     if (ref && ref.origin === location.origin && !/^\/(inbox|notifications|chat)\b/.test(ref.pathname)) sessionStorage.setItem(FROM, ref.pathname + ref.search + ref.hash);
   } catch (e) { /* no referrer */ }
   const leave = () => {
+    // Opened in its own tab (load.js): closing it shows the page it came from, as it was.
+    if (window.name === 'zury-chat') { try { window.close(); } catch (e) { /* not ours to close */ } }
+    setTimeout(goBack, window.name === 'zury-chat' ? 250 : 0);
+  };
+  const goBack = () => {
     let to = null; try { to = sessionStorage.getItem(FROM); sessionStorage.removeItem(FROM); } catch (e) { to = null; }
     location.href = to && to.startsWith('/') && !to.startsWith('//') ? to : (root.querySelector('[data-msg-leave]') || {}).href || '/';
   };

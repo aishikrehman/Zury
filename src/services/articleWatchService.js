@@ -21,7 +21,24 @@ const pageIdOf = (s, m) => m.pageId || Number(String(s.pageKey || '').split(':')
 
 function ruleOf(settings) {
   const r = participation.read(settings).rules;
-  return { revision: 'live', ownWords: r.ownWords === 'on' };
+  return { revision: 'live', ownWords: r.ownWords === 'on', wordsAt: WORDS_AT.includes(r.wordsAt) ? r.wordsAt : 'event' };
+}
+
+// When an entry's words are counted (the event's setting):
+// - event: they follow the wiki while the event runs, then stay as the article was at the end;
+// - review: they follow the wiki until the entry is decided, then stay;
+// - submit: as the article was when it was submitted;
+// - always: they keep following the wiki, also after the end.
+// Locked results (or an archived event) never change; a reviewer's "update" by hand always reads it again.
+const WORDS_AT = ['event', 'review', 'submit', 'always'];
+function wordsFollow(contest, settings, status, { force = false } = {}) {
+  if (require('./reviewService').resultsFinal(contest, settings)) return false;
+  if (force) return true;
+  const { wordsAt } = ruleOf(settings);
+  if (wordsAt === 'always') return true;
+  if (wordsAt === 'review') return !DECIDED.includes(status);
+  if (wordsAt === 'submit') return false;
+  return running(contest);
 }
 
 // Is the event still running (entries still follow the wiki)?
@@ -41,9 +58,9 @@ async function pageInfo(wiki, ids) {
 // Checks the entries of one event; returns how many changed.
 async function checkEvent(contest, settings, { force = false, ids = null } = {}) {
   const live = running(contest);
-  const { ownWords } = ruleOf(settings);
+  const { ownWords, wordsAt } = ruleOf(settings);
   const frozen = require('./reviewService').resultsFinal(contest, settings);
-  const pinEnd = !live && !frozen && contest.endDate;
+  const pinEnd = wordsAt === 'event' && !live && !frozen && contest.endDate;
   let changed = 0;
   let fetched = 0; // full page fetches this run (words); capped so big events spread over several runs
   const MAX_FETCH = force ? Infinity : 400;
@@ -120,7 +137,7 @@ async function checkEvent(contest, settings, { force = false, ids = null } = {})
             if (fresh && fresh.exists && fresh.file) meta = { ...meta, file: { ...m.file, ...fresh.file } };
           }
           // While running, and by hand (reviewers, organizers) until locked: the latest revision, words and all.
-          if (!frozen && (force || live) && p.lastrevid && p.lastrevid !== s.revId && fetched++ < MAX_FETCH) {
+          if (!frozen && wordsFollow(contest, settings, s.status, { force }) && p.lastrevid && p.lastrevid !== s.revId && fetched++ < MAX_FETCH) {
             const fresh = await require('../wiki/entryMetadata').fetchEntryMetadata({ wiki, pageId: pid }, { language: contest.language, wordCountMethod: settings.wordCountMethod || 'auto' }).catch(() => null);
             if (fresh && fresh.exists) {
               data.revId = fresh.revId ?? p.lastrevid;
@@ -230,4 +247,4 @@ function flagsOf(s) {
   return out;
 }
 
-module.exports = { revisionAt, checkEvent, sweep, markSeen, flagsOf, running, ruleOf, ownWordsDuring };
+module.exports = { revisionAt, checkEvent, sweep, markSeen, flagsOf, running, ruleOf, ownWordsDuring, wordsFollow, WORDS_AT };

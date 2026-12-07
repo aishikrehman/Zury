@@ -385,7 +385,7 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
       where: { id: submission.id },
       data: {
         metadata: JSON.stringify(meta.exists ? { ...meta, currentRevId: meta.revId, revId: submission.revId || meta.revId } : { ...JSON.parse(submission.metadata), exists: false }),
-        ...(meta.exists && (!submission.revId || (require('./articleWatchService').running(contest) && !require('./reviewService').resultsFinal(contest, eff.settings))) && { wordCount: improvement.countedWords(meta), revId: meta.revId ?? null }),
+        ...(meta.exists && (!submission.revId || require('./articleWatchService').wordsFollow(contest, eff.settings, submission.status)) && { wordCount: improvement.countedWords(meta), revId: meta.revId ?? null }),
         ...(meta.exists && meta.kind && { kind: meta.kind }),
         validation: JSON.stringify({ errors, warnings: result.warnings }),
         checkedAt: new Date(),

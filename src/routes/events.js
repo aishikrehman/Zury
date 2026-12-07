@@ -334,6 +334,7 @@ function viaFountain(req, res, next) {
 }
 contest.get('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submitForm);
 contest.get('/submit/mine.json', entriesOnly, requireAuth, submissionController.mine);
+contest.get('/submit/people.json', entriesOnly, requireAuth, submissionController.people);
 contest.post('/submit/preview', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.preview);
 contest.post('/submit', entriesOnly, notOver, requireAuth, notSynced, viaFountain, submissionController.submit);
 contest.get('/submissions', entriesOnly, submissionController.index);

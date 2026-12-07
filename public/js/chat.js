@@ -83,6 +83,55 @@ function initChat(box) {
   const keep = () => { try { if (text.value.trim()) localStorage.setItem(key, text.value); else localStorage.removeItem(key); } catch (e) { /* blocked */ } document.dispatchEvent(new CustomEvent('zury:draft')); };
   try { const d = localStorage.getItem(key); if (d && !text.value) { text.value = d; grow(); } } catch (e) { /* blocked */ }
   text.addEventListener('input', keep);
+  // @names: typing @ lists people to name: this chat's own writers first (newest first), then Zury
+  // accounts starting with what is typed. Arrows and Enter (or Tab) pick; the name goes in with _ for spaces.
+  const ml = document.createElement('div');
+  ml.className = 'z-mention-list list-group'; ml.hidden = true; ml.setAttribute('role', 'listbox');
+  form.appendChild(ml);
+  let mAct = -1, mWho = null, mN = 0, mT;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const writers = () => { const seen = new Set(); return [...list.querySelectorAll('.z-chat-msg:not(.is-mine) .z-chat-meta > a')].reverse().map((a) => a.textContent.trim()).filter((n) => n && !seen.has(n) && seen.add(n)); };
+  const mHide = () => { ml.hidden = true; mAct = -1; mWho = null; };
+  const mWord = () => { const upto = text.value.slice(0, text.selectionStart); const x = /(^|[\s(])@([^\s@,:;!?<>&"']{0,85})$/.exec(upto); return x ? { q: x[2], at: upto.length - x[2].length - 1 } : null; };
+  const mShow = () => {
+    clearTimeout(mT);
+    const w = mWord();
+    if (!w) return mHide();
+    mWho = w;
+    mT = setTimeout(async () => {
+      const my = ++mN;
+      const q = w.q.replace(/_/g, ' ').toLowerCase();
+      let names = writers().filter((n) => n.toLowerCase().startsWith(q));
+      if (q && names.length < 8) {
+        const r = await fetch('/inbox/people.json?q=' + encodeURIComponent(w.q.replace(/_/g, ' ')), { headers: { Accept: 'application/json' } }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+        names = [...new Set([...names, ...(r.people || [])])];
+      }
+      if (my !== mN || !mWho) return;
+      names = names.slice(0, 8);
+      ml.innerHTML = names.map((n) => '<button type="button" class="list-group-item list-group-item-action" role="option" data-name="' + esc(n) + '"><i class="ti ti-at"></i><span class="text-truncate">' + esc(n) + '</span></button>').join('');
+      ml.hidden = !names.length; mAct = names.length ? 0 : -1;
+      if (names.length) ml.firstElementChild.classList.add('active');
+    }, w.q ? 150 : 0);
+  };
+  const mPick = (name) => {
+    if (!mWho) return;
+    const tag = '@' + name.replace(/ /g, '_') + ' ';
+    const before = text.value.slice(0, mWho.at); const after = text.value.slice(text.selectionStart);
+    text.value = before + tag + after;
+    const pos = before.length + tag.length; text.setSelectionRange(pos, pos);
+    mHide(); grow(); keep(); text.focus();
+  };
+  text.addEventListener('input', mShow);
+  text.addEventListener('click', mShow);
+  text.addEventListener('blur', () => setTimeout(mHide, 120));
+  ml.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-name]'); if (b) { e.preventDefault(); mPick(b.dataset.name); } });
+  text.addEventListener('keydown', (e) => {
+    if (ml.hidden) return;
+    const els = [...ml.children];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); mAct = (mAct + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length; els.forEach((x, i) => x.classList.toggle('active', i === mAct)); }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && mAct >= 0 && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); mPick(els[mAct].dataset.name); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); mHide(); }
+  });
   // Enter sends, but not while a keyboard (Bangla phonetic, IME) is still composing a word: that Enter picks the word.
   let composing = false;
   text.addEventListener('compositionstart', () => { composing = true; });

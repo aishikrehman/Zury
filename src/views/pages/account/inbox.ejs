@@ -49,9 +49,9 @@
   // Filters work in place (no new address): all, unread, people, events.
   const chips = [['all', t('All'), 0], ['unread', t('Unread'), unreadOf(() => true)], ['direct', t('People'), unreadOf((r) => r.room === 'direct')], ['events', t('Events'), unreadOf(isEvent)], ['archive', t('Archive'), 0]];
 %>
-<%# Always the whole window; the corner button leaves the chat. %>
+<%# The whole window, or in the page (Display settings); the corner button leaves the chat. %>
 <div class="page-body"><div class="container-xl">
-  <div class="z-msg z-msg2<%= open ? ' is-open' : '' %><%= grouped ? ' has-topics' : '' %> is-full">
+  <div class="z-msg z-msg2<%= open ? ' is-open' : '' %><%= grouped ? ' has-topics' : '' %><%= ui && ui.chatInPage ? '' : ' is-full' %>">
     <aside class="z-msg-list">
       <div class="z-msg-head">
         <h2 class="m-0"><%= t('Chat') %></h2>

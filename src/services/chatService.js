@@ -80,13 +80,24 @@ async function post({ user, channel, body, contest = null, link = '' }) {
   return full;
 }
 
+// An @name as written ("@Yahya_(WMBD)", "@Some.user."): a closing full stop or an unpaired ")" is the sentence's, not the name's.
+function mentionName(n) {
+  let s = String(n);
+  for (;;) {
+    if (/\.$/.test(s)) s = s.slice(0, -1);
+    else if (/\)$/.test(s) && (s.match(/\(/g) || []).length < (s.match(/\)/g) || []).length) s = s.slice(0, -1);
+    else break;
+  }
+  return s;
+}
+
 // The other person in a conversation, and people named with @, hear of it (at most once in 10 minutes per chat).
 const told = new Map();
 async function tell({ user, channel, body, contest, link: given }) {
   const targets = [];
   const dmp = parseChannel(channel);
   if (dmp && dmp.kind === 'direct') targets.push(dmp.users.find((id) => id !== user.id));
-  const names = [...body.matchAll(/@([^\s@,.:;!?]{2,85})/g)].map((m) => m[1].replace(/_/g, ' '));
+  const names = [...body.matchAll(/(?:^|[\s(])@([^\s@,:;!?<>&"']{2,85})/g)].map((m) => mentionName(m[1]).replace(/_/g, ' ')).filter((n) => n.length >= 2);
   if (names.length) {
     const found = await prisma.user.findMany({ where: { username: { in: names.slice(0, 5) } }, select: { id: true } });
     targets.push(...found.map((u) => u.id));
@@ -329,4 +340,4 @@ async function newsSince(userId, since) {
   return { notes, msgs: (await withUsers(msgs)).map((m) => ({ ...m, room: byChannel.get(m.channel) })) };
 }
 
-module.exports = { inLevel, chatHref, channelOfHref, unreadRoomList, newsSince, mayWrite, DIRECT_DAYS, myRooms, unreadRooms, exportText, pruneArchived, prune, clear, ChatError, parseChannel, list, post, hide, markRead, stream };
+module.exports = { mentionName, inLevel, chatHref, channelOfHref, unreadRoomList, newsSince, mayWrite, DIRECT_DAYS, myRooms, unreadRooms, exportText, pruneArchived, prune, clear, ChatError, parseChannel, list, post, hide, markRead, stream };

@@ -8648,3 +8648,20 @@ html body .z-review-side .z-others-row + .z-others-row { margin-top: .35rem; pad
 html body .z-review-side .z-others-top { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 html body .z-review-side .z-others-top .badge { font-size: .68rem; }
 html body .z-review-side .z-rev-del.z-rev-del { width: 1.6rem !important; height: 1.6rem !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
+
+/* "For someone else": the event's own participants first in the name list, with their entry count. */
+.z-who-field .z-suggest-list { max-height: 18rem; overflow-y: auto; }
+.z-who-field .z-who-ours { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.z-who-field .z-who-ours > .ti { color: var(--z-brand); flex: none; }
+.z-who-field .z-who-ours > .text-truncate { flex: 1 1 auto; min-width: 0; }
+.z-who-field .z-who-n { flex: none; font-size: .75rem; color: var(--z-fg-muted); font-variant-numeric: tabular-nums; }
+
+/* Chat @names: the list over the writing box, and names in messages. */
+html body .z-chat-form { position: relative; }
+.z-mention-list { position: absolute; inset-inline: .5rem; bottom: calc(100% + .3rem); z-index: 20; max-height: 15rem; overflow-y: auto; background: #fff; border: 1px solid var(--z-border); border-radius: 12px; }
+.z-mention-list > .list-group-item { display: flex; align-items: center; gap: .45rem; min-width: 0; padding: .4rem .7rem; border: 0; font-size: .875rem; }
+.z-mention-list > .list-group-item > .ti { color: var(--z-brand); flex: none; }
+.z-mention-list > .list-group-item.active { background: var(--z-brand-lt, #eef3fe); color: var(--z-fg); }
+.z-chat-text .z-mention { color: var(--z-brand); font-weight: 600; text-decoration: none; }
+.z-chat-text .z-mention.is-me { background: #fff4d6; border-radius: 4px; padding: 0 .2rem; color: #7a4d00; }
+.z-chat-msg.is-named .z-chat-bubble { border-inline-start: 3px solid #f0b429; }

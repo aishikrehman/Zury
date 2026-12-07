@@ -561,3 +561,28 @@ async function mine(req, res, next) {
   }
 }
 module.exports.mine = mine;
+
+// The event's participants, for the "for someone else" name box, in name order: those with entries
+// and those registered without entries yet. Staff who may submit for others only.
+async function people(req, res, next) {
+  try {
+    if (!canSubmitOthers(req)) return res.status(403).json({ error: req.t("You can't submit for someone else in this event.") });
+    const contestId = req.contest.id;
+    const [byEntries, members] = await Promise.all([
+      prisma.submission.groupBy({ by: ['participantId'], where: { contestId, status: { not: 'withdrawn' } }, _count: { _all: true }, _max: { submittedAt: true } }),
+      prisma.contestMembership.findMany({ where: { contestId, role: 'participant', status: 'active' }, select: { userId: true, assignedAt: true }, orderBy: { assignedAt: 'desc' }, take: 5000 }),
+    ]);
+    byEntries.sort((a, b) => b._count._all - a._count._all || String(b._max.submittedAt).localeCompare(String(a._max.submittedAt)));
+    const ids = [...new Set([...byEntries.map((g) => g.participantId), ...members.map((m) => m.userId)])].slice(0, 5000);
+    const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true } });
+    const nameOf = new Map(users.map((u) => [u.id, u.username]));
+    const count = new Map(byEntries.map((g) => [g.participantId, g._count._all]));
+    const me = req.user.id;
+    // The standard order, the same in every language of the site (Latin, then other scripts in Unicode's order).
+    const byName = new Intl.Collator('und', { sensitivity: 'base', numeric: true });
+    res.json({ people: ids.filter((id) => id !== me && nameOf.has(id)).map((id) => [nameOf.get(id), count.get(id) || 0]).sort((a, b) => byName.compare(a[0], b[0])) });
+  } catch (err) {
+    next(err);
+  }
+}
+module.exports.people = people;

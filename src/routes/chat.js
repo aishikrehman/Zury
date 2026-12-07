@@ -8,6 +8,17 @@ router.get('/chat/stream', requireAuth, chatController.stream);
 router.get('/chat/panel', requireAuth, chatController.levelPanel);
 router.get('/inbox', requireAuth, require('../controllers/inboxController').page);
 router.get('/inbox/news.json', (req, res, next) => (req.user ? next() : res.status(401).json({ signedOut: true })), require('../controllers/inboxController').news);
+// @names while writing: Zury accounts starting with the typed text (the chat's own writers come first, in the page).
+router.get('/inbox/people.json', requireAuth, async (req, res, next) => {
+  try {
+    const term = String(req.query.q || '').replace(/_/g, ' ').trim().slice(0, 85);
+    if (!term) return res.json({ people: [] });
+    const rows = await require('../config/prisma').user.findMany({ where: { username: { startsWith: term }, status: { not: 'blocked' }, NOT: { id: req.user.id } }, select: { username: true }, orderBy: { lastLoginAt: 'desc' }, take: 8 });
+    res.json({ people: rows.map((u) => u.username) });
+  } catch (err) {
+    next(err);
+  }
+});
 router.get('/tools/mass', requireAuth, require('../controllers/massController').page);
 router.post('/tools/mass', requireAuth, require('../controllers/massController').send);
 router.post('/inbox/new', requireAuth, require('../controllers/inboxController').start);

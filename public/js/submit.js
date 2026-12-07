@@ -92,20 +92,32 @@
     const host = behalfName.dataset.userHost;
     const wl = $('[data-who-list]'); let act = -1, wt, wn = 0;
     const hideW = () => { wl.hidden = true; act = -1; };
+    // The event's own participants come first (in name order), right from an empty box; wiki names after.
+    let people = null;
+    const loadPeople = () => people || (people = behalfName.dataset.people ? fetch(behalfName.dataset.people, { headers: { Accept: 'application/json' } }).then((x) => (x.ok ? x.json() : {})).then((d) => d.people || []).catch(() => []) : Promise.resolve([]));
+    const fmtN = (n) => Number(n).toLocaleString(window.zuryLocale || undefined);
     const showW = () => {
       clearTimeout(wt);
       const q = behalfName.value.trim().replace(/_/g, ' ');
-      if (!q || !host) return hideW();
       wt = setTimeout(async () => {
         const my = ++wn;
-        const pre = q.charAt(0).toUpperCase() + q.slice(1);
-        const r = await fetch(`https://${host}/w/api.php?action=query&list=allusers&auprefix=${encodeURIComponent(pre)}&aulimit=8&format=json&origin=*`).then((x) => x.json()).catch(() => null);
+        const ql = q.toLowerCase();
+        const all = await loadPeople();
+        const ours = (q ? [...all.filter(([u]) => u.toLowerCase().startsWith(ql)), ...all.filter(([u]) => !u.toLowerCase().startsWith(ql) && u.toLowerCase().includes(ql))] : all).slice(0, q ? 8 : 300);
+        let wiki = [];
+        if (q && host && ours.length < 8) {
+          const pre = q.charAt(0).toUpperCase() + q.slice(1);
+          const r = await fetch(`https://${host}/w/api.php?action=query&list=allusers&auprefix=${encodeURIComponent(pre)}&aulimit=8&format=json&origin=*`).then((x) => x.json()).catch(() => null);
+          const seen = new Set(ours.map(([u]) => u));
+          wiki = ((r && r.query && r.query.allusers) || []).map((u) => u.name).filter((u) => !seen.has(u)).slice(0, 8 - ours.length);
+        }
         if (my !== wn) return;
-        const hits = ((r && r.query && r.query.allusers) || []).map((u) => u.name);
-        wl.innerHTML = hits.map((u) => `<button type="button" class="list-group-item list-group-item-action" data-name="${esc(u)}">${esc(u)}</button>`).join('');
-        wl.hidden = !hits.length || document.activeElement !== behalfName; act = -1;
-      }, 200);
+        wl.innerHTML = ours.map(([u, n]) => `<button type="button" class="list-group-item list-group-item-action z-who-ours" data-name="${esc(u)}"><i class="ti ti-user-check"></i><span class="text-truncate">${esc(u)}</span>${n ? `<span class="z-who-n">${fmtN(n)}</span>` : ''}</button>`).join('')
+          + wiki.map((u) => `<button type="button" class="list-group-item list-group-item-action" data-name="${esc(u)}">${esc(u)}</button>`).join('');
+        wl.hidden = !wl.children.length || document.activeElement !== behalfName; act = -1;
+      }, q ? 200 : 0);
     };
+    behalfName.addEventListener('focus', showW);
     const pick = (u) => { behalfName.value = u; hideW(); whoChanged(); };
     wl.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-name]'); if (b) { e.preventDefault(); pick(b.dataset.name); } });
     behalfName.addEventListener('input', showW);

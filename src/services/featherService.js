@@ -182,7 +182,11 @@ async function syncOnce(eventWiki, { actorId = null } = {}) {
     if (have) {
       // Still waiting on Feather: a decision already here stands.
       if (status === 'pending') status = have.status === 'withdrawn' ? 'withdrawn' : have.status;
-      const words = wordCount ?? have.wordCount;
+      // Once Zury reads the article itself, its own count (the ztools rule, kept up to date by the
+      // event's word-count setting) stands; Feather's number is only a first guess.
+      let m = {}; try { m = JSON.parse(have.metadata || '{}') || {}; } catch { m = {}; }
+      const own = m.updatedFromWikiAt || m.pinnedAtEnd ? (m.ownWords ?? require('../wiki/improvement').countedWords(m)) : null;
+      const words = own ?? wordCount ?? have.wordCount;
       if (have.status !== status || have.wordCount !== words) {
         await prisma.submission.update({ where: { id: have.id }, data: { status, wordCount: words } });
         updated++;

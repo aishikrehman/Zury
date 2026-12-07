@@ -10,6 +10,8 @@ const SWITCHES = {
   targets: { cls: 'zury-targets', label: 'Bigger buttons and links', icon: 'hand-click' },
   motion: { cls: 'zury-still', label: 'Reduce motion', icon: 'player-pause' },
   reviewFull: { cls: 'zury-review-full', label: 'Always review in full screen', icon: 'arrows-maximize' },
+  // Chat fills the whole window unless this is on (then it sits in the page, under the site's bar).
+  chatInPage: { cls: 'zury-chat-page', label: 'Chat inside the page, not full screen', icon: 'layout-navbar' },
 };
 const THEMES = ['auto', 'light', 'dark'];
 // Colours for statuses and figures: full colour, softer colours, or one colour.
