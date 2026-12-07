@@ -229,6 +229,8 @@
   // Settings → Accessibility: always open the review in full screen.
   if (root.classList.contains('zury-review-full')) start = true;
   if (start) set(true);
+  // A quiet refresh or a swapped entry brings the button back as the server drew it ("Full screen"): set it again.
+  ['zury:refreshed', 'zury:review-swapped'].forEach((ev) => document.addEventListener(ev, () => { if (root.classList.contains('z-review-full')) set(true); }));
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-review-full]')) set(!root.classList.contains('z-review-full')); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && root.classList.contains('z-review-full') && !(e.target.closest && e.target.closest('input, textarea, select, .ts-wrapper'))) set(false);
