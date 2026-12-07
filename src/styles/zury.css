@@ -5395,6 +5395,9 @@ html.z-mono .z-subs-table .z-group-head .z-psort[aria-sort] { color: var(--z-bra
 .z-tt-filters { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; }
 .z-tt-filters:empty { display: none; }
 .z-tt-filters .form-select { width: auto; max-width: 12rem; }
+/* How many show: always at the bar's far end. */
+.z-table-tools .z-tt-filters:has(.z-ttf-per) { flex: 1 1 auto; }
+html body .z-tt-filters .z-ttf-per { margin-inline-start: auto !important; }
 @media (max-width: 767.98px) {
   .z-table-tools { flex-wrap: wrap !important; }
   .z-table-tools .z-tt-filters { order: 9; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }

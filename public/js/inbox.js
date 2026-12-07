@@ -18,8 +18,9 @@
   } catch (e) { /* no referrer */ }
   const leave = () => {
     // Opened in its own tab (load.js): closing it shows the page it came from, as it was.
-    if (window.name === 'zury-chat') { try { window.close(); } catch (e) { /* not ours to close */ } }
-    setTimeout(goBack, window.name === 'zury-chat' ? 250 : 0);
+    const own = window.name === 'zury-chat' || !!window.opener;
+    if (own) { try { window.close(); } catch (e) { /* not ours to close */ } }
+    setTimeout(goBack, own ? 250 : 0);
   };
   const goBack = () => {
     let to = null; try { to = sessionStorage.getItem(FROM); sessionStorage.removeItem(FROM); } catch (e) { to = null; }

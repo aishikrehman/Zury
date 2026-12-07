@@ -65,7 +65,7 @@
               <div class="dropdown-menu dropdown-menu-end">
                 <a class="dropdown-item" href="<%= entryUrl({ wiki: pw, url: '', title: 'User talk:' + u.username }) %>" target="_blank" rel="noopener"><i class="ti ti-message-circle me-2"></i><%= t('Talk page on the wiki') %></a>
                 <a class="dropdown-item" href="<%= entryUrl({ wiki: pw, url: '', title: 'Special:Contributions/' + u.username }) %>" target="_blank" rel="noopener"><i class="ti ti-history me-2"></i><%= t('Contributions') %></a>
-                <% if (currentUser && features.directMessages && u.id !== currentUser.id) { %><form method="post" action="/inbox/new" class="m-0"><%- csrf %><input type="hidden" name="username" value="<%= u.username %>"><button class="dropdown-item" type="submit"><i class="ti ti-messages me-2"></i><%= t('Chat') %></button></form><% } %>
+                <% if (currentUser && features.directMessages && u.id !== currentUser.id) { %><form method="post" action="/inbox/new" class="m-0" target="_blank"><%- csrf %><input type="hidden" name="username" value="<%= u.username %>"><button class="dropdown-item" type="submit"><i class="ti ti-messages me-2"></i><%= t('Chat') %></button></form><% } %>
               </div>
             </div>
           </td>

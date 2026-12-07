@@ -702,6 +702,9 @@ window.addEventListener('load', zuryStripe);
     if (ex && open === '1' && refreshed !== true && ex.getAttribute('aria-pressed') !== 'true') ex.click();
     const b = sort && table.querySelector(`.z-group-head .z-psort[data-psort="${Number(sort.i)}"]`);
     if (b && b.getAttribute('aria-sort') !== sort.dir) { b.setAttribute('aria-sort', sort.dir === 'descending' ? 'ascending' : 'descending'); b.click(); }
+    // With no order of the reader's own, people stand by rank (first place on top).
+    const byRank = !b && table.querySelector('.z-group-head .z-psort[data-psort="1"]');
+    if (byRank && !byRank.hasAttribute('aria-sort')) byRank.click();
   };
   apply();
   window.addEventListener('load', () => apply());

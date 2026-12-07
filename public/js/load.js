@@ -17,7 +17,8 @@
     let u; try { u = new URL(a.href, location.href); } catch (err) { return; }
     if (u.origin !== location.origin || !CHAT.test(u.pathname)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    const w = window.open(u.href, 'zury-chat');
+    // A fresh tab every time: reusing one named tab left the click looking dead when that tab sat behind.
+    const w = window.open(u.href, '_blank');
     if (w) w.focus(); else location.href = u.href;
   }, true);
   // A page with any of these is opened normally, never swapped in place: their scripts set up once, on load.
