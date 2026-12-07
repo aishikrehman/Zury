@@ -33,6 +33,20 @@ async function create({ actorId, slug, title, description = '' }) {
 // Editions of a series, newest first, each with its events' totals: entries, accepted,
 // people (each counted once per edition) and wikis, without doubles. drafts: also editions and events not
 // yet published, for those who run the series.
+// The status an edition shows: with one event, that event's; with several, running while any runs,
+// coming while any is still to come, over once all are over (its own saved status can lag behind).
+// An archived edition stays archived.
+function editionStatus(e, events) {
+  if (e.status === 'archived' || !events || !events.length) return e.status;
+  if (events.length === 1) return events[0].status;
+  const all = events.map((x) => x.status); const st = all.some((x) => x !== 'draft') ? all.filter((x) => x !== 'draft') : all;
+  if (st.includes('active')) return 'active';
+  const coming = st.find((x) => ['upcoming', 'published'].includes(x));
+  if (coming) return coming;
+  if (st.every((x) => ['completed', 'archived', 'cancelled'].includes(x))) return st.includes('completed') ? 'completed' : st[0];
+  return e.status;
+}
+
 // totals: false leaves the numbers out (for picking the current edition, or neighbours).
 async function summary(seriesId, { drafts = false, totals = true } = {}) {
   const shown = drafts ? {} : { status: { not: 'draft' }, visibility: 'public' };
@@ -46,7 +60,7 @@ async function summary(seriesId, { drafts = false, totals = true } = {}) {
     },
   });
   // An edition with its one event shows that event's status (an archived edition stays archived).
-  const statusOf = (e) => (e.status !== 'archived' && e.events.length === 1 ? e.events[0].status : e.status);
+  const statusOf = (e) => editionStatus(e, e.events);
   // Visitors don't see editions still in draft (by the status shown).
   const listed = editions.filter((e) => drafts || statusOf(e) !== 'draft');
   // Each edition's totals, counted without doubles, every edition in three queries (statsService).
@@ -248,5 +262,5 @@ function currentOf(editions) {
 }
 
 module.exports = {
-  insights, currentOf, when, compareWithPrevious,
+  insights, currentOf, editionStatus, when, compareWithPrevious,
   VISIBILITIES, SeriesError, create, summary, nextEdition, createEdition, listAll, update };

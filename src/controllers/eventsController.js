@@ -697,7 +697,7 @@ async function editionTabs(req, res, next) {
     ]);
     const rows = each ? events.map((c) => ({ label: c.title, href: eventPath(c), status: c.status, stats: each.get(c.id) })) : [];
     // An edition with its one event shows that event's status (an archived edition stays archived).
-    const shown = { ...edition, status: edition.status !== 'archived' && events.length === 1 ? events[0].status : edition.status };
+    const shown = { ...edition, status: require('../services/seriesService').editionStatus(edition, events) };
     const siblings = allEds.sort((a, b) => seriesService.when(a) - seriesService.when(b));
     const at = siblings.findIndex((e) => e.id === edition.id);
     const nav = { prev: at > 0 ? siblings[at - 1] : null, next: at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null };
