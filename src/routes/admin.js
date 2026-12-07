@@ -31,7 +31,13 @@ router.post('/admin/features', requirePermission('maintainSite'), async (req, re
 });
 router.post('/admin/permissions', requirePermission('maintainSite'), adminController.setRolePermission);
 router.post('/admin/permissions/reset', requirePermission('maintainSite'), adminController.resetRolePermissions);
-router.get('/admin/database', requirePermission('viewDatabase'), require('../controllers/databaseController').index);
+router.get('/admin/database', requirePermission('viewDatabase'), (req, res, next) => { res.locals.wordsRecount = require('../services/articleWatchService').recountProgress(); next(); }, require('../controllers/databaseController').index);
+// Every entered article's words read again from its wiki (by each event's word-count setting), in the background.
+router.post('/admin/maintenance/words', requirePermission('maintainSite'), (req, res) => {
+  const started = require('../services/articleWatchService').recountAll();
+  req.flash(started ? 'success' : 'info', req.t(started ? 'Word counts are being updated.' : 'Word counts are already being updated.'));
+  res.redirect('/admin/database');
+});
 router.post('/admin/database/:table([A-Za-z]+)/:id/remove', requirePermission('maintainSite'), require('../controllers/databaseController').removeRow);
 router.post('/admin/maintenance/backup', requirePermission('maintainSite'), adminController.downloadBackup);
 router.post('/admin/maintenance/clean/:task(sessions|activity)', requirePermission('maintainSite'), adminController.cleanUp);

@@ -3679,5 +3679,19 @@
   "At submission": "জমার সময়",
   "Always": "সার্বক্ষণিক",
   "The article as it was when reviewed counts": "পর্যালোচনার সময় নিবন্ধটি যেমন ছিল, তা গোনা হয়",
-  "Chat inside the page, not full screen": "আলাপ সাধারণ আকারে"
+  "Chat inside the page, not full screen": "আলাপ সাধারণ আকারে",
+  "Below the minimum": "ন্যূনতমের নিচে নামলে",
+  "Say nothing": "কিছু জানানো হবে না",
+  "Your entry “{title}” in {event} now has {n} words; at least {min} are needed. Add more before the event ends.": "{event}-এ আপনার জমা “{title}”-এ এখন {n} শব্দ; অন্তত {min} শব্দ লাগবে। ইভেন্ট শেষ হওয়ার আগে আরো লিখুন।",
+  "Until the submission deadline": "জমার শেষ সময় পর্যন্ত",
+  "Until all reviews are done": "পর্যালোচনা শেষ হওয়া পর্যন্ত",
+  "The article as it was when the reviews ended counts": "পর্যালোচনা শেষ হওয়ার সময় নিবন্ধটি যেমন ছিল, তা গোনা হয়",
+  "The article as it was at the submission deadline counts": "জমার শেষ সময়ে নিবন্ধটি যেমন ছিল, তা গোনা হয়",
+  "Word counts of every entered article": "জমা দেওয়া সব নিবন্ধের শব্দসংখ্যা",
+  "Updating: {done} of {n} events": "হালনাগাদ চলছে: {n}টি ইভেন্টের {done}টি",
+  "Last done {date}: {n} word counts changed": "শেষবার {date}: {n}টি শব্দসংখ্যা বদলেছে",
+  "Every 30 minutes by each event’s setting": "প্রতি ৩০ মিনিটে, প্রতিটি ইভেন্টের সেটিং অনুযায়ী",
+  "Word counts are being updated.": "শব্দসংখ্যা হালনাগাদ হচ্ছে।",
+  "Word counts are already being updated.": "শব্দসংখ্যা আগে থেকেই হালনাগাদ হচ্ছে।",
+  "Word count history": "শব্দসংখ্যার ইতিহাস"
 }

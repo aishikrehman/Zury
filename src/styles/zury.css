@@ -8665,3 +8665,17 @@ html body .z-chat-form { position: relative; }
 .z-chat-text .z-mention { color: var(--z-brand); font-weight: 600; text-decoration: none; }
 .z-chat-text .z-mention.is-me { background: #fff4d6; border-radius: 4px; padding: 0 .2rem; color: #7a4d00; }
 .z-chat-msg.is-named .z-chat-bubble { border-inline-start: 3px solid #f0b429; }
+
+/* Review: the word count's history, a small list under its badge. */
+.z-wlog { position: relative; display: inline-block; }
+.z-wlog > summary { list-style: none; cursor: pointer; }
+.z-wlog > summary::-webkit-details-marker { display: none; }
+.z-wlog[open] > summary { border-color: var(--z-brand); color: var(--z-brand); }
+.z-wlog-list { position: absolute; inset-inline-start: 0; top: calc(100% + .3rem); z-index: 30; min-width: 14rem; max-width: min(20rem, 80vw); max-height: 16rem; overflow-y: auto; margin: 0; padding: .3rem 0; list-style: none; background: #fff; border: 1px solid var(--z-border); border-radius: 10px; font-size: .8rem; }
+.z-wlog-list > li { display: flex; align-items: baseline; gap: .45rem; padding: .25rem .7rem; white-space: nowrap; }
+.z-wlog-list > li + li { border-top: 1px dashed var(--z-border); }
+.z-wlog-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+.z-wlog-d { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.z-wlog-d.is-up { color: #2f7d32; }
+.z-wlog-d.is-down { color: #c62828; }
+.z-wlog-at { margin-inline-start: auto; color: var(--z-fg-muted); overflow: hidden; text-overflow: ellipsis; }

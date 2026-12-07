@@ -65,10 +65,10 @@ const server = app.listen(env.port, () => {
     .then(() => require('./services/featherService').syncAll()).catch((err) => console.error('Feather sync failed:', err.message)));
   setTimeout(featherNow, 7 * 60 * 1000).unref();
   setInterval(featherNow, 60 * 60 * 1000).unref();
-  // Entered articles: words while running, deletions, redirects and moves; the end-time revision once an event ends (every hour).
+  // Entered articles: words by the event's word-count setting, deletions, redirects and moves; the deadline revision once it passes (every 30 minutes).
   const watchNow = single(() => require('./services/articleWatchService').sweep().then((n) => n && console.log('Article watch: ' + n + ' entries changed.')).catch((err) => console.error('Article watch failed:', err.message)));
   setTimeout(watchNow, 10 * 60 * 1000).unref();
-  setInterval(watchNow, 60 * 60 * 1000).unref();
+  setInterval(watchNow, 30 * 60 * 1000).unref();
   // Photo events that take their entries from a Commons category, every 15 minutes.
   const intakeNow = single(() => require('./services/commonsIntakeService').sweep().then((n) => n && console.log('Commons intake: ' + n + ' new entries.')).catch((err) => console.error('Commons intake failed:', err.message)));
   setTimeout(intakeNow, 3 * 60 * 1000).unref();

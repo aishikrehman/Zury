@@ -41,6 +41,11 @@
               <div class="flex-fill"><div><%= t('Activity log older than a year') %></div><div class="text-secondary small"><%= status.oldestLog ? t('Oldest: {date}', { date: formatDate(status.oldestLog) }) : '—' %></div></div>
               <form method="post" action="/admin/maintenance/clean/activity" data-confirm="<%= t('Remove activity log rows older than a year?') %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit"><%= t('Remove') %></button></form>
             </div>
+            <% const wr = typeof wordsRecount !== 'undefined' ? wordsRecount : null; %>
+            <div class="list-group-item d-flex align-items-center gap-2">
+              <div class="flex-fill min-w-0"><div><%= t('Word counts of every entered article') %></div><div class="text-secondary small text-truncate"><% if (wr && wr.running) { %><i class="ti ti-loader-2 me-1"></i><%= t('Updating: {done} of {n} events', { done: formatNumber(wr.done), n: formatNumber(wr.events) }) %><% } else if (wr && wr.finishedAt) { %><%= t('Last done {date}: {n} word counts changed', { date: formatDateTime(wr.finishedAt), n: formatNumber(wr.words) }) %><% } else { %><%= t('Every 30 minutes by each event’s setting') %><% } %></div></div>
+              <form method="post" action="/admin/maintenance/words"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" type="submit"<%= wr && wr.running ? ' disabled' : '' %> title="<%= t('Update now') %>"><i class="ti ti-refresh me-1"></i><%= t('Update now') %></button></form>
+            </div>
             <% if (typeof chatCount !== 'undefined' && chatCount !== null) { %>
             <div class="list-group-item d-flex align-items-center gap-2">
               <div class="flex-fill"><div><%= t('All chat messages') %></div><div class="text-secondary small"><%= formatNumber(chatCount) %></div></div>
