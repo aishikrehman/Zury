@@ -3770,6 +3770,7 @@ input[type="datetime-local"].form-control::-webkit-datetime-edit-hour-field:focu
 .z-qsrow-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .z-qsrow-p { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; font-weight: 400; color: var(--z-fg-muted); background: var(--tblr-bg-surface-secondary); padding: .05rem .35rem; border-radius: 4px; }
 .z-qsrow-lock { color: var(--z-orange); flex: none; }
+.z-qsrow-hold { color: var(--z-yellow, #f59f00); flex: none; }
 html.z-theme-dark .z-qsrow, html.z-theme-dark .z-qsrow:hover, html.z-theme-dark .z-qside-tabs a.is-active { color: var(--tblr-body-color); }
 html.z-theme-dark .z-qside-tabs a.is-active { border-bottom-color: currentColor; }
 /* Under the title: who, whether they created it, how many words (quiet, as on the wiki). */
@@ -8682,3 +8683,9 @@ html body .z-chat-form { position: relative; }
 .z-wlog-d.is-up { color: #2f7d32; }
 .z-wlog-d.is-down { color: #c62828; }
 .z-wlog-at { margin-inline-start: auto; color: var(--z-fg-muted); overflow: hidden; text-overflow: ellipsis; }
+/* When each review was given: small, under the reviewer's name (beside it where there are several, and on phones). */
+.z-subs-table .z-c-rev .z-rev-at { display: block; font-size: .72rem; line-height: 1.2; color: var(--tblr-secondary); font-weight: 400; }
+.z-subs-table .z-c-rev.z-multi:not(.z-rev-stack) .z-rev-at { display: inline; margin-inline-start: .25rem; }
+@media (max-width: 767.98px) { html body .z-subs-table .z-c-rev .z-rev-at { display: inline; margin-inline-start: .25rem; } }
+/* Phones: how-many-show keeps its own size at the row's end, never a full-width bar. */
+@media (max-width: 767.98px) { html body .z-tt-filters .z-ttf.z-ttf-per { flex: none !important; width: auto !important; } }

@@ -118,6 +118,8 @@ function i18n(req, res, next) {
     LANGUAGES,
     formatDate: dateFormat({ dateStyle: 'medium' }),
     formatDateTime: dateFormat({ dateStyle: 'medium', timeStyle: 'short' }),
+    // Day and month only ("3 Dec"), for small dates beside a name.
+    formatDay: dateFormat({ day: 'numeric', month: 'short' }),
     formatNumber: (n) => numbers.format(Number(n) || 0),
     // Digits inside names (an edition called 2026) in the page's digits.
     digits: (s) => { const zero = numbers.format(0).charCodeAt(0) - 48; return zero ? String(s == null ? '' : s).replace(/[0-9]/g, (d) => String.fromCharCode(d.charCodeAt(0) + zero)) : String(s == null ? '' : s); },

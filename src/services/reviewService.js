@@ -292,7 +292,9 @@ async function entryForReview(contestId, submissionId) {
 // "Under review" (on hold): one reviewer keeps an entry for up to three days; others cannot review it
 // meanwhile. Only where an entry needs one review; at most three per reviewer in an event.
 const HOLD_DAYS = 3;
-const holdOf = (submission) => { let m = {}; try { m = JSON.parse(submission.metadata || '{}'); } catch { m = {}; } const h = m.hold; return h && h.at && Date.now() - new Date(h.at).getTime() < HOLD_DAYS * 864e5 ? h : null; };
+const holdOf = (submission) => { let m = {}; try { m = JSON.parse(submission.metadata || '{}'); } catch { m = {}; } const h = m.hold; const end = h && h.at ? (h.until ? new Date(h.until).getTime() : new Date(h.at).getTime() + HOLD_DAYS * 864e5) : 0; return end && Date.now() < end ? h : null; };
+// The event's limits for it: days one reviewer may keep an entry (0: not allowed) and how many at once; 3 and 3 at most.
+const holdRules = (settings) => { const r = require('./participationService').read(settings).rules; const days = Math.min(HOLD_DAYS, Math.max(0, Number.parseInt(r.holdDays, 10))); const max = Math.min(3, Math.max(1, Number.parseInt(r.holdMax, 10) || 3)); return { days: Number.isFinite(days) ? days : HOLD_DAYS, max }; };
 // Holds older than three days lapse: the entry goes back to the queue.
 // Looked at most every ten minutes per event (the page asks on every view).
 const holdSweeps = new Map();
@@ -1018,7 +1020,7 @@ async function handOverChoices({ contest, settings, entry, me }) {
 }
 
 module.exports = {
-  HOLD_DAYS, holdOf, releaseStaleHolds,
+  HOLD_DAYS, holdOf, holdRules, releaseStaleHolds,
   blindOn,
   blindFor, disagreement, pointsGap, setAssignment, rebalance, conflicts, addConflict, removeConflict, takeLock, releaseLock, locksAmong, resultsMode, resultsOpen, hiddenMode, hiddenFor, hiddenEventIds,
   handOver, handOverChoices,

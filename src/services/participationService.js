@@ -33,7 +33,7 @@ const WHO = { anyone: null, members: 'list', onwiki: 'onwiki', campaign: 'campai
 const ASK = { email: 'Email', phone: 'Phone', legalName: 'Legal name', nameEn: 'Name in English' };
 // The event's rules set on the Review tab (kept with participation).
 const RULES = {
-  hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', wordsAt: 'deadline', warnLow: 'on', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
+  hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', wordsAt: 'deadline', warnLow: 'on', holdDays: '3', holdMax: '3', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
 };
 const SOURCES = {
   none: 'Any article',
@@ -112,6 +112,9 @@ function parse(body, errors) {
     ownWords: ruleIn('ownWords', ['off', 'on']),
     wordsAt: ruleIn('wordsAt', ['deadline', 'event', 'reviews', 'review', 'submit', 'always']),
     warnLow: ruleIn('warnLow', ['on', 'off']),
+    // Under consideration: how long one reviewer may keep an entry (0 = not allowed), and how many at once; 3 at most.
+    holdDays: ruleIn('holdDays', ['0', '1', '2', '3']),
+    holdMax: ruleIn('holdMax', ['1', '2', '3']),
     hidden: ruleIn('hidden', ['off', 'on']),
   };
   // Hidden until results: only organizers see entries' fate, reviews and figures until the results are published.

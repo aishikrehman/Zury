@@ -190,9 +190,15 @@ async function window(req, res, next) {
       const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, status: true, metadata: true, participant: { select: { username: true } }, _count: { select: { reviews: true } } } }) : [];
       const byId = new Map(rows.map((r) => [r.id, r]));
       res.locals.pickList = ids.map((id) => byId.get(id)).filter(Boolean);
+      // Entries a reviewer is considering leave the queue, but stay in sight at its foot, marked (with who has them).
+      if (!filtered) {
+        const heldRows = await prisma.submission.findMany({ where: { contestId: req.contest.id, status: { in: ['pending', 'validated', 'under_review'] }, metadata: { contains: '"hold":{' }, id: { notIn: res.locals.pickList.map((r) => r.id) } }, select: { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, status: true, metadata: true, participant: { select: { username: true } }, _count: { select: { reviews: true } } }, orderBy: { id: 'asc' }, take: 100 }).catch(() => []);
+        res.locals.pickList.push(...heldRows.filter((r) => reviewService.holdOf(r)));
+      }
       // Entries someone else has open now get a lock mark in the list.
       res.locals.pickLocks = await reviewService.locksAmong(ids, req.user.id).catch(() => new Map());
       res.locals.pickMore = Math.max(0, q.ids.length - 300);
+      res.locals.holdLimit = reviewService.holdRules(req.eventSettings);
       // Open appeals this person can settle: a tab of the list, and a panel on the entry that has one.
       {
         const openAp = req.settings.appealsEnabled || (await prisma.appeal.count({ where: { contestId: req.contest.id, status: 'open' } }).catch(() => 0)) ? (await reviewService.appeals(req.contest.id).catch(() => [])).filter((a) => a.status === 'open') : [];
@@ -944,12 +950,16 @@ async function hold(req, res, next) {
       if (block) { req.flash('warning', req.t(typeof block === 'string' ? block : block.text, typeof block === 'string' ? {} : { name: block.name })); return res.redirect(`${req.base}/review?entry=${id}`); }
     }
     if (!release && Number((req.eventSettings || {}).requiredReviews || 1) > 1) { req.flash('warning', req.t('Entries need more than one review here, so they cannot be kept under review.')); return res.redirect(`${req.base}/review?entry=${id}`); }
-    // At most three entries on hold per reviewer in an event.
+    // The event's limits: for how many days (none: not allowed), and how many entries one reviewer keeps at once.
+    const lim = reviewService.holdRules(req.eventSettings || req.settings);
+    if (!release && !lim.days) { req.flash('warning', req.t('This entry cannot be kept under review.')); return res.redirect(`${req.base}/review?entry=${id}`); }
     if (!release) {
-      const mine = await prisma.submission.count({ where: { contestId: req.contest.id, metadata: { contains: '"hold":' + JSON.stringify({ by: req.user.username }).slice(0, -1) } } });
-      if (mine >= 3) { req.flash('warning', req.t('You already have 3 entries on hold. Release one first.')); return res.redirect(`${req.base}/review?entry=${id}`); }
+      const held = await prisma.submission.findMany({ where: { contestId: req.contest.id, metadata: { contains: '"hold":{' } }, select: { id: true, metadata: true } });
+      const mine = held.filter((s) => { const h = reviewService.holdOf(s); return h && h.byId === req.user.id; }).length;
+      if (mine >= lim.max) { req.flash('warning', req.t('You already keep {n} under consideration. Release one first.', { n: lim.max })); return res.redirect(`${req.base}/review?entry=${id}`); }
     }
-    if (release) delete m.hold; else m.hold = { by: req.user.username, byId: req.user.id, at: new Date().toISOString(), note: String(req.body.note || req.body.comment || '').trim().slice(0, 500) };
+    const now = new Date();
+    if (release) delete m.hold; else m.hold = { by: req.user.username, byId: req.user.id, at: now.toISOString(), until: new Date(now.getTime() + lim.days * 864e5).toISOString(), note: String(req.body.note || req.body.comment || '').trim().slice(0, 500) };
     await prisma.submission.update({ where: { id }, data: { metadata: JSON.stringify(m) } });
     await require('../services/auditService').record({ actorId: req.user.id, contestId: req.contest.id, action: release ? 'submission.released' : 'submission.held', entityType: 'Submission', entityId: id, details: { title: entry.title, note: m.hold ? m.hold.note : undefined } });
     reviewService.releaseLock(id, req.user.id).catch(() => null);

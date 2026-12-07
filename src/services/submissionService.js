@@ -260,7 +260,7 @@ async function list({ hidden = false, contestId, user, can, status, q, searchNam
       orderBy: [...(SORTS[sort] || SORTS.submitted)(dir === 'asc' ? 'asc' : 'desc'), { id: 'desc' }],
       skip: (page - 1) * perPage,
       take: perPage,
-      include: { participant: { select: { username: true } }, reviews: { select: { jurorId: true, decision: true, comment: true, source: true, juror: { select: { username: true } } }, orderBy: { createdAt: 'asc' } } },
+      include: { participant: { select: { username: true } }, reviews: { select: { jurorId: true, decision: true, comment: true, source: true, updatedAt: true, juror: { select: { username: true } } }, orderBy: { createdAt: 'asc' } } },
     }),
     prisma.submission.count({ where }),
     prisma.submission.groupBy({ by: ['status'], where: base, _count: true }),
