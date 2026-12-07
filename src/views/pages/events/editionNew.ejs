@@ -42,7 +42,16 @@
             <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="parts" value="<%= k %>"<%= k === 'events' ? ' data-needed-by' : '' %><%= k === 'people' ? '' : ' checked' %><%= k !== 'events' && k !== 'settings' && k !== 'people' ? ' data-needs-event' : '' %>><span class="form-check-label"><%= t(label) %></span></label></div>
           <% }) %>
         </div>
-        
+        <% if (typeof fromEvents !== 'undefined' && fromEvents.length) { %>
+          <%# Which of its events: each ticked; untick the ones not wanted. %>
+          <div class="z-copy-events" data-pick-events>
+            <input type="hidden" name="eventPick" value="1">
+            <div class="form-label"><%= t('Events to copy') %> <span class="text-secondary fw-normal">(<%= formatNumber(fromEvents.length) %>)</span></div>
+            <% fromEvents.forEach((ev) => { %>
+              <label class="form-check z-copy-ev"><input class="form-check-input" type="checkbox" name="eventIds" value="<%= ev.id %>" checked><span class="form-check-label text-truncate"><%= ev.title %></span><% (ev.wikis || []).forEach((w) => { %><span class="z-copy-wiki"><%= w.wiki.replace(/wiki$/, '') %></span><% }) %></label>
+            <% }) %>
+          </div>
+        <% } %>
       <% } %>
     </div>
     <div class="card-footer text-end"><a class="btn btn-link" href="/<%= sr.slug %>"><%= t('Cancel') %></a><button class="btn btn-primary" type="submit"><%= t('Create edition') %></button></div>

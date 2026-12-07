@@ -828,12 +828,17 @@ async function newEditionForm(req, res, next) {
     if (!(await canRunSeries(req, sr.id))) return forbiddenPage(next);
     const list = await prisma.edition.findMany({ where: { seriesId: sr.id, deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { year: 'desc' }, { slug: 'desc' }], select: { id: true, slug: true, identifier: true, title: true, _count: { select: { events: { where: { deletedAt: null } } } } } });
     const { COPY_PARTS } = require('../services/structureService');
-    const from = list.find((e) => e.slug === req.query.from) || list[0] || null;
-    const next1 = from && /^\d{4}$/.test(from.slug) ? String(Number(from.slug) + 1) : '';
+    // Copy from: the one asked for, else the newest that has events (an empty one copies none), else the newest.
+    const from = list.find((e) => e.slug === req.query.from) || list.find((e) => e._count.events) || list[0] || null;
+    // Its events, each ticked to copy or left out.
+    const fromEvents = from ? await prisma.contest.findMany({ where: { editionId: from.id, deletedAt: null }, select: { id: true, title: true, status: true, wikis: { select: { wiki: true }, take: 3 } }, orderBy: [{ startDate: 'asc' }, { id: 'asc' }] }) : [];
+    // The address offered: the year after the latest year taken in the series.
+    const takenYears = list.map((e) => (/^\d{4}$/.test(e.slug) ? Number(e.slug) : 0)).filter(Boolean);
+    const next1 = takenYears.length ? String(Math.max(...takenYears) + 1) : '';
     // Events straight under the series (no edition yet): the new edition can take them in, named by their year.
     const direct = await prisma.contest.findMany({ where: { seriesId: sr.id, deletedAt: null }, select: { startDate: true }, orderBy: { startDate: 'asc' } });
     const directYear = direct.length && direct[0].startDate ? String(new Date(direct[0].startDate).getUTCFullYear()) : '';
-    res.render('pages/events/editionNew', { title: `${req.t('New edition')} — ${sr.title}`, sr, list, from, COPY_PARTS, method: req.query.method === 'copy' && from ? 'copy' : 'blank', suggested: next1 || (!list.length && directYear) || String(new Date().getFullYear()), directCount: direct.length });
+    res.render('pages/events/editionNew', { title: `${req.t('New edition')} — ${sr.title}`, sr, list, from, fromEvents, COPY_PARTS, method: req.query.method === 'copy' && from ? 'copy' : 'blank', suggested: next1 || (!list.length && directYear) || String(new Date().getFullYear()), directCount: direct.length });
   } catch (err) {
     next(err);
   }
@@ -854,7 +859,9 @@ async function newEdition(req, res, next) {
       const parts = [].concat(req.body.parts || []).filter((k) => structureService.ALL_PARTS.includes(k));
       // An event's details go with it: its wikis and settings need the event.
       const years = Math.max(0, Math.min(10, Number.parseInt(req.body.years, 10) || 0));
-      edition = await structureService.copyEdition({ actorId: req.user.id, edition: source, slug: req.body.edition, title: req.body.title, years, parts });
+      // Which of its events: only the ones ticked (the form lists them).
+      const eventIds = req.body.eventPick ? [].concat(req.body.eventIds || []).map(Number).filter(Number.isInteger) : null;
+      edition = await structureService.copyEdition({ actorId: req.user.id, edition: source, slug: req.body.edition, title: req.body.title, years, parts, eventIds });
       if (!req.permissions.has('approveEvents')) await prisma.edition.update({ where: { id: edition.id }, data: { approval: 'pending' } });
       req.flash('success', req.t('Edition created from {from}. Check its dates and settings before publishing.', { from: source.identifier || source.slug }));
     } else {

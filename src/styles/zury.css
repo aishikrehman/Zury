@@ -8689,3 +8689,10 @@ html body .z-chat-form { position: relative; }
 @media (max-width: 767.98px) { html body .z-subs-table .z-c-rev .z-rev-at { display: inline; margin-inline-start: .25rem; } }
 /* Phones: how-many-show keeps its own size at the row's end, never a full-width bar. */
 @media (max-width: 767.98px) { html body .z-tt-filters .z-ttf.z-ttf-per { flex: none !important; width: auto !important; } }
+/* New edition, copied: the earlier edition's events, each ticked to copy. */
+.z-copy-events { border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); padding: .6rem .75rem; margin-bottom: 1rem; max-height: 18rem; overflow-y: auto; }
+.z-copy-events[hidden] { display: none; }
+.z-copy-ev { display: flex; align-items: center; gap: .45rem; min-width: 0; margin: 0; padding: .25rem 0; }
+.z-copy-ev .form-check-input { flex: none; margin: 0; float: none; }
+.z-copy-ev .form-check-label { min-width: 0; flex: 0 1 auto; }
+.z-copy-wiki { flex: none; font-size: .72rem; color: var(--tblr-secondary); border: 1px solid var(--tblr-border-color); border-radius: 999px; padding: 0 .4rem; }

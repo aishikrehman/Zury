@@ -360,6 +360,8 @@ document.querySelectorAll('select[data-nav]').forEach((sel) => sel.addEventListe
 document.querySelectorAll('[data-needed-by]').forEach((main) => {
   const sync = () => document.querySelectorAll('[data-needs-event]').forEach((b) => { b.disabled = !main.checked; if (!main.checked) b.checked = false; });
   main.addEventListener('change', sync);
+  // The event list under it (copying an edition): shown only with it ticked, every event ticked again when it comes back.
+  main.addEventListener('change', () => document.querySelectorAll('[data-pick-events]').forEach((box) => { box.hidden = !main.checked; if (main.checked) box.querySelectorAll('input[type="checkbox"]').forEach((b) => { b.checked = true; }); }));
 });
 
 // Fountain imports: while the import runs, how many of its articles are in.

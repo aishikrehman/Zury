@@ -72,7 +72,7 @@ async function moveEvent({ actorId, contest, target, slug }) {
 // One event copied as a draft: settings, wikis, organizers and jury; dates shifted by `years`.
 const COPY_PARTS = {
   settings: 'The edition’s settings for its events',
-  events: 'Its event, as a draft (title, description, rules)',
+  events: 'Its events, as drafts (title, description, rules)',
   wikis: 'The wikis taking part',
   participation: 'How people take part (registration, eligibility, eligible articles)',
   tracking: 'Tracking (hashtags, categories, participants’ edits)',
@@ -136,7 +136,7 @@ async function copyEvent({ actorId, contest, target, slug }) {
 
 // An edition copied with each of its events (drafts), its people and its settings for the
 // events below. years: how far to move the dates (1 for next year's edition).
-async function copyEdition({ actorId, edition, slug, title, years = 0, parts = ALL_PARTS }) {
+async function copyEdition({ actorId, edition, slug, title, years = 0, parts = ALL_PARTS, eventIds = null }) {
   slug = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(slug)) throw new StructureError('Give the edition a short name, such as 2026.');
   if (editions.SERIES_RESERVED.has(slug)) throw new StructureError('That address is reserved.');
@@ -155,7 +155,7 @@ async function copyEdition({ actorId, edition, slug, title, years = 0, parts = A
     for (const r of parts.includes('settings') ? await tx.levelSetting.findMany({ where: { editionId: source.id } }) : []) {
       await tx.levelSetting.create({ data: { editionId: created.id, key: r.key, value: r.value, mode: r.mode, updatedById: actorId } });
     }
-    for (const ev of parts.includes('events') ? source.events : []) await copyEventTx(tx, ev, { actorId, parent: { seriesId: null, editionId: created.id }, years, rename, parts });
+    for (const ev of parts.includes('events') ? source.events.filter((e) => !eventIds || eventIds.includes(e.id)) : []) await copyEventTx(tx, ev, { actorId, parent: { seriesId: null, editionId: created.id }, years, rename, parts });
     await audit.record({ actorId, action: 'edition.created', entityType: 'Edition', entityId: created.id, details: { series: series.slug, edition: slug, from: source.slug, parts } }, tx);
     return created;
   });

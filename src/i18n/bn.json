@@ -3703,5 +3703,7 @@
   "2 entries per reviewer": "একজন সর্বোচ্চ ২টি",
   "1 entry per reviewer": "একজন সর্বোচ্চ ১টি",
   "You already keep {n} under consideration. Release one first.": "আপনি ইতিমধ্যে {n}টি বিবেচনাধীন রেখেছেন। আগে একটি ছেড়ে দিন।",
-  "Under consideration by me: others cannot review it for up to {n} days; {max} at most at once": "আমি বিবেচনা করছি: {n} দিন পর্যন্ত অন্যরা পর্যালোচনা করতে পারবেন না; একসাথে সর্বোচ্চ {max}টি"
+  "Under consideration by me: others cannot review it for up to {n} days; {max} at most at once": "আমি বিবেচনা করছি: {n} দিন পর্যন্ত অন্যরা পর্যালোচনা করতে পারবেন না; একসাথে সর্বোচ্চ {max}টি",
+  "Events to copy": "যে ইভেন্টগুলো কপি হবে",
+  "Its events, as drafts (title, description, rules)": "এর ইভেন্টগুলো, খসড়া হিসেবে (শিরোনাম, বিবরণ, নিয়ম)"
 }
