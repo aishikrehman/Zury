@@ -29,7 +29,7 @@ const box = ref<HTMLInputElement | null>(null);
 const unreadOf = (people: boolean) => chat.rooms.filter((r) => isPeople(r) === people && r.unread > 0).length;
 const shown = computed(() => {
   const needle = q.value.trim().toLowerCase();
-  return chat.rooms.filter((r) => isPeople(r) === (tab.value === 'people') && (!needle || `${r.title} ${r.sub || ''} ${r.peer?.username || ''}`.toLowerCase().includes(needle)));
+  return chat.rooms.filter((r) => (r.pinned || isPeople(r) === (tab.value === 'people')) && (!needle || `${r.title} ${r.sub || ''} ${r.peer?.username || ''}`.toLowerCase().includes(needle)));
 });
 watch(() => chat.rooms.map((r) => r.peer?.id), (ids) => needPresence(ids), { immediate: true });
 
@@ -105,7 +105,7 @@ function picked() { finding.value = false; q.value = ''; }
         <RouterLink v-for="r in shown" :key="r.channel" :to="`/chat/${r.channel}`" :class="['zc-row', { active: r.channel === channel, unread: r.unread > 0 }]">
           <ChatAvatar :name="r.title" :url="r.avatarUrl || r.peer?.avatarUrl" :kind="r.peer ? 'direct' : r.kind" :online="r.peer ? presence[r.peer.id]?.online || null : null" />
           <span class="zc-row-main">
-            <span class="zc-row-top"><b class="zc-row-name">{{ r.title }}</b><time v-if="r.last" class="zc-row-time" :datetime="r.last.at">{{ listTime(r.last.at) }}</time></span>
+            <span class="zc-row-top"><b class="zc-row-name">{{ r.title }}</b><i v-if="r.pinned" class="ti ti-pin zc-row-pin" :title="t('Pinned')" :aria-label="t('Pinned')"></i><time v-if="r.last" class="zc-row-time" :datetime="r.last.at">{{ listTime(r.last.at) }}</time></span>
             <span class="zc-row-bottom"><span class="zc-row-last">{{ preview(r) }}</span><span v-if="r.unread" class="zc-badge">{{ r.unread > 99 ? '99+' : fmt(r.unread) }}</span></span>
           </span>
         </RouterLink>

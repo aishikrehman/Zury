@@ -10,6 +10,8 @@ export interface Last { id: number; body: string; at: string; userId: number; us
 export interface Room {
   channel: string; kind: string; title: string; sub?: string; href?: string; avatarUrl?: string | null;
   peer?: Person; last?: Last | null; unread: number;
+  // Kept at the top of everyone's list (the site's own contact).
+  pinned?: boolean;
 }
 export interface Message { id: number; userId: number; body: string; createdAt: string; hidden?: boolean; user?: Person | null; pending?: boolean }
 export interface Info { channel: string; kind: string; title: string; sub?: string; href?: string; avatarUrl?: string | null; members: (Person & { role?: string })[]; counts?: Record<string, number> }
@@ -54,7 +56,7 @@ export function loadRooms(): Promise<void> {
 
 const lastAt = (r: Room): number => (r.last ? Date.parse(r.last.at) || 0 : 0);
 export function sortRooms(): void {
-  chat.rooms.sort((a, b) => lastAt(b) - lastAt(a));
+  chat.rooms.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || lastAt(b) - lastAt(a));
 }
 
 /** The top bar's chat dot follows the list: rooms with something unread. */

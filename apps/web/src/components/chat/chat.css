@@ -108,6 +108,7 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc-row-top, .zc-row-bottom { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .zc-row-name { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-row-time { flex: none; color: var(--z-fg-muted); font-size: .78rem; white-space: nowrap; }
+.zc-row-pin { flex: none; color: var(--z-brand); font-size: .9rem; transform: rotate(45deg); }
 .zc-row-last { flex: 1 1 auto; min-width: 0; color: var(--z-fg-muted); font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-row.unread .zc-row-last { color: var(--z-fg); font-weight: 550; }
 .zc-row.unread .zc-row-time { color: var(--z-brand); font-weight: 600; }

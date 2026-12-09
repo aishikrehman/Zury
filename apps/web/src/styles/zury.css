@@ -7686,10 +7686,10 @@ html body .z-pager .z-pg-of { display: none; }
 }
 /* A status box's bar: the empty part is a pale shade of the box's own colour, not one grey-blue for all. */
 html body .z-ks .z-ks-bar { background: color-mix(in srgb, var(--z-tint, var(--z-fg-muted)) 16%, #fff) !important; }
-/* The list's view switch: icons only, and the name beside the one that's on, so you always know which view
-   this is; the others say their name when pointed at. */
-html body .z-head-actions .z-seg > .btn > span { display: none !important; }
-html body .z-head-actions .z-seg > .btn.active > span { display: inline !important; margin-inline-start: .35rem; white-space: nowrap; }
+/* The list's view switch: the views you can go to say their name; the one that's on is its icon (the list
+   below shows which view this is). */
+html body .z-head-actions .z-seg > .btn > span { display: inline !important; margin-inline-start: .35rem; white-space: nowrap; }
+html body .z-head-actions .z-seg > .btn.active > span { display: none !important; }
 /* Reset filters: a small red filter-off button at the end of a filter bar, shown only while a filter is set. */
 html body .z-f-reset.z-f-reset { flex: none !important; align-self: center; width: 1.9rem !important; min-width: 1.9rem !important; max-width: none !important; height: 1.9rem !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
 /* A list loading in place: its rows turn into grey placeholder bars that softly pulse, instead of a bar at the
