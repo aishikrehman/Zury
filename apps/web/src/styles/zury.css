@@ -8708,29 +8708,30 @@ html body .z-chat-form { position: relative; }
 @media (max-width: 575.98px) { .z-evhead-tabs a:not(.active) > .z-tab-label { display: none; } .z-evhead-tabs a { padding-left: .7rem; padding-right: .7rem; } }
 @media (prefers-reduced-motion: reduce) { .z-evhead-tabs a, .z-evhead-tabs a > .ti { transition: none; } .z-evhead-tabs a:hover > .ti { transform: none; } }
 
-/* Review (full screen only): the event's tabs as a rail of icons at the start edge; phones: a row across the top. */
-html { --z-rail-w: 3.25rem; --z-rail-h: 2.9rem; }
-.z-evrail { position: fixed; z-index: 1036; inset-block: 0; inset-inline-start: 0; width: var(--z-rail-w); display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem 0; background: var(--tblr-bg-surface); border-inline-end: 1px solid var(--z-border); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
-.z-evrail::-webkit-scrollbar { display: none; }
-.z-evrail-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.35rem; height: 2.35rem; border-radius: 10px; color: var(--z-fg-muted); text-decoration: none !important; transition: background-color .15s, color .15s; }
-.z-evrail-btn > .ti { font-size: 1.2rem; transition: transform .15s; }
-.z-evrail-btn:hover { background: var(--z-hover); color: var(--z-fg); }
-.z-evrail-btn:hover > .ti { transform: scale(1.08); }
-.z-evrail-btn:focus-visible { outline: 2px solid var(--z-brand); outline-offset: 1px; }
-.z-evrail-btn.active { background: color-mix(in srgb, var(--z-brand) 12%, var(--tblr-bg-surface)); color: var(--z-brand); }
-.z-evrail-btn.active::before { content: ""; position: absolute; inset-block: .45rem; inset-inline-start: calc((var(--z-rail-w) - 2.35rem) / -2); width: 3px; border-radius: 0 3px 3px 0; background: var(--z-brand); }
-.z-evrail-sep { flex: none; width: 1.5rem; height: 1px; margin: .3rem 0; background: var(--z-border); }
+/* Review (full screen): the chat page's rail (components/chat/chat.css .zc-rail) fixed at the start edge, with the
+   event's tabs in the middle (components/EventRail.vue); phones: one scrolling row across the top. */
+html { --z-rail-w: 64px; --z-rail-h: 3rem; }
+.zc-rail.z-evrail { position: fixed; z-index: 1036; inset-block: 0; inset-inline-start: 0; width: var(--z-rail-w); }
+.z-evrail .zc-rail-btn { flex: none; }
+.z-evrail .zc-rail-btn:focus-visible { outline: 2px solid var(--z-brand); outline-offset: 1px; }
+.z-evrail .zc-rail-btn.active[data-tab]::before { content: ""; position: absolute; inset-block: .55rem; inset-inline-start: -10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--z-brand); }
+.z-evrail-sep { flex: none; width: 1.6rem; height: 1px; margin: .3rem 0; background: var(--z-border); }
 html.z-review-full body .z-review-card { inset-inline-start: var(--z-rail-w) !important; }
 html.z-review-full:has(.z-evrail) .page-body { margin-inline-start: var(--z-rail-w); }
 @media (max-width: 767.98px) {
-  .z-evrail { inset-block: 0 auto; inset-inline: 0; width: auto; height: var(--z-rail-h); flex-direction: row; justify-content: flex-start; padding: 0 .5rem; overflow-x: auto; overflow-y: hidden; border-inline-end: 0; border-bottom: 1px solid var(--z-border); }
-  .z-evrail-btn { width: 2.2rem; height: 2.2rem; }
-  .z-evrail-btn.active::before { inset-block: auto 0; inset-inline: .45rem; bottom: -.33rem; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
-  .z-evrail-sep { width: 1px; height: 1.3rem; margin: 0 .3rem; }
+  .zc-rail.z-evrail { inset-block: 0 auto; inset-inline: 0; width: auto; height: var(--z-rail-h); flex-direction: row; align-items: center; gap: .15rem; padding: 0 .4rem; padding-top: 0;
+    transform: none; visibility: visible; transition: none; box-shadow: none; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--z-border); }
+  .z-evrail .zc-rail-main, .z-evrail .zc-rail-end { flex-direction: row; align-items: center; gap: .15rem; padding-top: 0; }
+  .z-evrail .zc-rail-main { flex: 1 0 auto; }
+  .z-evrail .zc-rail-logo { width: 2.4rem; height: 2.4rem; margin: 0; padding: 0; justify-content: center; flex: none; }
+  .z-evrail .zc-rail-btn { width: 2.4rem; height: 2.4rem; padding: 0; justify-content: center; font-size: 1.2rem; }
+  .z-evrail .zc-rail-label { display: none; }
+  .z-evrail .zc-rail-count { position: absolute; margin: 0; }
+  .z-evrail .zc-rail-btn.active[data-tab]::before { inset-block: auto -5px; inset-inline: .5rem; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .z-evrail-sep { width: 1px; height: 1.3rem; margin: 0 .25rem; }
   html.z-review-full body .z-review-card { inset-inline-start: 0 !important; top: var(--z-rail-h) !important; }
   html.z-review-full:has(.z-evrail) .page-body { margin-inline-start: 0; padding-top: var(--z-rail-h); }
 }
-@media (prefers-reduced-motion: reduce) { .z-evrail-btn, .z-evrail-btn > .ti { transition: none; } .z-evrail-btn:hover > .ti { transform: none; } }
 .z-embed .z-evrail { display: none !important; }
 html.z-embed.z-review-full body .z-review-card { inset-inline-start: 0 !important; top: 0 !important; }
 /* The rail steps aside while a sheet, the note or the large photo view covers the window. */

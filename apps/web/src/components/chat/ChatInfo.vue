@@ -3,7 +3,7 @@
 import { computed, watch } from 'vue';
 import { text, shell } from '@/lib/shell';
 import { presence, needPresence } from '@/lib/presence';
-import { chat, isDirect, presenceLine, type Info, type Room } from '@/lib/chat';
+import { chat, directWith, isDirect, presenceLine, type Info, type Room } from '@/lib/chat';
 import ChatAvatar from './ChatAvatar.vue';
 
 const props = defineProps<{ channel: string; room?: Room; info: Info | null }>();
@@ -25,6 +25,12 @@ const members = computed(() => {
   return list.sort((a, b) => Number(!!presence[b.id]?.online || b.id === me.value) - Number(!!presence[a.id]?.online || a.id === me.value) || a.username.localeCompare(b.username));
 });
 watch(() => props.info?.members.map((m) => m.id), (ids) => needPresence(ids || []), { immediate: true });
+// Role names as the site says them elsewhere.
+const ROLE: Record<string, string> = { participant: 'Participant', organizer: 'Organizer', jury: 'Reviewer', reviewer: 'Reviewer' };
+const roleName = (r: string) => t(ROLE[r] || r);
+// A member's menu: their page, a mention in this conversation (ChatThread puts it in the write box), or a direct chat.
+const mention = (username: string) => window.dispatchEvent(new CustomEvent('zury:chat-mention', { detail: { channel: props.channel, username } }));
+const popper = JSON.stringify({ strategy: 'fixed' });
 
 const COUNT: Record<string, [string, string, string]> = {
   members: ['users', '{n} member', '{n} members'],
@@ -60,11 +66,18 @@ const counts = computed(() => Object.entries(props.info?.counts || {}).filter(([
         <h3 class="zc-info-h"><i class="ti ti-users"></i>{{ tn('{n} member', '{n} members', members.length) }}</h3>
         <ul class="zc-members">
           <li v-for="m in members" :key="m.id">
-            <a :href="`/users/${encodeURIComponent(m.username)}`" class="zc-member">
-              <ChatAvatar :name="m.username" :url="m.avatarUrl" :size="32" :online="m.id === me ? true : !!presence[m.id]?.online" />
-              <span class="zc-member-name">{{ m.username }}</span>
-              <span v-if="m.role" class="zc-member-role">{{ t(m.role) }}</span>
-            </a>
+            <div class="dropdown">
+              <button type="button" class="zc-member" data-bs-toggle="dropdown" :data-bs-popper-config="popper" aria-expanded="false">
+                <ChatAvatar :name="m.username" :url="m.avatarUrl" :size="32" :online="m.id === me ? true : !!presence[m.id]?.online" />
+                <span class="zc-member-name">{{ m.username }}</span>
+                <span v-if="m.role" class="zc-member-role">{{ roleName(m.role) }}</span>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" :href="`/users/${encodeURIComponent(m.username)}`"><i class="ti ti-user me-2"></i>{{ t('User page') }}</a>
+                <button v-if="m.id !== me" type="button" class="dropdown-item" @click="mention(m.username)"><i class="ti ti-at me-2"></i>{{ t('Mention here') }}</button>
+                <a v-if="m.id !== me && me && chat.can.directMessages" class="dropdown-item" :href="`/chat/${directWith(me, m.id)}`"><i class="ti ti-message-circle me-2"></i>{{ t('Inbox') }}</a>
+              </div>
+            </div>
           </li>
         </ul>
       </div>

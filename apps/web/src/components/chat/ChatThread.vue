@@ -11,7 +11,8 @@ import { presence } from '@/lib/presence';
 import { chat, dayLabel, pieces, presenceLine, roomGotMessage, roomRead, sameDay, timeOf, isDirect, type Info, type Message, type Person, type Room } from '@/lib/chat';
 import ChatAvatar from './ChatAvatar.vue';
 
-const props = defineProps<{ channel: string; room?: Room; info: Info | null; infoOpen: boolean }>();
+// bare: without its header (in an event page's chat card, which has its own).
+const props = defineProps<{ channel: string; room?: Room; info: Info | null; infoOpen: boolean; bare?: boolean }>();
 const emit = defineEmits<{ info: [] }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
@@ -128,6 +129,16 @@ function onScroll() {
 
 // Size changes (the keyboard, the box growing, a narrower window): the bottom stays in view if it was.
 let ro: ResizeObserver | null = null;
+// "Mention here" from the members list (ChatInfo.vue): @name goes into this conversation's write box.
+function onMention(e: Event) {
+  const d = (e as CustomEvent<{ channel: string; username: string }>).detail;
+  if (!d || d.channel !== props.channel) return;
+  const tag = `@${d.username} `;
+  draft.value = draft.value && !/\s$/.test(draft.value) ? `${draft.value} ${tag}` : draft.value + tag;
+  nextTick(() => { box.value?.focus(); const n = box.value?.value.length || 0; box.value?.setSelectionRange(n, n); });
+}
+onMounted(() => window.addEventListener('zury:chat-mention', onMention));
+onBeforeUnmount(() => window.removeEventListener('zury:chat-mention', onMention));
 onMounted(() => {
   if (typeof ResizeObserver !== 'undefined' && scroller.value) {
     ro = new ResizeObserver(() => { if (stuck.value) toBottom(); });
@@ -277,7 +288,7 @@ async function send() {
 
 <template>
   <section class="zc-thread" :aria-label="title">
-    <header class="zc-head zc-thread-head">
+    <header v-if="!bare" class="zc-head zc-thread-head">
       <RouterLink to="/chat" class="zc-ib zc-only-phone" :title="t('Back')" :aria-label="t('Back')"><i class="ti ti-arrow-left"></i></RouterLink>
       <button type="button" class="zc-who" :aria-label="t('Details')" @click="emit('info')">
         <ChatAvatar :name="title" :url="avatar" :kind="kind" :size="40" :online="peer ? presence[peer.id]?.online || null : null" />

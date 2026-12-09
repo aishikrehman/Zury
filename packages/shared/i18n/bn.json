@@ -1904,6 +1904,7 @@
   "Titles cannot contain # < > [ ] | { }.": "শিরোনামে # < > [ ] | { } থাকতে পারে না।",
   "Results are locked, so the words and revision can no longer change.": "ফল লক হয়ে গেছে, তাই শব্দ আর সংশোধন আর বদলাবে না।",
   "Chat": "আলাপ",
+  "Open in full chat": "পূর্ণ আলাপে খুলুন",
   "Conversations": "আলাপ",
   "Reviewers and organizers": "পর্যালোচক ও আয়োজক",
   "Hide": "লুকান",
@@ -3212,5 +3213,8 @@
   "Only the whole event’s organizers can message last time’s participants.": "গতবারের অংশগ্রহণকারীদের বার্তা পাঠাতে পারেন শুধু পুরো ইভেন্টের আয়োজকেরা।",
   "This event is kept in step with Feather or Fountain: submit and review there.": "এই ইভেন্ট ফেদার বা ফাউন্টেনের সঙ্গে স্বয়ংক্রিয়ভাবে মেলানো হয়: জমা ও পর্যালোচনা সেখানেই করুন।",
   "Word counts are being updated.": "শব্দসংখ্যা হালনাগাদ হচ্ছে।",
-  "Word counts are already being updated.": "শব্দসংখ্যা আগে থেকেই হালনাগাদ হচ্ছে।"
+  "Word counts are already being updated.": "শব্দসংখ্যা আগে থেকেই হালনাগাদ হচ্ছে।",
+  "User page": "ব্যবহারকারী পাতা",
+  "Mention here": "এখানেই উল্লেখ",
+  "Inbox": "ইনবক্স"
 }

@@ -197,8 +197,8 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc-info-sec { padding: .75rem .5rem; }
 .zc-info-h { display: flex; align-items: center; gap: .4rem; margin: 0 .5rem .4rem; color: var(--z-fg-muted); font-size: .8rem; font-weight: 650; text-transform: none; }
 .zc-members { list-style: none; margin: 0; padding: 0; }
-.zc-member { display: flex; align-items: center; gap: .6rem; padding: .4rem .5rem; border-radius: 10px; color: var(--z-fg); text-decoration: none; min-width: 0; }
-.zc-member:hover { background: var(--z-hover); color: var(--z-fg); }
+.zc-member { width: 100%; border: 0; background: transparent; text-align: start; display: flex; align-items: center; gap: .6rem; padding: .4rem .5rem; border-radius: 10px; color: var(--z-fg); text-decoration: none; min-width: 0; }
+.zc-member:hover, .zc-member[aria-expanded="true"] { background: var(--z-hover); color: var(--z-fg); }
 .zc-member-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-member-role { flex: none; color: var(--z-fg-muted); font-size: .75rem; }
 
@@ -241,4 +241,16 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 @media (max-width: 359.98px) {
   .zc-tab .ti { display: none; }
   .zc-row { gap: .6rem; padding: .5rem .4rem; }
+}
+
+/* ── An event's chat card (pages/event/chat.vue): the conversation inside the event page ── */
+.zc-card { display: flex; flex-direction: column; height: max(22rem, calc(100dvh - 22rem)); border-radius: 16px; background: var(--z-surface); overflow: hidden; }
+.zc-card .z-chat2-head { flex: none; min-height: 3.1rem; }
+.zc-card .zc-thread { flex: 1 1 auto; background: var(--z-surface); }
+.zc-card .zc-none { font-size: 3rem; }
+.zc-card .zc-compose { padding-bottom: .6rem; }
+@media (max-width: 575.98px) {
+  .zc-card { border-radius: 12px; }
+  .zc-card .z-chat2-head { padding: .45rem .5rem; }
+  .zc-card .z-chat2-rooms a:not(.is-on) span { display: none; }
 }

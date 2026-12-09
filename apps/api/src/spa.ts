@@ -29,7 +29,7 @@ export function rewriteUrl(url: string, accept = ''): string {
   return url;
 }
 
-const NOT_A_PAGE = /^\/(api\/|auth\/|login$|logout$|healthz$|i18n\/|assets\/)|\.[a-z0-9]{2,5}$/i;
+const NOT_A_PAGE = /^\/(api\/|auth\/|login$|logout$|healthz$|i18n\/|assets\/)|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$/i;
 
 export default async function spa(app: FastifyInstance) {
   if (!servesWeb()) return;
@@ -45,7 +45,10 @@ export default async function spa(app: FastifyInstance) {
     index: false,
     cacheControl: false,
     // The built script and style files carry their content in their names; the rest (fonts, icons, pictures) a day.
-    setHeaders: (res, file) => { res.setHeader('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400'); },
+    // Hashed build files are kept for good. Stylesheets and scripts at fixed addresses (/css/style.css,
+    // /icons/icons.css, sw.js) are checked again on every visit (cheap: unchanged answers 304), so a new
+    // version shows at once; other files (fonts, pictures) are kept for a day.
+    setHeaders: (res, file) => { res.header('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(css|js)$/.test(file) ? 'no-cache' : 'public, max-age=86400'); },
   });
 }
 

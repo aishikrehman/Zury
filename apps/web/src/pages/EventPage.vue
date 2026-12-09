@@ -13,7 +13,6 @@ import ReviewWindow from '@/pages/ReviewWindow.vue';
 import SubmissionsPage from '@/pages/SubmissionsPage.vue';
 import EventHeader from '@/components/EventHeader.vue';
 import NotFound from '@/pages/NotFound.vue';
-const ChatPage = defineAsyncComponent(() => import('@/pages/chat/ChatPage.vue'));
 
 // Event pages by name, and whether each draws the event header itself (export const ownHeader = true).
 const files = import.meta.glob<{ default: Component }>('./event/*.vue');
@@ -70,8 +69,6 @@ watch(() => route.path, async (path) => {
     <EventHeader :key="`head-${event.contest.id}`" :event="event" :active="'submissions'" />
     <SubmissionsPage :key="event.contest.id" :event="event" />
   </template>
-  <!-- The event's chat: the chat page with the event's room open. -->
-  <ChatPage v-else-if="event && page === 'chat'" :channel="`e${event.contest.id}`" />
   <template v-else-if="event && other">
     <EventHeader v-if="!NO_HEADER.has(page)" :key="`head-${event.contest.id}`" :event="event" :active="TAB[page] || page" />
     <component :is="other" :key="`${event.contest.id}-${route.fullPath}`" :event="event" />

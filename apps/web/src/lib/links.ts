@@ -6,7 +6,7 @@
 // address; the router goes to it (and a page drawn later, after its data, goes there itself).
 import type { Router } from 'vue-router';
 
-const NATIVE = /^\/(api|login|logout|auth|calendar|vendor|css|fonts|img|preferences)(\/|$)|^\/(robots\.txt|sitemap\.xml)$|\.[a-z0-9]{2,5}$|\/export\/|\/(download|widget)$/i;
+const NATIVE = /^\/(api|login|logout|auth|calendar|vendor|css|fonts|img|preferences)(\/|$)|^\/(robots\.txt|sitemap\.xml)$|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$|\/export\/|\/(download|widget)$/i;
 
 export function installLinks(router: Router): void {
   // On window, so every handler on the page and the document has had its say first.

@@ -9,7 +9,7 @@ import { injectBoot, type Boot } from '../../packages/shared/src/boot';
 
 const api = process.env.ZURY_API || 'http://127.0.0.1:5100';
 // Addresses that are not pages of the app: the API's own, Vite's module files, and anything with a file ending.
-const NOT_A_PAGE = /^\/(api\/|@|src\/|node_modules\/|login|logout|auth\/|calendar\/|healthz)|\.[a-z0-9]{2,5}$/i;
+const NOT_A_PAGE = /^\/(api\/|@|src\/|node_modules\/|login|logout|auth\/|calendar\/|healthz)|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$/i;
 const BY_PATH = /\/(widget|badge\.svg|api\.json|entries\.json|results\.json|calendar\.ics|chat\/download|participants\/jury\.csv|rounds\/[a-z]+\.csv|export\/[a-z]+\.[a-z]+)$/;
 
 // index.html for a page, with the boot data from the API (asked as the visitor: their cookie and language).

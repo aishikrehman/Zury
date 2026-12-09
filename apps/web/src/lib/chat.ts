@@ -35,9 +35,9 @@ export function loadRooms(): Promise<void> {
   if (roomsReq) return roomsReq;
   roomsReq = (async () => {
     try {
-      const d = await api<{ rooms: Room[]; me: number; can?: Record<string, boolean> }>('/api/chat/rooms');
+      const d = await api<{ rooms: Room[]; me: number | Person; can?: Record<string, boolean> }>('/api/chat/rooms');
       chat.rooms = (d.rooms || []).map((r) => ({ ...r, unread: r.channel === chat.open ? 0 : r.unread || 0 }));
-      chat.me = d.me || shell.user?.id || 0;
+      chat.me = (typeof d.me === 'object' ? d.me?.id : d.me) || shell.user?.id || 0; // the API sends the viewer (id, name, picture)
       chat.can = d.can || {};
       chat.loaded = true;
       chat.failed = false;
