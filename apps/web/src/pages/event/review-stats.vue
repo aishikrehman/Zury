@@ -49,8 +49,8 @@ const reviewsOf = (x: any) => (me.value && x.id === me.value.id ? `${base.value}
 function csv() {
   if (!hub.value) return;
   const cell = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
-  const lines = [['reviewer', 'assigned', 'remaining', 'reviews', 'accepted', 'not_accepted', 'agreement_percent', 'last_review'].join(',')]
-    .concat(hub.value.rows.map((x) => [x.username, x.assigned ?? '', x.remaining ?? '', x.reviews, x.accepted, x.rejected, x.agreement ?? '', x.lastAt ? new Date(x.lastAt).toISOString() : ''].map(cell).join(',')));
+  const lines = [['reviewer', 'assigned', 'remaining', 'reviews', 'accepted', 'not_accepted', 'agreement_percent', 'days', 'under_consideration', 'last_review'].join(',')]
+    .concat(hub.value.rows.map((x) => [x.username, x.assigned ?? '', x.remaining ?? '', x.reviews, x.accepted, x.rejected, x.agreement ?? '', x.days || 0, x.holding || 0, x.lastAt ? new Date(x.lastAt).toISOString() : ''].map(cell).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = `${contest.value.slug || 'event'}-reviewers.csv`;
@@ -134,7 +134,7 @@ const onSubmit = submitter(async () => { await load(); });
             </div>
             <div v-if="tab === 'dec'" id="hub-dec" class="tab-pane active show" role="tabpanel">
               <div class="table-responsive"><table class="table table-vcenter card-table z-hub-table">
-                <thead><tr><th>{{ t('Reviewer') }}</th><th class="text-end">{{ t('Reviews') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Not accepted') }}</th><th class="text-end">{{ t('Acceptance rate') }}</th><th class="text-end" :title="t('Agreement')">{{ t('Agreement') }}</th><th>{{ t('Last review') }}</th></tr></thead>
+                <thead><tr><th>{{ t('Reviewer') }}</th><th class="text-end">{{ t('Reviews') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Not accepted') }}</th><th class="text-end">{{ t('Acceptance rate') }}</th><th class="text-end" :title="t('Agreement')">{{ t('Agreement') }}</th><th v-if="hub.rows.some((x) => x.holding)" class="text-end" :title="t('Under consideration')"><i class="ti ti-hourglass"></i></th><th class="text-end" :title="t('Days with reviews')"><i class="ti ti-calendar-check"></i></th><th>{{ t('Last review') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="x in hub.rows" :key="x.id">
                     <td class="fw-medium text-nowrap">{{ x.username }}</td>
@@ -143,6 +143,8 @@ const onSubmit = submitter(async () => { await load(); });
                     <td class="text-end text-red">{{ fmt(x.rejected) }}</td>
                     <td class="text-end">{{ x.reviews ? fmt(Math.round((x.accepted / x.reviews) * 100)) + '%' : '—' }}</td>
                     <td class="text-end">{{ x.agreement === null || x.agreement === undefined ? '—' : fmt(x.agreement) + '%' }}</td>
+                    <td v-if="hub.rows.some((y) => y.holding)" class="text-end text-yellow">{{ x.holding ? fmt(x.holding) : '—' }}</td>
+                    <td class="text-end">{{ x.days ? fmt(x.days) : '—' }}</td>
                     <td class="text-secondary small text-nowrap">{{ x.lastAt ? fd(x.lastAt) : '—' }}</td>
                   </tr>
                 </tbody>

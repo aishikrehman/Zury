@@ -11,9 +11,12 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/icons/icons.css">
+  <!-- The page's code file missing (a new build replaced it while this page loaded): load once more. -->
+  <script>addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='SCRIPT'&&t.tagName!=='LINK'||!/\/assets\//.test(t.src||t.href||''))return;var k='z-boot-again',n=+sessionStorage.getItem(k)||0;if(Date.now()-n<30000)return;sessionStorage.setItem(k,Date.now());setTimeout(function(){location.reload()},800)},true)</script>
 </head>
 <body>
-  <div id="app"></div>
+  <!-- Shapes until the app draws the page (it replaces them). -->
+  <div id="app"><div class="z-skel z-skel-first" aria-busy="true"><div class="z-skel-bar"></div><div class="container-xl"><div class="z-skel-line is-title"></div><div class="z-skel-line is-short"></div><div class="z-skel-card is-wide"></div><div class="z-skel-card is-wide"></div></div></div></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

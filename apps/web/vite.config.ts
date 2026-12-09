@@ -81,5 +81,7 @@ export default defineConfig({
       ...Object.fromEntries(['/calendar', '/robots.txt', '/sitemap.xml'].map((p) => [p, { target: api, changeOrigin: false, rewrite: (path: string) => '/api' + path }])),
     },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  // The manifest tells the server which built file holds each language, so a page can ask for its own at once.
+  // While watching, the old files stay: a page open (or loading) during a rebuild still finds its code.
+  build: { outDir: 'dist', emptyOutDir: !process.argv.includes('--watch'), manifest: true },
 });

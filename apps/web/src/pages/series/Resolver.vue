@@ -3,20 +3,21 @@
      The API says what the address is (/api/series-resolve); nothing found is the not-found page. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, defineAsyncComponent, watch } from 'vue';
+import { ref, watch } from 'vue';
+import { lazy, stubborn } from '@/lib/lazy';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { setTitle } from '@/lib/title';
 import { t } from './srcKit';
 import NotFound from '@/pages/NotFound.vue';
 
-const SeriesPage = defineAsyncComponent(() => import('./SeriesPage.vue'));
-const SeriesStats = defineAsyncComponent(() => import('./SeriesStats.vue'));
-const EditionPage = defineAsyncComponent(() => import('./EditionPage.vue'));
-const EditionStats = defineAsyncComponent(() => import('./EditionStats.vue'));
-const PersonGroup = defineAsyncComponent(() => import('./PersonGroup.vue'));
-const EditionNew = defineAsyncComponent(() => import('./EditionNew.vue'));
-const EditionReport = defineAsyncComponent(() => import('./EditionReport.vue'));
+const SeriesPage = lazy(() => import('./SeriesPage.vue'));
+const SeriesStats = lazy(() => import('./SeriesStats.vue'));
+const EditionPage = lazy(() => import('./EditionPage.vue'));
+const EditionStats = lazy(() => import('./EditionStats.vue'));
+const PersonGroup = lazy(() => import('./PersonGroup.vue'));
+const EditionNew = lazy(() => import('./EditionNew.vue'));
+const EditionReport = lazy(() => import('./EditionReport.vue'));
 
 const route = useRoute();
 const router = useRouter();
@@ -36,7 +37,7 @@ function titleOf(x: any) {
 /** Reads the page's data; quiet: after a change on the page, the page stays as it is meanwhile. */
 async function load(quiet = false) {
   try {
-    const x = await api(`/api/series-resolve?path=${encodeURIComponent(route.fullPath)}`);
+    const x = await stubborn(() => api<any>(`/api/series-resolve?path=${encodeURIComponent(route.fullPath)}`));
     if (x.kind === 'redirect') { await router.replace(x.to); return; }
     v.value = x;
     gen.value++;

@@ -17,6 +17,16 @@ const { head, activeKey } = useEventHead(() => props.event, () => props.active, 
 });
 
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
+const missing = (h: HeadModel): number => (h.checks || []).filter((c) => !c.ok).length;
+// Share: a phone's own share sheet; elsewhere the event's address is copied (a tick says so).
+const shared = ref('');
+async function shareEvent(title: string) {
+  const url = location.origin + (props.event.base || location.pathname);
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.share) { try { await navigator.share({ title, url }); } catch { /* closed */ } return; }
+  try { await navigator.clipboard.writeText(url); shared.value = 'check'; } catch { shared.value = 'x'; }
+  setTimeout(() => { shared.value = ''; }, 1500);
+}
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const fd = (d: unknown, tz?: string | null) => text.value.formatDate(d, tz as string);
 const fdt = (d: unknown, tz?: string | null) => text.value.formatDateTime(d, tz as string);
@@ -25,16 +35,26 @@ const syncAsk = (name: string) => t('This event is run on {name}. Open it there?
 const srcTip = (key: string, on: boolean) => `${t(key === 'feather' ? 'Feather' : 'Fountain')} · ${t(on ? 'Linked' : 'Unlinked')}`;
 const pillText = (p: NonNullable<HeadModel['pill']>) => (p.kind === 'starts' ? tn('Starts in {n} day', 'Starts in {n} days', p.n) : p.kind === 'left' ? tn('{n} day left', '{n} days left', p.n) : tn('Ended {n} day ago', 'Ended {n} days ago', p.n));
 
-// Scrolling tab strip (phones).js: arrows and faded edges show there are more tabs to
-// the side, a tap on an arrow slides along, and the open tab is kept in view.
+// Scrolling tab strip (phones): the tabs fade out at an edge with more beyond it, and an arrow there slides
+// along. The open tab is brought to the middle, and the first time on a
+// phone the strip sways once so it is plain it can be pulled. "l" and "r" are the start and end sides.
 const tabsNav = ref<HTMLElement | null>(null);
 const tabEdges = ref({ l: false, r: false });
+const rtl = () => !!tabsNav.value && getComputedStyle(tabsNav.value).direction === 'rtl';
 function edges() {
   const nav = tabsNav.value;
   if (!nav) return;
   const max = nav.scrollWidth - nav.clientWidth;
-  const x = getComputedStyle(nav).direction === 'rtl' ? -nav.scrollLeft : nav.scrollLeft;
+  const x = rtl() ? -nav.scrollLeft : nav.scrollLeft;
   tabEdges.value = { l: max > 2 && x > 2, r: max > 2 && x < max - 2 };
+}
+const NUDGED = 'z-tabs-nudged';
+function nudge() {
+  const nav = tabsNav.value;
+  if (!nav || !tabEdges.value.r || window.innerWidth >= 768 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { if (localStorage.getItem(NUDGED)) return; localStorage.setItem(NUDGED, '1'); } catch { return; }
+  const step = (rtl() ? -1 : 1) * 36;
+  setTimeout(() => { nav.scrollBy({ left: step, behavior: 'smooth' }); setTimeout(() => nav.scrollBy({ left: -step, behavior: 'smooth' }), 550); }, 500);
 }
 function centerTabs() {
   const nav = tabsNav.value;
@@ -45,10 +65,19 @@ function centerTabs() {
   const r = on.getBoundingClientRect();
   nav.scrollLeft += (r.left - nr.left) - (nr.width - r.width) / 2;
   edges();
+  nudge();
 }
-const slide = (dir: 'l' | 'r') => { const nav = tabsNav.value; if (nav) nav.scrollBy({ left: (dir === 'l' ? -1 : 1) * nav.clientWidth * 0.7, behavior: 'smooth' }); };
-onMounted(() => window.addEventListener('resize', edges));
-onBeforeUnmount(() => window.removeEventListener('resize', edges));
+const slide = (dir: 'l' | 'r') => { const nav = tabsNav.value; if (nav) nav.scrollBy({ left: (dir === 'l' ? -1 : 1) * (rtl() ? -1 : 1) * nav.clientWidth * 0.7, behavior: 'smooth' }); };
+// The countdown clock (when the site has it on): days and h:m:s to the start or the end, every second.
+const now = ref(Date.now());
+let tick = 0;
+const clockText = (to: string) => {
+  const left = Math.max(0, Math.floor((new Date(to).getTime() - now.value) / 1000));
+  const d = Math.floor(left / 86400); const pad = (n: number) => String(n).padStart(2, '0');
+  return (d ? tn('{n} day', '{n} days', d) + ' ' : '') + text.value.digits(`${pad(Math.floor((left % 86400) / 3600))}:${pad(Math.floor((left % 3600) / 60))}:${pad(left % 60)}`);
+};
+onMounted(() => { window.addEventListener('resize', edges); tick = window.setInterval(() => { if (head.value && head.value.clock) now.value = Date.now(); }, 1000); });
+onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterval(tick); });
 </script>
 
 <template>
@@ -84,10 +113,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', edges));
                   </div></span>
                 <span v-else class="z-evhead-dates" :title="fdt(head.dates.start, head.dates.tz)"><i class="ti ti-calendar"></i>{{ fd(head.dates.start, head.dates.tz) }}</span>
               </template>
+              <span v-if="head.clock" class="z-evhead-clock" role="timer"><i class="ti ti-clock-hour-4"></i>{{ clockText(head.clock) }}</span>
               <span><i :class="`ti ti-${head.type.icon}`"></i>{{ t(head.type.label) }}</span>
               <span v-if="head.orgs.length" class="z-evhead-orgs"><i class="ti ti-users-group"></i><template v-for="(e, i) in head.orgs" :key="e.href">{{ i ? ' · ' : '' }}<a :href="e.href">{{ e.name }}</a></template></span>
               <span v-if="head.wikis && 'one' in head.wikis"><i class="ti ti-world"></i>{{ head.wikis.one }}</span>
               <span v-else-if="head.wikis"><i class="ti ti-world"></i>{{ tn('{n} wiki', '{n} wikis', head.wikis.count) }}</span>
+            </div>
+            <div v-if="head.people" class="z-evhead-people">
+              <a v-for="p in head.people.list" :key="p.username" class="z-evp" :href="`/users/${encodeURIComponent(p.username)}`"><span class="z-evp-name">{{ p.username }}</span><span v-for="r in p.roles" :key="r" :class="`z-evp-role is-${r}`">{{ t(r === 'jury' ? 'Reviewer' : 'Organizer') }}</span><span v-if="p.site" class="z-evp-role is-site">{{ t(p.site === 'superuser' ? 'Superuser' : 'Admin') }}</span></a>
+              <a v-if="head.people.more" class="z-evp is-more" :href="head.people.href">+{{ text.digits(head.people.more) }}</a>
             </div>
           </div>
           <div class="z-evhead-actions">
@@ -128,7 +162,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', edges));
               <a v-else :href="head.submit.href" class="btn btn-primary"><i class="ti ti-upload me-1"></i>{{ t('Submit entries') }}</a>
             </template>
             <a v-if="head.upload" :href="head.upload.href" class="btn z-btn-soft" target="_blank" rel="noopener" :title="head.upload.auto ? t('Photos uploaded here come into the event by themselves.') : t('Upload on Commons')"><i class="ti ti-cloud-upload me-1"></i>{{ t('Upload on Commons') }}</a>
-            <button v-if="head.manage" class="btn" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i>{{ t('Manage') }}</button>
+            <button class="btn btn-icon" type="button" :title="shared === 'check' ? t('Link copied') : t('Share')" :aria-label="t('Share')" @click="shareEvent(head.title)"><i :class="`ti ti-${shared || 'share'}`"></i></button>
+            <button v-if="head.manage" class="btn" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i>{{ t('Manage') }}<span v-if="missing(head)" class="z-checks-count" :title="t('Still to set')">{{ text.digits(missing(head)) }}</span></button>
             <div v-if="head.more.length" class="dropdown">
               <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
               <div class="dropdown-menu dropdown-menu-end">
@@ -154,9 +189,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', edges));
             <span v-if="tab.divider" class="z-tabs-divider" aria-hidden="true"></span>
             <a :class="`${activeKey === tab.key ? 'active' : ''}${tab.team ? ' is-team' : ''}`" :href="tab.href" :title="t(tab.label)" :aria-current="activeKey === tab.key ? 'page' : undefined"><i :class="`ti ti-${tab.icon}`" aria-hidden="true"></i><span class="z-tab-label">{{ t(tab.label) }}</span></a>
           </template>
-        </nav><button type="button" class="z-tabs-more is-l" tabindex="-1" aria-hidden="true" @click="slide('l')"><i class="ti ti-chevron-left"></i></button><button type="button" class="z-tabs-more is-r" tabindex="-1" aria-hidden="true" @click="slide('r')"><i class="ti ti-chevron-right"></i></button></div>
+        </nav><button type="button" class="z-tabs-more is-l" tabindex="-1" aria-hidden="true" @click="slide('l')"><i class="ti ti-arrow-left"></i></button><button type="button" class="z-tabs-more is-r" tabindex="-1" aria-hidden="true" @click="slide('r')"><i class="ti ti-arrow-right"></i></button></div>
       </div>
     </header>
-    <EventControls v-if="head.controls" :controls="head.controls" />
+    <EventControls v-if="head.controls" :controls="head.controls" :checks="head.checks" />
   </template>
 </template>

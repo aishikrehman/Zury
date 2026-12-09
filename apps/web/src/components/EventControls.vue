@@ -21,7 +21,7 @@ export interface ControlsModel {
   canDelete: boolean;
   slug: string;
 }
-defineProps<{ controls: ControlsModel }>();
+defineProps<{ controls: ControlsModel; checks?: { key: string; icon: string; label: string; ok: boolean; href: string }[] | null }>();
 
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 </script>
@@ -32,6 +32,12 @@ const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
       <div class="modal-content">
         <div class="modal-header"><h3 class="modal-title" id="event-controls-title"><i class="ti ti-adjustments me-2"></i>{{ t('Manage the event') }}</h3><button type="button" class="btn-close" data-bs-dismiss="modal" :aria-label="t('Close')"></button></div>
         <div class="modal-body">
+          <section v-if="checks && checks.length" class="z-mg-sec">
+            <h4 class="z-mg-title"><i class="ti ti-list-check"></i>{{ t('Before the start') }}</h4>
+            <ul class="z-checks">
+              <li v-for="c in checks" :key="c.key" :class="c.ok ? 'is-ok' : 'is-missing'"><a :href="c.href"><i :class="`ti ti-${c.ok ? 'circle-check' : 'circle-dashed'}`"></i><i :class="`ti ti-${c.icon}`"></i><span>{{ t(c.label) }}</span></a></li>
+            </ul>
+          </section>
           <section class="z-mg-sec">
             <h4 class="z-mg-title"><i class="ti ti-timeline"></i>{{ t('Status') }}</h4>
             <ol class="z-life">

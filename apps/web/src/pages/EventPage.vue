@@ -3,9 +3,10 @@
      front page is pages/event/index.vue), with the prop `event` and, if it wants the event header, `headless`
      left false. An address that is no event goes to pages/series/Resolver.vue (series, editions, people). -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, type Component } from 'vue';
+import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
+import { lazy, stubborn } from '@/lib/lazy';
 import { setTitle } from '@/lib/title';
 import { takeEvent } from '@/lib/boot';
 import { shell } from '@/lib/shell';
@@ -17,9 +18,9 @@ import NotFound from '@/pages/NotFound.vue';
 // Event pages by name, and whether each draws the event header itself (export const ownHeader = true).
 const files = import.meta.glob<{ default: Component }>('./event/*.vue');
 const pages: Record<string, Component> = {};
-for (const [file, load] of Object.entries(files)) pages[file.replace(/^.*\/|\.vue$/g, '')] = defineAsyncComponent(load);
+for (const [file, load] of Object.entries(files)) pages[file.replace(/^.*\/|\.vue$/g, '')] = lazy(load);
 const resolverFile = import.meta.glob<{ default: Component }>('./series/Resolver.vue');
-const Resolver = Object.values(resolverFile)[0] ? defineAsyncComponent(Object.values(resolverFile)[0]) : null;
+const Resolver = Object.values(resolverFile)[0] ? lazy(Object.values(resolverFile)[0]) : null;
 // Pages that come without the event header (as on the old site).
 const NO_HEADER = new Set(['certificate', 'certificates', 'clone', 'join', 'move', 'message', 'report']);
 // The header's tab for each page (the tab's key is not always the address's last part).
@@ -45,7 +46,7 @@ watch(() => route.path, async (path) => {
     // The page's first answer may already say what is at this address (lib/boot.ts).
     const given = takeEvent(path);
     if (given === null) { missing.value = true; event.value = null; return; }
-    const found = (given as Record<string, any>) || await api(`/api/resolve?path=${encodeURIComponent(path)}`); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const found = (given as Record<string, any>) || await stubborn(() => api(`/api/resolve?path=${encodeURIComponent(path)}`)); // eslint-disable-line @typescript-eslint/no-explicit-any
     // The API answers the rest of the address ("/review", "/review?entry=5"): its first part names the page
     // (/review/others is a page of its own).
     const segs = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/');

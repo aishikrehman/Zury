@@ -1,7 +1,6 @@
 <!-- The display picker's panel (language, mode, colours, live updates): in the top bar's menu and the chat rail's. -->
 <script setup lang="ts">
 import { ref } from 'vue';
-import { display } from '@zury/shared';
 import { shell } from '@/lib/shell';
 import { useNav, closeOnPageChange } from '@/lib/nav';
 
@@ -28,12 +27,6 @@ closeOnPageChange(root);
       <span class="z-dpick-k"><i class="ti ti-palette"></i>{{ t('Colours') }}</span>
       <div class="z-dpick-seg" role="group" :aria-label="t('Colours')">
         <a v-for="[key, label] in [['multi', t('Colourful')], ['soft', t('Simple')], ['mono', t('Black and white')]]" :key="key" :href="`/preferences/display?palette=${key}&next=${encodeURIComponent(route.fullPath)}`" :class="shell.ui?.palette === key ? 'active' : ''" :data-ui-palette="key" :aria-pressed="shell.ui?.palette === key" :title="label" :aria-label="label"><span :class="`z-dpick-sw is-${key}`" aria-hidden="true"><i></i><i></i><i></i></span></a>
-      </div>
-    </div>
-    <div class="z-dpick-row">
-      <span class="z-dpick-k"><i class="ti ti-grid-scan"></i>{{ t('Review page') }}</span>
-      <div class="z-dpick-seg" role="group" :aria-label="t('Review page')">
-        <a v-for="key in display.REVIEW_MODES" :key="key" :href="`/preferences/display?reviewMode=${key}&next=${encodeURIComponent(route.fullPath)}`" :class="shell.ui?.reviewMode === key ? 'active' : ''" :data-ui-review="key" :aria-pressed="shell.ui?.reviewMode === key" :title="t(display.REVIEW_MODE_LOOK[key].label)" :aria-label="t(display.REVIEW_MODE_LOOK[key].label)"><i :class="`ti ti-${display.REVIEW_MODE_LOOK[key].icon}`"></i></a>
       </div>
     </div>
     <div class="z-dpick-row">

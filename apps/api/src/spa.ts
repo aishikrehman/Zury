@@ -48,21 +48,65 @@ export default async function spa(app: FastifyInstance) {
     // version shows at once; other files (fonts, pictures) are kept for a day.
     setHeaders: (res, file) => { res.header('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(css|js)$/.test(file) ? 'no-cache' : 'public, max-age=86400'); },
   });
+  // The page asks for the stylesheets with their version (?v=, see indexHtml): those answers are kept for good.
+  app.addHook('onSend', async (req, reply, payload) => {
+    if (/^\/(css|icons)\/[^?]+\.css\?v=[0-9a-z]+$/.test(req.url) && reply.statusCode === 200) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    return payload;
+  });
+}
+
+// The version of a file in the built site (its size and time), for its address: a new build, a new address.
+const versionOf = (rel: string): string => { try { const st = fs.statSync(path.join(DIST, rel)); return Math.abs(Math.round(st.mtimeMs) ^ st.size).toString(36); } catch { return ''; } };
+// The fonts a page in this language draws first, fetched together with the stylesheet (no jump when they arrive):
+// the Latin cut always, and the cut of the language's script.
+const SCRIPT_CUT: Record<string, string> = { bn: 'bengali', as: 'bengali', hi: 'devanagari', mr: 'devanagari', ne: 'devanagari', ar: 'arabic', fa: 'arabic', ur: 'arabic', ru: 'cyrillic', uk: 'cyrillic', el: 'greek', he: 'hebrew', ta: 'tamil', te: 'telugu', kn: 'kannada', ml: 'malayalam', gu: 'gujarati', pa: 'gurmukhi', or: 'oriya', si: 'sinhala', th: 'thai', vi: 'vietnamese' };
+function fontPreloads(lang: unknown): string {
+  const cuts = ['latin', SCRIPT_CUT[String(lang || '').split('-')[0]]].filter(Boolean);
+  const fonts = cuts.map((c) => `<link rel="preload" href="/fonts/google-sans/${c}.woff2" as="font" type="font/woff2" crossorigin>\n`).join('');
+  // The page's words (its language's file) and Tabler's script, fetched alongside the app's own script
+  // instead of after it: the first draw waits for the words.
+  const files = builtFiles();
+  const code = String(lang || '').split('-')[0];
+  const mods = [files[`../../packages/shared/i18n/${code}.json`], ...Object.entries(files).filter(([k]) => /tabler\.min/.test(k)).map(([, v]) => v)].filter(Boolean);
+  return fonts + mods.map((f) => `<link rel="modulepreload" href="/${f}">\n`).join('');
+}
+// The build's list of its files (vite's manifest), read again when a new build replaces it.
+let manifest: Record<string, string> = {};
+let manifestAt = 0;
+function builtFiles(): Record<string, string> {
+  const file = path.join(DIST, '.vite', 'manifest.json');
+  try {
+    const at = fs.statSync(file).mtimeMs;
+    if (at !== manifestAt) {
+      const m = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, { file: string }>;
+      manifest = Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.file]));
+      manifestAt = at;
+    }
+  } catch { /* no build yet: nothing to name */ }
+  return manifest;
 }
 
 let index = '';
-let indexAt = 0;
-/** The built page, read again whenever a new build replaces it (so a rebuild never serves a page whose files are gone). */
+let indexAt = '';
+const STYLES = ['css/style.css', 'icons/icons.css'];
+/** The built page, read again whenever a new build replaces it or its stylesheets (so a rebuild never serves a
+ *  page whose files are gone), with each stylesheet's address carrying its version. */
 function indexHtml(): string {
   const file = path.join(DIST, 'index.html');
   let at = indexAt;
-  try { at = fs.statSync(file).mtimeMs; } catch { /* mid-build: keep the last one */ }
-  if (!index || at !== indexAt) { index = fs.readFileSync(file, 'utf8'); indexAt = at; }
+  try { at = [fs.statSync(file).mtimeMs, ...STYLES.map(versionOf)].join(':'); } catch { /* mid-build: keep the last one */ }
+  if (!index || at !== indexAt) {
+    index = fs.readFileSync(file, 'utf8');
+    for (const rel of STYLES) { const v = versionOf(rel); if (v) index = index.replace(`href="/${rel}"`, `href="/${rel}?v=${v}"`); }
+    indexAt = at;
+  }
   return index;
 }
 /** What an unknown address gets: a page of the app (which shows its own "not found") when the app is served, else a 404. */
 export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   const pathname = req.url.split('?')[0];
+  // Browsers ask for /favicon.ico on pages with no icon link (a JSON answer, a file): the site logo.
+  if (pathname === '/favicon.ico') return reply.header('Cache-Control', 'public, max-age=86400').redirect('/images/logo.svg?v=2', 301);
   if (servesWeb() && req.method === 'GET' && !NOT_A_PAGE.test(pathname)) {
     // An old address whose page is elsewhere now: there in one step, before anything is drawn.
     if (LEGACY.test(pathname)) {
@@ -71,7 +115,7 @@ export async function notFound(req: FastifyRequest, reply: FastifyReply) {
       if (to) return reply.header('Cache-Control', 'no-store').redirect(to, 302);
     }
     const data = await bootFor(req, req.url);
-    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(indexHtml(), data as unknown as boot.Boot));
+    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(indexHtml(), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
   }
   return reply.code(404).send({ error: 'Not Found' });
 }

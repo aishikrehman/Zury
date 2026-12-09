@@ -33,6 +33,11 @@ export interface HeadModel {
   submit: { kind: 'sync' | 'import' | 'submit' | 'feather' | 'fountain'; href: string } | null;
   upload: { href: string; auto: boolean } | null;
   manage: boolean;
+  // Before the start, for organizers: what is set (ok) and what is missing.
+  // On the overview: organizers and reviewers, each with their roles.
+  clock: string | null;
+  people: { list: { username: string; roles: string[]; site: string }[]; more: number; href: string } | null;
+  checks: { key: string; icon: string; label: string; ok: boolean; href: string }[] | null;
   more: ({ href: string; icon: string; label: string; assign?: { action: string; back: string; mode: string } } | null)[];
   tabs: HeadTab[];
   controls: ControlsModel | null;

@@ -31,7 +31,7 @@ export async function compareWithPrevious(contest: Loose) {
   const back = [...now.people].filter((id) => then.people.has(id));
   const fresh = [...now.people].filter((id) => !then.people.has(id));
   const gone = [...then.people].filter((id) => !now.people.has(id));
-  const users = await prisma.user.findMany({ where: { id: { in: [...back, ...gone].slice(0, 400) } }, select: { id: true, username: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: [...back, ...fresh, ...gone].slice(0, 600) } }, select: { id: true, username: true } });
   const name = new Map(users.map((u) => [u.id, u.username]));
   const names = (ids: number[]) => ids.map((id) => name.get(id)).filter((x): x is string => !!x).sort((a, b) => a.localeCompare(b));
   return {
@@ -39,7 +39,7 @@ export async function compareWithPrevious(contest: Loose) {
     now: { people: now.people.size, entries: now.entries, accepted: now.accepted, words: now.words },
     then: { people: then.people.size, entries: then.entries, accepted: then.accepted, words: then.words },
     back: back.length, fresh: fresh.length, gone: gone.length,
-    backNames: names(back), goneNames: names(gone),
+    backNames: names(back), newNames: names(fresh), goneNames: names(gone),
   };
 }
 

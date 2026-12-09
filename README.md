@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/images/logo.svg" alt="Zury" width="96" height="96">
+<img src="apps/web/public/images/logo.svg" alt="Zury" width="96" height="96">
 
 # Zury
 
@@ -10,7 +10,7 @@ Run writing contests, photo contests, editathons, workshops and campaigns, from 
 
 [![Live on Toolforge](https://img.shields.io/badge/live-zury.toolforge.org-3366cc?style=flat-square)](https://zury.toolforge.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)](#license)
-![Node.js 20+](https://img.shields.io/badge/node-%E2%89%A520-339933?style=flat-square&logo=node.js&logoColor=white)
+![Node.js 22+](https://img.shields.io/badge/node-22_%7C_24-339933?style=flat-square&logo=node.js&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/database-MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
 ![Languages](https://img.shields.io/badge/UI-6_languages-ff8c00?style=flat-square)
 
@@ -65,65 +65,71 @@ Everyone signs in with their **Wikimedia account**. Zury reads edits, articles a
 - Bangla uses the wiki's own terms (নামস্থান, সংশোধন, পুনর্নির্দেশ).
 - Dates, numbers and the built-in date picker follow your language; each event has its own time zone.
 - Works on phones, tablets and desktops, and installs as an app (PWA).
+- Fast to move around: pages change in place, answers seen a moment ago show at once while fresh ones load behind them, links start loading when pointed at or touched, and grey shapes stand in for a page still on its way.
 
 ## Tech stack
 
 | Layer | What we use |
 | --- | --- |
-| Server | Node.js 20+, Express 4, EJS views |
+| Web app | Vue 3 + TypeScript, Vue Router, built with Vite |
+| API | Node.js 22/24, Fastify, TypeScript |
+| Background work | BullMQ worker on Redis (wiki checks, syncs, messages) |
 | Database | MariaDB through Prisma (ToolsDB on Toolforge) |
-| Sign-in | Wikimedia OAuth 1.0a |
+| Sign-in | Wikimedia OAuth |
 | UI | Tabler, Tabler Icons (subset at build time), ApexCharts |
-| Hosting | Wikimedia Toolforge, Build Service |
+| Hosting | Wikimedia Toolforge, Build Service (web service + continuous worker job) |
 
 ## Run it locally
 
-**You'll need:** Node.js 20 or newer, and MariaDB 10.6 or newer.
+**You'll need:** Node.js 22 or 24, MariaDB 10.6 or newer, and Redis.
 
 ```bash
 git clone https://github.com/aishikrehman/Zury.git
 cd Zury
 npm install
-cp .env.example .env
-npm run db:setup-local   # creates the zury MariaDB user and database, and fills DATABASE_URL
-npm start                # takes a backup, applies migrations, starts on PORT
+cp .env.example .env      # fill DATABASE_URL, SESSION_SECRET and the OAuth keys
+npm run build             # shared → db → core, then worker, api and web
+npm start                 # applies pending migrations, then serves the API and the built site on PORT
+npm run start:worker      # in a second terminal: the background jobs
 ```
 
-Then open `http://localhost:5000`, sign in with your Wikimedia account, and make yourself a superuser:
-
-```bash
-npm run admin:grant -- <your-username>
-```
+Then open `http://127.0.0.1:5000` and sign in with your Wikimedia account.
 
 ### Wikimedia OAuth
 
-Register an **OAuth 1.0a consumer** on Meta-Wiki ([Special:OAuthConsumerRegistration](https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration)) with the callback URL you put in `WIKIMEDIA_CALLBACK_URL`. Then set `WIKIMEDIA_CONSUMER_KEY` and `WIKIMEDIA_CONSUMER_SECRET` in `.env`. Never commit them.
+Register an **OAuth consumer** on Meta-Wiki ([Special:OAuthConsumerRegistration](https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration)) with the callback URL you put in `WIKIMEDIA_CALLBACK_URL`. Then set `WIKIMEDIA_CONSUMER_KEY` and `WIKIMEDIA_CONSUMER_SECRET` in `.env`. Never commit them.
 
 ### Useful scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm start` | Backup, `prisma migrate deploy`, then start the server |
-| `npm run dev` | Start with auto-reload (no backup or migration) |
-| `npm run build:assets` | Rebuild `public/css/style.css` and the icon font after CSS or icon changes |
-| `npm run wikis:sync` | Refresh the list of Wikimedia wikis and languages |
-| `npm run db:restore -- <file>` | Load a backup into an **empty** database |
+| `npm run build` | Build every package and app |
+| `npm start` | `prisma migrate deploy` (never a reset), then start the API with the built site |
+| `npm run start:worker` | Start the background worker |
+| `npm run dev:api` / `dev:web` / `dev:worker` | Each part with auto-reload |
+| `npm run build:assets -w @zury/web` | Rebuild `style.css` and the icon font after CSS or icon changes |
+| `npm run typecheck` | Type-check every workspace |
+| `npm run db:status` | Show which migrations are applied |
+
+Handy settings in `.env`: `ZURY_SERVE_WEB=1` serves the built site from the API, `ZURY_JOBS=1` runs the scheduled jobs outside production, `ZURY_REDIS_PREFIX` keeps queues apart when Redis is shared.
 
 ## Your data is safe
 
-- `npm start` only ever runs `prisma migrate deploy`. It **never resets** the database.
-- Before every start (when there is data), once a day, and on demand from **Admin → Database**, Zury writes a compressed JSON backup of **every table** except sign-in sessions. The newest 14 daily and 14 on-demand backups, and the newest 5 taken at start, are kept in `ZURY_BACKUP_DIR` (default `backups/`, which is git-ignored).
+- `npm start` only ever runs `prisma migrate deploy`: reviewed, additive steps. It **never resets**, pushes or drops anything.
+- **Admin → Database** writes a compressed JSON backup of **every table** except sign-in sessions, on demand, into `ZURY_BACKUP_DIR` (default `backups/`, git-ignored and never served).
+- On Toolforge, take a full dump before each deploy (a job on the `mariadb` image), kept in the tool's private folder.
 - A restore only runs into an empty database, so it can't overwrite anything.
 
 ## Deploying to Toolforge
 
-Zury runs on the Toolforge Build Service as the `zury` tool, with its database on ToolsDB.
+Zury runs on the Toolforge Build Service as the `zury` tool: a web service, a continuous worker job, its database on ToolsDB and its queues on the shared Redis.
 
 **One-time setup** (as the tool):
 
 ```bash
 toolforge envvars create ZURY_DB toolsdb
 toolforge envvars create ZURY_BACKUP_DIR /data/project/zury/backups
+toolforge envvars create ZURY_REDIS_PREFIX zury
 # also: NODE_ENV=production, SESSION_SECRET, WIKIMEDIA_CALLBACK_URL,
 #       WIKIMEDIA_CONSUMER_KEY, WIKIMEDIA_CONSUMER_SECRET
 ```
@@ -131,14 +137,15 @@ toolforge envvars create ZURY_BACKUP_DIR /data/project/zury/backups
 **Each update:**
 
 ```bash
-npm run build:assets          # only if CSS or icons changed
-git push origin main          # Toolforge builds from GitHub
+git push origin main                 # Toolforge builds from GitHub
 
 ssh login.toolforge.org
 become zury
-toolforge build start https://github.com/aishikrehman/Zury.git
+# back up first (see "Your data is safe"), then:
+toolforge build start --ref main https://github.com/aishikrehman/Zury.git
 webservice buildservice restart
-kubectl get pods              # the new pod must be Running
+toolforge jobs restart worker        # first time: toolforge jobs run worker --continuous --image tool-zury/tool-zury:latest --command worker
+kubectl get pods                     # the new pods must be Running
 ```
 
 > **Tip:** don't trust `/healthz` alone. If the new pod crashes, the old one keeps answering. Always check that the new pod is `Running`, and read `kubectl logs <pod>` if it isn't.
@@ -146,19 +153,16 @@ kubectl get pods              # the new pod must be Running
 ## Project layout
 
 ```
-src/
-  app.js, server.js     Express app, background jobs
-  routes/               URL → controller
-  controllers/          request handling
-  services/             business logic (submissions, reviews, stats, backups…)
-  permissions/          roles and rights
-  wiki/                 MediaWiki, Commons and Wikidata clients
-  views/                EJS pages and partials
-  styles/zury.css       source CSS (built into public/css/style.css)
-  i18n/                 translations
-prisma/                 schema and migrations
-public/                 static files, client JS, built CSS
-scripts/                setup, build, backup and maintenance
+apps/
+  web/        Vue app: pages/ (one folder per area), components/, lib/ (API calls, links, shell),
+              styles/zury.css (built with Tabler into public/css/style.css by scripts/build-assets.cjs)
+  api/        Fastify server: routes/, the page data (routes/pages/), sign-in, sessions; serves the built site
+  worker/     BullMQ jobs: wiki checks, syncs, notifications
+packages/
+  core/       business logic shared by api and worker: events, permissions, services, wiki clients
+  db/         Prisma schema, migrations and the migrate-only deploy step
+  shared/     types, display settings and translations (i18n/*.json) used on both sides
+docs/         migration notes
 ```
 
 ## Contributing
@@ -167,7 +171,7 @@ Bug reports, ideas and pull requests are welcome! Please:
 
 1. Open an issue first for anything big, so we can agree on the approach.
 2. Keep the interface short and clear: icons over labels, few words, plain white surfaces.
-3. Add every new interface string to the translation files (at least `src/i18n/bn.json`).
+3. Add every new interface string to the translation files in `packages/shared/i18n/` (at least `bn.json`).
 4. Check your change on a phone, a tablet and a desktop before sending it.
 
 ## License

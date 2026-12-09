@@ -54,3 +54,31 @@ export function installLinks(router: Router): void {
     document.querySelectorAll<HTMLButtonElement>('.z-was-busy').forEach((b) => { b.disabled = false; b.classList.remove('btn-loading', 'z-was-busy'); });
   }, 50));
 }
+
+// Asking ahead: a link to another page of the site that is pointed at (a moment's hover) or touched starts
+// loading that page's code and the answers it asked for last time (lib/api.ts), so the click finds them there.
+export function installPrefetch(router: Router, prefetch: (url: string) => void, asksOf: (path: string) => string[]): void {
+  const done = new Map<string, number>();
+  const ahead = (a: HTMLAnchorElement | null) => {
+    if (!a || a.origin !== location.origin || a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-native')) return;
+    if (NATIVE.test(a.pathname) || a.pathname === location.pathname) return;
+    const path = a.pathname;
+    if (Date.now() - (done.get(path) || 0) < 15_000) return;
+    done.set(path, Date.now());
+    try {
+      for (const rec of router.resolve(path + a.search).matched) {
+        for (const c of Object.values(rec.components || {})) if (typeof c === 'function') (c as () => Promise<unknown>)().catch(() => {});
+      }
+    } catch { /* no such page */ }
+    for (const url of asksOf(path)) prefetch(url);
+  };
+  let hover = 0;
+  document.addEventListener('pointerover', (e) => {
+    if ((e as PointerEvent).pointerType === 'touch') return;
+    const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    clearTimeout(hover);
+    if (a) hover = window.setTimeout(() => ahead(a), 70);
+  }, { passive: true });
+  document.addEventListener('touchstart', (e) => ahead((e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null), { passive: true });
+  document.addEventListener('focusin', (e) => ahead((e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null));
+}

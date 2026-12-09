@@ -93,9 +93,17 @@ async function draw() {
     console.error(err);
   }
 }
-onMounted(draw);
-watch(() => JSON.stringify(props.spec), draw);
-onBeforeUnmount(() => { if (chart) chart.destroy(); });
+// Drawn once the page is on screen and the chart comes near it, when the browser is free: drawing a chart is
+// slow, and a page that waits for it feels stuck.
+let seen: IntersectionObserver | null = null;
+const later = (fn: () => void) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 60));
+onMounted(() => {
+  if (!box.value || !('IntersectionObserver' in window)) { later(draw); return; }
+  seen = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) { seen?.disconnect(); seen = null; later(draw); } }, { rootMargin: '300px' });
+  seen.observe(box.value);
+});
+watch(() => JSON.stringify(props.spec), () => { if (chart) draw(); });
+onBeforeUnmount(() => { seen?.disconnect(); if (chart) chart.destroy(); chart = null; box.value = null; });
 </script>
 
 <template><div ref="box" class="position-relative" role="img" :aria-label="label || text.t('Chart')" :style="`min-height: ${spec.height || 240}px`"></div></template>

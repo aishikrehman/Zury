@@ -21,7 +21,7 @@ watch(() => contest.value.title, (title) => setTitle(`Results — ${title}`), { 
 
 const medal: Record<number, string> = { 1: 'gold', 2: 'silver', 3: 'bronze' };
 const SUMMARY: [string, string, string][] = [['wiki', 'Wikitext (for a wiki page)', 'brand-wikipedia'], ['md', 'Markdown', 'markdown'], ['csv', 'CSV', 'file-spreadsheet'], ['xls', 'Excel', 'file-spreadsheet']];
-const EXPORTS = computed<[string, string, string][]>(() => [['csv', 'CSV', 'file-type-csv'], ['xls', 'Excel', 'file-spreadsheet'], ['wiki', t('Wikitext'), 'brand-wikipedia'], ['md', 'Markdown', 'markdown']]);
+const EXPORTS = computed<[string, string, string][]>(() => [['csv', 'CSV', 'file-type-csv'], ['xls', 'Excel', 'file-spreadsheet'], ['wiki', t('Wikitext'), 'brand-wikipedia'], ['md', 'Markdown', 'markdown'], ['txt', 'TXT', 'file-text'], ['json', 'JSON', 'braces']]);
 const allW = (r: any) => (d.value.withWordsBy && r.wordsBy ? (r.wordsBy.approved || 0) + (r.wordsBy.pending || 0) + (r.wordsBy.rejected || 0) : r.words);
 const waitingFuture = computed(() => !!(d.value && d.value.waitUntil && new Date(d.value.waitUntil) > new Date()));
 const iso = (x: unknown) => new Date(x as string).toISOString();

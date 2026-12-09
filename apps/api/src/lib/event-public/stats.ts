@@ -116,6 +116,28 @@ export async function eventStats(contest: Loose, { wiki, now = new Date(), hideN
     wordsOn.set(key, (wordsOn.get(key) || 0) + d.wordCount);
     if (d.status === 'approved') acceptedOn.set(key, (acceptedOn.get(key) || 0) + d.wordCount);
   }
+  // How long the articles are: entries per word band, split by where they stand.
+  const BANDS = [0, 250, 500, 1000, 2000, 4500];
+  const lengths = BANDS.map((lo, i) => ({ from: lo, to: BANDS[i + 1] ?? null, accepted: 0, pending: 0, rejected: 0 }));
+  // When entries come in: a weekday × hour grid in the event's time zone (0 = Sunday).
+  const heat: number[][] = Array.from({ length: 7 }, () => Array(24).fill(0));
+  let partsOf: Intl.DateTimeFormat;
+  try { partsOf = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }); } catch { partsOf = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }); }
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  let measured = 0;
+  for (const d of dates) {
+    if (INACTIVE.includes(d.status)) continue;
+    const p = partsOf.formatToParts(new Date(d.submittedAt));
+    const wd = WD.indexOf(p.find((x) => x.type === 'weekday')?.value || '');
+    const hr = Number(p.find((x) => x.type === 'hour')?.value) % 24;
+    if (wd >= 0 && Number.isInteger(hr)) heat[wd][hr] += 1;
+    if (!d.wordCount) continue;
+    measured += 1;
+    let i = BANDS.length - 1;
+    while (i > 0 && d.wordCount < BANDS[i]) i -= 1;
+    const k = d.status === 'approved' ? 'accepted' : DECIDED.includes(d.status) || d.status === 'invalid' ? 'rejected' : 'pending';
+    lengths[i][k] += 1;
+  }
   const wordSeries = { labels: series.labels, values: series.labels.map((l) => wordsOn.get(l) || 0), accepted: series.labels.map((l) => acceptedOn.get(l) || 0) };
 
   let wordStats: Loose | null = null;
@@ -184,6 +206,7 @@ export async function eventStats(contest: Loose, { wiki, now = new Date(), hideN
     peopleAccepted: withAccepted.length,
     reviewsGiven,
     reviewersActive: reviewersActive.length,
+    lengths: measured ? lengths : null, heat,
     series, wordSeries, reviewers, reviewSeries, wordGrowth,
     last7: series.values.slice(-7),
     words: words._sum.wordCount || 0,

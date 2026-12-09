@@ -2,6 +2,7 @@
 // Each area of the site keeps its own addresses in src/pages/<area>/routes.ts (an array of routes),
 // gathered here before the catch-all.
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { STALE, freshLoad } from '@/lib/lazy';
 
 const areas = import.meta.glob<{ default: RouteRecordRaw[] }>('./pages/*/routes.ts', { eager: true });
 const areaRoutes = Object.keys(areas).sort().flatMap((k) => areas[k].default);
@@ -18,18 +19,7 @@ export const router = createRouter({
   scrollBehavior: (to, from, saved) => saved || (to.path === from.path ? false : { top: 0 }),
 });
 
-// After a new build (or a deploy) the old page-code files are gone: a page already open that follows a link
-// asks for one of them and gets nothing. Then go to that link with a full load, which brings the new files.
-// Once per address a minute, so a real failure cannot loop.
-function freshLoad(to: string): boolean {
-  const key = `z-fresh:${to}`;
-  const last = Number(sessionStorage.getItem(key) || 0);
-  if (Date.now() - last < 60_000) return false;
-  sessionStorage.setItem(key, String(Date.now()));
-  location.assign(to);
-  return true;
-}
-const STALE = /dynamically imported module|Importing a module script failed|error loading dynamically imported|Failed to fetch|Unable to preload CSS|ChunkLoadError/i;
+// After a new build (or a deploy) the old page-code files are gone: see lib/lazy.ts.
 router.onError((err, to) => {
   if (STALE.test(String((err as Error)?.message || err))) freshLoad(to.fullPath);
 });

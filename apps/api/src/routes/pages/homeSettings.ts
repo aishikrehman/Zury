@@ -13,7 +13,21 @@ const say = (text: string, params?: Loose) => ({ text, ...(params && { params })
 
 // Profile pictures come from Commons: the person types a file name and Zury keeps a link to a small thumbnail.
 class AvatarError extends Error {}
-const cleanFile = (name: unknown) => String(name || '').trim().replace(/^https?:\/\/commons\.wikimedia\.org\/wiki\//i, '').replace(/^(File|Image|ফাইল):/i, '').replace(/_/g, ' ').trim();
+// A file name, its page on Commons (any language or the mobile site), or a link to the picture itself
+// (upload.wikimedia.org, full size or a thumbnail, or Special:FilePath): all come down to the file name.
+const cleanFile = (input: unknown) => {
+  let s = String(input || '').trim();
+  const decode = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
+  const up = s.match(/^(?:https?:)?\/\/upload\.wikimedia\.org\/[^/]+\/commons\/(thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);
+  if (up) s = decode(up[2]);
+  else if (/^(?:https?:)?\/\//i.test(s)) {
+    const q = s.match(/[?&]title=([^&#]+)/);
+    s = s.replace(/[?#].*$/, '');
+    const m = q || s.match(/\/wiki\/(.+)$/);
+    s = decode(m ? m[1] : s.replace(/^.*\//, ''));
+  }
+  return s.replace(/^(Special|বিশেষ):FilePath\//i, '').replace(/^(File|Image|ফাইল|চিত্র):/i, '').replace(/_/g, ' ').trim();
+};
 async function thumbnailFor(fileName: unknown, width = 160) {
   const name = cleanFile(fileName);
   if (!name || name.length > 240) throw new AvatarError('Type the name of a file on Commons, e.g. Example.jpg.');

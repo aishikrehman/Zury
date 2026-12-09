@@ -4,6 +4,7 @@
 // dates go raw (the page formats them).
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { eventTypes, membership, organizers } from '@zury/core';
+import { prisma } from '@zury/db';
 import { byId, type EventContext } from '../event';
 import { HttpError } from '../auth';
 import * as features from '../features';
@@ -161,6 +162,42 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   });
   const canManageLife = !wikiScope && (can('manageEvent') || can('publishResults') || can('deleteAnything'));
 
+  // On the overview: who runs the event and who reviews it, each once, with their roles (and a site role).
+  let people: Loose | null = null;
+  if (['overview', 'about'].includes(active)) {
+    const rows = await prisma.contestMembership.findMany({ where: { contestId: contest.id, status: 'active', role: { in: ['organizer', 'jury'] } }, select: { role: true, wiki: true, user: { select: { id: true, username: true, globalRoles: { select: { role: true } } } } }, take: 400 });
+    const here = c.contextWiki && c.contextWiki.wiki;
+    const byId = new Map<number, Loose>();
+    for (const m of rows) {
+      if (!m.user || (m.wiki && here && m.wiki !== here)) continue;
+      const p = byId.get(m.user.id) || { username: m.user.username, roles: [] as string[], site: m.user.globalRoles.some((g) => g.role === 'superuser') ? 'superuser' : m.user.globalRoles.some((g) => g.role === 'platform-admin') ? 'admin' : '' };
+      if (!p.roles.includes(m.role)) p.roles.push(m.role);
+      byId.set(m.user.id, p);
+    }
+    const all = [...byId.values()].sort((x, y) => Number(y.roles.includes('organizer')) - Number(x.roles.includes('organizer')) || x.username.localeCompare(y.username));
+    if (all.length) people = { list: all.slice(0, 16), more: Math.max(0, all.length - 16), href: `${base}/participants` };
+  }
+
+  // Before the event starts, for its organizers: what is set and what is still missing (a count on Manage,
+  // the list in its window, each line to the place where it is set).
+  let checks: Loose[] | null = null;
+  const notStarted = !CLOSED.includes(contest.status) && (!contest.startDate || new Date(contest.startDate) > new Date());
+  if (canManageLife && can('manageEvent') && notStarted) {
+    const list = (x: unknown): unknown[] => { try { const v = JSON.parse(String(x || '[]')); return Array.isArray(v) ? v.filter((p) => p && (typeof p !== 'object' || Object.values(p).some((y) => String(y || '').trim()))) : []; } catch { return []; } };
+    const reviewing = entriesOn && settings.juryReviewEnabled;
+    const jury = reviewing ? await prisma.contestMembership.count({ where: { contestId: contest.id, role: 'jury', status: 'active' } }) : 0;
+    const prizes = list(json(settings.extras).prizes ? JSON.stringify(json(settings.extras).prizes) : '[]').length + list(edition && edition.prizes).length + list(series && series.prizes).length;
+    const start = contest.startDate ? new Date(contest.startDate) : null;
+    const end = contest.endDate ? new Date(contest.endDate) : null;
+    checks = [
+      { key: 'dates', icon: 'calendar', label: 'Dates', ok: !!(start && end && end > start), href: `${base}/config#step-basics` },
+      { key: 'wiki', icon: 'world', label: 'Wikis', ok: eventWikis.length ? eventWikis.some((w) => w.status === 'active') : !!contest.primaryWiki, href: `${base}/config#step-basics` },
+      { key: 'about', icon: 'file-text', label: 'Description', ok: !!String(contest.description || '').trim(), href: `${base}/config#step-basics` },
+      ...(reviewing ? [{ key: 'jury', icon: 'gavel', label: 'Reviewers', ok: jury > 0, href: `${base}/participants` }] : []),
+      { key: 'prizes', icon: 'trophy', label: 'Prizes', ok: prizes > 0, href: `${base}/config#step-prizes` },
+    ];
+  }
+
   const rn = c.roundNow;
   const roundNow = rn ? {
     href: eventBase + (can('manageEvent') ? '/rounds' : ''),
@@ -188,6 +225,8 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     srcMarks,
     status: { label: st.label, color },
     pill,
+    // The countdown clock (a site switch, off by default): when the event starts or ends.
+    clock: o.features.countdown && pill && pill.kind !== 'ended' && !CLOSED.includes(contest.status) ? new Date(pill.kind === 'starts' ? tS : tE).toISOString() : null,
     private: contest.visibility === 'private',
     roundNow,
     dates: contest.startDate ? { start: contest.startDate, end: contest.endDate, tz: contest.timezone, cal: cal && { ...cal, ics: `${base}/calendar.ics` } } : null,
@@ -212,6 +251,8 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     submit,
     upload,
     manage: canManageLife,
+    checks,
+    people,
     more,
     tabs: tabs.map(([key, label, suffix, icon, group]): Tab & { divider: boolean } => {
       const team = group === 'team';

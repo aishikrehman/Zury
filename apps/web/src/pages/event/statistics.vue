@@ -20,8 +20,23 @@ const base = computed(() => props.event.base as string);
 watch(() => contest.value.title, (title) => setTitle(`Statistics — ${title}`), { immediate: true });
 const digits = (s: unknown) => text.value.digits(s);
 
-const badgeCode = computed(() => `<img src="{origin}${base.value}/badge.svg" alt="Zury">`);
-const frameCode = computed(() => `<iframe src="{origin}${base.value}/widget" width="420" height="150" style="border:0" loading="lazy" title="Zury"></iframe>`);
+// The event's report as wikitext (the report page's), copied for a wiki page.
+// The button shows a tick (copied) or a cross for a moment, as the site's other copy buttons do.
+const copying = ref(false);
+const copied = ref('');
+async function copyWiki() {
+  copying.value = true;
+  try {
+    const r = await api<{ wiki: string }>(evApi(props.event, 'report'));
+    await navigator.clipboard.writeText(r.wiki || '');
+    copied.value = 'check';
+  } catch {
+    copied.value = 'x';
+  } finally {
+    copying.value = false;
+    setTimeout(() => { copied.value = ''; }, 1500);
+  }
+}
 
 // "Since last time" (compareEdition.ejs).
 const cmp = computed(() => {
@@ -64,22 +79,20 @@ const g = computed(() => (impact.value && impact.value.gender) || { women: 0, me
 const gAll = computed(() => g.value.women + g.value.men + g.value.other);
 const growth = computed(() => { const s = d.value && d.value.stats; return !!(d.value && d.value.wordCount && s && s.wordGrowth && s.wordGrowth.values.some((n: number) => n > 0)); });
 const sv = computed(() => d.value && d.value.stats && d.value.stats.survival);
+// How long the articles are (entries per word band), and when entries come in (weekday × hour).
+const lens = computed(() => { const L = d.value && d.value.stats && d.value.stats.lengths; return L && L.some((b: any) => b.accepted + b.pending + b.rejected) ? L : null; });
+const lenSpec = computed(() => lens.value && ({ type: 'bar', height: 250, horizontal: true, stacked: true, legend: true, labels: lens.value.map((b: any) => (b.to ? `${fmt(b.from)}–${fmt(b.to)}` : `${fmt(b.from)}+`)), series: [{ name: t('Accepted'), data: lens.value.map((b: any) => b.accepted) }, { name: t('Pending'), data: lens.value.map((b: any) => b.pending) }, { name: t('Not accepted'), data: lens.value.map((b: any) => b.rejected) }], colors: ['green', 'yellow', 'red'] }));
+const heat = computed(() => { const H: number[][] | undefined = d.value && d.value.stats && d.value.stats.heat; if (!H) return null; const max = Math.max(0, ...H.flat()); return max ? { H, max } : null; });
+const dayNames = computed(() => { const f = new Intl.DateTimeFormat(text.value.lang.locale, { weekday: 'short', timeZone: 'UTC' }); return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2023, 0, 1 + i)))); });
+const heatLevel = (n: number) => (n && heat.value ? Math.max(1, Math.ceil((n / heat.value.max) * 4)) : 0);
 const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.value.stand / sv.value.checked) * 100) : 0));
 </script>
 
 <template>
   <NotFound v-if="missing" />
-  <div v-else-if="d" class="page-body"><div class="container-xl">
-  <div class="d-flex justify-content-end gap-2 mb-2">
-    <div v-if="d.embed" class="dropdown">
-      <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" :title="t('Show on another site')" :aria-label="t('Show on another site')"><i class="ti ti-code"></i></button>
-      <div class="dropdown-menu dropdown-menu-end z-embed">
-        <div class="z-embed-row"><img :src="`${base}/badge.svg`" alt="" height="20"><button class="btn btn-sm btn-ghost-secondary ms-auto" type="button" :data-copy-abs="badgeCode" :title="t('Copy the badge')" :aria-label="t('Copy the badge')"><i class="ti ti-copy"></i></button></div>
-        <div class="z-embed-row"><span class="text-secondary small"><i class="ti ti-app-window me-1"></i>{{ t('Card for an iframe') }}</span><a class="btn btn-sm btn-ghost-secondary ms-auto" :href="`${base}/widget`" target="_blank" rel="noopener" :title="t('Preview')" :aria-label="t('Preview')"><i class="ti ti-eye"></i></a><button class="btn btn-sm btn-ghost-secondary" type="button" :data-copy-abs="frameCode" :title="t('Copy the code')" :aria-label="t('Copy the code')"><i class="ti ti-copy"></i></button></div>
-        <div class="z-embed-note small text-secondary"><i class="ti ti-info-circle me-1"></i>{{ t('Wiki pages cannot show these; use the report’s wiki page instead.') }}</div>
-      </div>
-    </div>
-    <a class="btn btn-sm" :href="`${base}/report`" target="_blank" rel="noopener"><i class="ti ti-report-analytics me-1"></i>{{ t('Report') }}</a>
+  <div v-else-if="d" class="page-body"><div class="container-xl z-lazy">
+  <div class="d-flex justify-content-end mb-2">
+    <button class="btn btn-sm" type="button" :disabled="copying" @click="copyWiki"><i :class="`ti ti-${copied || 'brand-wikipedia'} me-1`"></i>{{ t('Copy wikitext') }}</button>
   </div>
 
   <div class="row row-cards">
@@ -116,9 +129,9 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
         <span v-if="cmp.c.gone" class="is-gone" :style="`flex: ${cmp.c.gone}`"></span>
       </div>
       <div class="z-cmpx-tabs" role="tablist" data-cmpx>
-          <button v-for="[k, label, n, list] in ([['back', 'Came back', cmp.c.back, cmp.c.backNames], ['new', 'New', cmp.c.fresh, null], ['gone', 'Did not come back', cmp.c.gone, cmp.c.goneNames]] as [string, string, number, string[] | null][])" :key="k" type="button" :class="`z-cmpx-tab is-${k}`" role="tab" :data-cmpx-tab="k" aria-selected="false" :disabled="!(list && list.length)"><i></i>{{ t(label) }} <b>{{ fmt(n) }}</b></button>
+          <button v-for="[k, label, n, list] in ([['back', 'Came back', cmp.c.back, cmp.c.backNames], ['new', 'New', cmp.c.fresh, cmp.c.newNames], ['gone', 'Did not come back', cmp.c.gone, cmp.c.goneNames]] as [string, string, number, string[] | null][])" :key="k" type="button" :class="`z-cmpx-tab is-${k}`" role="tab" :data-cmpx-tab="k" aria-selected="false" :disabled="!(list && list.length)"><i></i>{{ t(label) }} <b>{{ fmt(n) }}</b></button>
       </div>
-      <template v-for="[k, list] in ([['back', cmp.c.backNames], ['gone', cmp.c.goneNames]] as [string, string[]][])" :key="k">
+      <template v-for="[k, list] in ([['back', cmp.c.backNames], ['new', cmp.c.newNames || []], ['gone', cmp.c.goneNames]] as [string, string[]][])" :key="k">
         <div v-if="list.length" :class="`z-cmpx-names is-${k}`" :data-cmpx-list="k" hidden>
           <a v-for="n in list" :key="n" class="z-cmpx-chip" :href="`/users/${encodeURIComponent(n)}`"><span class="z-cmpx-av">{{ String(n).trim().charAt(0).toUpperCase() }}</span>{{ n }}</a>
         </div>
@@ -186,6 +199,29 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
     </div>
   </div>
         <EvStats :event="event" :stats="d.stats" :word-count="d.wordCount" />
+<div v-if="lens || heat" class="row row-cards mb-3">
+  <div v-if="lens" :class="heat ? 'col-lg-5' : 'col-12'">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-ruler-measure me-2"></i>{{ t('Article length') }}</h3><div class="card-actions text-secondary small">{{ t('Words') }}</div></div>
+      <div class="card-body"><ZChart :spec="lenSpec" :label="t('Article length')" /></div>
+    </div>
+  </div>
+  <div v-if="heat" :class="lens ? 'col-lg-7' : 'col-12'">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-time me-2"></i>{{ t('When entries come in') }}</h3><div class="card-actions text-secondary small">{{ contest.timezone || 'UTC' }}</div></div>
+      <div class="card-body">
+        <div class="z-wkh" role="img" :aria-label="t('When entries come in')">
+          <template v-for="(row, wd) in heat.H" :key="wd">
+            <span class="z-wkh-day">{{ dayNames[wd] }}</span>
+            <i v-for="(n, h) in row" :key="h" :class="`z-wkh-c is-${heatLevel(n)}`" :title="`${dayNames[wd]} ${digits(String(h).padStart(2, '0'))}:00 · ${fmt(n)}`"></i>
+          </template>
+          <span></span><span v-for="h in 24" :key="'h' + h" class="z-wkh-hr">{{ (h - 1) % 6 === 0 ? digits(h - 1) : '' }}</span>
+        </div>
+        <div class="z-wkh-key small text-secondary"><span>{{ t('Fewer') }}</span><i v-for="l in 5" :key="l" :class="`z-wkh-c is-${l - 1}`"></i><span>{{ t('More') }}</span></div>
+      </div>
+    </div>
+  </div>
+</div>
 <div v-if="growth" class="row row-cards mb-3">
   <div class="col-12">
     <div class="card">

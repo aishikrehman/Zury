@@ -91,7 +91,7 @@ export function eventFile(c: Loose, { site, t = (s: string) => s }: { site: stri
 
 // ---- The event's data out.
 export const DATASETS: Record<string, string> = { entries: 'Entries', results: 'Results', people: 'People', reviews: 'Reviews', summary: 'Summary report' };
-export const FORMATS: Record<string, string> = { csv: 'CSV', xls: 'Excel', wiki: 'Wikitext', md: 'Markdown' };
+export const FORMATS: Record<string, string> = { csv: 'CSV', xls: 'Excel', wiki: 'Wikitext', md: 'Markdown', txt: 'Text', json: 'JSON' };
 type Table = { columns: unknown[]; rows: unknown[][] };
 export type File = { body: string; type: string; ext: string };
 
@@ -146,6 +146,19 @@ export function render({ columns, rows }: Table, format: string, title: string):
   if (format === 'md') {
     const body = `# ${title}\n\n| ${columns.map(esc.md).join(' | ')} |\n|${columns.map(() => ' --- ').join('|')}|\n` + rows.map((r) => `| ${r.map(esc.md).join(' | ')} |`).join('\n') + '\n';
     return { body, type: 'text/markdown; charset=utf-8', ext: 'md' };
+  }
+  if (format === 'txt') {
+    // Plain text: columns padded to line up (wide scripts count as one each; close enough for a text file).
+    const cells = [columns, ...rows].map((r) => r.map((v) => String(v ?? '').replace(/\s+/g, ' ')));
+    const width = columns.map((_, i) => Math.max(...cells.map((r) => [...(r[i] || '')].length)));
+    const line = (r: string[]) => r.map((v, i) => v + ' '.repeat(Math.max(0, width[i] - [...v].length))).join('  ').trimEnd();
+    const body = [title, '', line(cells[0]), width.map((w) => '-'.repeat(w)).join('  '), ...cells.slice(1).map(line), ''].join('\n');
+    return { body, type: 'text/plain; charset=utf-8', ext: 'txt' };
+  }
+  if (format === 'json') {
+    // One object per row, keyed by the column names.
+    const keys = columns.map((c) => String(c).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'value');
+    return { body: JSON.stringify({ title, rows: rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i] ?? null]))) }, null, 2) + '\n', type: 'application/json; charset=utf-8', ext: 'json' };
   }
   throw new ControlError('Unknown format.');
 }

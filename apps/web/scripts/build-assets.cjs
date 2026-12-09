@@ -181,7 +181,7 @@ async function main() {
   const style = banner + fonts() + build('node_modules/@tabler/core/dist/css/tabler.css', 'tabler') + build('src/styles/zury.css', 'zury');
   // Icons keep a stylesheet of their own next to their font.
   fs.writeFileSync(path.join(ROOT, 'public/icons/icons.css'), `/*! Tabler Icons, MIT licence. Built by apps/web/scripts/build-assets.cjs. */\n${await icons()}`);
-  fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), dropUnusedVars(style));
+  fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), dropOverridden(dropUnusedVars(style)));
   // A built site already there (a server running on it): it gets the new files at once, without a full rebuild.
   const dist = path.join(ROOT, 'dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
@@ -203,6 +203,31 @@ function dropUnusedVars(css) {
     if (next === css) return css;
     css = next;
   }
+}
+
+// A declaration that a later rule with the very same selector, in the same @media/@supports, sets again
+// (and no weaker: a later !important beats anything, a later plain one only a plain one) never shows: it goes,
+// and so does a rule left with nothing. Same selector, same place in the cascade, so nothing on a page changes.
+function dropOverridden(css) {
+  const postcss = require(require.resolve('postcss', { paths: [ROOT] }));
+  const root = postcss.parse(css);
+  const where = (n) => { const a = []; for (let p = n.parent; p && p.type !== 'root'; p = p.parent) if (p.type === 'atrule') a.unshift(`@${p.name} ${p.params}`); return a.join('|'); };
+  const decls = [];
+  root.walkDecls((d) => {
+    if (d.parent.type !== 'rule' || /@(font-face|keyframes|-webkit-keyframes|page)/.test(where(d))) return;
+    decls.push([`${where(d)}||${d.parent.selector.replace(/\s+/g, ' ').trim()}||${d.prop.toLowerCase()}`, d]);
+  });
+  const later = new Map();
+  for (let i = decls.length - 1; i >= 0; i -= 1) {
+    const [key, d] = decls[i];
+    const seen = later.get(key);
+    // Kept: a value repeated inside one rule (a fallback for older browsers: 100vh then 100dvh), vendor-prefixed
+    // values and custom properties.
+    if (seen && (seen.important || !d.important) && seen.rule !== d.parent && !/^--/.test(d.prop) && !/^-[a-z]+-/.test(String(d.value))) d.remove();
+    else if (!seen || (d.important && !seen.important)) later.set(key, { important: d.important || !!(seen && seen.important), rule: d.parent });
+  }
+  root.walkRules((r) => { if (!r.nodes.length) r.remove(); });
+  return root.toString();
 }
 
 module.exports = { words, used };

@@ -1,18 +1,24 @@
-// Zury's service worker: lets Zury be installed as an app, shows a short page when
-// there is no connection, and shows push notifications. Pages themselves are never kept (they are personal
-// and change).
-const CACHE = 'zury-v3';
+// Zury's service worker: lets Zury be installed as an app, opens pages seen before when there is no connection
+// (with the answers they had then; the page says it is offline), and shows push notifications.
+// - Pages and API answers: from the network; each good answer is kept, and given back only when the network
+//   fails. Signing out forgets them all (they are personal).
+// - Built files with their version in the name (/assets/…, ?v=…): kept for good, from the cache first.
+// - Fonts, icons and pictures of the site: the cache first, the network to refresh it.
+const CACHE = 'zury-v4';
+const DATA = 'zury-data-v1';
 const KEPT = ['/images/logo.svg', '/images/app-192.png'];
+const MAX_DATA = 300;
+const SHELL = '/__page';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(KEPT)).catch(() => null).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== DATA).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// No connection: a plain page in the site's language (the browser's own), with a way to try again.
+// No connection and the page never seen: a plain page in the site's language (the browser's own), with a way to try again.
 function offline() {
   const bn = /^bn\b/i.test((self.navigator && self.navigator.language) || '');
   const [title, text, again] = bn ? ['সংযোগ নেই', 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।', 'আবার চেষ্টা'] : ['Offline', 'There is no internet connection.', 'Try again'];
@@ -22,12 +28,49 @@ function offline() {
   return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
-// Only page loads are touched: from the network, or the offline page when it fails.
-// The offline page's own pictures come from the cache when the network fails.
+// Keep a good answer (a copy) and drop the oldest past MAX_DATA.
+async function keep(req, res) {
+  if (!res || !res.ok || res.type !== 'basic') return;
+  const c = await caches.open(DATA);
+  if (req.mode === 'navigate') await c.put(SHELL, res.clone());
+  await c.put(req, res);
+  const ks = await c.keys();
+  for (const k of ks.slice(0, Math.max(0, ks.length - MAX_DATA))) await c.delete(k);
+}
+// From the network, kept; the kept copy when the network fails.
+function networkFirst(e, fallback) {
+  return fetch(e.request).then((res) => { const copy = res.clone(); e.waitUntil(keep(e.request, copy).catch(() => null)); return res; })
+    .catch(() => caches.match(e.request, { cacheName: DATA }).then((hit) => hit || fallback()));
+}
+// From the cache when there; else the network, kept.
+function cacheFirst(e, refresh) {
+  return caches.open(CACHE).then((c) => c.match(e.request).then((hit) => {
+    const net = fetch(e.request).then((res) => { if (res.ok) e.waitUntil(c.put(e.request, res.clone())); return res; });
+    if (hit) { if (refresh) e.waitUntil(net.catch(() => null)); return hit; }
+    return net;
+  }));
+}
+
 self.addEventListener('fetch', (e) => {
-  if (e.request.mode === 'navigate') return e.respondWith(fetch(e.request).catch(offline));
-  const url = new URL(e.request.url);
-  if (url.origin === self.location.origin && KEPT.includes(url.pathname)) e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  // Signing out: everything kept for this person goes.
+  if (/^\/logout(\/|$)/.test(url.pathname)) { e.waitUntil(caches.delete(DATA)); return; }
+  if (req.mode === 'navigate') {
+    if (/^\/(login|auth|api|calendar)(\/|$)/.test(url.pathname)) return e.respondWith(fetch(req).catch(offline));
+    // A page not kept itself: the last page kept (the app is one page; it draws this address from the API
+    // answers kept), else the plain offline page.
+    return e.respondWith(networkFirst(e, () => caches.match(SHELL, { cacheName: DATA }).then((hit) => hit || offline())));
+  }
+  if (url.pathname.startsWith('/api/')) {
+    // Live parts (presence, chat streams, notification counts as events) are never kept.
+    if (/^\/api\/(presence|live|events\/stream|chat\/stream)/.test(url.pathname) || req.headers.get('accept') === 'text/event-stream') return;
+    return e.respondWith(networkFirst(e, () => new Response(JSON.stringify({ error: 'Offline' }), { status: 503, headers: { 'Content-Type': 'application/json' } })));
+  }
+  if (url.pathname.startsWith('/assets/') || (/^\/(css|icons)\//.test(url.pathname) && url.searchParams.has('v'))) return e.respondWith(cacheFirst(e, false));
+  if (/^\/(fonts|vendor|icons|images)\//.test(url.pathname) || KEPT.includes(url.pathname)) return e.respondWith(cacheFirst(e, true));
 });
 
 self.addEventListener('push', (e) => {

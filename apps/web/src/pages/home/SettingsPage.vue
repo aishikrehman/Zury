@@ -5,6 +5,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { api, ApiError } from '@/lib/api';
 import { shell, text } from '@/lib/shell';
+import { display } from '@zury/shared';
 import { setTitle } from '@/lib/title';
 import { sayReply } from '@/components/event/orgPost';
 import EvAvatar from '@/components/event/EvAvatar.vue';
@@ -145,6 +146,12 @@ function uiSet(key: string, cls: string, on: boolean) {
   fetch(`/api/preferences/display?${key}=${on ? 1 : 0}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
 }
 
+// The review page: full screen, both or normal; saved in the background, no reload.
+function reviewModeSet(mode: string) {
+  if (shell.ui) (shell.ui as Record<string, unknown>).reviewMode = mode;
+  fetch(`/api/preferences/display?reviewMode=${encodeURIComponent(mode)}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
+}
+
 // The language field suggests languages as one types.
 let timer: number | undefined;
 function findLangs(q: string) {
@@ -214,7 +221,13 @@ function findLangs(q: string) {
 
       <section class="z-set-card" id="access">
         <div class="z-set-head"><i class="ti ti-accessible"></i>{{ t('Accessibility') }}</div>
-        <div v-for="o in S.switches" :key="o.key" class="z-set-row">
+        <div class="z-set-row">
+          <div class="z-set-what"><label for="ui-reviewMode"><i class="ti ti-grid-scan"></i>{{ t('Review page') }}</label></div>
+          <div class="z-set-ctl"><select id="ui-reviewMode" class="form-select" :value="shell.ui?.reviewMode || 'full'" @change="reviewModeSet(($event.target as HTMLSelectElement).value)">
+            <option v-for="key in display.REVIEW_MODES" :key="key" :value="key">{{ t(display.REVIEW_MODE_LOOK[key].label) }}</option>
+          </select></div>
+        </div>
+        <div v-for="o in S.switches" :key="o.key" class="z-set-row" :hidden="o.key === 'reviewFull' && (shell.ui?.reviewMode || 'full') !== 'both'">
           <div class="z-set-what"><label :for="`ui-${o.key}`"><i :class="`ti ti-${o.icon}`"></i>{{ t(o.label) }}</label></div>
           <div class="z-set-ctl"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" :id="`ui-${o.key}`" :data-ui-set="o.key" :data-ui-class="o.cls" :checked="!!S.ui[o.key]" @change="uiSet(o.key, o.cls, ($event.target as HTMLInputElement).checked)"></label></div>
         </div>

@@ -8,14 +8,10 @@ import { shell } from './shell';
 import { escapeHtml as esc } from './html';
 import { zDialog } from './dialog';
 import { appear, closestTo, load, locale, store, zt, REFRESHED } from './uiBase';
-import { installDatePicker } from './datePicker';
-import { initCertTool } from './certTool';
 import { wikiLang } from './wikiKind';
-import { initPhotoMap } from './photoMap';
 import { installPeople } from './uiPeople';
 
 export { zDialog } from './dialog';
-export { dateRefresh } from './datePicker';
 export { refreshed } from './uiBase';
 
 // Pages that still ask with their own window.confirm/prompt in their submit handler (ReviewWindow.vue: reopen,
@@ -845,7 +841,7 @@ export function installUi(): void {
       }
     });
   }
-  appear('[data-cert-tool]', (f) => initCertTool(f as HTMLFormElement));
+  appear('[data-cert-tool]', (f) => { void import('./certTool').then((m) => m.initCertTool(f as HTMLFormElement)); });
 
   // ---------------------------------------------------------------------------------------------------
   // Tabs that switch parts of one page without a reload: <a data-pane-link="x" href="#x"> shows [data-pane="x"].
@@ -890,6 +886,40 @@ export function installUi(): void {
     const links = [...card.querySelectorAll<HTMLElement>('.z-config-tabs :is([data-step-link], [data-pane-link])')];
     const paneOf = (a: HTMLElement): HTMLElement | null => (a.dataset.paneLink ? card.querySelector(`[data-pane="${a.dataset.paneLink}"]`) : card.querySelector(a.getAttribute('href') || ''));
     const label = (a: HTMLElement): string => ((a.querySelector('.z-step-label') || a).textContent || '').trim();
+    // A card with a save bar at its foot: the two arrows sit at its start, the save button at its end, on one
+    // line; they follow the open tab.
+    const foot = card.querySelector<HTMLElement>('[data-form-footer]');
+    if (foot && !card.querySelector('[data-wizard-back]')) {
+      if (card.dataset.tabSteps) return;
+      const bar = document.createElement('div');
+      bar.className = 'z-foot-steps';
+      const mk = (dir: 'prev' | 'next'): HTMLButtonElement => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-icon btn-ghost-secondary z-tab-step is-' + dir;
+        b.innerHTML = `<i class="ti ti-chevron-${dir === 'prev' ? 'left' : 'right'}"></i>`;
+        b.addEventListener('click', () => { const to = links[Number(b.dataset.to)]; if (to) { to.click(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+        return b;
+      };
+      const prev = mk('prev'); const next = mk('next');
+      bar.append(prev, next);
+      foot.prepend(bar);
+      const update = (): void => {
+        const i = links.findIndex((a) => a.classList.contains('active') || !!a.closest('.step-item.active') || a.getAttribute('aria-selected') === 'true');
+        for (const [b, j] of [[prev, i - 1], [next, i + 1]] as [HTMLButtonElement, number][]) {
+          const to = i >= 0 ? links[j] : undefined;
+          b.disabled = !to;
+          b.dataset.to = String(j);
+          b.title = to ? label(to) : '';
+          b.setAttribute('aria-label', b.title || '—');
+        }
+      };
+      update();
+      const watch = new MutationObserver(update);
+      links.forEach((a) => { watch.observe(a, { attributes: true, attributeFilter: ['class', 'aria-selected'] }); const li = a.closest('.step-item'); if (li) watch.observe(li, { attributes: true, attributeFilter: ['class'] }); });
+      card.dataset.tabSteps = '1';
+      return;
+    }
     links.forEach((a, i) => {
       const pane = paneOf(a);
       if (!pane || pane.querySelector(':scope > .z-tab-steps')) return;
@@ -1137,7 +1167,7 @@ export function installUi(): void {
     appear('[data-pstrip]', (row) => { fit(row); requestAnimationFrame(() => fit(row)); });
   }
 
-  appear('[data-map]', initPhotoMap);
+  appear('[data-map]', (el) => { void import('./photoMap').then((m) => m.initPhotoMap(el as HTMLElement)); });
 
   // A reviewer's note: the speech icon by their name. Pointing at it shows the note in a small card by the icon
   // (below, or above when there's no room); a click or tap keeps it open until a click elsewhere, Esc, or the icon
@@ -1256,5 +1286,7 @@ export function installUi(): void {
   document.addEventListener('change', (e) => { const t = e.target; if (t instanceof HTMLSelectElement && t.matches('select[name="timezone"]')) dayStart(); });
 
   installPeople();
-  installDatePicker();
+  // The date picker's code comes the first time a page has a date field (most pages have none).
+  let dates = false;
+  appear('input[type="date"], input[type="datetime-local"]', () => { if (dates) return; dates = true; void import('./datePicker').then((m) => m.installDatePicker()); });
 }
