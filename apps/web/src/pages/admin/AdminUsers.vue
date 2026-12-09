@@ -43,9 +43,7 @@ const pagesList = computed(() => Array.from({ length: d.value ? d.value.pages : 
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="users" />
-<div class="page-body">
-  <div class="container-xl">
+<AdminHeader tab="users">
     <div class="card">
       <div class="card-header flex-wrap gap-2">
         <form method="get" action="/admin/users" class="d-flex flex-wrap gap-2 w-100" @input="onInput" @change="onChange" @submit.stop="onFilterSubmit">
@@ -109,7 +107,6 @@ const pagesList = computed(() => Array.from({ length: d.value ? d.value.pages : 
         </ul>
       </div>
     </div>
-  </div>
-</div>
+</AdminHeader>
 </div>
 </template>

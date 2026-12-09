@@ -3,8 +3,9 @@ import type { RouteRecordRaw } from 'vue-router';
 
 const routes: RouteRecordRaw[] = [
   { path: '/admin', component: () => import('./AdminApprovals.vue') },
-  { path: '/admin/events', component: () => import('./AdminApprovals.vue') },
-  { path: '/admin/overview', component: () => import('./AdminOverview.vue') },
+  { path: '/admin/events', component: () => import('./AdminEvents.vue') },
+  { path: '/admin/activity', component: () => import('./AdminActivity.vue') },
+  { path: '/admin/overview', component: () => import('./AdminApprovals.vue') },
   { path: '/admin/users', component: () => import('./AdminUsers.vue') },
   { path: '/admin/permissions', component: () => import('./AdminPermissions.vue') },
   { path: '/admin/features', component: () => import('./AdminFeatures.vue') },

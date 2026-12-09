@@ -1,25 +1,22 @@
-<!-- Administration › Overview: the site's figures, the last 30 days'
-     activity, events by type and by status, and the wikis with the most entries. -->
+<!-- Administration's overview around its first page: the site's figures on top, the page (slot) in the middle,
+     then the last 30 days' activity, events by type and status, and the wikis with the most entries. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed } from 'vue';
-import { setTitle } from '@/lib/title';
-import AdminHeader from './AdminHeader.vue';
-import ErrorPage from './ErrorPage.vue';
+import { computed, onMounted, shallowRef } from 'vue';
+import { api } from '@/lib/api';
 import ZChart from './ZChart.vue';
-import { useAdmin } from './useAdmin';
 import { t, fmt } from './kit';
 
-const { data: d, error, onClick } = useAdmin(() => '/api/admin/overview');
-setTitle('Administration — Zury');
+const d = shallowRef<any>(null);
+onMounted(async () => { d.value = await api<any>('/api/admin/overview').catch(() => null); });
 
 const tiles = computed(() => {
   const s = (d.value && d.value.stats) || {};
   return [
-    ['hourglass', 'orange', 'Waiting for approval', (d.value && d.value.approvalsTotal) || 0, '/admin'],
+    ['hourglass', 'orange', 'Waiting for approval', (d.value && d.value.approvalsTotal) || 0, '#approvals'],
     ['player-play', 'green', 'Active', s.active, '/events/active'],
-    ['calendar-event', 'blue', 'Events', s.contests, '/admin#events'],
-    ['files', 'purple', 'Entries', s.entries, '/admin#events'],
+    ['calendar-event', 'blue', 'Events', s.contests, '/admin/events'],
+    ['files', 'purple', 'Entries', s.entries, '/admin/events?sort=entries'],
     ['users', 'primary', 'Users', s.users, '/admin/users'],
   ] as [string, string, string, number, string][];
 });
@@ -32,17 +29,14 @@ const statusColor = (k: string) => { if (k === 'notApproved') return 'orange'; i
 const wikis = computed(() => Object.entries(p.value.submissionsByWiki || {}) as [string, number][]);
 const maxWiki = computed(() => Math.max(1, ...wikis.value.map((w) => w[1])));
 const wikiLocal = (w: string) => (d.value && d.value.wikiNames[w]) || w;
-const activitySpec = computed(() => ({ type: 'line', height: 260, legend: true, series: [{ name: 'Submissions', data: p.value.submissions.values }, { name: 'New users', data: p.value.signups.values }], labels: p.value.submissions.labels, colors: ['primary', 'green'] }));
-const typeSpec = computed(() => ({ type: 'donut', height: 260, series: typeKeys.value.map((k) => p.value.eventsByType[k]), labels: typeKeys.value.map((k) => (d.value.types || {})[k] || k), colors: ['blue', 'green', 'purple', 'orange'], totalLabel: 'Events' }));
-const statusSpec = computed(() => ({ type: 'bar', height: 220, distributed: true, series: [{ name: 'Events', data: statusKeys.value.map((k) => p.value.eventsByStatus[k]) }], labels: statusKeys.value.map(statusLabel), colors: statusKeys.value.map(statusColor) }));
+const activitySpec = computed(() => ({ type: 'line', height: 260, legend: true, series: [{ name: t('Submissions'), data: p.value.submissions.values }, { name: t('New users'), data: p.value.signups.values }], labels: p.value.submissions.labels, colors: ['primary', 'green'] }));
+const typeSpec = computed(() => ({ type: 'donut', height: 260, series: typeKeys.value.map((k) => p.value.eventsByType[k]), labels: typeKeys.value.map((k) => t((d.value.types || {})[k] || k)), colors: ['blue', 'green', 'purple', 'orange'], totalLabel: t('Events') }));
+const statusSpec = computed(() => ({ type: 'bar', height: 220, distributed: true, series: [{ name: t('Events'), data: statusKeys.value.map((k) => p.value.eventsByStatus[k]) }], labels: statusKeys.value.map(statusLabel), colors: statusKeys.value.map(statusColor) }));
 </script>
 
 <template>
-<ErrorPage v-if="error" :status="error.status" :message="error.message" />
-<div v-else-if="d" @click="onClick">
-<AdminHeader tab="overview" :pending-count="d.approvalsTotal" />
-<div class="page-body">
-  <div class="container-xl">
+<div>
+  <template v-if="d">
     <div class="row row-cards row-cols-2 row-cols-md-3 row-cols-xl-5 mb-4">
       <div v-for="[icon, color, label, value, href] in tiles" :key="icon" class="col">
         <a :href="href" class="card card-sm card-link h-100">
@@ -58,7 +52,10 @@ const statusSpec = computed(() => ({ type: 'bar', height: 220, distributed: true
         </a>
       </div>
     </div>
-    <div class="row row-cards mb-4">
+  </template>
+  <slot />
+  <template v-if="d">
+    <div class="row row-cards mt-4">
       <div class="col-lg-8">
         <div class="card">
           <div class="card-header"><h3 class="card-title">{{ t("Activity, last 30 days") }}</h3></div>
@@ -90,15 +87,6 @@ const statusSpec = computed(() => ({ type: 'bar', height: 220, distributed: true
         </div>
       </div>
     </div>
-    <div class="row row-cards">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-header"><h3 class="card-title">{{ t("Zury administration") }}</h3></div>
-          <div class="card-body text-secondary">{{ t("Only administrators and superusers can delete events, data and series.") }}</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
+  </template>
 </div>
 </template>

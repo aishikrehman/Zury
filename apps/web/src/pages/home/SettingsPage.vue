@@ -4,7 +4,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { api, ApiError } from '@/lib/api';
-import { display } from '@zury/shared';
 import { shell, text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import { sayReply } from '@/components/event/orgPost';
@@ -31,7 +30,7 @@ async function load() {
 }
 load();
 
-const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['access', 'accessible', 'Accessibility'], ['app', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar']];
+const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['access', 'accessible', 'Accessibility'], ['device', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar']];
 
 // The app card: this device's push switch.
 const pushable = canPush();
@@ -156,21 +155,22 @@ function findLangs(q: string) {
 
 <template>
 <AccountHeader tab="settings">
-<div v-if="S" class="col-12">
-  <div class="z-set">
-    <nav class="z-set-nav" :aria-label="t('Settings')">
-      <a v-for="([id, icon, label], i) in sections" :key="id" :href="`#${id}`" :class="i === 0 ? 'is-on' : ''" data-set-link><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span></a>
-    </nav>
-
-    <div class="z-set-main">
-      <section class="z-set-card" id="account">
-        <div class="z-set-hero">
+<template v-if="S" #side>
+        <div class="z-prof-id">
           <EvAvatar :u="S.me" size="xl" />
-          <div class="min-w-0">
-            <div class="z-set-name">{{ S.me.username }}</div>
-            <div class="text-secondary small">{{ S.me.homeWiki }}</div>
-          </div>
+          <h2 class="z-prof-side-name">{{ S.me.username }}</h2>
+          <span class="small text-secondary"><i class="ti ti-home me-1"></i>{{ S.me.homeWiki }}</span>
         </div>
+</template>
+<template v-if="S" #nav>
+        <nav class="z-prof-side-nav" :aria-label="t('Settings')">
+          <a v-for="([id, icon, label], i) in sections" :key="id" :href="`#${id}`" :class="i === 0 ? 'is-on' : ''" data-set-link><i :class="`ti ti-${icon}`"></i>{{ t(label) }}</a>
+        </nav>
+</template>
+<template v-if="S" #default>
+     <div class="z-set-grid">
+      <section class="z-set-card" id="account">
+        <div class="z-set-head"><i class="ti ti-user-circle"></i>{{ t('Account') }}</div>
         <form action="/user/settings/avatar" method="post" class="z-set-row" @submit.prevent="saveAvatar($event as SubmitEvent)">
           <div class="z-set-what"><label for="avatar-file"><i class="ti ti-photo"></i>{{ t('Profile picture') }}</label><small>{{ t('A file from Wikimedia Commons') }}</small></div>
           <div class="z-set-ctl">
@@ -214,22 +214,16 @@ function findLangs(q: string) {
 
       <section class="z-set-card" id="access">
         <div class="z-set-head"><i class="ti ti-accessible"></i>{{ t('Accessibility') }}</div>
-        <div class="z-set-row">
-          <div class="z-set-what"><label><i class="ti ti-grid-scan"></i>{{ t('Review page') }}</label></div>
-          <div class="z-set-ctl"><div class="z-dpick-seg" role="group" :aria-label="t('Review page')">
-            <a v-for="key in display.REVIEW_MODES" :key="key" :href="`/preferences/display?reviewMode=${key}&next=/user/settings`" :class="(shell.ui?.reviewMode || 'full') === key ? 'active' : ''" :data-ui-review="key" :aria-pressed="(shell.ui?.reviewMode || 'full') === key" :title="t(display.REVIEW_MODE_LOOK[key].label)"><i :class="`ti ti-${display.REVIEW_MODE_LOOK[key].icon}`"></i><span>{{ t(display.REVIEW_MODE_LOOK[key].label) }}</span></a>
-          </div></div>
-        </div>
-        <div v-for="o in S.switches" :key="o.key" class="z-set-row" :hidden="o.key === 'reviewFull' && (shell.ui?.reviewMode || 'full') !== 'both'">
+        <div v-for="o in S.switches" :key="o.key" class="z-set-row">
           <div class="z-set-what"><label :for="`ui-${o.key}`"><i :class="`ti ti-${o.icon}`"></i>{{ t(o.label) }}</label></div>
           <div class="z-set-ctl"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" :id="`ui-${o.key}`" :data-ui-set="o.key" :data-ui-class="o.cls" :checked="!!S.ui[o.key]" @change="uiSet(o.key, o.cls, ($event.target as HTMLInputElement).checked)"></label></div>
         </div>
       </section>
 
-      <section class="z-set-card" id="app" data-pwa>
+      <section class="z-set-card" id="device" data-pwa>
         <div class="z-set-head"><i class="ti ti-device-mobile"></i>{{ t('App') }}</div>
         <div class="z-set-row">
-          <div class="z-set-what"><label><i class="ti ti-download"></i>{{ t('Install Zury') }}</label><small data-pwa-state>{{ pwa.installed ? t('Installed on this device') : t('Opens like an app, from the home screen.') }}</small></div>
+          <div class="z-set-what"><label><i class="ti ti-download"></i>{{ t('Install Zury') }}</label><small data-pwa-state>{{ pwa.installed ? t('Installed on this device') : pwa.canInstall ? t('Opens like an app, from the home screen.') : t('In the browser menu, choose Install app or Add to Home screen.') }}</small></div>
           <div class="z-set-ctl"><button class="btn" type="button" data-pwa-install :hidden="!pwa.canInstall" @click="install"><i class="ti ti-download me-1"></i>{{ t('Install') }}</button></div>
         </div>
         <div class="z-set-row">
@@ -247,8 +241,7 @@ function findLangs(q: string) {
           </div>
         </div>
       </section>
-    </div>
-  </div>
-</div>
+     </div>
+</template>
 </AccountHeader>
 </template>

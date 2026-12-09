@@ -1,5 +1,6 @@
-<!-- The account pages' frame: title, the Profile / Dashboard / Settings switch, then the page
-     Slots: default (the page), actions. -->
+<!-- The account pages' frame, shared by Profile, Dashboard and Settings: one sidebar card (who you are,
+     then the page's own sections) beside the page; the Profile / Dashboard / Settings switch above, at the end.
+     Slots: default (the page), side (replaces the plain "who" block), nav (the page's own section links), actions. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { shell, text } from '@/lib/shell';
@@ -11,23 +12,34 @@ const tabs = computed(() => [
   ['dashboard', '/dashboard', 'layout-dashboard', t('Dashboard')],
   ['settings', '/user/settings', 'settings', t('Settings')],
 ]);
+const me = computed(() => shell.user);
 const current = computed(() => tabs.value.find(([key]) => key === props.tab));
 </script>
 
 <template>
 <div class="page-body">
   <div class="container-xl">
-    <div class="row g-4 z-account-row">
-      <div class="col-12">
-        <div class="z-account-bar mb-3">
-          <h1 v-if="tab !== 'dashboard'" class="z-account-title"><template v-if="current"><i :class="`ti ti-${current[2]}`"></i>{{ current[3] }}</template></h1>
-          <nav class="z-seg ms-auto" :aria-label="t('Account')">
-            <RouterLink v-for="[key, href, icon, label] in tabs" :key="key" :to="href" :class="key === tab ? 'active' : ''" :aria-current="key === tab ? 'page' : undefined"><i :class="`ti ti-${icon}`"></i>{{ label }}</RouterLink>
-          </nav>
-          <div v-if="$slots.actions" class="btn-list"><slot name="actions" /></div>
+    <div class="z-account-bar mb-4">
+      <h1 v-if="tab !== 'dashboard' && current" class="z-account-title"><i :class="`ti ti-${current[2]}`"></i>{{ current[3] }}</h1>
+      <nav class="z-seg ms-auto" :aria-label="t('Account')">
+        <RouterLink v-for="[key, href, icon, label] in tabs" :key="key" :to="href" :class="key === tab ? 'active' : ''" :aria-current="key === tab ? 'page' : undefined"><i :class="`ti ti-${icon}`"></i>{{ label }}</RouterLink>
+      </nav>
+      <div v-if="$slots.actions" class="btn-list"><slot name="actions" /></div>
+    </div>
+    <div class="row g-4 z-prof-layout z-acct">
+      <aside class="col-lg-4 col-xl-3">
+        <div class="card z-prof-side">
+          <slot name="side">
+            <div v-if="me" class="z-prof-id">
+              <span v-if="me.avatarUrl" class="avatar avatar-xl rounded-circle" :style="`background-image: url('${me.avatarUrl}')`" role="img" :aria-label="me.username"></span>
+              <span v-else class="avatar avatar-xl rounded-circle bg-primary-lt">{{ me.username.charAt(0).toUpperCase() }}</span>
+              <div class="z-prof-side-name">{{ me.username }}</div>
+            </div>
+          </slot>
+          <slot name="nav" />
         </div>
-      </div>
-      <div class="col-12" :data-live="tab === 'dashboard' ? '' : undefined">
+      </aside>
+      <div class="col-lg-8 col-xl-9" :data-live="tab === 'dashboard' ? '' : undefined">
         <slot />
       </div>
     </div>

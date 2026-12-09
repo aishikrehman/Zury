@@ -231,7 +231,7 @@ const DATE_STYLES = {
 // {{KEY|filter|filter:arg}}: each filter changes the shown text in turn; unknown ones are skipped.
 function applyFilters(value, raw, filters, ctx) {
   let v = value == null ? '' : String(value).slice(0, 2000);
-  const lang = ctx.lang || 'bn';
+  const lang = ctx.lang || 'en';
   for (const f of filters.slice(0, 12)) {
     const i = f.indexOf(':');
     const name = (i < 0 ? f : f.slice(0, i)).trim().toLowerCase();
@@ -332,7 +332,8 @@ const xml = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</
 function values(r, { id, url, t = (s) => s }) {
   const c = r.contest;
   const f = r.facts || {};
-  const lang = c.language || 'bn';
+  // The event's own language, else its wiki's (bnwiki → bn), else the site default.
+  const lang = c.language || String(c.primaryWiki || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-') || 'en';
   const num = (n) => (n == null || n === '' ? '' : new Intl.NumberFormat(lang).format(n));
   const date = (d) => {
     if (!d) return '';

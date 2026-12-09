@@ -15,6 +15,7 @@ import { CONTEST_STATUSES, CONTEST_TYPES, wikiLocalFor } from '../../eventLook';
 import * as features from '../../features';
 import * as svc from '../../lib/admin/service';
 import * as db from '../../lib/admin/database';
+import * as upkeep from '../../lib/admin/health';
 import { recountAll, recountProgress } from '../../lib/event-part/patrolWatch';
 
 const { PERMISSIONS, PLATFORM_ROLES, EVENT_ROLES } = registry;
@@ -81,6 +82,31 @@ export default async function adminRoutes(app: FastifyInstance) {
   app.get<G>('/admin/events', { preHandler: need('accessAdmin') }, async (req: R) => {
     const qs = new URLSearchParams(Object.entries(req.query || {}).filter(([, v]) => typeof v === 'string' && v) as [string, string][]).toString();
     return { redirect: '/admin' + (qs ? '?' + qs : '') + '#events' };
+  });
+
+  // The activity log: who did what, newest first; by kind of action, person or event, a page at a time.
+  app.get<G>('/admin/activity', { preHandler: need('accessAdmin') }, async (req: R, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const qy = req.query || {};
+    const page = Math.max(1, Math.min(100000, parseInt(qy.page, 10) || 1));
+    const perPage = 50;
+    const action = typeof qy.action === 'string' ? qy.action.slice(0, 80) : '';
+    const who = typeof qy.who === 'string' ? qy.who.trim().slice(0, 85) : '';
+    const where: Loose = {
+      ...(action && (action.endsWith('.') ? { action: { startsWith: action } } : { action })),
+      ...(who && { actor: { username: { contains: who } } }),
+    };
+    const [rows, total, kinds] = await Promise.all([
+      prisma.auditLog.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * perPage, take: perPage, include: { actor: { select: { username: true, avatarUrl: true } }, contest: { select: { id: true, title: true, path: true } } } }),
+      prisma.auditLog.count({ where }),
+      prisma.auditLog.groupBy({ by: ['action'], _count: { _all: true }, orderBy: { action: 'asc' } }),
+    ]);
+    const list = rows.map((r) => {
+      let details: unknown = null;
+      try { details = r.details ? JSON.parse(r.details) : null; } catch { details = r.details; }
+      return { id: r.id, action: r.action, entityType: r.entityType, entityId: r.entityId, at: r.createdAt, actor: r.actor, contest: r.contest ? { ...r.contest, path: r.contest.path || `/contest/${r.contest.id}` } : null, details };
+    });
+    return { list, total, page, pages: Math.max(1, Math.ceil(total / perPage)), action, who, kinds: kinds.map((k) => [k.action, k._count._all]) };
   });
 
   app.get<G>('/admin/overview', { preHandler: need('accessAdmin') }, async (req: R, reply) => {
@@ -160,7 +186,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       maintain ? svc.status() : null,
       isSuperuser(req) ? prisma.chatMessage.count().catch(() => null) : null,
     ]);
-    return { ...v, status, chatCount, wordsRecount: maintain ? recountProgress() : null };
+    const health = maintain ? await upkeep.health().catch(() => null) : null;
+    return { ...v, status, chatCount, health, wordsRecount: maintain ? recountProgress() : null };
   });
 
   // ---- Actions
@@ -257,6 +284,14 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (!['sessions', 'activity'].includes(req.params.task)) throw new HttpError(404, 'Not Found');
     const removed = await svc.cleanUp({ actorId: req.user!.id, task: req.params.task });
     return { ok: true, success: say('{n} rows removed.', { n: removed }) };
+  });
+  // Upkeep: run the Commons intake now, retry or clear failed jobs, remove old read notifications.
+  app.post<G>('/admin/maintenance/upkeep/:task', { preHandler: guard('maintainSite') }, async (req: R) => {
+    if (!['intake', 'retry', 'clear-failed', 'notes'].includes(req.params.task)) throw new HttpError(404, 'Not Found');
+    try {
+      const n = await upkeep.act(req.user!.id, req.params.task);
+      return { ok: true, success: say(req.params.task === 'intake' ? 'Started.' : '{n} done.', { n }) };
+    } catch (e) { return { ok: false, danger: say((e as Error).message) }; }
   });
   // Superusers: every chat message on Zury deleted.
   app.post<G>('/admin/chat/clear', { preHandler: guard('') }, async (req: R) => {

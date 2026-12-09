@@ -16,7 +16,7 @@ const onClick = inPlaceLinks(router, ['/organizers']);
 const list = shallowRef<any[] | null>(null);
 const asTable = ref(viewIsTable());
 const state = reactive<LfState>({ q: '', picks: { kind: '' }, sort: '' });
-setTitle('Organizers — Zury');
+setTitle(`${t('Organizations')} — Zury`);
 api('/api/organizers').then((d) => { list.value = d.list; });
 
 const kinds = computed(() => [...new Set((list.value || []).map((o) => (o.profile && o.profile.kind) || '').filter(Boolean))] as string[]);
@@ -33,11 +33,11 @@ const heads = computed(() => [sth(t('Name')), sth(t('Kind'), '', '-'), sth(t('Ev
 <template>
 <div @click="onClick">
 <div class="page-header d-print-none"><div class="container-xl">
-  <h2 class="page-title"><i class="ti ti-users-group me-2"></i>{{ t('Organizers') }}</h2>
+  <h2 class="page-title"><i class="ti ti-users-group me-2"></i>{{ t('Organizations') }}</h2>
 </div></div>
 <div class="page-body"><div class="container-xl">
   <template v-if="list">
-  <div v-if="!list.length" class="card"><div class="empty"><div class="empty-img"><SpotArt kind="contest" /></div><p class="empty-title">{{ t('No organizers yet. Name them in an event’s settings.') }}</p></div></div>
+  <div v-if="!list.length" class="card"><div class="empty"><div class="empty-img"><SpotArt kind="contest" /></div><p class="empty-title">{{ t('No organizations yet. Name them in an event’s settings.') }}</p></div></div>
   <template v-else>
   <ListFilter :state="state" :fields="fields" :sorts="[['', 'Most events'], ['entries:desc', 'Most entries'], ['name:asc', 'Name']]" views :as-table="asTable" :shown="shown.length" @view="view" />
   <div v-if="asTable" class="card"><div class="table-responsive"><table class="table table-vcenter card-table" data-sortable>
@@ -74,7 +74,7 @@ const heads = computed(() => [sth(t('Name')), sth(t('Kind'), '', '-'), sth(t('Ev
             <span :title="t('Participants')"><i class="ti ti-users"></i><b>{{ fmt(o.people) }}</b> {{ t('people') }}</span>
           </div>
           <div class="z-camp-cuts">
-            <a class="z-camp-go" :href="href(o)">{{ t('View organizer') }}<i class="ti ti-arrow-right"></i></a>
+            <a class="z-camp-go" :href="href(o)">{{ t('View organization') }}<i class="ti ti-arrow-right"></i></a>
             <span class="z-camp-icons">
               <a class="z-camp-ico" :href="`${href(o)}/statistics`" :title="t('Statistics')" :aria-label="t('Statistics')"><i class="ti ti-chart-bar"></i></a>
             </span>

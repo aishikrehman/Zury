@@ -1258,7 +1258,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
 
   // Full screen: always, remembered (or Settings → Accessibility "always full screen") with both, never with normal.
   if (MODE === 'full') html.classList.add('z-review-full');
-  else if (MODE === 'both' && (load(FULL_KEY) === '1' || html.classList.contains('zury-review-full'))) setFull(true);
+  else if (MODE === 'both' && load(FULL_KEY) === '1') setFull(true);
   else html.classList.remove('z-review-full');
   if (load(SIDE_KEY)) html.classList.add('z-side-hidden');
   // The figures box: reads the remembered fold, marks its button, then opens it again on load.

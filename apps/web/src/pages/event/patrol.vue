@@ -1,6 +1,6 @@
-<!-- An event's Patrol room: appeals first; for the
-     event's staff, the watch list (articles deleted, redirected, moved, much shorter or longer since their
-     decision, reviewers who disagree) and the views My decisions, Activity and Missing sections. Data from
+<!-- An event's Patrol room: appeals first (when any); for the event's staff, one list of articles to look at
+     (deleted, redirected, moved, much shorter or longer since their decision, reviewers who disagree), narrowed by
+     kind, with actions for many at once. Data from
      /api/events/:id/patrol; every action posts to the API and the room is read again in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -111,6 +111,28 @@ const responses = ref<Record<number, string>>({});
 const settle = (a: Any, action: string) => act(`/appeals/${a.id}/${action}`, { response: responses.value[a.id] || '' });
 const rowAct = (r: Any, a: string, confirm = '', flag = '') => act(`/patrol/${r.id}/${a}`, { show: show.value, ...(flag ? { flag } : {}) }, confirm);
 const seenFlag = (r: Any) => (r.flags.length === 1 && ['shrunk', 'grew', 'split'].includes(r.flags[0]) ? r.flags[0] : 'state');
+// Many at once: tick rows (or all shown), then one action for each; the room is read again once at the end.
+const picked = ref(new Set<number>());
+const busy = ref(false);
+const allPicked = computed(() => shown.value.length > 0 && shown.value.every((r) => picked.value.has(r.id)));
+function pick(id: number) { const n = new Set(picked.value); if (n.has(id)) n.delete(id); else n.add(id); picked.value = n; }
+function pickAll() { picked.value = allPicked.value ? new Set() : new Set(shown.value.map((r) => r.id)); }
+async function bulk(action: string, confirm = '') {
+  const rows = shown.value.filter((r) => picked.value.has(r.id));
+  if (!rows.length || (confirm && !(await zDialog.confirm(confirm, { danger: action === 'withdraw' })))) return;
+  busy.value = true;
+  let ok = 0;
+  for (const r of rows) {
+    try {
+      const res: Any = await api(`${apiBase.value}/patrol/${r.id}/${action}${scopeQ.value ? '?' + scopeQ.value : ''}`, { method: 'POST', body: { show: show.value, ...(action === 'seen' ? { flag: seenFlag(r) } : {}) } });
+      if (res && res.ok !== false && !res.danger) ok += 1;
+    } catch { /* counted as not done */ }
+  }
+  busy.value = false;
+  picked.value = new Set();
+  say(ok === rows.length ? 'success' : 'error', t('{n} of {m} done.', { n: formatNumber(ok), m: formatNumber(rows.length) }));
+  await load(true);
+}
 
 onMounted(async () => {
   setTitle(`Patrol room — ${contest.value.title}`);
@@ -122,7 +144,6 @@ onMounted(async () => {
 <template>
 <div class="page-body"><div class="container-xl" data-live>
 <template v-if="d">
-<nav v-if="staff" class="z-ptabs" :aria-label="t('Patrol room')"><RouterLink v-for="[k, icon, label] in vt" :key="k" :class="view === k ? 'active' : ''" :to="viewHref(k)" :title="label"><i :class="`ti ti-${icon}`"></i><span>{{ label }}</span></RouterLink></nav>
 <template v-if="view">
   <form v-if="view !== 'sections'" method="get" class="z-ptools" @submit.prevent="load(true)">
     <div class="input-icon flex-fill"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input v-model="q" class="form-control form-control-sm" type="search" name="q" enterkeyhint="search" autocomplete="off" :placeholder="view === 'decided' ? t('Title or participant') : t('Title or person')" :aria-label="t('Search')" @input="typed"></div>
@@ -156,8 +177,8 @@ onMounted(async () => {
     </template>
   </template>
 </template>
-<div v-else class="row g-3 z-patrol-grid">
-  <div :class="staff ? 'col-lg-8' : 'col-12'">
+<div v-else class="d-flex flex-column gap-3 z-patrol-one">
+  <template v-if="!staff || appeals.length">
   <section class="card z-sec">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-scale me-2"></i>{{ t('Appeals') }}<template v-if="openAppeals"> <span class="badge bg-red-lt ms-2">{{ formatNumber(openAppeals) }}</span></template></h3>
       <div v-if="mineCount" class="card-actions z-chips"><RouterLink :class="['z-chip', { 'is-on': show !== 'mine' }]" :to="`${base}/patrol`">{{ t('All') }}</RouterLink><RouterLink :class="['z-chip', { 'is-on': show === 'mine' }]" :to="`${base}/patrol?show=mine`">{{ t('On my reviews') }} <b>{{ formatNumber(mineCount) }}</b></RouterLink></div>
@@ -194,26 +215,31 @@ onMounted(async () => {
       </details>
     </div>
   </section>
-  </div>
-  <template v-if="staff">
-    <aside class="col-lg-4 d-flex flex-column gap-3">
-      <div class="card">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-search me-2"></i>{{ t('Patrol') }}</h3>
-          <div v-if="!over" class="card-actions"><form method="post" @submit.prevent="act('/patrol/check')"><button class="btn btn-sm btn-icon" type="submit" :title="t('Check all articles now')" :aria-label="t('Check all articles now')"><i class="ti ti-refresh"></i></button></form></div>
-        </div>
-        <div class="card-body z-flag-grid">
-            <RouterLink v-for="(f, k) in FLAGS" :key="k" :class="['z-flag', { 'is-on': show === k, 'is-zero': !countOf(String(k)) }]" :to="`${base}/patrol?show=${k}#patrol-list`"><i :class="`ti ti-${f[1]} text-${f[2]}`"></i><b>{{ formatNumber(countOf(String(k))) }}</b><span>{{ t(f[0]) }}</span></RouterLink>
-        </div>
+  </template>
+  <section v-if="staff" id="patrol-list" class="card z-sec">
+    <div class="card-header flex-wrap gap-2"><h3 class="card-title"><i class="ti ti-list-search me-2"></i>{{ t('Articles to look at') }} <span class="badge bg-secondary-lt ms-2">{{ formatNumber(flagged.length) }}</span></h3>
+      <div v-if="!over" class="card-actions"><form method="post" @submit.prevent="act('/patrol/check')"><button class="btn btn-sm btn-icon" type="submit" :title="t('Check all articles now')" :aria-label="t('Check all articles now')"><i class="ti ti-refresh"></i></button></form></div>
+    </div>
+    <div class="card-body py-2 border-bottom">
+      <nav class="z-msg-chips z-patrol-chips" :aria-label="t('Show')">
+        <RouterLink :class="show === 'all' || !FLAGS[show] ? 'is-on' : ''" :to="`${base}/patrol`"><i class="ti ti-list"></i>{{ t('All') }}<b>{{ formatNumber(flagged.length) }}</b></RouterLink>
+        <template v-for="(fl, k) in FLAGS" :key="k"><RouterLink v-if="countOf(String(k))" :class="show === k ? 'is-on' : ''" :to="`${base}/patrol?show=${k}`"><i :class="`ti ti-${fl[1]} text-${fl[2]}`"></i>{{ t(fl[0]) }}<b>{{ formatNumber(countOf(String(k))) }}</b></RouterLink></template>
+      </nav>
+    </div>
+    <div v-if="!over && shown.length" class="z-patrol-bulk">
+      <label class="form-check m-0"><input class="form-check-input" type="checkbox" :checked="allPicked" :indeterminate.prop="picked.size > 0 && !allPicked" @change="pickAll"><span class="form-check-label">{{ picked.size ? t('{n} chosen', { n: formatNumber(picked.size) }) : t('Choose all') }}</span></label>
+      <div v-if="picked.size" class="btn-list ms-auto">
+        <button class="btn btn-sm" type="button" :disabled="busy" @click="bulk('refresh')"><i class="ti ti-refresh me-1"></i>{{ t('Update') }}</button>
+        <button class="btn btn-sm" type="button" :disabled="busy" @click="bulk('seen')"><i class="ti ti-eye-check me-1"></i>{{ t('Looked at') }}</button>
+        <button v-if="can('manageEvent') || can('manageAppeals')" class="btn btn-sm" type="button" :disabled="busy" @click="bulk('reopen', t('Clear their reviews and send them back to the reviewers?'))"><i class="ti ti-arrow-back-up me-1"></i>{{ t('Review again') }}</button>
+        <button v-if="can('manageEvent')" class="btn btn-sm btn-ghost-danger" type="button" :disabled="busy" @click="bulk('withdraw', t('Remove these entries from the event?'))"><i class="ti ti-circle-minus me-1"></i>{{ t('Remove') }}</button>
       </div>
-    </aside>
-      <div v-if="flagged.length || flagOpen" id="patrol-list" class="col-12">
-        <details class="card z-sec" open>
-          <summary class="card-header"><h3 class="card-title"><i class="ti ti-list-search me-2"></i>{{ flagOpen ? t(FLAGS[show] ? FLAGS[show][0] : 'Patrol') : t('Articles to look at') }} <span class="badge bg-secondary-lt ms-2">{{ formatNumber(shown.length) }}</span></h3><RouterLink v-if="flagOpen" class="small me-3" :to="`${base}/patrol#patrol-list`">{{ t('All') }}</RouterLink><i class="ti ti-chevron-down z-sec-caret"></i></summary>
-          <div class="card-body p-0">
-        <div v-if="!shown.length" class="mb-0"><div class="card-body text-secondary"><i class="ti ti-circle-check text-green me-1"></i>{{ t('No entered article was deleted, redirected, moved or cut down.') }}</div></div>
-        <div v-else class="mb-0"><div class="list-group list-group-flush z-patrol">
+    </div>
+    <div v-if="!shown.length" class="card-body text-secondary"><i class="ti ti-circle-check text-green me-1"></i>{{ t('No entered article was deleted, redirected, moved or cut down.') }}</div>
+    <div v-else class="list-group list-group-flush z-patrol">
             <div v-for="r in shown" :key="r.id" class="list-group-item">
               <div class="d-flex flex-wrap align-items-start gap-2">
+                <input v-if="!over" class="form-check-input mt-1 flex-none" type="checkbox" :checked="picked.has(r.id)" :aria-label="r.title" @change="pick(r.id)">
                 <div class="min-w-0 flex-fill">
                   <RouterLink class="fw-medium" :to="`${base}/review?entry=${r.id}`">{{ r.title }}</RouterLink>
                   <span :class="`badge bg-${statusOf(r.status).color}-lt ms-1`">{{ t(statusOf(r.status).label) }}</span>
@@ -237,11 +263,8 @@ onMounted(async () => {
                 </div>
               </div>
             </div>
-        </div></div>
-          </div>
-        </details>
-      </div>
-  </template>
+    </div>
+  </section>
 </div>
 </template>
 </div></div>

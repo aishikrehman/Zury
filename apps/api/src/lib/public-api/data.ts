@@ -200,7 +200,7 @@ export const index = () => ({
   version: 1,
   readOnly: true,
   endpoints: {
-    events: '/api/v1/events?status=active&wiki=bnwiki&type=&page=1',
+    events: '/api/v1/events?status=active&wiki=<wiki>&type=&page=1',
     series: '/api/v1/series/<series>',
     edition: '/api/v1/series/<series>/<edition>',
     event: '<event address>/api.json',

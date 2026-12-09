@@ -6,7 +6,7 @@
 import { shallowRef, nextTick, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/lib/api';
-import { text } from '@/lib/shell';
+import { shell, text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import { say } from '@/lib/toast';
 import { trackInit } from './track';
@@ -40,14 +40,14 @@ async function onSubmit(e: Event) {
 
 <template>
 <div class="page-body"><div class="container-xl">
-  <div class="z-events-head"><div><h1 class="page-title m-0"><i class="ti ti-radar me-1"></i>{{ t('Tracking') }}</h1><div class="text-secondary small">{{ d ? fmt(d.items.length) : '' }}</div></div></div>
+  <div class="z-events-head"><div><h1 class="page-title m-0"><i class="ti ti-radar me-1"></i>{{ t('Tracking') }}</h1></div></div>
   <div class="z-wt-recent mb-3" data-track-recent hidden><i class="ti ti-history text-secondary" :title="t('On this device')"></i><span class="z-wt-recent-list"></span><button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-track-recent-clear :title="t('Clear')" :aria-label="t('Clear')"><i class="ti ti-trash"></i></button></div>
   <form method="post" action="/tools/tracking" class="card mb-3 z-wt-form" data-track-form @submit.prevent="onSubmit"><div class="card-body">
     <div class="d-flex flex-wrap gap-2 align-items-start">
       <select class="form-select z-trk-src" name="source" :aria-label="t('From')">
         <option v-for="[v, l] in SOURCES" :key="v" :value="v">{{ t(l) }}</option>
       </select>
-      <input class="form-control z-wt-f z-wt-titles z-wt-category z-wt-user z-trk-wiki" name="wiki" value="bnwiki" placeholder="bnwiki" :aria-label="t('Wiki')">
+      <input class="form-control z-wt-f z-wt-titles z-wt-category z-wt-user z-trk-wiki" name="wiki" :value="shell.user?.homeWiki || ''" :placeholder="t('Wiki')" :aria-label="t('Wiki')">
       <input class="form-control z-wt-f z-wt-fountain z-wt-feather z-wt-dashboard z-trk-link" name="link" :placeholder="t('Link or code')" :aria-label="t('Link or code')">
       <input class="form-control z-wt-f z-wt-category z-trk-link" name="category" :placeholder="t('Category')" :aria-label="t('Category')">
       <input class="form-control z-wt-f z-wt-user z-trk-link" name="user" :placeholder="t('Username')" :aria-label="t('Username')">

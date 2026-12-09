@@ -182,6 +182,14 @@ async function main() {
   // Icons keep a stylesheet of their own next to their font.
   fs.writeFileSync(path.join(ROOT, 'public/icons/icons.css'), `/*! Tabler Icons, MIT licence. Built by apps/web/scripts/build-assets.cjs. */\n${await icons()}`);
   fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), dropUnusedVars(style));
+  // A built site already there (a server running on it): it gets the new files at once, without a full rebuild.
+  const dist = path.join(ROOT, 'dist');
+  if (fs.existsSync(path.join(dist, 'index.html'))) {
+    for (const rel of ['css/style.css', 'icons/icons.css', 'icons/tabler-icons.woff2']) {
+      fs.mkdirSync(path.dirname(path.join(dist, rel)), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, 'public', rel), path.join(dist, rel));
+    }
+  }
   console.log(`style.css: ${Math.round(style.length / 1024)} KB`);
 }
 

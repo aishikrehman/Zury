@@ -10,6 +10,7 @@ import { shell, text, can } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import SpotArt from '@/components/SpotArt.vue';
 import ContestCard from './ContestCard.vue';
+import PillSelect from '@/components/PillSelect.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -135,7 +136,7 @@ function groupsOf(list: any[]): any[] {
     g.items.sort((x, y) => String(x.language || x.primaryWiki).localeCompare(String(y.language || y.primaryWiki)));
     if (!g.sr) { g.items.forEach((c) => out.push({ key: 'c' + c.id, card: c })); continue; }
     const wide = g.items.length >= 4;
-    if (wide) g.items.sort((x, y) => wikiName(x.primaryWiki).localeCompare(wikiName(y.primaryWiki), 'bn'));
+    if (wide) g.items.sort((x, y) => wikiName(x.primaryWiki).localeCompare(wikiName(y.primaryWiki), document.documentElement.lang || undefined));
     const eds = [...new Set(g.items.map((c) => c.editionOf && c.editionOf.title).filter(Boolean))] as string[];
     const st0 = g.items.map((c) => c.startDate).filter(Boolean).sort()[0];
     const en0 = g.items.map((c) => c.endDate).filter(Boolean).sort().pop();
@@ -173,29 +174,12 @@ const pageList = computed(() => Array.from({ length: R.value.pages }, (_, i) => 
         <input v-if="F.view !== 'series'" type="hidden" name="view" :value="F.view"><input v-if="F.src" type="hidden" name="src" :value="F.src">
         <div class="input-icon z-events-search"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input ref="searchEl" v-model="qText" name="q" type="search" class="form-control form-control-sm" data-live-search enterkeyhint="search" autocomplete="off" :placeholder="t('Title or community')" :aria-label="t('Search events')" @input="typed"></div>
         <div class="z-events-pills">
-        <label :class="['z-pill', F.group && 'is-on']" :title="t('Status')"><i class="ti ti-circle-dot" aria-hidden="true"></i><select class="form-select form-select-sm" :aria-label="t('Status')" data-nav-select @change="navSelect">
-          <option :value="`/events${qs({})}`" :selected="!F.group">{{ t('All') }}</option>
-          <option v-for="g in d.groups" :key="g" :value="`/events/${g}${qs({})}`" :selected="F.group === g">{{ t(GROUP_LABELS[g]) }}</option>
-        </select></label>
-        <label :class="['z-pill', F.project && 'is-on']" :title="t('Project')"><i class="ti ti-apps" aria-hidden="true"></i><select name="project" class="form-select form-select-sm" :aria-label="t('Project')" data-autosubmit @change="submit">
-          <option value="">{{ t('All projects') }}</option>
-          <option v-for="[key, label] in d.projects" :key="key" :value="key" :selected="F.project === key">{{ t(label) }}</option>
-        </select></label>
-        <label :class="['z-pill', F.type && 'is-on']" :title="t('Type')"><i class="ti ti-filter" aria-hidden="true"></i><select name="type" class="form-select form-select-sm" :aria-label="t('Type')" data-autosubmit @change="submit">
-          <option value="">{{ t('All types') }}</option>
-          <option v-for="[key, label] in d.types" :key="key" :value="key" :selected="F.type === key">{{ t(label) }}</option>
-        </select></label>
-        <label :class="['z-pill', F.wiki && 'is-on']" :title="t('Wiki')"><i class="ti ti-world" aria-hidden="true"></i><select name="wiki" class="form-select form-select-sm" :aria-label="t('Wiki')" data-autosubmit @change="submit">
-          <option value="">{{ t('All wikis') }}</option>
-          <option v-for="w in R.wikis" :key="w" :value="w" :selected="F.wiki === w">{{ wikiName(w) }}</option>
-        </select></label>
-        <label v-if="d.organizerNames.length" :class="['z-pill', F.organizer && 'is-on']" :title="t('Organizers')"><i class="ti ti-users-group" aria-hidden="true"></i><select name="organizer" class="form-select form-select-sm" :aria-label="t('Organizers')" data-autosubmit @change="submit">
-          <option value="">{{ t('All organizers') }}</option>
-          <option v-for="n in d.organizerNames" :key="n" :value="n" :selected="F.organizer === n">{{ n }}</option>
-        </select></label>
-        <label :class="['z-pill', F.sort && F.sort !== 'newest' && 'is-on']" :title="t('Sort')"><i class="ti ti-sort-descending" aria-hidden="true"></i><select name="sort" class="form-select form-select-sm" :aria-label="t('Sort')" data-autosubmit @change="submit">
-          <option v-for="[key, label] in [['newest', 'Newest first'], ['soonest', 'Oldest first'], ['title', 'Title']]" :key="key" :value="key" :selected="F.sort === key">{{ t(label) }}</option>
-        </select></label>
+        <PillSelect icon="circle-dot" :title="t('Status')" :value="F.group ? `/events/${F.group}${qs({})}` : `/events${qs({})}`" :on="!!F.group" :options="[[`/events${qs({})}`, t('All')], ...d.groups.map((g: string) => [`/events/${g}${qs({})}`, t(GROUP_LABELS[g])] as [string, string])]" @change="(_v, e) => navSelect(e)" />
+        <PillSelect name="project" icon="apps" :title="t('Project')" :value="F.project || ''" :on="!!F.project" :options="[['', t('All projects')], ...d.projects.map(([k, l]: [string, string]) => [k, t(l)] as [string, string])]" @change="submit" />
+        <PillSelect name="type" icon="filter" :title="t('Type')" :value="F.type || ''" :on="!!F.type" :options="[['', t('All types')], ...d.types.map(([k, l]: [string, string]) => [k, t(l)] as [string, string])]" @change="submit" />
+        <PillSelect name="wiki" icon="world" :title="t('Wiki')" :value="F.wiki || ''" :on="!!F.wiki" :options="[['', t('All wikis')], ...R.wikis.map((w: string) => [w, wikiName(w)] as [string, string])]" @change="submit" />
+        <PillSelect v-if="d.organizerNames.length" name="organizer" icon="users-group" :title="t('Organizations')" :value="F.organizer || ''" :on="!!F.organizer" :options="[['', t('All organizations')], ...d.organizerNames.map((n: string) => [n, n] as [string, string])]" @change="submit" />
+        <PillSelect name="sort" icon="sort-descending" :title="t('Sort')" :value="F.sort || 'newest'" :on="!!F.sort && F.sort !== 'newest'" :options="[['newest', t('Newest first')], ['soonest', t('Oldest first')], ['title', t('Title')]]" @change="submit" />
         <a v-if="filtered" class="z-pill is-reset" :href="base" :title="t('Reset')" :aria-label="t('Reset')"><i class="ti ti-x"></i></a>
         </div>
       </form>

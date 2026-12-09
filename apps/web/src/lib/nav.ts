@@ -24,7 +24,7 @@ export function useNav() {
           { href: '/events', icon: 'list', label: t('All events'), active: path.value === '/events' },
           { href: '/events/active', icon: 'player-play', label: t('Active'), active: isActive('/events/active') },
           { href: '/series', icon: 'stack-2', label: t('Series'), active: path.value === '/series' },
-          { href: '/organizers', icon: 'users-group', label: t('Organizers'), active: path.value.startsWith('/organizers') },
+          { href: '/organizers', icon: 'users-group', label: t('Organizations'), active: path.value.startsWith('/organizers') },
         ],
       },
     ];

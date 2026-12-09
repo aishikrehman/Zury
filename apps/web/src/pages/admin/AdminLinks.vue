@@ -1,9 +1,9 @@
-<!-- Administration › Links: every kind of Zury address, then the full list:
-     the site's pages (from this app's router, an event's pages after an event's address) and the API's addresses
-     (from the API's own table, hidden and form-only ones too). -->
+<!-- Administration › Links: every Zury address in one list (the site's pages, an event's pages, the API),
+     searched, narrowed to one kind and sorted; the well-known ones carry a name and an icon. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import PillSelect from '@/components/PillSelect.vue';
 import { can, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import AdminHeader from './AdminHeader.vue';
@@ -22,64 +22,70 @@ const eventPats: Go[] = [['/wam/2026', 'Event', 'calendar-event'], ['…/submiss
 const apiGo: Go[] = [['/api/v1/events?status=active', 'Listed events (status, wiki, type, page)', 'list'], ['/api/v1/series/wam', 'A series: editions, events, totals', 'stack-2'], ['/api/v1/series/wam/2026', 'An edition: events, totals', 'calendar']];
 const apiPats: Go[] = [['…/api.json', 'One event: details, wikis, totals', 'braces'], ['…/entries.json', 'Its entries (500 a page, ?page=2)', 'list-details'], ['…/results.json', 'Its ranking, once results are open', 'trophy']];
 
-// The full list: the site's pages by their first part, an event's own pages, and the API's addresses.
-const group = (list: { path: string; methods: string[]; open: boolean }[]) => {
-  const g = new Map<string, typeof list>();
-  for (const x of list) { const k = x.path.split('/')[1] || '/'; if (!g.has(k)) g.set(k, []); g.get(k)!.push(x); }
-  return [...g.entries()];
-};
-const site = computed(() => {
+type Row = { path: string; label: string; icon: string; kind: 'page' | 'event' | 'api'; methods: string[]; href: string };
+const KINDS: [string, string, string][] = [['page', 'Pages', 'file'], ['event', 'An event’s pages', 'calendar-event'], ['api', 'API', 'api']];
+const rows = computed<Row[]>(() => {
+  const out = new Map<string, Row>();
+  const add = (r: Row) => { const old = out.get(r.kind + r.path); if (!old || (!old.label && r.label)) out.set(r.kind + r.path, { ...r, methods: old && old.methods.length > r.methods.length ? old.methods : r.methods }); };
+  for (const [path, label, icon] of [...pages, ...yours.value, ...tools.value]) add({ path, label, icon, kind: 'page', methods: ['GET'], href: path });
   const seen = new Set<string>();
-  const list = router.getRoutes().map((r) => r.path).filter((p) => !p.includes('(.*)') && !seen.has(p) && seen.add(p)).map((p) => p.replace(/\([^)]*\)/g, '').replace(/\*$/, ''));
-  return group([...new Set(list)].sort((a, b) => a.localeCompare(b)).map((p) => ({ path: p, methods: ['GET'], open: !p.includes(':') })));
+  for (const r of router.getRoutes()) {
+    const p = r.path.replace(/\([^)]*\)/g, '').replace(/\*$/, '');
+    if (r.path.includes('(.*)') || seen.has(p)) continue;
+    seen.add(p);
+    add({ path: p, label: '', icon: 'file', kind: 'page', methods: ['GET'], href: p.includes(':') ? '' : p });
+  }
+  for (const [path, label, icon] of eventPats) add({ path, label, icon, kind: 'event', methods: ['GET'], href: '' });
+  for (const n of Object.keys(import.meta.glob('../event/*.vue')).map((x) => x.replace(/^.*\/|\.vue$/g, ''))) {
+    const p = n === 'index' ? '/wam/2026' : '…/' + n;
+    add({ path: p, label: '', icon: 'calendar-event', kind: 'event', methods: ['GET'], href: '' });
+  }
+  for (const [path, label, icon] of apiGo) add({ path: path.split('?')[0], label, icon, kind: 'api', methods: ['GET'], href: path });
+  for (const [path, label, icon] of apiPats) add({ path, label, icon, kind: 'api', methods: ['GET'], href: '' });
+  for (const r of ((d.value && d.value.api) || []) as { path: string; methods: string[] }[]) if (r.path.startsWith('/api/')) add({ path: r.path, label: '', icon: 'api', kind: 'api', methods: r.methods, href: '' });
+  return [...out.values()];
 });
-const eventFiles = Object.keys(import.meta.glob('../event/*.vue')).map((f) => f.replace(/^.*\/|\.vue$/g, '')).map((n) => (n === 'index' ? '/' : '/' + n)).sort();
-const apiGroups = computed(() => {
-  const g = new Map<string, { path: string; methods: string[] }[]>();
-  for (const r of ((d.value && d.value.api) || []) as { path: string; methods: string[] }[]) { if (!r.path.startsWith('/api/')) continue; const k = r.path.split('/').slice(0, 3).join('/'); if (!g.has(k)) g.set(k, []); g.get(k)!.push(r); }
-  return [...g.entries()];
+// Narrowing and order, kept on this page only.
+const q = ref('');
+const kind = ref('');
+const sort = ref('path');
+const shown = computed(() => {
+  const w = q.value.trim().toLowerCase();
+  const list = rows.value.filter((r) => (!kind.value || r.kind === kind.value) && (!w || r.path.toLowerCase().includes(w) || t(r.label || '').toLowerCase().includes(w)));
+  const by = sort.value;
+  return list.sort((a, b) => (by === 'name' ? (t(a.label) || '\uffff').localeCompare(t(b.label) || '\uffff') || a.path.localeCompare(b.path)
+    : by === 'kind' ? KINDS.findIndex((k) => k[0] === a.kind) - KINDS.findIndex((k) => k[0] === b.kind) || a.path.localeCompare(b.path)
+    : a.path.localeCompare(b.path)));
 });
+const count = (k: string) => rows.value.filter((r) => r.kind === k).length;
+const kindOf = (k: string) => KINDS.find((x) => x[0] === k) || KINDS[0];
 </script>
 
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick">
-<AdminHeader tab="links" />
-<div class="page-body"><div class="container-xl">
-  <div class="z-links">
-    <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-home me-2"></i>{{ t('Pages') }}</h3></div><div class="card-body">
-      <a v-for="[path, label, icon] in pages" :key="path" class="z-link-row" :href="path"><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span><code>{{ path }}</code></a>
-    </div></div>
-    <div v-if="me" class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-user me-2"></i>{{ t('Yours') }}</h3></div><div class="card-body">
-      <a v-for="[path, label, icon] in yours" :key="path" class="z-link-row" :href="path"><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span><code>{{ path }}</code></a>
-    </div></div>
-    <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-tools me-2"></i>{{ t('Tools') }}</h3></div><div class="card-body">
-      <a v-for="[path, label, icon] in tools" :key="path" class="z-link-row" :href="path"><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span><code>{{ path }}</code></a>
-    </div></div>
-    <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-event me-2"></i>{{ t('An event’s pages') }}</h3></div><div class="card-body">
-      <div class="text-secondary small mb-2">{{ t('After the event’s address; add a wiki code for one wiki (/wam/2026/bn).') }}</div>
-      <div v-for="[path, label, icon] in eventPats" :key="path" class="z-link-row is-pattern"><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span><code>{{ path }}</code></div>
-    </div></div>
-    <div id="api" class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-api me-2"></i>{{ t('Public API') }}</h3></div><div class="card-body">
-      <div class="text-secondary small mb-2">{{ t('Read only, JSON, no sign-in. Only what Zury’s pages already show: private and draft events never appear, anonymous participants stay anonymous, and results appear once they are open.') }}</div>
-      <a v-for="[path, label, icon] in apiGo" :key="path" class="z-link-row" :href="path"><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span><code>{{ path }}</code></a>
-      <div v-for="[path, label, icon] in apiPats" :key="path" class="z-link-row is-pattern"><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span><code>{{ path }}</code></div>
-      <div class="text-secondary small mt-2">{{ t('At most 120 requests a minute. Entry status is one of: pending, accepted, not_accepted.') }}</div>
-    </div></div>
+<AdminHeader tab="links">
+  <div class="card">
+    <div class="card-header flex-wrap gap-2">
+      <div class="input-icon flex-fill" style="min-width: 12rem"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input v-model="q" class="form-control" type="search" :placeholder="t('Address or name')" :aria-label="t('Address or name')" autocomplete="off"></div>
+      <nav class="z-msg-chips z-links-kinds" :aria-label="t('Show')">
+        <button type="button" :class="!kind && 'is-on'" @click="kind = ''"><i class="ti ti-list"></i>{{ t('All') }}<b>{{ fmt(rows.length) }}</b></button>
+        <button v-for="[k, label, icon] in KINDS" :key="k" type="button" :class="kind === k && 'is-on'" @click="kind = k"><i :class="`ti ti-${icon}`"></i>{{ t(label) }}<b>{{ fmt(count(k)) }}</b></button>
+      </nav>
+      <PillSelect icon="arrows-sort" :title="t('Sort')" :value="sort" :options="[['path', t('By address')], ['name', t('By name')], ['kind', t('By kind')]]" @change="(v) => { sort = v; }" />
+    </div>
+    <div v-if="kind === 'api'" class="card-body py-2 small text-secondary border-bottom">{{ t('Read only, JSON, no sign-in. Only what Zury’s pages already show: private and draft events never appear, anonymous participants stay anonymous, and results appear once they are open.') }} {{ t('At most 120 requests a minute. Entry status is one of: pending, accepted, not_accepted.') }}</div>
+    <div v-else-if="kind === 'event'" class="card-body py-2 small text-secondary border-bottom">{{ t('After the event’s address; add a wiki code for one wiki (/wam/2026/bn).') }}</div>
+    <div class="z-links-list">
+      <component :is="r.href ? 'a' : 'div'" v-for="r in shown" :key="r.kind + r.path" :href="r.href || undefined" class="z-links-row">
+        <i :class="`ti ti-${r.icon || kindOf(r.kind)[2]} z-links-ic is-${r.kind}`" :title="t(kindOf(r.kind)[1])"></i>
+        <code class="z-links-path">{{ r.path }}</code>
+        <span class="z-links-name">{{ r.label ? t(r.label) : '' }}</span>
+        <span class="z-links-m"><span v-for="m in r.methods" :key="m" :class="`z-m is-${m.toLowerCase()}`">{{ m }}</span></span>
+      </component>
+      <div v-if="!shown.length" class="text-secondary text-center py-4">{{ t('Nothing matches these filters') }}</div>
+    </div>
   </div>
-
-  <h2 class="h3 mt-4 mb-2"><i class="ti ti-list-tree me-1"></i>{{ t('Every address') }}</h2>
-  <div class="z-links">
-    <div v-for="[area, list] in site" :key="area" class="card"><div class="card-header"><h3 class="card-title"><code>/{{ area === '/' ? '' : area }}</code></h3><span class="badge bg-secondary-lt ms-auto">{{ fmt(list.length) }}</span></div><div class="card-body">
-      <div v-for="r in list" :key="r.path" class="z-route"><a v-if="r.open" :href="r.path"><code>{{ r.path }}</code></a><code v-else>{{ r.path }}</code><span><span v-for="m in r.methods" :key="m" :class="`z-m is-${m.toLowerCase()}`">{{ m }}</span></span></div>
-    </div></div>
-    <div class="card"><div class="card-header"><h3 class="card-title"><code>&lt;{{ t('event address') }}&gt;</code></h3><span class="badge bg-secondary-lt ms-auto">{{ fmt(eventFiles.length) }}</span></div><div class="card-body">
-      <div v-for="p in eventFiles" :key="p" class="z-route"><code>…{{ p }}</code><span><span class="z-m is-get">GET</span></span></div>
-    </div></div>
-    <div v-for="[area, list] in apiGroups" :key="`api-${area}`" class="card"><div class="card-header"><h3 class="card-title"><code>{{ area }}</code></h3><span class="badge bg-secondary-lt ms-auto">{{ fmt(list.length) }}</span></div><div class="card-body">
-      <div v-for="r in list" :key="r.path" class="z-route"><code>{{ r.path }}</code><span><span v-for="m in r.methods" :key="m" :class="`z-m is-${m.toLowerCase()}`">{{ m }}</span></span></div>
-    </div></div>
-  </div>
-</div></div>
+</AdminHeader>
 </div>
 </template>

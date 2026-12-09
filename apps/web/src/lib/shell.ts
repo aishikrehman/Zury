@@ -10,7 +10,7 @@ export interface Shell {
   features: Record<string, boolean | number>;
   permissions: string[];
   csrfToken: string;
-  user: { id: number; username: string; avatarUrl: string | null; preferredLanguage: string | null } | null;
+  user: { id: number; username: string; avatarUrl: string | null; homeWiki?: string | null; preferredLanguage: string | null } | null;
   onJury: boolean;
   approvalsWaiting: number;
   unreadNotifications: number;

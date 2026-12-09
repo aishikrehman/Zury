@@ -186,7 +186,7 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
     canSeePending ? prisma.contestWiki.findMany({ where: { status: 'pending', contest: { deletedAt: null } }, include: { contest: { select: { id: true, title: true, path: true } } }, orderBy: { createdAt: 'asc' }, take: 20 }) : [],
   ]);
   const inEvents = new Set(myEvents.map((e) => e.contest.id));
-  const langCode = user.preferredLanguage || 'bn';
+  const langCode = user.preferredLanguage || String(user.homeWiki || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '') || 'en';
   const inLang = (w: string | null | undefined) => (w || '').startsWith(langCode) && ['wiki', 'wikisource', 'wiktionary', 'wikibooks', 'wikiquote', 'wikivoyage', 'wikinews', 'wikiversity'].includes((w || '').slice(langCode.length));
   const mineFilters = {
     status: submission.STATUSES.includes(query.status) ? String(query.status) : '',

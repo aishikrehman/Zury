@@ -97,6 +97,6 @@ export default async function (app: FastifyInstance) {
   app.get('/tools/copy', async (req) => {
     if ((await features.all()).copyCheck === false) throw new HttpError(404, 'Page Not Found');
     const u = req.user ? await prisma.user.findUnique({ where: { id: req.user.id }, select: { homeWiki: true } }) : null;
-    return { wiki: (u && u.homeWiki) || 'bnwiki' };
+    return { wiki: (u && u.homeWiki) || '' };
   });
 }

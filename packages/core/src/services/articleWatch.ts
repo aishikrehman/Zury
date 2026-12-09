@@ -14,13 +14,13 @@ export async function markSeen(submission: Loose, kind: string): Promise<void> {
   await prisma.submission.update({ where: { id: submission.id }, data: { metadata: JSON.stringify({ ...m, watch }) } });
 }
 
-// When an entry's words are counted (the event's "wordsAt" rule): deadline (the default), event, reviews,
+// When an entry's words are counted (the event's "wordsAt" rule): deadline, event, reviews (the default),
 // review, submit or always. Locked results (or an archived event) never change.
 const WORDS_AT = ['deadline', 'event', 'reviews', 'review', 'submit', 'always'];
 const DECIDED = ['approved', 'rejected', 'disqualified'];
 function ruleOf(settings: Loose | null) {
   const r = participation.read(settings).rules;
-  return { revision: 'live', ownWords: r.ownWords === 'on', wordsAt: WORDS_AT.includes(r.wordsAt) ? r.wordsAt : 'deadline' };
+  return { revision: 'live', ownWords: r.ownWords === 'on', wordsAt: WORDS_AT.includes(r.wordsAt) ? r.wordsAt : 'reviews' };
 }
 // The moment words stop following the wiki for "deadline" and "event" (null: never).
 function pinTime(contest: Loose, wordsAt: string): Date | null {

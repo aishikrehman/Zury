@@ -9,7 +9,6 @@ export const SWITCHES: Record<string, { cls: string; label: string; icon: string
   spacing: { cls: 'zury-spacing', label: 'Easier reading (more spacing)', icon: 'line-height' },
   targets: { cls: 'zury-targets', label: 'Bigger buttons and links', icon: 'hand-click' },
   motion: { cls: 'zury-still', label: 'Reduce motion', icon: 'player-pause' },
-  reviewFull: { cls: 'zury-review-full', label: 'Always review in full screen', icon: 'arrows-maximize' },
   // Chat fills the whole window unless this is on (then it sits in the page, under the site's bar).
   chatInPage: { cls: 'zury-chat-page', label: 'Chat inside the page, not full screen', icon: 'layout-navbar' },
 };

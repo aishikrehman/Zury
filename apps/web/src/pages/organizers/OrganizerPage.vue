@@ -106,7 +106,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
 <div class="page-header d-print-none">
   <div class="container-xl">
-    <ol class="breadcrumb mb-1"><li class="breadcrumb-item"><a href="/organizers">{{ t('Organizers') }}</a></li></ol>
+    <ol class="breadcrumb mb-1"><li class="breadcrumb-item"><a href="/organizers">{{ t('Organizations') }}</a></li></ol>
     <div class="z-account-bar">
       <span :class="`z-lvl-logo${p.logoUrl ? '' : ' is-icon'}`" aria-hidden="true"><img v-if="p.logoUrl" :src="p.logoUrl" alt="" loading="lazy"><i v-else :class="`ti ti-${KIND_ICON[p.kind] || 'users-group'}`"></i></span>
       <div class="min-w-0">

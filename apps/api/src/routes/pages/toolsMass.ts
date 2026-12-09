@@ -102,11 +102,13 @@ async function gather(req: FastifyRequest, form: Loose, events: Ev[]): Promise<F
 
 // How the message will look: wikitext made into HTML by the wiki itself (talk page, MassMessage); a
 // notification is plain text.
-async function preview(form: Loose): Promise<Loose | null> {
+async function preview(form: Loose, homeWiki?: string | null): Promise<Loose | null> {
   const body = String(form.body || '').trim();
   if (!body) return null;
   if (form.method === 'bell') return { subject: form.subject, text: `${form.subject} — ${body}`.slice(0, 400) };
-  const d: Loose = await wikiApi.get(form.wiki || 'bnwiki', { action: 'parse', text: `${body.slice(0, 1500)} ~~~~`, contentmodel: 'wikitext', prop: 'text', disablelimitreport: '1', pst: '1' });
+  const wiki = form.wiki || homeWiki;
+  if (!wiki) return { subject: form.subject, text: body.slice(0, 400) };
+  const d: Loose = await wikiApi.get(wiki, { action: 'parse', text: `${body.slice(0, 1500)} ~~~~`, contentmodel: 'wikitext', prop: 'text', disablelimitreport: '1', pst: '1' });
   return { subject: form.subject, html: d.parse?.text || '' };
 }
 
@@ -114,7 +116,7 @@ export default async function (app: FastifyInstance) {
   async function setUp(req: FastifyRequest, wiki: string) {
     if (!req.permissions.has('accessAdmin')) throw new HttpError(403, 'Only admins can use this tool.');
     const user = req.user as Loose;
-    const [events, mmOk, feats] = await Promise.all([managedEvents(user.id), msg.canMassMessage(user.username, wiki || user.homeWiki || 'bnwiki'), features.all()]);
+    const [events, mmOk, feats] = await Promise.all([managedEvents(user.id), msg.canMassMessage(user.username, wiki || user.homeWiki || ''), features.all()]);
     const methods = feats.massMessages && mmOk ? msg.METHODS : Object.fromEntries(Object.entries(msg.METHODS).filter(([k]) => k !== 'massmessage'));
     return { events, methods };
   }
@@ -125,7 +127,7 @@ export default async function (app: FastifyInstance) {
     return {
       ok: !locals.error,
       step: locals.step || 'compose',
-      form: { audience: 'participant', method: 'bell', wiki: user.homeWiki || 'bnwiki', ...locals.form },
+      form: { audience: 'participant', method: 'bell', wiki: user.homeWiki || '', ...locals.form },
       people: found ? found.people.map((p) => ({ username: p.username, onZury: !!p.id })) : null,
       left: found ? found.left : [],
       notOnZury: found ? found.notOnZury : 0,
@@ -175,9 +177,9 @@ export default async function (app: FastifyInstance) {
       const noneOnZury = { text: '{n} people found, but none use Zury, so a Zury notification cannot reach them. Choose talk page or email.', params: { n: found.notOnZury } };
       if (!found.people.length && found.notOnZury) return fail(noneOnZury, { found: await gather(req, { ...form, method: '' }, events) });
       if (!found.people.length) return fail({ text: 'Nobody matches these recipients.' });
-      if (step === 'preview') return view(req, s, { form, step, found, preview: await preview(form).catch(() => null) });
+      if (step === 'preview') return view(req, s, { form, step, found, preview: await preview(form, (req.user as Loose)?.homeWiki).catch(() => null) });
       const user = req.user as Loose;
-      const result = await msg.send({ actor: user, accessToken: req.session.wikimediaToken as never, contest: { id: null, title: 'Zury', path: '/notifications' }, method: form.method, subject: form.subject, body: form.body, people: found.people as msg.Person[], fallbackWiki: form.wiki || 'bnwiki' });
+      const result = await msg.send({ actor: user, accessToken: req.session.wikimediaToken as never, contest: { id: null, title: 'Zury', path: '/notifications' }, method: form.method, subject: form.subject, body: form.body, people: found.people as msg.Person[], fallbackWiki: form.wiki || user.homeWiki || '' });
       return view(req, s, { form, step: 'status', found, result });
     } catch (err) {
       if (err instanceof Said) return fail(err.said);

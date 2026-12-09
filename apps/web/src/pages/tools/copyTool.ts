@@ -85,7 +85,7 @@ export function setUpCopyTool(form: HTMLFormElement, signal: AbortSignal): void 
     // A link to another wiki says which wiki it is.
     const host = ref.match(/^https?:\/\/([a-z-]+)\.(wikipedia|wiktionary|wikibooks|wikinews|wikiquote|wikisource|wikiversity|wikivoyage)\.org/) || [];
     if (host[1]) E.wiki.value = host[1].replace(/-/g, '_') + (host[2] === 'wikipedia' ? 'wiki' : host[2]);
-    return { db: E.wiki.value.trim() || 'bnwiki', title, oldid, mode: (E.mode as RadioNodeList).value as 'search', url: E.url.value.trim(), engine: E.engine.checked, links: E.links.checked, noskip: E.noskip.checked, fresh: E.fresh.checked, text: E.text.value.trim(), full: true };
+    return { db: E.wiki.value.trim(), title, oldid, mode: (E.mode as RadioNodeList).value as 'search', url: E.url.value.trim(), engine: E.engine.checked, links: E.links.checked, noskip: E.noskip.checked, fresh: E.fresh.checked, text: E.text.value.trim(), full: true };
   };
   const go = (fresh: boolean): void => {
     const q = read();

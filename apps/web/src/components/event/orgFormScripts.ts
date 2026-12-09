@@ -3,6 +3,7 @@
 // that follow a choice, locked settings, rule switches, image previews) and pickers.js (wiki, language,
 // namespace, user, series and community pickers). Each runs once over a part of the page drawn by Vue.
 import { zt } from '@/lib/uiBase';
+import { wikiProject } from '@/lib/wikiKind';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -180,6 +181,8 @@ export function initEventForm(root: ParentNode): void {
 
   // Parts that belong to one choice: data-show-when="name:a,b;other:c".
   const picked = (name: string): string | undefined => {
+    // @project: the kind of the event's wiki (wiktionary, wikipedia, commons, …), or '' before one is chosen.
+    if (name === '@project') { const db = (form.querySelector<HTMLInputElement | HTMLSelectElement>('#primaryWiki') || ({} as Any)).value || ''; return wikiProject(db); }
     const sel = form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
     return sel ? sel.value : (form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`) || form.querySelector<HTMLInputElement>(`input[type=hidden][name="${name}"][data-switch-val]`) || ({} as Any)).value;
   };
@@ -187,6 +190,7 @@ export function initEventForm(root: ParentNode): void {
     el.hidden = !(el.dataset.showWhen || '').split(';').every((cond) => { const [name, values] = cond.split(':'); return values.split(',').includes(picked(name) as string); });
   });
   form.addEventListener('change', showWhen);
+  form.querySelector('#primaryWiki')?.addEventListener('change', showWhen);
   showWhen();
 
   // Settings locked by the series or edition: shown, but not editable here.

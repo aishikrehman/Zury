@@ -12,12 +12,14 @@ import { setUpCopyTool } from './copyTool';
 const t = (s: string) => text.value.t(s);
 const wiki = ref('');
 const missing = ref(false);
+const ready = ref(false);
 const formEl = ref<HTMLFormElement | null>(null);
 const stop = new AbortController();
 onMounted(async () => {
   setTitle('Copy check');
   try {
     wiki.value = (await api<{ wiki: string }>('/api/tools/copy')).wiki;
+    ready.value = true;
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) { missing.value = true; return; }
     throw e;
@@ -30,12 +32,12 @@ onBeforeUnmount(() => stop.abort());
 
 <template>
 <NotFound v-if="missing" />
-<div v-else-if="wiki" class="page-body"><div class="container-xl">
+<div v-else-if="ready" class="page-body"><div class="container-xl">
   <div class="d-flex align-items-center gap-2 mb-3"><h2 class="m-0"><i class="ti ti-copy-check me-1"></i>{{ t('Copy check') }}</h2><a class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" href="https://copyvios.toolforge.org/" target="_blank" rel="noopener" :title="`Earwig · ${t('Kept on this device')}`" aria-label="Earwig"><i class="ti ti-external-link"></i></a></div>
   <form ref="formEl" class="card z-copy-form" data-copy-form>
     <div class="card-body">
       <div class="z-copy-line">
-        <input class="form-control z-copy-wiki" name="wiki" :value="wiki" :aria-label="t('Wiki')" :title="t('Wiki')">
+        <div class="input-icon z-copy-wiki"><span class="input-icon-addon"><i class="ti ti-world"></i></span><input class="form-control" name="wiki" :value="wiki" required spellcheck="false" autocapitalize="off" :placeholder="t('Wiki')" :aria-label="t('Wiki')" :title="t('Wiki')"></div>
         <input class="form-control" name="title" :placeholder="t('Title, link or revision ID')" :aria-label="t('Title, link or revision ID')">
         <button class="btn btn-primary" type="submit"><i class="ti ti-search me-1"></i>{{ t('Check') }}</button>
       </div>

@@ -56,7 +56,7 @@ const WHO: Record<string, string | null> = { anyone: null, members: 'list', onwi
 export const ASK: Record<string, string> = { email: 'Email', phone: 'Phone', legalName: 'Legal name', nameEn: 'Name in English' };
 // The event's rules set on the Review tab (kept with participation).
 export const RULES: Loose = {
-  hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', wordsAt: 'deadline', warnLow: 'on', holdDays: '3', holdMax: '3', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
+  hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', wordsAt: 'reviews', warnLow: 'on', holdDays: '3', holdMax: '3', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
 };
 export const SOURCES: Record<string, string> = {
   none: 'Any article',

@@ -23,12 +23,10 @@ export function dictionary(code: string): i18n.Dictionary {
 
 const cookieOf = (req: FastifyRequest, name: string) => decodeURIComponent((String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`)) || [])[1] || '');
 
-// The person's choice when signed in or saved in the session, else where they are (Bangladesh → Bangla), else the browser's.
+// The person's choice when signed in or saved in the session, else the browser's.
 export function languageFor(req: FastifyRequest): string {
   const chosen = (req.user as { preferredLanguage?: string } | null)?.preferredLanguage || (req.session.lang as string | undefined);
   if (chosen && i18n.LANGUAGES[chosen]) return chosen;
-  const byPlace = ({ 'Asia/Dhaka': 'bn' } as Record<string, string>)[cookieOf(req, 'zury_tz')];
-  if (byPlace && i18n.LANGUAGES[byPlace]) return byPlace;
   return i18n.fromAcceptLanguage(req.headers['accept-language']) || i18n.DEFAULT_LANGUAGE;
 }
 
@@ -78,7 +76,7 @@ export async function shellFor(req: FastifyRequest) {
   ]);
   return {
     ...base,
-    user: { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null, preferredLanguage: u.preferredLanguage ?? null },
+    user: { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null, homeWiki: u.homeWiki ?? null, preferredLanguage: u.preferredLanguage ?? null },
     onJury: await onJury(u.id),
     approvalsWaiting: req.permissions.has('accessAdmin') ? await approvalsWaiting(req).catch(() => 0) : 0,
     unreadNotifications: unread,

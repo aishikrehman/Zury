@@ -104,7 +104,7 @@ function fresh(): void { d.value = null; void load(); window.scrollTo({ top: 0 }
             <details class="z-src" :open="open.active">
               <summary><span class="z-src-ico"><i class="ti ti-activity"></i></span><span class="z-src-name">{{ t('Active editors of a wiki (no bots)') }}</span><i class="ti ti-chevron-down z-src-caret"></i></summary>
               <div class="z-src-body z-src-row">
-                <input class="form-control" name="activeWiki" :value="form.activeWiki || ''" :placeholder="t('Wiki, e.g. bnwiki')" :aria-label="t('Wiki')">
+                <input class="form-control" name="activeWiki" :value="form.activeWiki || ''" :placeholder="t('Wiki')" :aria-label="t('Wiki')">
                 <select class="form-select" name="activeDays" :aria-label="t('Period')"><option v-for="[v, l] in PERIODS" :key="v" :value="v" :selected="String(form.activeDays || '365') === v">{{ t(l) }}</option></select>
                 <div class="input-group"><span class="input-group-text">{{ t('at least') }}</span><input class="form-control" type="number" min="1" name="activeMin" :value="form.activeMin || 10" :aria-label="t('edits')"><span class="input-group-text">{{ t('edits') }}</span></div>
               </div>
@@ -112,7 +112,7 @@ function fresh(): void { d.value = null; void load(); window.scrollTo({ top: 0 }
             <details class="z-src" :open="open.page">
               <summary><span class="z-src-ico"><i class="ti ti-file-text"></i></span><span class="z-src-name">{{ t('Everyone linked on a wiki page') }}</span><i class="ti ti-chevron-down z-src-caret"></i></summary>
               <div class="z-src-body z-src-row">
-                <input class="form-control" name="pageWiki" :value="form.pageWiki || ''" :placeholder="t('Wiki, e.g. bnwiki')" :aria-label="t('Wiki')">
+                <input class="form-control" name="pageWiki" :value="form.pageWiki || ''" :placeholder="t('Wiki')" :aria-label="t('Wiki')">
                 <input class="form-control z-src-grow" name="pageTitle" :value="form.pageTitle || ''" :placeholder="t('Page, e.g. a sign-up page')" :aria-label="t('Page')">
               </div>
             </details>

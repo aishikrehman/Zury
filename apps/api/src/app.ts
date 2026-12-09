@@ -17,6 +17,7 @@ import shellRoutes from './routes/shell';
 import headRoutes from './routes/head';
 import chatRoutes from './routes/chat';
 import entriesRoutes from './routes/entries';
+import compress from '@fastify/compress';
 import spa, { rewriteUrl, notFound } from './spa';
 import fs from 'fs';
 import path from 'path';
@@ -25,6 +26,8 @@ export async function buildApp({ logger = true, prune = true }: { logger?: boole
   // Behind Toolforge's proxy the visitor's address comes in X-Forwarded-For (rate limits, secure cookies).
   const app = Fastify({ logger, trustProxy: env.production ? ['loopback', 'linklocal', 'uniquelocal'] : false, rewriteUrl: (req) => rewriteUrl(req.url || '/', String(req.headers.accept || '')) });
 
+  // Every answer over 1 KB goes out compressed: pages, scripts, styles and the API's JSON (a list of entries is a tenth the size).
+  await app.register(compress, { global: true, threshold: 1024 });
   await app.register(cookie);
   await app.register(formbody);
   // Rate limits only where a route asks for one, and 120 a minute on the API.

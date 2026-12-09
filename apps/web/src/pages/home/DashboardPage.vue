@@ -148,13 +148,19 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
 
 <template>
 <AccountHeader tab="dashboard">
-<template v-if="D">
-  <section class="z-hero mb-3">
+<template v-if="D" #nav>
+  <nav class="z-prof-side-nav" :aria-label="t('Dashboard')">
+    <a href="#dash-top" class="is-on" data-set-link><i class="ti ti-home"></i>{{ t('Overview') }}</a>
+    <a href="#dash-progress" data-set-link><i class="ti ti-chart-line"></i>{{ t('My progress') }}</a>
+    <a href="#dash-todo" data-set-link><i class="ti ti-checklist"></i>{{ t('Things to do') }}</a>
+    <a v-if="D.running.length" href="#my-events" data-set-link><i class="ti ti-calendar-event"></i>{{ t('My events') }}<b>{{ fmt(D.running.length) }}</b></a>
+    <a v-if="D.certificates.length" href="#dash-certs" data-set-link><i class="ti ti-certificate"></i>{{ t('Certificates') }}<b>{{ fmt(D.certificates.length) }}</b></a>
+  </nav>
+</template>
+<template v-if="D" #default>
+  <section class="z-hero mb-3" id="dash-top">
     <div class="z-hero-text">
       <h1 class="z-hero-hello">{{ t('Welcome back, {name}', { name: shell.user?.username }) }}</h1>
-      <div class="z-hero-figs">
-        <a v-for="[icon, n, label, href] in numbers.filter(([icon, n]) => n && icon !== 'files')" :key="icon" :href="href" :title="label"><i :class="`ti ti-${icon}`"></i><b>{{ fmt(n) }}</b><span>{{ label }}</span></a>
-      </div>
       <div class="z-hero-acts">
         <a v-if="can('createEvent')" class="btn btn-primary" href="/create/event"><i class="ti ti-plus me-1"></i>{{ t('New event') }}</a>
         <a class="btn" href="/events/active"><i class="ti ti-search me-1"></i>{{ t('Find an event') }}</a>
@@ -198,7 +204,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
     </svg>
   </section>
 
-  <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-chart-line"></i></span><span class="z-dash-sep-t">{{ t('My progress') }}</span></div>
+  <div class="z-dash-sep" id="dash-progress"><span class="z-dash-sep-ic"><i class="ti ti-chart-line"></i></span><span class="z-dash-sep-t">{{ t('My progress') }}</span></div>
   <div v-if="D.mine.total" class="row row-cards mb-3 z-mine-stats">
     <div v-for="[label, value, icon, color, s] in mineCards" :key="label" class="col-6 col-sm-4">
       <a class="card card-sm card-link text-reset" :href="s ? qs({ status: s }) : qs({ status: null })" @click.prevent="goQs(s ? qs({ status: s }) : qs({ status: null }))"><div class="card-body d-flex align-items-center">
@@ -260,16 +266,31 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
       </div>
     </div>
   </div>
-  <div class="z-glance">
-    <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-hourglass me-2 text-warning"></i>{{ t('Waiting') }}<template v-if="D.glance.myWaiting.length"> <span class="badge bg-yellow-lt ms-2">{{ fmt(D.glance.myWaiting.length) }}</span></template></h3></div>
-      <div v-if="!D.glance.myWaiting.length" class="card-body text-secondary small">{{ t('Nothing waiting.') }}</div><div v-else class="list-group list-group-flush" data-clip="5" :data-clip-label="t('Show {n} more')"><a v-for="s in D.glance.myWaiting" :key="s.id" class="list-group-item list-group-item-action" :href="`${s.contest.path}/submissions/${s.id}`"><div class="text-truncate">{{ s.title }}</div><small class="text-secondary text-truncate d-block">{{ s.contest.title }}</small></a></div></div>
-    <div class="card"><div class="card-header"><h3 class="card-title"><i class="ti ti-x me-2 text-danger"></i>{{ t('Not accepted') }}<template v-if="D.glance.myRejected.length"> <span class="badge bg-red-lt ms-2">{{ fmt(D.glance.myRejected.length) }}</span></template></h3></div>
-      <div v-if="!D.glance.myRejected.length" class="card-body text-secondary small">{{ t('None.') }}</div><div v-else class="list-group list-group-flush" data-clip="5" :data-clip-label="t('Show {n} more')"><a v-for="s in D.glance.myRejected" :key="s.id" class="list-group-item list-group-item-action" :href="`${s.contest.path}/submissions/${s.id}`"><div class="text-truncate">{{ s.title }}</div><small class="text-secondary text-truncate d-block">{{ s.contest.title }}</small></a></div></div>
-  </div>
 
-  <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-checklist"></i></span><span class="z-dash-sep-t">{{ t('Things to do') }}</span></div>
-  <div class="row row-cards">
-    <div class="col-lg-8">
+  <div class="z-dash-sep" id="dash-todo"><span class="z-dash-sep-ic"><i class="ti ti-checklist"></i></span><span class="z-dash-sep-t">{{ t('Things to do') }}</span></div>
+  <div class="z-dash-todos">
+      <div v-if="D.appealable.length" class="card mb-3">
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-message-reply me-2 text-orange"></i>{{ t('Your turn') }}</h3><span class="badge bg-orange-lt ms-auto">{{ fmt(D.appealable.length) }}</span></div>
+        <div class="list-group list-group-flush">
+          <a v-for="s in D.appealable" :key="s.id" class="list-group-item list-group-item-action d-flex align-items-start gap-2" :href="`${s.contest.path}/submissions/${s.id}`">
+            <i class="ti ti-scale text-orange mt-1"></i>
+            <span class="min-w-0 flex-fill"><span class="d-block text-truncate fw-medium">{{ s.title }}</span>
+              <span class="small text-secondary d-block text-truncate">{{ t('Not accepted: you can appeal') }}<template v-if="s.until"> · {{ t('until {date}', { date: fd(s.until) }) }}</template></span>
+              <span v-if="s.comment" class="small d-block text-truncate z-reply-quote">“{{ s.comment }}”</span></span>
+            <span class="small text-secondary text-nowrap">{{ s.contest.title }}</span>
+          </a>
+        </div>
+      </div>
+      <div v-if="D.countdowns.length" class="card mb-3 z-cdown">
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-hourglass-low me-2 text-orange"></i>{{ t('Deadlines') }}</h3></div>
+        <div class="list-group list-group-flush">
+          <a v-for="d in D.countdowns" :key="`${d.contest.id}${d.kind}`" :class="`list-group-item list-group-item-action z-cdown-row is-${KIND[d.kind][2]}`" :href="`${d.contest.path}${d.kind === 'review' ? '/review' : d.kind === 'submit' ? '/submit' : '/submissions?mine=1'}`">
+            <span class="z-cdown-ic"><i :class="`ti ti-${KIND[d.kind][0]}`"></i></span>
+            <span class="min-w-0 flex-fill"><span class="d-block text-truncate fw-medium">{{ d.contest.title }}</span><span class="small text-secondary">{{ t(KIND[d.kind][1]) }} · {{ fdt(d.at, d.contest.timezone) }}</span></span>
+            <span class="z-cdown-left" :data-countdown="d.at" :data-d="t('{n}d')" :data-h="t('{n}h')" :data-m="t('{n}m')"></span>
+          </a>
+        </div>
+      </div>
       <div v-if="approvalRows.length" id="approvals">
         <div class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-check me-2 text-warning"></i>{{ t('Waiting for approval') }} <span class="badge bg-yellow-lt ms-1">{{ fmt(D.approvals.total) }}</span></h3></div>
@@ -361,31 +382,6 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
           </div>
         </div>
       </section>
-    </div>
-
-    <div class="col-lg-4">
-      <div v-if="D.countdowns.length" class="card mb-3 z-cdown">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-hourglass-low me-2 text-orange"></i>{{ t('Deadlines') }}</h3></div>
-        <div class="list-group list-group-flush">
-          <a v-for="d in D.countdowns" :key="`${d.contest.id}${d.kind}`" :class="`list-group-item list-group-item-action z-cdown-row is-${KIND[d.kind][2]}`" :href="`${d.contest.path}${d.kind === 'review' ? '/review' : d.kind === 'submit' ? '/submit' : '/submissions?mine=1'}`">
-            <span class="z-cdown-ic"><i :class="`ti ti-${KIND[d.kind][0]}`"></i></span>
-            <span class="min-w-0 flex-fill"><span class="d-block text-truncate fw-medium">{{ d.contest.title }}</span><span class="small text-secondary">{{ t(KIND[d.kind][1]) }} · {{ fdt(d.at, d.contest.timezone) }}</span></span>
-            <span class="z-cdown-left" :data-countdown="d.at" :data-d="t('{n}d')" :data-h="t('{n}h')" :data-m="t('{n}m')"></span>
-          </a>
-        </div>
-      </div>
-      <div v-if="D.appealable.length" class="card mb-3">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-message-reply me-2 text-orange"></i>{{ t('Your turn') }}</h3><span class="badge bg-orange-lt ms-auto">{{ fmt(D.appealable.length) }}</span></div>
-        <div class="list-group list-group-flush">
-          <a v-for="s in D.appealable" :key="s.id" class="list-group-item list-group-item-action d-flex align-items-start gap-2" :href="`${s.contest.path}/submissions/${s.id}`">
-            <i class="ti ti-scale text-orange mt-1"></i>
-            <span class="min-w-0 flex-fill"><span class="d-block text-truncate fw-medium">{{ s.title }}</span>
-              <span class="small text-secondary d-block text-truncate">{{ t('Not accepted: you can appeal') }}<template v-if="s.until"> · {{ t('until {date}', { date: fd(s.until) }) }}</template></span>
-              <span v-if="s.comment" class="small d-block text-truncate z-reply-quote">“{{ s.comment }}”</span></span>
-            <span class="small text-secondary text-nowrap">{{ s.contest.title }}</span>
-          </a>
-        </div>
-      </div>
       <div v-if="D.patrol.length + D.notable.length" class="card mb-3">
         <div class="card-header"><h3 class="card-title"><i class="ti ti-pin me-2 text-orange"></i>{{ t('Noteworthy') }}</h3><span class="badge bg-orange-lt ms-auto">{{ fmt(D.patrol.length + D.notable.length) }}</span></div>
         <div class="list-group list-group-flush z-dash-todo" data-clip="6" :data-clip-label="t('Show {n} more')">
@@ -397,19 +393,6 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
           </a>
         </div>
       </div>
-      <div v-if="D.suggested.length" class="card mb-3">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-sparkles me-2 text-primary"></i>{{ t('Suggested events') }}</h3></div>
-        <div class="list-group list-group-flush">
-          <a v-for="c in D.suggested" :key="c.id" class="list-group-item list-group-item-action d-flex align-items-center gap-2" :href="c.path">
-            <span class="avatar avatar-sm z-pc-tile" :style="`--z-proj: ${c.projColor || '#3366cc'}`"><i :class="`ti ti-${c.projIcon || 'brand-wikipedia'}`"></i></span>
-            <span class="flex-fill min-w-0"><span class="d-block text-truncate fw-medium">{{ c.title }}</span><span class="small text-secondary d-block text-truncate">{{ wiki(c.primaryWiki) }}<template v-if="c.status === 'active' && daysLeft(c.endDate) != null && daysLeft(c.endDate)! >= 0"> · {{ tn('{n} day left', '{n} days left', daysLeft(c.endDate)!) }}</template><template v-else-if="c.startDate"> · {{ fd(c.startDate, c.timezone) }}</template></span></span>
-          </a>
-        </div>
-      </div>
-      <div class="card mb-3" :data-hints="D.hintsSrc" hidden :data-labels="hintLabels">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-tool me-2 text-teal"></i>{{ t('Worth improving') }}</h3></div>
-        <div class="list-group list-group-flush" data-hints-list></div>
-      </div>
       <div v-if="D.pendingWikis.length" class="card mb-3">
         <div class="card-header"><h3 class="card-title"><i class="ti ti-clock-hour-4 me-2 text-warning"></i>{{ t('Waiting for approval') }}</h3><span class="badge bg-yellow-lt ms-auto">{{ fmt(D.pendingWikis.length) }}</span></div>
         <div class="list-group list-group-flush">
@@ -419,9 +402,8 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
           </a>
         </div>
       </div>
-    </div>
   </div>
-  <section v-if="D.certificates.length" class="z-certs">
+  <section v-if="D.certificates.length" class="z-certs" id="dash-certs">
     <div class="z-certs-head"><i class="ti ti-certificate text-yellow"></i><h3 class="m-0">{{ t('Certificates') }}</h3><span class="badge bg-yellow-lt">{{ fmt(D.certificates.length) }}</span></div>
     <div class="z-certs-grid">
       <a v-for="(c, i) in D.certificates" :key="i" class="card card-link z-cert" :href="certHref(c)" target="_blank" rel="noopener">

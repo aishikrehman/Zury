@@ -10,6 +10,7 @@ import { zDialog } from './dialog';
 import { appear, closestTo, load, locale, store, zt, REFRESHED } from './uiBase';
 import { installDatePicker } from './datePicker';
 import { initCertTool } from './certTool';
+import { wikiLang } from './wikiKind';
 import { initPhotoMap } from './photoMap';
 import { installPeople } from './uiPeople';
 
@@ -733,6 +734,13 @@ export function installUi(): void {
   });
 
   // Event settings: a preset fills a type's rule fields at once (nothing is saved until Save).
+  // @lang: the chosen wiki's language name, in that language (from the wiki's code; nothing fixed per wiki).
+  const presetValue = (v: string): string => {
+    if (v !== '@lang') return v;
+    const db = (document.querySelector<HTMLInputElement | HTMLSelectElement>('#primaryWiki') || ({} as HTMLInputElement)).value || '';
+    const lang = wikiLang(db);
+    try { return (lang && new Intl.DisplayNames([lang], { type: 'language' }).of(lang)) || ''; } catch { return ''; }
+  };
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-preset]');
     if (!b) return;
@@ -741,7 +749,7 @@ export function installUi(): void {
     for (const [name, v] of Object.entries(values)) {
       const el = box.querySelector<HTMLInputElement>('[name="' + name + '"]');
       if (!el) continue;
-      if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v);
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = presetValue(String(v));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });

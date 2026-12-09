@@ -16,7 +16,7 @@ const pageIdOf = (s: Loose, m: Loose): number | null => m.pageId || Number(Strin
 
 function ruleOf(settings: Loose | null) {
   const r = participation.read(settings).rules as Loose;
-  return { ownWords: r.ownWords === 'on', wordsAt: WORDS_AT.includes(r.wordsAt) ? r.wordsAt : 'deadline' };
+  return { ownWords: r.ownWords === 'on', wordsAt: WORDS_AT.includes(r.wordsAt) ? r.wordsAt : 'reviews' };
 }
 function pinTime(contest: Loose, wordsAt: string): Date | null {
   const t = wordsAt === 'deadline' ? contest.submissionDeadline || contest.endDate : wordsAt === 'event' ? contest.endDate : null;

@@ -5,7 +5,6 @@ import fs from 'fs';
 import path from 'path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import compress from '@fastify/compress';
 import { ROOT } from '@zury/db';
 import { boot } from '@zury/shared';
 import { env } from './config';
@@ -39,8 +38,6 @@ export default async function spa(app: FastifyInstance) {
     const host = String(req.headers.host || '');
     if (/^localhost(:|$)/i.test(host)) return reply.redirect(`http://127.0.0.1${host.slice('localhost'.length)}${req.raw.url || '/'}`);
   });
-  // Scripts, styles and pages go out compressed (the largest script is a third the size).
-  await app.register(compress, { global: true, threshold: 1024 });
   await app.register(fastifyStatic, {
     root: DIST,
     index: false,
@@ -54,6 +51,15 @@ export default async function spa(app: FastifyInstance) {
 }
 
 let index = '';
+let indexAt = 0;
+/** The built page, read again whenever a new build replaces it (so a rebuild never serves a page whose files are gone). */
+function indexHtml(): string {
+  const file = path.join(DIST, 'index.html');
+  let at = indexAt;
+  try { at = fs.statSync(file).mtimeMs; } catch { /* mid-build: keep the last one */ }
+  if (!index || at !== indexAt) { index = fs.readFileSync(file, 'utf8'); indexAt = at; }
+  return index;
+}
 /** What an unknown address gets: a page of the app (which shows its own "not found") when the app is served, else a 404. */
 export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   const pathname = req.url.split('?')[0];
@@ -64,9 +70,8 @@ export async function notFound(req: FastifyRequest, reply: FastifyReply) {
       // 302: where they lead depends on the viewer and can change (an event's address).
       if (to) return reply.header('Cache-Control', 'no-store').redirect(to, 302);
     }
-    if (!index) index = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
     const data = await bootFor(req, req.url);
-    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(index, data as unknown as boot.Boot));
+    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(indexHtml(), data as unknown as boot.Boot));
   }
   return reply.code(404).send({ error: 'Not Found' });
 }

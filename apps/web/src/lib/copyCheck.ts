@@ -51,7 +51,7 @@ function marked(s: unknown): string {
 // bnwiki → { host: bn.wikipedia.org, lang: bn, project: wikipedia }
 const PROJ = ['wiktionary', 'wikibooks', 'wikinews', 'wikiquote', 'wikisource', 'wikiversity', 'wikivoyage'];
 export function site(dbIn: string) {
-  const db = String(dbIn || 'bnwiki');
+  const db = String(dbIn || '');
   const p = PROJ.find((x) => db.endsWith(x));
   const lang = (p ? db.slice(0, -p.length) : db.replace(/wiki$/, '')).replace(/_/g, '-');
   const project = p || 'wikipedia';

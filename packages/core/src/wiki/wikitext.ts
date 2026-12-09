@@ -29,11 +29,11 @@ const SCRIPT_OF: Record<string, string> = {};
 for (const [script, langs] of Object.entries(SCRIPTS)) for (const l of langs.split(' ')) SCRIPT_OF[l] = script;
 const SITES = /(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/;
 export function scriptFor(wiki?: string | null): string {
-  const lang = String(wiki || 'bnwiki').replace(SITES, '').replace(/_/g, '-');
+  const lang = String(wiki || '').replace(SITES, '').replace(/_/g, '-');
   return SCRIPT_OF[lang] || 'Latin';
 }
 
-export function countZtools(wikitext: unknown, wiki = 'bnwiki'): number {
+export function countZtools(wikitext: unknown, wiki = ''): number {
   let s = String(wikitext || '');
   s = s.replace(/<!--[\s\S]*?-->/g, '');                                        // comments
   s = s.replace(/<math>[\s\S]*?<\/math>/gi, ' ');                               // formulas
