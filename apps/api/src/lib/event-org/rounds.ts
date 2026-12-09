@@ -2,7 +2,7 @@
 // go through move on), or the last close undone; per-round figures and CSV lists.
 // What the review itself uses (all, meta, current, overlay) is in @zury/core's rounds.
 import { prisma } from '@zury/db';
-import { audit, rounds as core, assignment } from '@zury/core';
+import { audit, rounds as core, assignment, review, eventContext } from '@zury/core';
 import type { Loose } from '@zury/core';
 
 export class RoundError extends Error {
@@ -220,4 +220,57 @@ export function csvCell(v: unknown): string {
   const s0 = v == null ? '' : v instanceof Date ? v.toISOString() : v;
   const s = typeof s0 === 'string' && /^[=+\-@\t\r]/.test(s0) && !/^-?\d+(\.\d+)?$/.test(s0) ? `'${s0}` : String(s0);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+// ---- A ranking round (method "rank"): each reviewer puts all the round's photos in order, best first.
+
+/** The photos one reviewer ranks (all of the round's, not their own), in their order so far. */
+export async function rankBoard(contest: Loose, settings: Loose, user: { id: number }) {
+  const n = core.current(contest, settings);
+  const conflicted = (await prisma.reviewConflict.findMany({ where: { contestId: contest.id, jurorId: user.id }, select: { participantId: true } })).map((c) => c.participantId);
+  const banned = (await prisma.eventBlock.findMany({ where: { contestId: contest.id, liftedAt: null }, select: { userId: true } })).map((b) => b.userId);
+  const keepOut = [...new Set([...conflicted, ...banned, ...(!settings.selfReview ? [user.id] : [])])];
+  const entries = await prisma.submission.findMany({
+    where: { contestId: contest.id, round: n, status: { notIn: ['withdrawn', 'disqualified', 'rejected'] }, ...(keepOut.length && { participantId: { notIn: keepOut } }) },
+    select: { id: true, title: true, metadata: true, reviews: { where: { jurorId: user.id }, select: { points: true } } },
+    orderBy: { id: 'asc' },
+  });
+  const mine = entries.some((e) => e.reviews.length);
+  entries.sort((a, b) => ((b.reviews[0] || {}).points || 0) - ((a.reviews[0] || {}).points || 0) || a.id - b.id);
+  return {
+    round: n,
+    saved: mine,
+    entries: entries.map((e) => {
+      let f: Loose = {};
+      try { f = JSON.parse(e.metadata || '{}').file || {}; } catch { f = {}; }
+      return { id: e.id, title: e.title.replace(/^[^:]+:/, ''), th: f.thumbUrl ? f.thumbUrl.replace(/\/\d+px-/, '/330px-') : '', big: f.thumbUrl ? (f.width >= 1920 ? f.thumbUrl.replace(/\/\d+px-/, '/1920px-') : (f.url || f.thumbUrl)) : '', mp: f.megapixels || null };
+    }),
+  };
+}
+
+/** One reviewer's order saved: first place gets N points, the last 1; each photo's score is the average. */
+export async function saveRanking({ actor, contest, settings, order, permissions }: { actor: { id: number }; contest: Loose; settings: Loose; order: unknown; permissions: Set<string> }): Promise<{ ranked: number }> {
+  const organizer = permissions.has('manageEvent') || permissions.has('manageAppeals');
+  if (eventContext.archivedFor(contest, permissions)) throw new RoundError('This event is over: it can no longer change.');
+  if (settings.roundPaused && !organizer) throw new RoundError('This round is paused.');
+  if (settings.roundJurors && !organizer && !settings.roundJurors.includes(actor.id)) throw new RoundError('You are not on the jury of this round.', 403);
+  const board = await rankBoard(contest, settings, actor);
+  const ids = board.entries.map((e) => e.id);
+  const seen = new Set<number>();
+  const list = (Array.isArray(order) ? order : [order]).map(Number).filter((id) => ids.includes(id) && !seen.has(id) && !!seen.add(id));
+  if (list.length !== ids.length) throw new RoundError('Rank every photo, each once.');
+  const N = list.length;
+  await prisma.$transaction(async (tx) => {
+    for (let i = 0; i < N; i += 1) {
+      const data = { decision: 'accept', marks: JSON.stringify({ rank: i + 1 }), points: N - i, comment: '' };
+      await tx.review.upsert({ where: { submissionId_jurorId: { submissionId: list[i], jurorId: actor.id } }, update: data, create: { ...data, contestId: contest.id, submissionId: list[i], jurorId: actor.id } });
+    }
+    const reviews = await tx.review.findMany({ where: { submissionId: { in: list } } });
+    for (const id of list) {
+      const d = review.decide(reviews.filter((r) => r.submissionId === id), { ...settings, reviewMethod: 'number', decisionRule: 'score', passScore: 0 });
+      await tx.submission.update({ where: { id }, data: { status: d.status, score: d.score } });
+    }
+  }, { timeout: 30000 });
+  await audit.record({ actorId: actor.id, contestId: contest.id, action: 'round.ranked', entityType: 'Contest', entityId: contest.id, details: { round: board.round, photos: N } });
+  return { ranked: N };
 }

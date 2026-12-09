@@ -3216,5 +3216,12 @@
   "Word counts are already being updated.": "يجري تحديث أعداد الكلمات بالفعل.",
   "User page": "صفحة المستخدم",
   "Mention here": "اذكره هنا",
-  "Inbox": "البريد الوارد"
+  "Inbox": "البريد الوارد",
+  "Put the photos in order": "رتّب الصور",
+  "Best first. Drag a photo, or use its arrows.": "الأفضل أولًا. اسحب صورة، أو استخدم أسهمها.",
+  "Save my order": "احفظ ترتيبي",
+  "No photos to rank in this round.": "لا توجد صور لترتيبها في هذه الجولة.",
+  "Your order of {n} photos is saved.": "حُفظ ترتيبك لـ {n} صورة.",
+  "Rank every photo, each once.": "رتّب كل صورة مرة واحدة.",
+  "Everyone else": "جميع الآخرين"
 }

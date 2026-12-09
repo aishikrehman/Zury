@@ -3216,5 +3216,12 @@
   "Word counts are already being updated.": "Los recuentos de palabras ya se están actualizando.",
   "User page": "Página de usuario",
   "Mention here": "Mencionar aquí",
-  "Inbox": "Bandeja de entrada"
+  "Inbox": "Bandeja de entrada",
+  "Put the photos in order": "Ordena las fotos",
+  "Best first. Drag a photo, or use its arrows.": "La mejor primero. Arrastra una foto o usa sus flechas.",
+  "Save my order": "Guardar mi orden",
+  "No photos to rank in this round.": "No hay fotos que ordenar en esta ronda.",
+  "Your order of {n} photos is saved.": "Tu orden de {n} fotos está guardado.",
+  "Rank every photo, each once.": "Ordena cada foto, una sola vez.",
+  "Everyone else": "Todos los demás"
 }

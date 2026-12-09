@@ -4,6 +4,7 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
@@ -32,7 +33,13 @@ async function load() {
   try { d.value = await api(apiFor(props.event as any, '/org/rounds', true)); gen.value += 1; } catch (e) { failed.value = e instanceof ApiError ? e.message : 'Could not load.'; }
 }
 const onSubmit = submitter(() => props.event as any, () => load());
-onMounted(() => { setTitle(`${t('Rounds')} — ${props.event.contest.title}`); void load(); });
+const router = useRouter();
+// Only photo events have rounds: elsewhere the address leads back to the event (as on the old site).
+onMounted(() => {
+  if (!['photo', 'photowalk'].includes(props.event.contest.type)) { void router.replace(base); return; }
+  setTitle(`${t('Rounds')} — ${props.event.contest.title}`);
+  void load();
+});
 </script>
 
 <template>

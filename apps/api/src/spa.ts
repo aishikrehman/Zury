@@ -10,6 +10,7 @@ import { ROOT } from '@zury/db';
 import { boot } from '@zury/shared';
 import { env } from './config';
 import { bootFor } from './routes/shell';
+import { LEGACY, legacyTarget } from './legacy';
 
 const DIST = path.join(ROOT, 'apps', 'web', 'dist');
 export const servesWeb = () => (env.production || process.env.ZURY_SERVE_WEB === '1') && fs.existsSync(path.join(DIST, 'index.html'));
@@ -17,7 +18,7 @@ export const servesWeb = () => (env.production || process.env.ZURY_SERVE_WEB ===
 // Addresses the API answers under /api though the world knows them without it: what other sites and
 // programs read at an event's own address (found from the address), calendar feeds, robots, the sitemap;
 // and the way back from Meta's login, which is the site root with the login's answer.
-const BY_PATH = /\/(widget|badge\.svg|api\.json|entries\.json|results\.json|calendar\.ics|chat\/download|participants\/jury\.csv|rounds\/[a-z]+\.csv|export\/[a-z]+\.[a-z]+)$/;
+const BY_PATH = /\/(widget|badge\.svg|api\.json|entries\.json|results\.json|calendar\.ics|chat\/download|participants\/jury\.csv|rounds\/[a-z]+\.csv|export\/[a-z]+\.[a-z]+|certificate\.svg|certificates\/issued\/\d{1,9}\.svg)$/;
 export function rewriteUrl(url: string, accept = ''): string {
   const pathname = url.split('?')[0];
   // /api opened in a browser is the data documentation page (a page of the app); programs get the JSON index.
@@ -57,6 +58,12 @@ let index = '';
 export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   const pathname = req.url.split('?')[0];
   if (servesWeb() && req.method === 'GET' && !NOT_A_PAGE.test(pathname)) {
+    // An old address whose page is elsewhere now: there in one step, before anything is drawn.
+    if (LEGACY.test(pathname)) {
+      const to = await legacyTarget(req, req.url).catch(() => null);
+      // 302: where they lead depends on the viewer and can change (an event's address).
+      if (to) return reply.header('Cache-Control', 'no-store').redirect(to, 302);
+    }
     if (!index) index = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
     const data = await bootFor(req, req.url);
     return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(index, data as unknown as boot.Boot));

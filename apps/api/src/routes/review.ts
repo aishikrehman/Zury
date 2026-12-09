@@ -10,6 +10,7 @@ import type { Loose } from '@zury/core';
 import { byId, type EventContext } from '../event';
 import { HttpError, requireAuth, forbidden } from '../auth';
 import { languageFor, dictionary, viewerZone } from './shell';
+import * as ranking from '../lib/event-org/rounds';
 
 const REVIEW_PERMISSION = 'reviewAssignedEntry';
 const OPEN = ['pending', 'validated', 'under_review'];
@@ -160,7 +161,14 @@ const pickSettings = (s: Loose) => Object.fromEntries(WINDOW_SETTINGS.map((k) =>
 /** Everything the review window shows. */
 export async function windowData(c: EventContext, user: Loose, session: Loose, query: Loose): Promise<Loose> {
   // A ranking round has its own board.
-  if (c.settings.reviewMethod === 'rank') return { rank: true };
+  if (c.settings.reviewMethod === 'rank') {
+    if (!c.permissions.has('reviewEvent')) throw forbidden();
+    const board = await ranking.rankBoard(c.contest, c.settings, user as { id: number });
+    // Secret judging: no file names on the board (the page calls them by number).
+    const blind = eventContext.blindFor(c.permissions, c.contest, c.eventSettings);
+    if (blind) board.entries.forEach((e) => { e.title = ''; });
+    return { rank: true, board, blind, settings: pickSettings(c.settings), roundNow: c.roundNow, permissions: [...c.permissions].sort() };
+  }
   const wikis = judgedWikis(c);
   if (wikis && !wikis.length) throw forbidden();
   const after = Number(query.after) || 0;
@@ -440,6 +448,19 @@ export default async function reviewRoutes(app: FastifyInstance) {
       return { ok: false, danger: say(err.message), query: `after=${id}` };
     }
     return { ok: true, success: say('Handed over; they have been told.'), query: `after=${id}` };
+  });
+
+  // A ranking round: this reviewer's order of all the round's photos (order: the entries' numbers, best first).
+  app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/rank', async (req, reply) => {
+    const c = await load(req as Req, reply, { write: true });
+    if (!c.permissions.has('reviewEvent') || c.settings.reviewMethod !== 'rank') throw forbidden();
+    try {
+      const r = await ranking.saveRanking({ actor: req.user as { id: number }, contest: c.contest, settings: c.settings, order: (req.body || {}).order, permissions: c.permissions });
+      return { ok: true, success: say('Your order of {n} photos is saved.', { n: r.ranked }) };
+    } catch (err) {
+      if (!(err instanceof ranking.RoundError)) throw err;
+      return { ok: false, danger: say(err.message) };
+    }
   });
 
   // Undo the last decision (within 30 seconds): the earlier review comes back, or none.

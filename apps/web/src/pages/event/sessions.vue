@@ -10,6 +10,7 @@ import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import { submitter, apiFor } from '@/components/event/orgPost';
+import NotFound from '@/pages/NotFound.vue';
 
 const props = defineProps<{ event: Record<string, any> }>();
 const route = useRoute();
@@ -24,6 +25,8 @@ const rest = String(props.event.page || route.path.slice(base.length)).split('?'
 const d = ref<any | null>(null);
 const gen = ref(0);
 const failed = ref('');
+// Sessions are an activity's: elsewhere (or a session that is not there) the page is not found, as on the old site.
+const missing = ref(false);
 
 const statusColor: Record<string, string> = { planned: 'secondary', open: 'green', held: 'blue', cancelled: 'red' };
 const mineLabel: Record<string, [string, string]> = { registered: ['green', "You're registered"], waitlisted: ['yellow', 'On the waiting list'], attended: ['blue', 'You attended'], absent: ['secondary', 'Marked absent'], cancelled: ['secondary', 'Cancelled'] };
@@ -46,7 +49,10 @@ async function load() {
     d.value = await api(apiFor(props.event as any, rest ? `/org/sessions/${encodeURIComponent(rest)}` : '/org/sessions'));
     gen.value += 1;
     setTitle(d.value.session ? `${d.value.session.title} — ${props.event.contest.title}` : `Sessions — ${props.event.contest.title}`);
-  } catch (e) { failed.value = e instanceof ApiError ? e.message : 'Could not load.'; }
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) missing.value = true;
+    else failed.value = e instanceof ApiError ? e.message : 'Could not load.';
+  }
 }
 // A new session with problems comes back with the form as sent; anything else reads the page again.
 const onSubmit = submitter(() => props.event as any, (r: any) => {
@@ -65,7 +71,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-body"><div class="container-xl" @submit="onSubmit">
+  <NotFound v-if="missing" />
+  <div v-else class="page-body"><div class="container-xl" @submit="onSubmit">
   <div v-if="failed" class="alert alert-danger">{{ t(failed) }}</div>
 
   <!-- The list -->

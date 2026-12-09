@@ -3216,5 +3216,12 @@
   "Word counts are already being updated.": "शब्द-गणना पहले से अपडेट हो रही है।",
   "User page": "सदस्य पृष्ठ",
   "Mention here": "यहीं उल्लेख करें",
-  "Inbox": "इनबॉक्स"
+  "Inbox": "इनबॉक्स",
+  "Put the photos in order": "तस्वीरों को क्रम में लगाएँ",
+  "Best first. Drag a photo, or use its arrows.": "सबसे अच्छी पहले। तस्वीर खींचें, या उसके तीरों का उपयोग करें।",
+  "Save my order": "मेरा क्रम सहेजें",
+  "No photos to rank in this round.": "इस दौर में क्रम देने के लिए कोई तस्वीर नहीं है।",
+  "Your order of {n} photos is saved.": "आपका {n} तस्वीरों का क्रम सहेजा गया।",
+  "Rank every photo, each once.": "हर तस्वीर को एक बार क्रम दें।",
+  "Everyone else": "बाकी सब"
 }

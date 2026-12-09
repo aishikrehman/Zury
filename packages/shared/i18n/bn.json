@@ -3216,5 +3216,12 @@
   "Word counts are already being updated.": "শব্দসংখ্যা আগে থেকেই হালনাগাদ হচ্ছে।",
   "User page": "ব্যবহারকারী পাতা",
   "Mention here": "এখানেই উল্লেখ",
-  "Inbox": "ইনবক্স"
+  "Inbox": "ইনবক্স",
+  "Put the photos in order": "ছবিগুলো ক্রমে সাজান",
+  "Best first. Drag a photo, or use its arrows.": "সেরাটি প্রথমে। ছবি টেনে আনুন, অথবা তীর ব্যবহার করুন।",
+  "Save my order": "আমার ক্রম সংরক্ষণ",
+  "No photos to rank in this round.": "এই রাউন্ডে সাজানোর মতো ছবি নেই।",
+  "Your order of {n} photos is saved.": "আপনার {n}টি ছবির ক্রম সংরক্ষিত হয়েছে।",
+  "Rank every photo, each once.": "প্রতিটি ছবি একবার করে সাজান।",
+  "Everyone else": "অন্য সবাই"
 }

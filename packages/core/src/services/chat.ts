@@ -107,12 +107,9 @@ export function mentionName(n: string): string {
   return s;
 }
 
-/** The chat addresses (/inbox/…), for notification links. */
-export function chatHref(r: { room: string; title?: string; path?: string } | null): string {
-  if (!r) return '/inbox';
-  if (r.room === 'direct') return '/inbox/@' + encodeURIComponent(r.title || '');
-  const p = String(r.path || '').replace(/^\/series\//, '/').replace(/\/$/, '');
-  return '/inbox' + p + (r.room === 'jury' ? '/reviewers' : '');
+/** A chat's address (/chat/<channel>), for notification links. (Old /inbox/… links still lead there.) */
+export function chatHref(channel: string | null): string {
+  return channel && parseChannel(channel) ? `/chat/${channel}` : '/chat';
 }
 
 // The other person in a conversation, and people named with @, hear of it (at most once in 10 minutes per chat).
@@ -130,7 +127,7 @@ async function tell({ user, channel, body, contest, link: given }: { user: Loose
   const fresh = [...new Set(targets)].filter((id) => id && id !== user.id && now - (told.get(`${id}:${channel}`) || 0) > 10 * 60000);
   if (!fresh.length) return;
   fresh.forEach((id) => told.set(`${id}:${channel}`, now));
-  const link = given || (contest ? chatHref({ room: channel.startsWith('j') ? 'jury' : 'event', path: contest.path || `/contest/${contest.id}` }) : '');
+  const link = given || (contest ? chatHref(channel) : '');
   await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name} sent you a message.' : '{name} mentioned you in a chat.', params: { name: user.username }, link, contestId: contest ? contest.id : null });
 }
 
@@ -255,7 +252,7 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
     const other = ch.users.find((id) => id !== me.id)!;
     const peer = (await prisma.user.findUnique({ where: { id: other }, select: { id: true, username: true, avatarUrl: true } })) || { id: other, username: '?', avatarUrl: null };
     // An account that is gone: the conversation can be read, not written to.
-    return { channel, kind: 'direct', read: true, write: await mayWrite(me.id, peer.id), moderate: false, contest: null, link: `/inbox?c=${channel}`, title: peer.username, href: `/users/${encodeURIComponent(peer.username)}`, avatarUrl: peer.avatarUrl ?? null, peer: { id: peer.id, username: peer.username, avatarUrl: peer.avatarUrl ?? null } };
+    return { channel, kind: 'direct', read: true, write: await mayWrite(me.id, peer.id), moderate: false, contest: null, link: chatHref(channel), title: peer.username, href: `/users/${encodeURIComponent(peer.username)}`, avatarUrl: peer.avatarUrl ?? null, peer: { id: peer.id, username: peer.username, avatarUrl: peer.avatarUrl ?? null } };
   }
   if (ch.kind === 'event' || ch.kind === 'jury') {
     const contest = await prisma.contest.findFirst({ where: { id: ch.id, deletedAt: null }, include: { settings: true, wikis: true, series: true, editionOf: { include: { series: true } } } });
@@ -288,7 +285,7 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
   if (!row) return { status: 404 };
   if (row.visibility === 'private' || ['draft', 'archived'].includes(row.status)) return { status: 403 };
   const path = ch.kind === 'series' ? `/${row.slug}` : `/series/${row.series.slug}/${row.slug}`;
-  return { channel, kind: ch.kind, read: true, write: true, moderate: su, contest: null, link: chatHref({ room: ch.kind, path }), title: row.title, href: path, avatarUrl: row.logoUrl || row.series?.logoUrl || null };
+  return { channel, kind: ch.kind, read: true, write: true, moderate: su, contest: null, link: chatHref(channel), title: row.title, href: path, avatarUrl: row.logoUrl || row.series?.logoUrl || null };
 }
 export const denied = (a: AccessResult): a is { status: 403 | 404 } => 'status' in a;
 

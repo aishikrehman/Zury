@@ -16,6 +16,7 @@ import { srcMark, wikiLocal as wikiName, SUBMISSION_STATUS_LABELS } from '@/lib/
 import { installReviewDom } from '@/lib/reviewDom';
 import RoundNow from '@/components/RoundNow.vue';
 import EventRail from '@/components/EventRail.vue';
+import RankBoard from '@/components/event/RankBoard.vue';
 
 type Any = any;
 const props = defineProps<{ event: Record<string, Any> }>();
@@ -138,6 +139,8 @@ watch(() => route.fullPath, () => {
   load(qs, o || {});
 });
 const reload = (opts: LoadOpts = { keepForm: true }) => load(qsOf(route.query), opts);
+// A ranking round's order saved (or refused): what the server says, then the board as saved.
+function onRanked(r: Any) { sayReply(r); if (r && r.ok) void reload(); }
 
 // Messages from the API: { text, params } or a plain sentence.
 type Msg = string | { text: string; params?: Record<string, unknown> };
@@ -701,7 +704,9 @@ onBeforeUnmount(() => {
 <div ref="root" class="z-review-root" style="display: contents" @click="onRootClick">
 <EventRail v-if="reviewMode === 'full'" :event="event" />
 <div v-if="w && w.rank" class="page-body"><div class="container-xl">
-  <div class="card"><div class="card-body text-center py-6 text-secondary"><i class="ti ti-list-numbers me-1"></i>{{ t('Ranking') }}</div></div>
+  <div v-if="w.settings && w.settings.roundsOn && w.settings.roundPaused && !can('manageEvent')" class="alert alert-warning py-2 mb-2"><i class="ti ti-player-pause me-1"></i>{{ t('This round is paused. You can look, but not vote, until the organizers go on.') }}</div>
+  <details v-if="w.settings && w.settings.roundNote" class="z-round-dir mb-2" open><summary><i class="ti ti-info-circle me-1"></i>{{ t('Directions for this round') }}</summary><div>{{ w.settings.roundNote }}</div></details>
+  <RankBoard :board="w.board" :blind="w.blind" :round-now="w.roundNow" :save-url="`${apiBase}/review/rank${withScope('')}`" @done="onRanked" />
 </div></div>
 <template v-else-if="w">
 <div class="page-body"><div class="container-xl">

@@ -4,7 +4,7 @@
      left false. An address that is no event goes to pages/series/Resolver.vue (series, editions, people). -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, type Component } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { setTitle } from '@/lib/title';
 import { takeEvent } from '@/lib/boot';
@@ -23,11 +23,12 @@ const Resolver = Object.values(resolverFile)[0] ? defineAsyncComponent(Object.va
 // Pages that come without the event header (as on the old site).
 const NO_HEADER = new Set(['certificate', 'certificates', 'clone', 'join', 'move', 'message', 'report']);
 // The header's tab for each page (the tab's key is not always the address's last part).
-const TAB: Record<string, string> = { '': 'overview', participants: 'people', patrol: 'appeals', 'review-stats': 'reviewstats', config: 'configuration', 'talk-jobs': 'configuration', import: 'configuration', assignments: 'configuration', user: 'submissions' };
+const TAB: Record<string, string> = { '': 'overview', participants: 'people', patrol: 'appeals', 'review-stats': 'reviewstats', config: 'configuration', 'talk-jobs': 'configuration', import: 'configuration', assignments: 'configuration', user: 'submissions', 'review-others': 'review' };
 // The report is a sheet of its own (to print or save): without the site's bars.
 const BARE = new Set(['report']);
 
 const route = useRoute();
+const router = useRouter();
 // The review page's mode (display choices): full screen only (the default; its own rail of the header's tabs),
 // both, or normal only. A change remounts the review.
 const reviewMode = computed(() => String(shell.ui?.reviewMode || 'full'));
@@ -45,9 +46,19 @@ watch(() => route.path, async (path) => {
     const given = takeEvent(path);
     if (given === null) { missing.value = true; event.value = null; return; }
     const found = (given as Record<string, any>) || await api(`/api/resolve?path=${encodeURIComponent(path)}`); // eslint-disable-line @typescript-eslint/no-explicit-any
+    // The API answers the rest of the address ("/review", "/review?entry=5"): its first part names the page
+    // (/review/others is a page of its own).
+    const segs = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/');
+    // An entry by its number (an old address): the review window on it, or its page on the wiki.
+    if (segs[0] === 'submissions' && /^\d{1,9}$/.test(segs[1] || '')) {
+      const r = await api<{ go: string | null }>(`/api/legacy?path=${encodeURIComponent(route.fullPath)}`).catch(() => null);
+      if (r && r.go && route.path === path) {
+        if (/^\/(?!\/)/.test(r.go)) await router.replace(r.go); else location.replace(r.go);
+        return;
+      }
+    }
     event.value = found;
-    // The API answers the rest of the address ("/review", "/review?entry=5"): its first part names the page.
-    page.value = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/')[0];
+    page.value = segs[0] === 'review' && segs[1] === 'others' ? 'review-others' : segs[0];
     if (page.value === 'review') setTitle(`Review — ${found.contest.title}`);
     else if (page.value === 'submissions') setTitle(`Submissions — ${found.contest.title}`);
   } catch (e) {

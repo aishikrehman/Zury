@@ -9,7 +9,8 @@
 //         badge.svg · widget                       embeds for other sites (no X-Frame-Options; private or draft → 404 text)
 //         chat/download[?room=jury]                the event's chat as a text file (its own people, signed in)
 //         participants/jury.csv                    the reviewers' work (as the review statistics allow)
-//         calendar.ics · export/<data>.<format> · rounds/votes.csv · rounds/photos.csv   → the API's own address for them
+//         calendar.ics · export/<data>.<format> · rounds/votes.csv · rounds/photos.csv
+//         certificate.svg (signed in) · certificates/issued/<id>.svg   → the API's own address for them
 //   GET /api/chat/download?c=<channel>  (also /api/by-path/chat/download?c=…)   a series', edition's or direct chat as text
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { chat } from '@zury/core';
@@ -34,7 +35,7 @@ const noText = (reply: FastifyReply, status = 404, text = 'Not found') => reply.
 
 // The files this answers after an event's address, and the ones the API already serves at /api/events/:id/….
 const FILES = new Set(['api.json', 'entries.json', 'results.json', 'badge.svg', 'widget', 'chat/download', 'participants/jury.csv']);
-const ELSEWHERE = /^(calendar\.ics|export\/[a-z]+\.[a-z]+|rounds\/(votes|photos)\.csv)$/;
+const ELSEWHERE = /^(calendar\.ics|export\/[a-z]+\.[a-z]+|rounds\/(votes|photos)\.csv|certificate\.svg|certificates\/issued\/\d{1,9}\.svg)$/;
 const known = (file: string) => FILES.has(file) || ELSEWHERE.test(file);
 
 // Embeds are shown inside other sites' pages: these answers go out without X-Frame-Options, and without the
@@ -193,6 +194,8 @@ export default async function publicApiRoutes(app: FastifyInstance) {
 
     // Files the API has at its own address (the pages send people there): the same from the event's address.
     if (c && ELSEWHERE.test(file)) {
+      // One's own certificate: signed out, the login first, then back here.
+      if (file === 'certificate.svg' && !req.user) return toLogin(req, reply, path + queryOf(req));
       const q = new URLSearchParams(queryOf(req).slice(1));
       if (c.wikiScope && c.wikiScope.code && !q.has('scope')) q.set('scope', c.wikiScope.code);
       const s = q.toString();

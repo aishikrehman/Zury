@@ -1,6 +1,6 @@
 // An event and everything its pages need to know: its settings for the wiki in view, the person's
 // permissions there, its addresses, rounds, hiding, without the page rendering.
-import { prisma } from '@zury/db';
+import { prisma, type Prisma } from '@zury/db';
 import { permission, rounds, effective, participation, eventContext as ec } from '@zury/core';
 import type { Subject, ContestScope } from '@zury/core';
 
@@ -120,17 +120,29 @@ export async function byId(subject: Subject, id: number, code: string | null = n
  * The event an address belongs to, by its stored address (/events/<slug>, /<series>/<slug> or
  * /<series>/<edition>/<slug>): the longest one the address starts with. What follows is an optional
  * wiki code (/bn), then the event's page (/config). Nothing is guessed from the address's shape.
+ * /contest/<id>/… finds any event by its number.
  */
 export async function resolve(subject: Subject, address: string): Promise<{ context: EventContext | null; rest: string } | null> {
   const [pathPart, ...q] = address.split('?');
   const segs = pathPart.split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
-  if (!segs.length || ec.RESERVED.has(segs[0])) return null;
-  const prefixes: string[] = [];
-  for (let n = Math.min(3, segs.length); n >= 1; n -= 1) prefixes.push('/' + segs.slice(0, n).join('/'));
-  const found = await prisma.contest.findMany({ where: { path: { in: prefixes }, deletedAt: null }, include: EVENT_INCLUDE });
-  if (!found.length) return null;
-  const contest = found.sort((x, y) => (y.path || '').length - (x.path || '').length)[0];
-  let rest = segs.slice((contest.path || '').split('/').filter(Boolean).length);
+  if (!segs.length) return null;
+  let contest: Prisma.ContestGetPayload<{ include: typeof EVENT_INCLUDE }> | null;
+  let used: number;
+  if (segs[0] === 'contest' && /^\d{1,9}$/.test(segs[1] || '')) {
+    // By number (/contest/12/review): every event has this address (the only one of an event without its own).
+    contest = await prisma.contest.findFirst({ where: { id: Number(segs[1]), deletedAt: null }, include: EVENT_INCLUDE });
+    if (!contest) return null;
+    used = 2;
+  } else {
+    if (ec.RESERVED.has(segs[0])) return null;
+    const prefixes: string[] = [];
+    for (let n = Math.min(3, segs.length); n >= 1; n -= 1) prefixes.push('/' + segs.slice(0, n).join('/'));
+    const found = await prisma.contest.findMany({ where: { path: { in: prefixes }, deletedAt: null }, include: EVENT_INCLUDE });
+    if (!found.length) return null;
+    contest = found.sort((x, y) => (y.path || '').length - (x.path || '').length)[0];
+    used = (contest.path || '').split('/').filter(Boolean).length;
+  }
+  let rest = segs.slice(used);
   let code: string | null = null;
   if (rest.length && !ec.EVENT_TABS.has(rest[0]) && contest.wikis.some((w) => w.code === rest[0]) && !(contest.editionId && rest[0] === contest.slug)) {
     code = rest[0];

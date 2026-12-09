@@ -3216,5 +3216,12 @@
   "Word counts are already being updated.": "字数已在更新中。",
   "User page": "用户页面",
   "Mention here": "在此提及",
-  "Inbox": "收件箱"
+  "Inbox": "收件箱",
+  "Put the photos in order": "给照片排序",
+  "Best first. Drag a photo, or use its arrows.": "最好的放在前面。拖动照片，或使用它的箭头。",
+  "Save my order": "保存我的排序",
+  "No photos to rank in this round.": "本轮没有要排序的照片。",
+  "Your order of {n} photos is saved.": "你对 {n} 张照片的排序已保存。",
+  "Rank every photo, each once.": "每张照片都要排序，且只排一次。",
+  "Everyone else": "其他所有人"
 }

@@ -9,6 +9,7 @@ import { i18n, display } from '@zury/shared';
 import { requireAuth, HttpError } from '../../auth';
 import { env } from '../../config';
 import { localOr } from '../../security';
+import { legacyTarget } from '../../legacy';
 import { dictionary, languageFor, viewerZone } from '../shell';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -107,7 +108,16 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
       const c = m && await prisma.contest.findUnique({ where: { id: n!.contestId }, select: { id: true, path: true } });
       if (c) link = (c.path || `/contest/${c.id}`) + m![0];
     }
-    return { go: localOr(link, '/notifications') };
+    // An old address in it (/inbox?c=…, an entry by its number): where that leads now.
+    const go = localOr(link, '/notifications');
+    return { go: (await legacyTarget(req, go).catch(() => null)) || go };
+  });
+
+  // An old address the app moved to by itself (an /inbox link, an entry by its number): where it leads now; null: as it is.
+  app.get<{ Querystring: { path?: string } }>('/legacy', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const path = String(req.query.path || '');
+    return { go: localOr(path, '') ? await legacyTarget(req, path) : null };
   });
 
   // The bell: the unread count (its quiet check), the latest few, and mark all as read.
