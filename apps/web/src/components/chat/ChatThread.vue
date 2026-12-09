@@ -1,0 +1,339 @@
+<!-- One conversation: its header, the messages (grouped by sender and day), and the box to write in.
+     New messages come in without moving the reader; older ones load at the top, keeping the place. -->
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { api } from '@/lib/api';
+import { text, shell } from '@/lib/shell';
+import { onLive } from '@/lib/live';
+import { say } from '@/lib/toast';
+import { zDialog } from '@/lib/dialog';
+import { presence } from '@/lib/presence';
+import { chat, dayLabel, pieces, presenceLine, roomGotMessage, roomRead, sameDay, timeOf, isDirect, type Info, type Message, type Person, type Room } from '@/lib/chat';
+import ChatAvatar from './ChatAvatar.vue';
+
+const props = defineProps<{ channel: string; room?: Room; info: Info | null; infoOpen: boolean }>();
+const emit = defineEmits<{ info: [] }>();
+const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
+const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
+const fmt = (n: number) => text.value.formatNumber(n);
+
+const direct = computed(() => isDirect(props.channel));
+const me = computed(() => chat.me || shell.user?.id || 0);
+const peer = computed<Person | undefined>(() => props.room?.peer || (direct.value ? props.info?.members.find((m) => m.id !== me.value) : undefined));
+const title = computed(() => props.room?.title || props.info?.title || peer.value?.username || '');
+const avatar = computed(() => props.room?.avatarUrl || props.info?.avatarUrl || peer.value?.avatarUrl || null);
+const kind = computed(() => (direct.value ? 'direct' : props.room?.kind || props.info?.kind || ''));
+const status = computed(() => {
+  if (peer.value) return presenceLine(presence[peer.value.id]);
+  const n = props.info?.counts?.members ?? props.info?.members.length;
+  return n != null ? tn('{n} member', '{n} members', n) : '';
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// The messages.
+const items = ref<Message[]>([]);
+const more = ref(false);
+const canWrite = ref(false);
+const canModerate = ref(false);
+const readUpTo = ref(0);
+const loading = ref(true);
+const failed = ref(false);
+const loadingOlder = ref(false);
+const scroller = ref<HTMLElement | null>(null);
+const top = ref<HTMLElement | null>(null);
+const stuck = ref(true); // the reader is at the bottom
+const fresh = ref(0); // new messages below while the reader is up
+const base = computed(() => `/api/chat/c/${encodeURIComponent(props.channel)}`);
+const lastId = () => { for (let i = items.value.length - 1; i >= 0; i--) if (items.value[i].id > 0) return items.value[i].id; return 0; };
+
+interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; readUpTo: number }
+const byId = (a: Message, b: Message) => a.id - b.id;
+
+function merge(list: Message[]): number {
+  const have = new Set(items.value.map((m) => m.id));
+  const add = list.filter((m) => !have.has(m.id));
+  if (add.length) items.value = [...items.value, ...add].sort((a, b) => (a.id < 0 || b.id < 0 ? (a.id < 0 ? 1 : -1) : byId(a, b)));
+  return add.length;
+}
+
+function toBottom(smooth = false) {
+  const el = scroller.value;
+  if (!el) return;
+  el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  stuck.value = true;
+  fresh.value = 0;
+}
+
+async function first() {
+  loading.value = true;
+  failed.value = false;
+  try {
+    const d = await api<Page>(`${base.value}/messages?take=50`);
+    items.value = (d.items || []).slice().sort(byId);
+    more.value = !!d.more;
+    canWrite.value = !!d.canWrite;
+    canModerate.value = !!d.canModerate;
+    readUpTo.value = d.readUpTo || 0;
+  } catch {
+    failed.value = true;
+  } finally {
+    loading.value = false;
+  }
+  await nextTick();
+  toBottom();
+  markRead();
+  watchTop();
+}
+
+// Older messages: at most one request at a time, only when the top comes into view; the place is kept.
+let io: IntersectionObserver | null = null;
+function watchTop() {
+  io?.disconnect();
+  if (!scroller.value || !top.value || typeof IntersectionObserver === 'undefined') return;
+  io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) older(); }, { root: scroller.value, rootMargin: '300px 0px 0px 0px' });
+  io.observe(top.value);
+}
+async function older() {
+  if (loadingOlder.value || loading.value || !more.value || !items.value.length) return;
+  const el = scroller.value;
+  if (!el) return;
+  loadingOlder.value = true;
+  const channel = props.channel;
+  try {
+    const firstId = items.value.find((m) => m.id > 0)?.id || 0;
+    const d = await api<Page>(`${base.value}/messages?before=${firstId}&take=50`);
+    if (channel !== props.channel) return;
+    const h = el.scrollHeight;
+    const y = el.scrollTop;
+    const have = new Set(items.value.map((m) => m.id));
+    items.value = [...(d.items || []).filter((m) => !have.has(m.id)).sort(byId), ...items.value];
+    more.value = !!d.more;
+    await nextTick();
+    el.scrollTop = y + (el.scrollHeight - h);
+  } catch {
+    more.value = false; // no storm: a failed load waits for the next visit
+  } finally {
+    loadingOlder.value = false;
+    // Still at the top (a short page): look again, once, now that this load is done.
+    if (more.value && top.value && io) { io.unobserve(top.value); io.observe(top.value); }
+  }
+}
+
+function onScroll() {
+  const el = scroller.value;
+  if (!el) return;
+  stuck.value = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+  if (stuck.value) { fresh.value = 0; markRead(); }
+}
+
+// Size changes (the keyboard, the box growing, a narrower window): the bottom stays in view if it was.
+let ro: ResizeObserver | null = null;
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined' && scroller.value) {
+    ro = new ResizeObserver(() => { if (stuck.value) toBottom(); });
+    ro.observe(scroller.value);
+  }
+});
+
+// Read: told once per new last message, when it is seen.
+let readSent = 0;
+let reading = false;
+async function markRead() {
+  const id = lastId();
+  if (!id || id <= readSent || reading || !stuck.value || document.visibilityState === 'hidden') return;
+  reading = true;
+  readSent = id;
+  roomRead(props.channel);
+  try { await api(`${base.value}/read`, { method: 'POST', body: { lastId: id } }); } catch { readSent = 0; } finally { reading = false; }
+}
+const onVisible = () => { if (document.visibilityState === 'visible') markRead(); };
+
+// ---------------------------------------------------------------------------------------------------------
+// Live news for this conversation.
+async function arrived(item: Message) {
+  const el = scroller.value;
+  const wasStuck = stuck.value || (el ? el.scrollHeight - el.scrollTop - el.clientHeight < 48 : true);
+  // The viewer's own message sent from here: the waiting copy gives way.
+  if (item.userId === me.value) {
+    const i = items.value.findIndex((m) => m.pending && m.body === item.body);
+    if (i >= 0) items.value.splice(i, 1);
+  }
+  if (!merge([item])) return;
+  await nextTick();
+  if (wasStuck || item.userId === me.value) { toBottom(); markRead(); } else fresh.value++;
+}
+
+const stops: (() => void)[] = [];
+onMounted(() => {
+  stops.push(
+    onLive('message', (d: { channel: string; item: Message }) => { if (d?.channel === props.channel && d.item) arrived(d.item); }),
+    onLive('hide', (d: { channel: string; id: number }) => {
+      if (d?.channel !== props.channel) return;
+      if (canModerate.value) { const m = items.value.find((x) => x.id === d.id); if (m) m.hidden = true; } else items.value = items.value.filter((x) => x.id !== d.id);
+    }),
+    onLive('read', (d: { channel: string; userId: number; lastId: number }) => {
+      if (d?.channel === props.channel && d.userId !== me.value && d.lastId > readUpTo.value) readUpTo.value = d.lastId;
+    }),
+    // Back after a break: only what came meanwhile.
+    onLive('open', async () => {
+      const after = lastId();
+      if (!after) return;
+      try {
+        const d = await api<Page>(`${base.value}/messages?after=${after}&take=100`);
+        const add = merge(d.items || []);
+        if (d.readUpTo > readUpTo.value) readUpTo.value = d.readUpTo;
+        if (add) { await nextTick(); if (stuck.value) { toBottom(); markRead(); } else fresh.value += add; }
+      } catch { /* the next break tries again */ }
+    }),
+  );
+  document.addEventListener('visibilitychange', onVisible);
+});
+onBeforeUnmount(() => {
+  stops.forEach((s) => s());
+  io?.disconnect();
+  ro?.disconnect();
+  document.removeEventListener('visibilitychange', onVisible);
+});
+
+watch(() => props.channel, () => { items.value = []; readSent = 0; fresh.value = 0; stuck.value = true; first(); }, { immediate: true });
+
+// ---------------------------------------------------------------------------------------------------------
+// Rows: day separators, and messages grouped by sender (a new group after five quiet minutes).
+interface Row { key: string; day?: string; m?: Message; mine?: boolean; head?: boolean; tail?: boolean }
+const rows = computed<Row[]>(() => {
+  const out: Row[] = [];
+  const list = items.value;
+  list.forEach((m, i) => {
+    const prev = list[i - 1];
+    const next = list[i + 1];
+    const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
+    if (newDay) out.push({ key: `d${m.createdAt.slice(0, 10)}-${m.id}`, day: dayLabel(m.createdAt) });
+    const joined = (a?: Message, b?: Message) => !!a && !!b && a.userId === b.userId && sameDay(a.createdAt, b.createdAt) && Math.abs(Date.parse(b.createdAt) - Date.parse(a.createdAt)) < 5 * 60_000;
+    out.push({ key: String(m.id), m, mine: m.userId === me.value, head: !joined(prev, m), tail: !joined(m, next) });
+  });
+  return out;
+});
+
+const mayDelete = (m: Message) => m.id > 0 && (m.userId === me.value || canModerate.value);
+const mayHide = (m: Message) => m.id > 0 && canModerate.value && !m.hidden;
+async function hide(m: Message) {
+  try {
+    const d = await api(`${base.value}/messages/${m.id}/hide`, { method: 'POST' });
+    if (d && d.ok === false) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
+    m.hidden = true;
+  } catch { say('error', t('Could not do that.')); }
+}
+async function remove(m: Message) {
+  if (!(await zDialog.confirm(t('Delete this message?'), { danger: true }))) return;
+  try {
+    const d = await api(`${base.value}/messages/${m.id}/delete`, { method: 'POST' });
+    if (d && d.ok === false) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
+    items.value = items.value.filter((x) => x.id !== m.id);
+  } catch { say('error', t('Could not do that.')); }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Writing.
+const draft = ref('');
+const box = ref<HTMLTextAreaElement | null>(null);
+let tempId = -1;
+function grow() {
+  const el = box.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+}
+watch(draft, () => nextTick(grow));
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
+}
+async function send() {
+  const body = draft.value.trim();
+  if (!body || !canWrite.value) return;
+  const temp: Message = { id: tempId--, userId: me.value, body, createdAt: new Date().toISOString(), pending: true, user: shell.user ? { id: shell.user.id, username: shell.user.username, avatarUrl: shell.user.avatarUrl } : null };
+  items.value = [...items.value, temp];
+  draft.value = '';
+  await nextTick();
+  toBottom();
+  try {
+    const d = await api<{ ok: boolean; item?: Message; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/messages`, { method: 'POST', body: { body } });
+    items.value = items.value.filter((m) => m !== temp && m.id !== temp.id);
+    if (!d.ok || !d.item) {
+      if (!draft.value) draft.value = body;
+      say('error', t(d.message?.text || 'Could not send.', d.message?.params));
+      return;
+    }
+    merge([d.item]);
+    roomGotMessage(props.channel, d.item);
+    await nextTick();
+    if (stuck.value) toBottom();
+  } catch {
+    items.value = items.value.filter((m) => m.id !== temp.id);
+    if (!draft.value) draft.value = body;
+    say('error', t('Could not send.'));
+  }
+}
+</script>
+
+<template>
+  <section class="zc-thread" :aria-label="title">
+    <header class="zc-head zc-thread-head">
+      <RouterLink to="/chat" class="zc-ib zc-only-phone" :title="t('Back')" :aria-label="t('Back')"><i class="ti ti-arrow-left"></i></RouterLink>
+      <button type="button" class="zc-who" :aria-label="t('Details')" @click="emit('info')">
+        <ChatAvatar :name="title" :url="avatar" :kind="kind" :size="40" :online="peer ? presence[peer.id]?.online || null : null" />
+        <span class="zc-who-text">
+          <b class="zc-who-name">{{ title }}</b>
+          <span :class="['zc-who-status', { 'is-on': peer && presence[peer.id]?.online }]">{{ status }}</span>
+        </span>
+      </button>
+      <button type="button" :class="['zc-ib', { active: infoOpen }]" :title="t('Details')" :aria-label="t('Details')" :aria-pressed="infoOpen" @click="emit('info')"><i class="ti ti-layout-sidebar-right"></i></button>
+    </header>
+
+    <div class="zc-stage">
+    <div ref="scroller" class="zc-scroll" @scroll.passive="onScroll">
+      <div ref="top" class="zc-top">
+        <span v-if="loadingOlder" class="spinner-border spinner-border-sm text-secondary"></span>
+      </div>
+      <div v-if="loading && !items.length" class="zc-empty-note"><span class="spinner-border spinner-border-sm text-secondary"></span></div>
+      <div v-else-if="failed" class="zc-empty-note"><i class="ti ti-alert-circle"></i><button type="button" class="btn btn-sm" @click="first"><i class="ti ti-refresh me-1"></i>{{ t('Try again') }}</button></div>
+      <div v-else-if="!items.length" class="zc-empty-note"><i class="ti ti-message-circle"></i></div>
+      <ol class="zc-msgs">
+        <template v-for="r in rows" :key="r.key">
+          <li v-if="r.day" class="zc-day"><span>{{ r.day }}</span></li>
+          <li v-else-if="r.m" :class="['zc-msg', r.mine ? 'is-mine' : 'is-theirs', { 'is-head': r.head, 'is-tail': r.tail, 'is-hidden': r.m.hidden, 'is-pending': r.m.pending }]">
+            <span v-if="!r.mine && !direct" class="zc-msg-av"><ChatAvatar v-if="r.head" :name="r.m.user?.username" :url="r.m.user?.avatarUrl" :size="28" /></span>
+            <div class="zc-bubble">
+              <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username)}`">{{ r.m.user.username }}</a>
+              <span class="zc-msg-body" dir="auto"><template v-for="(p, i) in pieces(r.m.body)" :key="i"><a v-if="p.href" :href="p.href" target="_blank" rel="noopener noreferrer nofollow">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></span>
+              <span class="zc-msg-meta">
+                <i v-if="r.m.hidden" class="ti ti-eye-off" :title="t('Hidden')"></i>
+                <time :datetime="r.m.createdAt">{{ timeOf(r.m.createdAt) }}</time>
+                <template v-if="r.mine && direct">
+                  <i v-if="r.m.pending" class="ti ti-clock zc-tick" :title="t('Sending')"></i>
+                  <i v-else-if="r.m.id <= readUpTo" class="ti ti-checks zc-tick is-read" :title="t('Read')"></i>
+                  <i v-else class="ti ti-check zc-tick" :title="t('Sent')"></i>
+                </template>
+              </span>
+              <div v-if="mayHide(r.m) || mayDelete(r.m)" class="dropdown zc-msg-menu">
+                <button type="button" class="zc-msg-more" data-bs-toggle="dropdown" :data-bs-popper-config="JSON.stringify({ strategy: 'fixed' })" aria-expanded="false" :aria-label="t('More')" :title="t('More')"><i class="ti ti-chevron-down"></i></button>
+                <div :class="['dropdown-menu', { 'dropdown-menu-end': r.mine }]">
+                  <button v-if="mayHide(r.m)" type="button" class="dropdown-item" @click="hide(r.m)"><i class="ti ti-eye-off me-2"></i>{{ t('Hide') }}</button>
+                  <button v-if="mayDelete(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-trash me-2"></i>{{ t('Delete') }}</button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </template>
+      </ol>
+    </div>
+
+    <button v-if="fresh > 0 && !stuck" type="button" class="zc-pill" @click="toBottom(true)"><i class="ti ti-arrow-down"></i>{{ t('New messages') }}<span class="zc-badge">{{ fmt(fresh) }}</span></button>
+    </div>
+
+    <form v-if="canWrite" class="zc-compose" @submit.prevent="send">
+      <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey"></textarea>
+      <button type="submit" class="zc-send" :disabled="!draft.trim()" :title="t('Send')" :aria-label="t('Send')" @mousedown.prevent @touchstart.prevent="send"><i class="ti ti-send"></i></button>
+    </form>
+    <div v-else-if="!loading && !failed" class="zc-compose zc-readonly"><i class="ti ti-lock"></i><span>{{ t('You can only read here') }}</span></div>
+  </section>
+</template>

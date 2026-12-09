@@ -1,0 +1,168 @@
+<!-- An event's review statistics: totals,
+     overall progress, per-reviewer charts, and three views (workload, decisions, a wikitable to copy). The data
+     comes from /api/events/:id/review-stats; "share out again" is sent in place. The reviewers' CSV is made here
+     from the same rows. -->
+<script setup lang="ts">
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { computed, ref, watch } from 'vue';
+import { setTitle } from '@/lib/title';
+import { shell } from '@/lib/shell';
+import ZChart from '@/pages/admin/ZChart.vue';
+import { submitter } from '@/pages/admin/kit';
+import { evApi, evText, useEvData } from '@/components/event/evKit';
+import NotFound from '@/pages/NotFound.vue';
+
+const props = defineProps<{ event: Record<string, any> }>();
+const { t, fmt, fd } = evText(props.event);
+const { data: d, missing, load } = useEvData<any>(props.event, 'review-stats');
+const contest = computed(() => props.event.contest as any);
+const base = computed(() => props.event.base as string);
+const me = computed(() => shell.user);
+watch(() => contest.value.title, (title) => setTitle(`Review statistics — ${title}`), { immediate: true });
+
+const tab = ref<'load' | 'dec' | 'wiki'>('load');
+const hub = computed(() => {
+  const j = d.value && d.value.jury;
+  if (!j) return null;
+  const p = j.progress;
+  const total = p.waiting + p.decided;
+  const rows: any[] = j.activity;
+  const hasAssigned = rows.some((x) => x.assigned);
+  const top = rows.slice(0, 12);
+  const names = top.map((x) => x.username);
+  const sum = (k: string) => rows.reduce((n, x) => n + (x[k] || 0), 0);
+  const wt = ['{| class="wikitable sortable"', '! ' + [t('Reviewer'), ...(hasAssigned ? [t('Assigned')] : []), t('Reviewed'), t('Accepted'), t('Not accepted')].join(' !! ')]
+    .concat(...rows.map((x) => ['|-', '| [[User:' + x.username + '|' + x.username + ']] || ' + [...(hasAssigned ? [x.assigned || 0] : []), x.reviews, x.accepted, x.rejected].join(' || ')]))
+    .concat(['|-', '! ' + t('Total') + ' !! ' + [...(hasAssigned ? [sum('assigned')] : []), sum('reviews'), sum('accepted'), sum('rejected')].join(' !! '), '|}']).join('\n');
+  return {
+    p, total, rows, hasAssigned, wt,
+    pct: total ? Math.round((p.decided / total) * 100) : 0,
+    rate: (n: number) => (p.decided ? Math.round((n / p.decided) * 100) : 0),
+    done: (x: any) => (x.assigned ? Math.round(((x.assigned - (x.remaining || 0)) / x.assigned) * 100) : x.reviews ? 100 : 0),
+    load: { type: 'bar', height: 220, stacked: true, legend: hasAssigned, labels: names, series: hasAssigned ? [{ name: t('Reviewed'), data: top.map((x) => x.reviews) }, { name: t('Remaining'), data: top.map((x) => x.remaining || 0) }] : [{ name: t('Reviews'), data: top.map((x) => x.reviews) }], colors: ['azure', 'orange'] },
+    dec: { type: 'bar', height: 220, stacked: true, legend: true, labels: names, series: [{ name: t('Accepted'), data: top.map((x) => x.accepted) }, { name: t('Not accepted'), data: top.map((x) => x.rejected) }], colors: ['green', 'red'] },
+  };
+});
+const reviewsOf = (x: any) => (me.value && x.id === me.value.id ? `${base.value}/review` : `${base.value}/patrol?view=log&kind=review&q=${encodeURIComponent(x.username)}`);
+
+// The reviewers as a CSV file (the same columns).
+function csv() {
+  if (!hub.value) return;
+  const cell = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
+  const lines = [['reviewer', 'assigned', 'remaining', 'reviews', 'accepted', 'not_accepted', 'agreement_percent', 'last_review'].join(',')]
+    .concat(hub.value.rows.map((x) => [x.username, x.assigned ?? '', x.remaining ?? '', x.reviews, x.accepted, x.rejected, x.agreement ?? '', x.lastAt ? new Date(x.lastAt).toISOString() : ''].map(cell).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${contest.value.slug || 'event'}-reviewers.csv`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const rebalanceAt = computed(() => evApi(props.event, 'review-stats/rebalance').replace(/^\/api/, ''));
+const onSubmit = submitter(async () => { await load(); });
+</script>
+
+<template>
+  <NotFound v-if="missing" />
+  <div v-else-if="d" class="page-body" @submit="onSubmit"><div class="container-xl">
+    <div v-if="d.canRebalance" class="d-flex justify-content-end mb-2"><a class="btn btn-sm" :href="`${base}/assignments`"><i class="ti ti-arrows-split me-1"></i>{{ t('Assignments') }}</a></div>
+    <div v-if="hub" id="jury-progress" class="z-hub mb-3">
+      <div class="z-hub-head">
+        <h3 class="m-0"><i class="ti ti-gavel me-2"></i>{{ t("Reviewers' progress") }}</h3>
+        <div class="z-hub-acts">
+          <div v-if="d.canRebalance" class="dropdown">
+            <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('Rebalance')" :aria-label="t('Rebalance')"><i class="ti ti-scale"></i></button>
+            <form method="post" :action="rebalanceAt" class="dropdown-menu dropdown-menu-end" :data-confirm="t('Share out every waiting entry again? Reviews already given stay.')">
+              <button class="dropdown-item z-rebal" type="submit" name="mode" value="share"><i class="ti ti-chart-pie"></i><span><b>{{ t('Proportional') }}</b><small>{{ t('Whoever has reviewed more gets fewer') }}</small></span></button>
+              <button class="dropdown-item z-rebal" type="submit" name="mode" value="equal"><i class="ti ti-equal"></i><span><b>{{ t('Equally') }}</b><small>{{ t('The waiting entries split evenly') }}</small></span></button>
+            </form>
+          </div>
+          <button class="btn btn-sm" type="button" :title="t('Download (CSV)')" :aria-label="t('Download (CSV)')" @click="csv"><i class="ti ti-download"></i></button>
+          <a v-if="d.canReviewHere" class="btn btn-sm btn-dark" :href="`${base}/review`"><i class="ti ti-player-play me-1"></i>{{ t('Review') }}</a>
+        </div>
+      </div>
+
+      <div class="z-hub-tiles">
+        <div class="z-hub-tile"><span><i class="ti ti-files"></i>{{ t('Entries') }}</span><b>{{ fmt(hub.total) }}</b></div>
+        <div class="z-hub-tile is-wait"><span><i class="ti ti-clock"></i>{{ t('Waiting') }}</span><b>{{ fmt(hub.p.waiting) }}</b><a v-if="d.canReviewHere && hub.p.waiting" :href="`${base}/review`">{{ t('Review') }} <i class="ti ti-chevron-right"></i></a></div>
+        <div class="z-hub-tile is-ok"><span><i class="ti ti-circle-check"></i>{{ t('Accepted') }}</span><b>{{ fmt(hub.p.approved) }}</b><em>{{ fmt(hub.rate(hub.p.approved)) }}%</em></div>
+        <div class="z-hub-tile is-no"><span><i class="ti ti-circle-x"></i>{{ t('Not accepted') }}</span><b>{{ fmt(hub.p.rejected) }}</b><em>{{ fmt(hub.rate(hub.p.rejected)) }}%</em></div>
+      </div>
+
+      <div class="card z-hub-progress">
+        <div class="card-body">
+          <div class="d-flex justify-content-between small mb-2"><span><i class="ti ti-trending-up me-1"></i>{{ t('{a} of {b}', { a: fmt(hub.p.decided), b: fmt(hub.total) }) }}</span><span class="text-secondary">{{ fmt(hub.pct) }}%</span></div>
+          <div class="progress progress-sm"><div class="progress-bar bg-dark" :style="`width: ${hub.pct}%`"></div></div>
+        </div>
+      </div>
+
+      <template v-if="hub.rows.length">
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title"><i class="ti ti-users me-2"></i>{{ hub.hasAssigned ? t('Reviewed and remaining') : t('Reviews') }}</h3></div><div class="card-body">
+            <ZChart :spec="hub.load" :label="t('Reviews')" />
+          </div></div></div>
+          <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title"><i class="ti ti-scale me-2"></i>{{ t('Decisions') }}</h3></div><div class="card-body">
+            <ZChart :spec="hub.dec" :label="t('Decisions')" />
+          </div></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+              <li class="nav-item"><a :class="['nav-link', { active: tab === 'load' }]" href="#hub-load" role="tab" :aria-selected="tab === 'load'" :title="t('Workload')" @click.prevent="tab = 'load'"><i class="ti ti-users me-1"></i><span class="z-hub-tab-l">{{ t('Workload') }}</span></a></li>
+              <li class="nav-item"><a :class="['nav-link', { active: tab === 'dec' }]" href="#hub-dec" role="tab" :aria-selected="tab === 'dec'" :title="t('Decisions')" @click.prevent="tab = 'dec'"><i class="ti ti-scale me-1"></i><span class="z-hub-tab-l">{{ t('Decisions') }}</span></a></li>
+              <li class="nav-item"><a :class="['nav-link', { active: tab === 'wiki' }]" href="#hub-wiki" role="tab" :aria-selected="tab === 'wiki'" :title="t('Wikitable')" @click.prevent="tab = 'wiki'"><i class="ti ti-table me-1"></i><span class="z-hub-tab-l">{{ t('Wikitable') }}</span></a></li>
+            </ul>
+          </div>
+          <div class="tab-content">
+            <div v-if="tab === 'load'" id="hub-load" class="tab-pane active show" role="tabpanel">
+              <div class="table-responsive"><table class="table table-vcenter card-table z-hub-table">
+                <thead><tr><th>{{ t('Reviewer') }}</th><th v-if="hub.hasAssigned" class="text-end">{{ t('Assigned') }}</th><th class="text-end">{{ t('Reviewed') }}</th><th v-if="hub.hasAssigned" class="text-end">{{ t('Remaining') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Not accepted') }}</th><th>{{ t('Progress') }}</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="x in hub.rows" :key="x.id">
+                    <td class="text-nowrap"><span :class="['fw-medium', { 'text-primary': me && x.id === me.id }]">{{ x.username }}</span><template v-for="r in x.roles" :key="r.key">{{ ' ' }}<span :class="`badge bg-${r.key === 'organizer' ? 'purple' : 'secondary'}-lt`">{{ t(r.label) }}</span></template></td>
+                    <td v-if="hub.hasAssigned" class="text-end">{{ x.assigned ? fmt(x.assigned) : '—' }}</td>
+                    <td class="text-end">{{ fmt(x.reviews) }}</td>
+                    <td v-if="hub.hasAssigned" :class="['text-end', x.remaining ? 'text-orange' : 'text-secondary']">{{ x.assigned ? fmt(x.remaining) : '—' }}</td>
+                    <td class="text-end text-green">{{ fmt(x.accepted) }}</td>
+                    <td class="text-end text-red">{{ fmt(x.rejected) }}</td>
+                    <td style="min-width: 8rem"><div class="d-flex align-items-center gap-2"><div class="progress progress-sm flex-fill"><div class="progress-bar bg-dark" :style="`width: ${hub.done(x)}%`"></div></div><span class="small text-secondary">{{ fmt(hub.done(x)) }}%</span></div></td>
+                    <td class="text-end"><a class="btn btn-sm btn-ghost-secondary" :href="reviewsOf(x)" :title="t('Reviews')" :aria-label="t('Reviews')"><i class="ti ti-chevron-right"></i></a></td>
+                  </tr>
+                </tbody>
+              </table></div>
+            </div>
+            <div v-if="tab === 'dec'" id="hub-dec" class="tab-pane active show" role="tabpanel">
+              <div class="table-responsive"><table class="table table-vcenter card-table z-hub-table">
+                <thead><tr><th>{{ t('Reviewer') }}</th><th class="text-end">{{ t('Reviews') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Not accepted') }}</th><th class="text-end">{{ t('Acceptance rate') }}</th><th class="text-end" :title="t('Agreement')">{{ t('Agreement') }}</th><th>{{ t('Last review') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="x in hub.rows" :key="x.id">
+                    <td class="fw-medium text-nowrap">{{ x.username }}</td>
+                    <td class="text-end">{{ fmt(x.reviews) }}</td>
+                    <td class="text-end text-green">{{ fmt(x.accepted) }}</td>
+                    <td class="text-end text-red">{{ fmt(x.rejected) }}</td>
+                    <td class="text-end">{{ x.reviews ? fmt(Math.round((x.accepted / x.reviews) * 100)) + '%' : '—' }}</td>
+                    <td class="text-end">{{ x.agreement === null || x.agreement === undefined ? '—' : fmt(x.agreement) + '%' }}</td>
+                    <td class="text-secondary small text-nowrap">{{ x.lastAt ? fd(x.lastAt) : '—' }}</td>
+                  </tr>
+                </tbody>
+              </table></div>
+            </div>
+            <div v-if="tab === 'wiki'" id="hub-wiki" class="tab-pane active show" role="tabpanel">
+              <div class="card-body">
+                <textarea id="hub-wikitext" class="form-control font-monospace small" rows="10" readonly :value="hub.wt"></textarea>
+                <button class="btn btn-sm mt-2" type="button" :data-copy="hub.wt"><i class="ti ti-copy me-1"></i>{{ t('Copy') }}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+    <div v-else class="empty"><p class="empty-title">{{ t('No reviews yet.') }}</p></div>
+  </div></div>
+</template>
+
+<style>
+/* On a narrow phone the three views' tabs keep their icons (the name is the tab's tooltip). */
+@media (max-width: 419.98px) { .z-hub-tab-l { display: none; } }
+</style>

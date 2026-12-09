@@ -1,50 +1,30 @@
 {
   "name": "zury",
-  "version": "1.0.0",
+  "version": "2.0.0-dev",
   "description": "A unified platform for Wikimedia contests and community events.",
   "private": true,
   "license": "MIT",
-  "type": "commonjs",
   "engines": {
-    "node": ">=20"
+    "node": "22.x || 24.x"
   },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "start": "node scripts/prepare-db.js && node src/server.js",
-    "dev": "node --watch src/server.js",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "admin:grant": "node scripts/grant-platform-admin.js",
-    "wikis:sync": "node scripts/sync-wikis.js",
-    "start:server": "node src/server.js",
-    "postinstall": "prisma generate",
-    "build:assets": "node scripts/build-assets.js",
-    "db:restore": "node scripts/restore-backup.js",
-    "db:setup-local": "node scripts/setup-local-mariadb.js"
-  },
-  "dependencies": {
-    "@fontsource-variable/noto-serif-bengali": "^5.3.0",
-    "@prisma/client": "^5.20.0",
-    "@tabler/core": "^1.7.1",
-    "@tabler/icons-webfont": "^3.49.0",
-    "apexcharts": "^7.0.0",
-    "compression": "^1.8.1",
-    "dotenv": "^16.4.5",
-    "ejs": "^3.1.10",
-    "express": "^4.21.0",
-    "express-ejs-layouts": "^2.5.1",
-    "express-session": "^1.19.0",
-    "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.24.6",
-    "oauth-1.0a": "^2.2.6",
-    "prisma": "^5.20.0",
-    "qrcode": "^1.5.4"
+    "build": "npm run build -w @zury/shared -w @zury/db -w @zury/core && npm run build -w @zury/worker -w @zury/api -w @zury/web",
+    "start": "node packages/db/dist/deploy.js && node apps/api/dist/index.js",
+    "start:worker": "node apps/worker/dist/index.js",
+    "db:status": "node packages/db/dist/deploy.js status",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:api": "npm run dev -w @zury/api",
+    "dev:web": "npm run dev -w @zury/web",
+    "dev:worker": "npm run dev -w @zury/worker"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,
     "@prisma/engines@5.22.0": true,
-    "prisma@5.22.0": true
-  },
-  "devDependencies": {
-    "subset-font": "^2.9.0"
+    "prisma@5.22.0": true,
+    "esbuild@0.28.2": true
   }
 }

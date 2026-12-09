@@ -1,0 +1,254 @@
+<!-- Settings: a section menu on the left (a strip on phones), each
+     section a card of rows: what it is on the left, the control on the right. Each part saves in place. -->
+<script setup lang="ts">
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { computed, onMounted, ref, shallowRef } from 'vue';
+import { api, ApiError } from '@/lib/api';
+import { display } from '@zury/shared';
+import { shell, text } from '@/lib/shell';
+import { setTitle } from '@/lib/title';
+import { sayReply } from '@/components/event/orgPost';
+import EvAvatar from '@/components/event/EvAvatar.vue';
+import AccountHeader from './AccountHeader.vue';
+import { toLogin } from './signIn';
+import { pwa, install, pushable as canPush, pushOn, setPush } from './pwa';
+
+const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
+const S = shallowRef<Record<string, any> | null>(null);
+const saved = ref(false);
+interface Lang { value: string; text: string; local: string }
+const langs = ref<Lang[]>([]);
+setTitle('Settings — Zury');
+
+async function load() {
+  try {
+    S.value = await api('/api/user/settings');
+    langCode.value = S.value!.me.preferredLanguage || '';
+    langQuery.value = langCode.value ? S.value!.languageName || langCode.value : '';
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) toLogin(); else throw e;
+  }
+}
+load();
+
+const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['access', 'accessible', 'Accessibility'], ['app', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar']];
+
+// The app card: this device's push switch.
+const pushable = canPush();
+const pushChecked = ref(false);
+const pushBusy = ref(false);
+const pushNote = ref('');
+const pushHint = computed(() => pushNote.value || (!pushable ? t('This browser cannot do it.') : typeof Notification !== 'undefined' && Notification.permission === 'denied' ? t('Blocked in this browser’s settings.') : t('Even when Zury is closed.')));
+onMounted(async () => { pushChecked.value = await pushOn().catch(() => false); });
+async function togglePush(e: Event) {
+  const on = (e.target as HTMLInputElement).checked;
+  pushBusy.value = true;
+  pushNote.value = '';
+  try {
+    await setPush(on);
+    pushChecked.value = on;
+  } catch {
+    pushChecked.value = false;
+    (e.target as HTMLInputElement).checked = false;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'denied') pushNote.value = t('Could not turn it on. Try again later.');
+  }
+  pushBusy.value = false;
+}
+
+// Preferred language: a searchable list showing each language by its own name, "Default" first. The form sends the chosen code.
+const langCode = ref('');
+const langQuery = ref('');
+const langOpen = ref(false);
+const langAt = ref(-1);
+const langChoices = computed<Lang[]>(() => [{ value: '', text: t('Default'), local: '' }, ...langs.value]);
+const langLabel = (l: Lang) => (l.value ? l.local || l.text : l.text);
+function pickLang(l: Lang) {
+  langCode.value = l.value;
+  langQuery.value = l.value ? langLabel(l) : '';
+  langOpen.value = false;
+  langAt.value = -1;
+  saved.value = false;
+}
+function typedLang(q: string) {
+  langQuery.value = q;
+  langOpen.value = true;
+  langAt.value = -1;
+  saved.value = false;
+  findLangs(q);
+}
+function langKey(e: KeyboardEvent) {
+  const n = langChoices.value.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    langOpen.value = true;
+    const at = langAt.value;
+    langAt.value = e.key === 'ArrowDown' ? (at + 1) % n : at <= 0 ? n - 1 : at - 1;
+  } else if (e.key === 'Enter' && langOpen.value && langAt.value >= 0) {
+    e.preventDefault();
+    pickLang(langChoices.value[langAt.value]);
+  } else if (e.key === 'Escape' && langOpen.value) {
+    e.stopPropagation();
+    langOpen.value = false;
+  }
+}
+// What the field holds, as a code: the chosen one, or a language typed by its code or one of its names.
+function langValue(): string {
+  const q = langQuery.value.trim();
+  if (!q) return '';
+  const low = q.toLowerCase();
+  const chosen = langs.value.find((l) => l.value === langCode.value);
+  if (langCode.value && (q === langLabel(chosen || { value: langCode.value, text: '', local: S.value?.languageName || '' }) || low === langCode.value)) return langCode.value;
+  const hit = langs.value.find((l) => [l.value, l.text, l.local, ...l.text.split(' · ')].some((x) => x && x.toLowerCase() === low));
+  return hit ? hit.value : q;
+}
+
+const formBody = (e: SubmitEvent) => {
+  const body: Record<string, unknown> = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries());
+  const by = e.submitter as HTMLButtonElement | null;
+  if (by && by.name) body[by.name] = by.value;
+  return body;
+};
+
+async function saveAvatar(e: SubmitEvent) {
+  const r = await api('/api/user/settings/avatar', { method: 'POST', body: formBody(e) });
+  sayReply(r);
+  if (r.ok) {
+    S.value = { ...S.value!, me: { ...S.value!.me, avatarUrl: r.avatarUrl } };
+    if (shell.user) shell.user.avatarUrl = r.avatarUrl;
+    (e.target as HTMLFormElement).reset();
+  }
+}
+
+async function savePrefs(e: SubmitEvent) {
+  const body = formBody(e);
+  body.preferredLanguage = langValue();
+  const before = S.value!.me.preferredLanguage;
+  saved.value = false;
+  langOpen.value = false;
+  const r = await api('/api/user/settings', { method: 'POST', body });
+  if (!r.ok) { sayReply(r); return; }
+  // A new language: the whole page in it.
+  if (String(body.preferredLanguage || '') !== before) { location.reload(); return; }
+  S.value = { ...S.value!, me: { ...S.value!.me, timezone: String(body.timezone || '') } };
+  saved.value = true;
+}
+
+async function saveMass(e: SubmitEvent) {
+  const body = formBody(e);
+  sayReply(await api('/api/account/mass-messages', { method: 'POST', body }));
+  S.value = { ...S.value!, noMass: body.noMass === 'on' };
+}
+
+// Accessibility switches: on at once (a class on <html>), saved in the background.
+function uiSet(key: string, cls: string, on: boolean) {
+  document.documentElement.classList.toggle(cls, on);
+  if (shell.ui) (shell.ui as Record<string, unknown>)[key] = on;
+  fetch(`/api/preferences/display?${key}=${on ? 1 : 0}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
+}
+
+// The language field suggests languages as one types.
+let timer: number | undefined;
+function findLangs(q: string) {
+  clearTimeout(timer);
+  timer = window.setTimeout(async () => { langs.value = (await api<Lang[]>(`/api/home/languages?q=${encodeURIComponent(q.trim())}`).catch(() => [])).slice(0, 50); }, 200);
+}
+</script>
+
+<template>
+<AccountHeader tab="settings">
+<div v-if="S" class="col-12">
+  <div class="z-set">
+    <nav class="z-set-nav" :aria-label="t('Settings')">
+      <a v-for="([id, icon, label], i) in sections" :key="id" :href="`#${id}`" :class="i === 0 ? 'is-on' : ''" data-set-link><i :class="`ti ti-${icon}`"></i><span>{{ t(label) }}</span></a>
+    </nav>
+
+    <div class="z-set-main">
+      <section class="z-set-card" id="account">
+        <div class="z-set-hero">
+          <EvAvatar :u="S.me" size="xl" />
+          <div class="min-w-0">
+            <div class="z-set-name">{{ S.me.username }}</div>
+            <div class="text-secondary small">{{ S.me.homeWiki }}</div>
+          </div>
+        </div>
+        <form action="/user/settings/avatar" method="post" class="z-set-row" @submit.prevent="saveAvatar($event as SubmitEvent)">
+          <div class="z-set-what"><label for="avatar-file"><i class="ti ti-photo"></i>{{ t('Profile picture') }}</label><small>{{ t('A file from Wikimedia Commons') }}</small></div>
+          <div class="z-set-ctl">
+            <div class="input-group"><input class="form-control" id="avatar-file" name="file" :placeholder="t('File:Example.jpg')" maxlength="250"><button class="btn" type="submit" :title="t('Use this picture')"><i class="ti ti-check"></i></button><button v-if="S.me.avatarUrl" class="btn btn-ghost-danger" type="submit" name="remove" value="1" :title="t('Remove picture')" :aria-label="t('Remove picture')"><i class="ti ti-trash"></i></button></div>
+          </div>
+        </form>
+        <form action="/user/settings" method="post" novalidate data-set-autosave @submit.prevent="savePrefs($event as SubmitEvent)">
+          <div class="z-set-row">
+            <div class="z-set-what"><label for="preferredLanguage"><i class="ti ti-language"></i>{{ t('Preferred language') }}</label><small>{{ t('Zury’s pages and messages') }}</small></div>
+            <div class="z-set-ctl">
+              <div class="dropdown">
+                <input type="search" class="form-select" id="preferredLanguage" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="z-pick-lang" :aria-expanded="langOpen" :placeholder="t('Default')" :value="langQuery" @input="typedLang(($event.target as HTMLInputElement).value)" @focus="langOpen = true; !langs.length && findLangs('')" @blur="langOpen = false" @keydown="langKey">
+                <div id="z-pick-lang" :class="['dropdown-menu w-100 overflow-auto', { show: langOpen }]" role="listbox" style="max-height: 16rem">
+                  <button v-for="(l, i) in langChoices" :key="l.value || '-'" type="button" role="option" :aria-selected="l.value === langCode" :class="['dropdown-item d-flex gap-2', { active: i === langAt }]" @mousedown.prevent="pickLang(l)">
+                    <span class="text-truncate" :lang="l.value || undefined">{{ langLabel(l) }}</span><small v-if="l.value" class="text-secondary ms-auto text-nowrap">{{ l.text.split(' · ')[0] !== langLabel(l) ? l.text.split(' · ')[0] + ' · ' : '' }}{{ l.value }}</small>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="z-set-row">
+            <div class="z-set-what"><label for="timezone"><i class="ti ti-clock"></i>{{ t('Timezone') }}</label><small>{{ t('Dates and deadlines are shown in it') }}</small></div>
+            <div class="z-set-ctl"><select id="timezone" name="timezone" class="form-select" @change="saved = false"><option value="">{{ t('Not set') }}</option><option v-for="o in S.timezones" :key="o.value" :value="o.value" :selected="S.me.timezone === o.value">{{ o.label }}</option></select></div>
+          </div>
+          <div class="z-set-foot">
+            <span v-if="saved" class="text-green small"><i class="ti ti-circle-check me-1"></i>{{ t('Preferences saved.') }}</span>
+            <button type="submit" class="btn btn-primary ms-auto"><i class="ti ti-device-floppy me-1"></i>{{ t('Save') }}</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="z-set-card" id="messages">
+        <div class="z-set-head"><i class="ti ti-mail"></i>{{ t('Messages') }}</div>
+        <form action="/account/mass-messages" method="post" @submit.prevent="saveMass($event as SubmitEvent)">
+          <div class="z-set-row">
+            <div class="z-set-what"><label for="noMass"><i class="ti ti-speakerphone"></i>{{ t('Mass messages from organizers') }}</label><small>{{ t('Announcements sent to many people at once') }}</small></div>
+            <div class="z-set-ctl d-flex gap-2"><select class="form-select" id="noMass" name="noMass"><option value="">{{ t('Yes') }}</option><option value="on" :selected="S.noMass">{{ t('No mass messages') }}</option></select><button class="btn" type="submit" :title="t('Save')" :aria-label="t('Save')"><i class="ti ti-check"></i></button></div>
+          </div>
+        </form>
+      </section>
+
+      <section class="z-set-card" id="access">
+        <div class="z-set-head"><i class="ti ti-accessible"></i>{{ t('Accessibility') }}</div>
+        <div class="z-set-row">
+          <div class="z-set-what"><label><i class="ti ti-grid-scan"></i>{{ t('Review page') }}</label></div>
+          <div class="z-set-ctl"><div class="z-dpick-seg" role="group" :aria-label="t('Review page')">
+            <a v-for="key in display.REVIEW_MODES" :key="key" :href="`/preferences/display?reviewMode=${key}&next=/user/settings`" :class="(shell.ui?.reviewMode || 'full') === key ? 'active' : ''" :data-ui-review="key" :aria-pressed="(shell.ui?.reviewMode || 'full') === key" :title="t(display.REVIEW_MODE_LOOK[key].label)"><i :class="`ti ti-${display.REVIEW_MODE_LOOK[key].icon}`"></i><span>{{ t(display.REVIEW_MODE_LOOK[key].label) }}</span></a>
+          </div></div>
+        </div>
+        <div v-for="o in S.switches" :key="o.key" class="z-set-row" :hidden="o.key === 'reviewFull' && (shell.ui?.reviewMode || 'full') !== 'both'">
+          <div class="z-set-what"><label :for="`ui-${o.key}`"><i :class="`ti ti-${o.icon}`"></i>{{ t(o.label) }}</label></div>
+          <div class="z-set-ctl"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" :id="`ui-${o.key}`" :data-ui-set="o.key" :data-ui-class="o.cls" :checked="!!S.ui[o.key]" @change="uiSet(o.key, o.cls, ($event.target as HTMLInputElement).checked)"></label></div>
+        </div>
+      </section>
+
+      <section class="z-set-card" id="app" data-pwa>
+        <div class="z-set-head"><i class="ti ti-device-mobile"></i>{{ t('App') }}</div>
+        <div class="z-set-row">
+          <div class="z-set-what"><label><i class="ti ti-download"></i>{{ t('Install Zury') }}</label><small data-pwa-state>{{ pwa.installed ? t('Installed on this device') : t('Opens like an app, from the home screen.') }}</small></div>
+          <div class="z-set-ctl"><button class="btn" type="button" data-pwa-install :hidden="!pwa.canInstall" @click="install"><i class="ti ti-download me-1"></i>{{ t('Install') }}</button></div>
+        </div>
+        <div class="z-set-row">
+          <div class="z-set-what"><label for="push-on"><i class="ti ti-bell-ringing"></i>{{ t('Notifications on this device') }}</label><small data-push-note>{{ pushHint }}</small></div>
+          <div class="z-set-ctl"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="push-on" data-push :checked="pushChecked" :disabled="!pushable || pushBusy" @change="togglePush"></label></div>
+        </div>
+      </section>
+
+      <section class="z-set-card" id="calendar">
+        <div class="z-set-head"><i class="ti ti-calendar-plus"></i>{{ t('Calendar') }}</div>
+        <div class="z-set-row">
+          <div class="z-set-what"><label for="cal-url"><i class="ti ti-calendar-event"></i>{{ t('My deadlines in my calendar') }}</label><small>{{ t('Keep this link to yourself: it shows your events.') }}</small></div>
+          <div class="z-set-ctl">
+            <div class="input-group"><input class="form-control font-monospace" id="cal-url" :value="S.calendarUrl" readonly><button class="btn" type="button" :data-copy="S.calendarUrl" :title="t('Copy the link')" :aria-label="t('Copy the link')"><i class="ti ti-copy"></i></button><a class="btn" :href="S.calendarUrl.replace(/^https?:/, 'webcal:')" :title="t('Subscribe in my calendar app')" :aria-label="t('Subscribe in my calendar app')"><i class="ti ti-calendar-plus"></i></a></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</AccountHeader>
+</template>

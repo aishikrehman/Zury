@@ -1,0 +1,37 @@
+{
+  "name": "@zury/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zury's web server on Fastify: login (Wikimedia OAuth), sessions, permissions and the JSON API the pages use.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@fastify/compress": "^8.3.1",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/formbody": "^8.0.2",
+    "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^8.3.0",
+    "@zury/core": "0.1.0",
+    "@zury/db": "0.1.0",
+    "@zury/shared": "0.1.0",
+    "fastify": "^5.12.8",
+    "fastify-plugin": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mwn": "^3.0.3",
+    "mysql2": "^3.26.4",
+    "oauth-1.0a": "^2.2.6",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

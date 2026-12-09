@@ -1,0 +1,148 @@
+<!-- An event's results:
+     the leaderboard, the winning photos, the review figures and, for word-counted events, the breakdown.
+     Same markup and classes; the data comes from /api/events/:id/results. Sorting, the countdown, copying and
+     the remembered ranks are lib/ui.ts's ([data-sortable], [data-countdown], [data-copy-from], [data-rank-key]). -->
+<script setup lang="ts">
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { computed, watch } from 'vue';
+import { setTitle } from '@/lib/title';
+import SpotArt from '@/components/SpotArt.vue';
+import EvStats from '@/components/event/EvStats.vue';
+import { evText, useEvData } from '@/components/event/evKit';
+import NotFound from '@/pages/NotFound.vue';
+
+const props = defineProps<{ event: Record<string, any> }>();
+const { t, fmt, fdt } = evText(props.event);
+const { data: d, missing } = useEvData<any>(props.event, 'results');
+const contest = computed(() => props.event.contest as any);
+const base = computed(() => props.event.base as string);
+watch(() => contest.value.title, (title) => setTitle(`Results — ${title}`), { immediate: true });
+
+
+const medal: Record<number, string> = { 1: 'gold', 2: 'silver', 3: 'bronze' };
+const SUMMARY: [string, string, string][] = [['wiki', 'Wikitext (for a wiki page)', 'brand-wikipedia'], ['md', 'Markdown', 'markdown'], ['csv', 'CSV', 'file-spreadsheet'], ['xls', 'Excel', 'file-spreadsheet']];
+const EXPORTS = computed<[string, string, string][]>(() => [['csv', 'CSV', 'file-type-csv'], ['xls', 'Excel', 'file-spreadsheet'], ['wiki', t('Wikitext'), 'brand-wikipedia'], ['md', 'Markdown', 'markdown']]);
+const allW = (r: any) => (d.value.withWordsBy && r.wordsBy ? (r.wordsBy.approved || 0) + (r.wordsBy.pending || 0) + (r.wordsBy.rejected || 0) : r.words);
+const waitingFuture = computed(() => !!(d.value && d.value.waitUntil && new Date(d.value.waitUntil) > new Date()));
+const iso = (x: unknown) => new Date(x as string).toISOString();
+// Wikitext for Commons: a winners gallery for the event page, and the category for the files.
+const commons = computed(() => {
+  const w = d.value && d.value.winners;
+  if (!w || !d.value.canManage) return null;
+  const cat = t('{event} winners', { event: contest.value.title });
+  const line = (x: any) => `${x.file}|${fmt(x.rank)}. ${x.title}${x.by ? ` — [[User:${x.by}|${x.by}]]` : ''}`;
+  const gal = (head: string, list: any[]) => `== ${head} ==\n<gallery mode="packed" heights="220">\n${list.map(line).join('\n')}\n</gallery>`;
+  const wt = [gal(t('Winning photos'), w.overall), ...w.awards.map((a: any) => gal(a.name, a.items)), '', `[[Category:${cat}]]`].join('\n\n');
+  const files = [...new Set([...w.overall, ...w.awards.flatMap((a: any) => a.items)].map((x: any) => x.file as string))];
+  return { cat, wt, files };
+});
+</script>
+
+<template>
+  <NotFound v-if="missing" />
+  <div v-else-if="d" class="page-body"><div class="container-xl" data-live>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3 z-res-head">
+    <div>
+      <div class="h3 m-0">{{ t('Results') }}</div>
+      <div class="text-secondary small">
+        <template v-if="d.published"><i class="ti ti-world me-1"></i>{{ t('Published {date}', { date: fdt(d.published === true ? null : d.published) }) }}</template>
+        <template v-else-if="d.waiting"><i class="ti ti-eye-off me-1"></i>{{ t('Hidden until the results are published') }}</template>
+        <template v-else><i class="ti ti-lock me-1"></i>{{ t('Not published: only organizers and reviewers see this page.') }}</template>
+      </div>
+    </div>
+    <div class="dropdown">
+      <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
+      <div class="dropdown-menu">
+        <a class="dropdown-item" :href="`${base}/submissions`"><i class="ti ti-files me-2"></i>{{ t('All entries') }}</a>
+        <template v-if="d.canExport">
+          <div class="dropdown-divider"></div>
+          <h6 class="dropdown-header">{{ t('Summary report') }}</h6>
+          <a v-for="[f, label, icon] in SUMMARY" :key="f" class="dropdown-item" :href="`${base}/export/summary.${f}`"><i :class="`ti ti-${icon} me-2`"></i>{{ t(label) }}</a>
+        </template>
+      </div>
+    </div>
+      <div v-if="d.progress" class="z-keystats z-res-ks">
+        <div class="z-ks is-wait"><b>{{ fmt(d.progress.waiting) }}</b><span>{{ t('Waiting for review') }}</span></div>
+        <div class="z-ks is-ok"><b>{{ fmt(d.progress.approved) }}</b><span>{{ t('Approved') }}</span></div>
+        <div class="z-ks is-bad"><b>{{ fmt(d.progress.rejected) }}</b><span>{{ t('Rejected') }}</span></div>
+        <div class="z-ks"><b>{{ fmt(d.progress.jurors) }}</b><span>{{ t('Reviewers') }}</span></div>
+      </div>
+  </div>
+
+    <div v-if="d.waiting" class="card"><div class="card-body text-center py-5">
+      <i class="ti ti-hourglass-high text-secondary" style="font-size:2.5rem"></i>
+      <template v-if="waitingFuture">
+        <div class="text-secondary mt-2">{{ t('Results in') }}</div>
+        <div class="z-res-wait mt-1"><span class="z-cdown-left" :data-countdown="iso(d.waitUntil)" :data-d="t('{n}d')" :data-h="t('{n}h')" :data-m="t('{n}m')"></span></div>
+        <div class="text-secondary small mt-2"><i class="ti ti-calendar me-1"></i>{{ fdt(d.waitUntil) }}</div>
+      </template>
+        <div v-else class="text-secondary mt-2">{{ t('The results will appear here once the organizers publish them.') }}</div>
+    </div></div>
+    <div v-else-if="!d.showRanking" class="alert alert-info"><i class="ti ti-lock"></i><div>{{ t('The ranking is published when the reviewers has finished.') }}</div></div>
+    <div v-else-if="!d.rows.length" class="card"><div class="empty">
+  <div class="empty-img"><SpotArt kind="medal" /></div>
+  <p class="empty-title">{{ t('No results yet') }}</p>
+  <p class="empty-subtitle text-secondary">{{ t('The ranking fills in as entries are decided.') }}</p>
+</div></div>
+  <template v-else>
+    <div v-if="d.winners && d.winners.overall.length" class="card mb-3 z-wins" data-view-set>
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-trophy me-2"></i>{{ t('Winning photos') }}</h3><span v-if="d.winners.round" class="text-secondary small ms-2">{{ t('Round {n}', { n: fmt(d.winners.round) }) }}</span></div>
+      <div class="card-body">
+        <template v-for="(grid, gi) in [{ name: '', items: d.winners.overall }, ...d.winners.awards]" :key="gi">
+          <div v-if="gi" class="z-win-head"><i class="ti ti-award"></i>{{ grid.name }}</div>
+          <div :class="gi ? 'z-win-grid is-small' : 'z-win-grid'">
+        <figure v-for="w in grid.items" :key="w.id" class="z-win" :data-view="w.big" :data-view-title="w.title">
+          <a :href="`${base}/submissions/${w.id}`" class="z-win-img"><img v-if="w.th" :src="w.th" :alt="w.title" loading="lazy" referrerpolicy="no-referrer"><i v-else class="ti ti-photo"></i></a>
+          <span :class="`z-rank z-win-rank${medal[w.rank] ? ' z-' + medal[w.rank] : ''}`">{{ fmt(w.rank) }}</span>
+          <button v-if="w.big" type="button" class="z-win-view" data-view-open :title="t('View large')" :aria-label="t('View large')"><i class="ti ti-arrows-maximize"></i></button>
+          <figcaption><span class="z-win-t" :title="w.title">{{ w.title }}</span><a v-if="d.showNames && w.by" class="z-win-by" :href="`/users/${encodeURIComponent(w.by)}`"><i class="ti ti-camera"></i>{{ w.by }}</a><span v-if="w.score != null" class="z-win-s"><i class="ti ti-star"></i>{{ fmt(Math.round(w.score * 10) / 10) }}</span></figcaption>
+        </figure>
+          </div>
+        </template>
+          <details v-if="commons" class="z-win-commons mt-3">
+            <summary><i class="ti ti-brand-wikipedia me-1"></i>{{ t('For Commons') }}</summary>
+            <div class="row g-2 mt-1">
+              <div class="col-md-8"><label class="form-label small">{{ t('Winners gallery (wikitext)') }}</label><textarea id="z-win-wt" class="form-control font-monospace small" rows="9" readonly :value="commons.wt"></textarea><button type="button" class="btn btn-sm mt-1" data-copy-from="#z-win-wt"><i class="ti ti-copy me-1"></i>{{ t('Copy') }}</button></div>
+              <div class="col-md-4"><label class="form-label small">{{ t('Add to each winning file') }}</label><input id="z-win-cat" class="form-control font-monospace small" readonly :value="`[[Category:${commons.cat}]]`"><button type="button" class="btn btn-sm mt-1" data-copy-from="#z-win-cat"><i class="ti ti-copy me-1"></i>{{ t('Copy') }}</button>
+                <div class="small text-secondary mt-2">{{ t('{n} files', { n: fmt(commons.files.length) }) }}: <template v-for="(f, i) in commons.files.slice(0, 30)" :key="f">{{ i ? ', ' : '' }}<a :href="`https://commons.wikimedia.org/wiki/${encodeURIComponent(f.replace(/ /g, '_'))}`" target="_blank" rel="noopener">{{ f.replace(/^File:/, '') }}</a></template></div>
+              </div>
+            </div>
+          </details>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-list-numbers me-2"></i>{{ t('Leaderboard') }}</h3><div v-if="d.canExport" class="card-actions">
+<div class="dropdown">
+  <button class="btn  dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-download me-1"></i>{{ t('Download') }}</button>
+  <div class="dropdown-menu dropdown-menu-end">
+    <a v-for="[f, name, icon] in EXPORTS" :key="f" class="dropdown-item" :href="`${base}/export/results.${f}`"><i :class="`ti ti-${icon} me-2`"></i>{{ name }}</a>
+  </div>
+</div>
+</div></div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table z-lb z-no-stack" data-sortable :data-rank-key="d.showNames ? contest.id : undefined">
+          <thead><tr>
+            <th class="w-1" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Rank') }}<i class="ti ti-selector"></i></button></th><th class="" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Participant') }}<i class="ti ti-selector"></i></button></th><th class="text-end" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Submitted') }}<i class="ti ti-selector"></i></button></th><th class="text-end" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Accepted') }}<i class="ti ti-selector"></i></button></th>
+            <template v-if="d.withWordsBy"><th class="text-end text-green" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Accepted words') }}<i class="ti ti-selector"></i></button></th><th class="text-end text-yellow" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Pending words') }}<i class="ti ti-selector"></i></button></th><th class="text-end text-red" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ t('Not accepted words') }}<i class="ti ti-selector"></i></button></th></template>
+            <th class="text-end" aria-sort="none"><button type="button" class="z-sort-th" data-sort-col>{{ d.byWords ? (d.withWordsBy ? t('All words') : t('Words')) : t('Points') }}<i class="ti ti-selector"></i></button></th>
+          </tr></thead>
+          <tbody>
+              <tr v-for="(r, i) in d.rows" :key="i">
+                <td class="z-lb-rank" :data-v="r.rank" :data-rank-user="d.showNames ? r.username : undefined" :data-rank="d.showNames ? r.rank : undefined"><span :class="`z-rank${medal[r.rank] ? ' z-' + medal[r.rank] : ''}`">{{ fmt(r.rank) }}</span></td>
+                <td class="z-lb-name" :data-v="d.showNames ? r.username : ''"><a v-if="d.showNames" :href="`/users/${encodeURIComponent(r.username)}`">{{ r.username }}</a><span v-else class="text-secondary">{{ t('Participant') }}</span></td>
+                <td class="text-end text-secondary z-lb-stat" :data-v="r.submitted" :data-label="t('Submitted')">{{ fmt(r.submitted) }}</td>
+                <td class="text-end z-lb-stat" :data-v="r.entries" :data-label="t('Accepted')">{{ fmt(r.entries) }}</td>
+                <template v-if="d.withWordsBy"><td class="text-end text-green z-lb-stat" :data-v="r.wordsBy.approved" :data-label="t('Accepted words')">{{ fmt(r.wordsBy.approved) }}</td><td class="text-end text-yellow z-lb-stat" :data-v="r.wordsBy.pending" :data-label="t('Pending words')">{{ fmt(r.wordsBy.pending) }}</td><td class="text-end text-red z-lb-stat" :data-v="r.wordsBy.rejected" :data-label="t('Not accepted words')">{{ fmt(r.wordsBy.rejected) }}</td></template>
+                <td class="text-end fw-bold z-lb-score" :data-v="d.byWords ? allW(r) : r.points">{{ fmt(d.byWords ? allW(r) : r.points) }}</td>
+              </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </template>
+
+  <div v-if="d.stats && d.stats.wordStats" class="mt-3"><EvStats :event="event" :stats="d.stats" part="breakdown" /></div>
+</div>
+</div>
+</template>
