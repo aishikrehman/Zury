@@ -21,7 +21,17 @@ const props = defineProps<{ channel?: string }>();
 const route = useRoute();
 const t = (s: string) => text.value.t(s);
 
-const channel = computed(() => props.channel || String(route.params.channel || ''));
+// The address names the conversation (@User_name, an event's path) or gives its id (d1.5, e12, as in
+// notifications); a name the list does not have is asked of the server.
+const ID = /^(d\d+\.\d+|[ejsx]\d+)$/;
+const addr = computed(() => { const p = route.params.channel; return (Array.isArray(p) ? p.join('/') : String(p || '')).replace(/\/+$/, ''); });
+const found = ref<Record<string, string>>({});
+const channel = computed(() => props.channel || (ID.test(addr.value) ? addr.value : chat.rooms.find((r) => r.addr === addr.value)?.channel || found.value[addr.value] || ''));
+watch([addr, () => chat.loaded], async ([a]) => {
+  if (props.channel || !a) return;
+  if (ID.test(a) || !chat.loaded || chat.rooms.some((r) => r.addr === a) || found.value[a]) return;
+  try { const d = await api<{ channel: string }>(`/api/chat/where?a=${encodeURIComponent(a)}`); found.value = { ...found.value, [a]: d.channel }; } catch { /* no such conversation */ }
+}, { immediate: true });
 const room = computed(() => chat.rooms.find((r) => r.channel === channel.value));
 
 // ---------------------------------------------------------------------------------------------------------

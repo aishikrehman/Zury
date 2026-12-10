@@ -3268,5 +3268,6 @@
   "Share": "Compartir",
   "Link copied": "Enlace copiado",
   "Countdown clock": "Reloj de cuenta atrás",
-  "A clock in each event’s header that counts down, second by second, to its start or end.": "Un reloj en la cabecera de cada evento que cuenta hacia atrás, segundo a segundo, hasta su inicio o su fin."
+  "A clock in each event’s header that counts down, second by second, to its start or end.": "Un reloj en la cabecera de cada evento que cuenta hacia atrás, segundo a segundo, hasta su inicio o su fin.",
+  "Mention": "Mencionar"
 }

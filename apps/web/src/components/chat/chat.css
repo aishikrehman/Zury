@@ -108,7 +108,7 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc-row-top, .zc-row-bottom { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .zc-row-name { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-row-time { flex: none; color: var(--z-fg-muted); font-size: .78rem; white-space: nowrap; }
-.zc-row-pin { flex: none; color: var(--z-brand); font-size: .9rem; transform: rotate(45deg); }
+.zc-row-pin { flex: none; color: var(--z-brand); font-size: .9rem; }
 .zc-row-last { flex: 1 1 auto; min-width: 0; color: var(--z-fg-muted); font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-row.unread .zc-row-last { color: var(--z-fg); font-weight: 550; }
 .zc-row.unread .zc-row-time { color: var(--z-brand); font-weight: 600; }
@@ -255,3 +255,9 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
   .zc-card .z-chat2-head { padding: .45rem .5rem; }
   .zc-card .z-chat2-rooms a:not(.is-on) span { display: none; }
 }
+/* @ in the write box: the names to pick from, just above it. */
+.zc-compose { position: relative; }
+.zc-mention { position: absolute; inset-inline: .75rem; bottom: calc(100% - .25rem); z-index: 5; margin: 0; padding: .3rem; list-style: none; background: #fff; border: 1px solid var(--z-border); border-radius: .75rem; box-shadow: 0 8px 24px rgba(16, 24, 40, .12); max-height: 15rem; overflow-y: auto; }
+.zc-mention li { display: flex; align-items: center; gap: .55rem; padding: .35rem .5rem; border-radius: .5rem; cursor: pointer; font-weight: 500; min-width: 0; }
+.zc-mention li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zc-mention li.on { background: var(--z-brand-soft, rgba(51, 102, 204, .1)); color: var(--z-brand); }

@@ -3268,5 +3268,6 @@
   "Share": "শেয়ার",
   "Link copied": "লিংক কপি হয়েছে",
   "Countdown clock": "কাউন্টডাউন ঘড়ি",
-  "A clock in each event’s header that counts down, second by second, to its start or end.": "প্রতিটি ইভেন্টের শিরোনামে একটি ঘড়ি, যা শুরু বা শেষ পর্যন্ত সেকেন্ড ধরে উল্টো গোনে।"
+  "A clock in each event’s header that counts down, second by second, to its start or end.": "প্রতিটি ইভেন্টের শিরোনামে একটি ঘড়ি, যা শুরু বা শেষ পর্যন্ত সেকেন্ড ধরে উল্টো গোনে।",
+  "Mention": "উল্লেখ"
 }

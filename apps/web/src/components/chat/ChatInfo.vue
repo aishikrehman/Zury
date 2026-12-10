@@ -3,7 +3,7 @@
 import { computed, watch } from 'vue';
 import { text, shell } from '@/lib/shell';
 import { presence, needPresence } from '@/lib/presence';
-import { chat, directWith, isDirect, presenceLine, type Info, type Room } from '@/lib/chat';
+import { chat, isDirect, personChat, presenceLine, type Info, type Room } from '@/lib/chat';
 import ChatAvatar from './ChatAvatar.vue';
 
 const props = defineProps<{ channel: string; room?: Room; info: Info | null }>();
@@ -75,7 +75,7 @@ const counts = computed(() => Object.entries(props.info?.counts || {}).filter(([
               <div class="dropdown-menu dropdown-menu-end">
                 <a class="dropdown-item" :href="`/users/${encodeURIComponent(m.username)}`"><i class="ti ti-user me-2"></i>{{ t('User page') }}</a>
                 <button v-if="m.id !== me" type="button" class="dropdown-item" @click="mention(m.username)"><i class="ti ti-at me-2"></i>{{ t('Mention here') }}</button>
-                <a v-if="m.id !== me && me && chat.can.directMessages" class="dropdown-item" :href="`/chat/${directWith(me, m.id)}`"><i class="ti ti-message-circle me-2"></i>{{ t('Inbox') }}</a>
+                <a v-if="m.id !== me && me && chat.can.directMessages" class="dropdown-item" :href="personChat(m.username)"><i class="ti ti-message-circle me-2"></i>{{ t('Inbox') }}</a>
               </div>
             </div>
           </li>

@@ -276,7 +276,6 @@ async function resolveLevel(req: Req, reply: FastifyReply, path: string): Promis
   if (segs[0] === 'series') {
     const [, s, a, b, c] = segs;
     if (!s || !SLUG.test(s)) return null;
-    if (segs.length === 2) { signedIn(req, path); return { kind: 'redirect', to: `/${s}/settings` }; }
     if (a === 'user' && b && segs.length === 4) return personPage(req, s, null, b);
     if (a === 'new-edition' && segs.length === 3) { signedIn(req, path); return { kind: 'newEdition' }; }
     if (!a || !SLUG.test(a)) return null;

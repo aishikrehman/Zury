@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { submitter, type Reply } from '@/pages/admin/kit';
 import EvAvatar from './EvAvatar.vue';
+import { load as loadPref, store } from '@/lib/uiBase';
 import { evApi, evText } from './evKit';
 
 const props = withDefaults(defineProps<{ event: Record<string, any>; only?: '' | 'participants' | 'staff' }>(), { only: '' });
@@ -59,6 +60,18 @@ function suggest() {
       .then((items: { value: string }[]) => { found.value = (Array.isArray(items) ? items : []).slice(0, 50).map((x) => String(x.value)); });
   }, 200);
 }
+// The People tab: as a table (with the team's tools) or as cards; remembered on this device.
+const cards = ref(props.only === '' && loadPref('zury.people.view') === 'cards');
+function setCards(v: boolean) { cards.value = v; store('zury.people.view', v ? 'cards' : 'table'); }
+// The rows in their role sections, for the cards.
+const groups = computed(() => {
+  const out: { key: string; head: any; items: any[] }[] = [];
+  for (const p of (d.value ? d.value.rows : [])) {
+    if (p.section) out.push({ key: p.section, head: p, items: [] });
+    else { if (!out.length) out.push({ key: 'all', head: null, items: [] }); out[out.length - 1].items.push(p); }
+  }
+  return out.filter((g) => g.items.length);
+});
 const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   if (r.ok !== false && form.classList.contains('z-add-form')) who.value = '';
   await load();
@@ -77,6 +90,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
         </select>
       </form>
       <div class="z-list-filters">
+        <div v-if="d.only === ''" class="btn-group z-seg" role="group" :aria-label="t('View')"><button type="button" :class="['btn btn-icon', !cards && 'active']" :title="t('Table')" :aria-label="t('Table')" :aria-pressed="!cards" @click="setCards(false)"><i class="ti ti-table"></i></button><button type="button" :class="['btn btn-icon', cards && 'active']" :title="t('Cards')" :aria-label="t('Cards')" :aria-pressed="cards" @click="setCards(true)"><i class="ti ti-layout-grid"></i></button></div>
         <form v-if="d.only !== 'staff'" class="input-icon" role="search" @submit.prevent="searchNow">
           <span class="input-icon-addon"><i class="ti ti-search"></i></span>
           <input :id="`${tid}-q`" v-model="q" class="form-control" type="search" name="q" enterkeyhint="search" autocomplete="off" :placeholder="t('Find a person')" :aria-label="t('Find a person')" @input="typed">
@@ -114,7 +128,24 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
       </div>
     </div>
 
-    <div class="table-responsive">
+    <div v-if="cards" class="card-body z-team">
+      <div v-if="!groups.length" class="text-secondary">{{ t('No members yet.') }}</div>
+      <section v-for="g in groups" :key="g.key" :class="`z-team-sec z-sec-${g.key}`">
+        <h4 v-if="g.head" class="z-team-h"><i :class="`ti ti-${g.head.icon}`"></i>{{ t(g.head.label) }}<span class="z-team-n">{{ fmt(g.head.n) }}</span></h4>
+        <div class="z-team-grid">
+          <div v-for="p in g.items" :key="p.user.id" class="z-tm z-pc">
+            <EvAvatar :u="p.user" size="lg" />
+            <span class="z-tm-body">
+              <a class="z-tm-name" :href="`/users/${encodeURIComponent(p.user.username)}`">{{ p.user.username }}</a>
+              <span class="z-tm-rights"><span v-for="m in p.roles" :key="m.id" :class="`badge bg-${m.color}-lt`">{{ t(m.label) }}{{ m.wiki ? ` · ${m.wiki}` : '' }}</span><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span></span>
+              <span v-if="!d.staffView && (p.progress.entries || p.progress.accepted)" class="z-pc-nums"><a :href="`${base}/submissions?view=list&participant=${p.user.id}`" :title="t('Entries')"><i class="ti ti-files"></i>{{ fmt(p.progress.entries) }}</a><span class="text-green" :title="t('Accepted')"><i class="ti ti-circle-check"></i>{{ fmt(p.progress.accepted) }}</span></span>
+            </span>
+            <a v-if="p.chat" class="btn btn-sm btn-icon btn-ghost-secondary z-pc-chat" :href="p.chat" target="_blank" :title="t('Chat')" :aria-label="t('Chat')"><i class="ti ti-messages"></i></a>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div v-else class="table-responsive">
       <table id="people-table" class="table table-vcenter card-table">
         <thead><tr><th>{{ t('User') }}</th><th>{{ t('Roles') }}</th><template v-if="d.staffView"><th>{{ t('Status') }}</th><th>{{ t('Since') }}</th></template><template v-else><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th></template><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
         <tbody>

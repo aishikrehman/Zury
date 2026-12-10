@@ -3,7 +3,7 @@
 // event's settings is worked out here; sentences built from settings come translated (the reader's language),
 // the rest goes as English keys the page translates.
 import { prisma } from '@zury/db';
-import { eventTypes, membership, participation, organizers, effective, registry, review, submission, eventContext } from '@zury/core';
+import { permission, eventTypes, membership, participation, organizers, effective, registry, review, submission, eventContext } from '@zury/core';
 import type { EventContext } from '../../event';
 import { eventProject, CONTEST_STATUSES } from '../../eventLook';
 import { json, jsonList, extrasOf, type Loose } from './common';
@@ -307,6 +307,14 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
 
   const organizersList = byRole('organizer');
   const reviewers = byRole('jury');
+  // Each organizer's and reviewer's site role (superuser, administrator), shown as a badge beside the name.
+  const staffIds = [...new Set([...organizersList, ...reviewers].map((u: Loose) => u.id))];
+  const staffUsers = staffIds.length ? await prisma.user.findMany({ where: { id: { in: staffIds } }, include: { globalRoles: true, wikiRoles: true } }) : [];
+  // Rights on the site and on the wikis (steward, global sysop, local admin, superuser, Zury administrator); Superuser already includes the administrator.
+  const siteOf = new Map(staffUsers.map((u) => {
+    const roles = [...permission.buildSubject(u).platformRoles];
+    return [u.id, roles.filter((k) => !(roles.includes('superuser') && k === 'platform-admin')).map((k) => ({ key: k, label: registry.PLATFORM_ROLES[k]?.label || k }))];
+  }));
   // The team's settings button: for those who may change some role.
   const teamHere = Object.keys(registry.EVENT_ROLES).some((r) => can(registry.ROLE_MANAGEMENT_PERMISSION[r]));
 
@@ -328,7 +336,7 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
   const orgs = organizersList.slice(0, 12).map((u) => ({
     ...u,
     talk: entryUrl({ wiki: talkWiki, title: 'User talk:' + u.username }),
-    chat: user && o.features.directMessages && u.id && u.id !== user.id ? `/chat/d${Math.min(u.id, user.id)}.${Math.max(u.id, user.id)}` : null,
+    chat: user && o.features.directMessages && u.id && u.id !== user.id ? `/chat/@${String(u.username).replace(/ /g, '_')}` : null,
   }));
   const contact = contest.contactInfo || chatOn || (evWiki && evWiki.talk) || organizersList.length
     ? { rows: rowsC, addPage: !evWiki && can('editEvent') ? `${c.base}/config#access` : null, orgs }
@@ -347,8 +355,8 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
     faq: extras.faq,
     team: {
       groups: groups.filter((e) => e.role === 'organizer').map((e) => ({ name: e.name, href: orgHref(e.name) })),
-      organizers: organizersList.slice(0, 30),
-      reviewers: reviewers.slice(0, 30),
+      organizers: organizersList.slice(0, 30).map((u: Loose) => ({ ...u, rights: siteOf.get(u.id) || [] })),
+      reviewers: reviewers.slice(0, 30).map((u: Loose) => ({ ...u, rights: siteOf.get(u.id) || [] })),
       settings: teamHere ? `${c.base}/participants` : null,
     },
     rules: aboutRules(c, h),

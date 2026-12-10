@@ -119,10 +119,6 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
               <span v-if="head.wikis && 'one' in head.wikis"><i class="ti ti-world"></i>{{ head.wikis.one }}</span>
               <span v-else-if="head.wikis"><i class="ti ti-world"></i>{{ tn('{n} wiki', '{n} wikis', head.wikis.count) }}</span>
             </div>
-            <div v-if="head.people" class="z-evhead-people">
-              <a v-for="p in head.people.list" :key="p.username" class="z-evp" :href="`/users/${encodeURIComponent(p.username)}`"><span class="z-evp-name">{{ p.username }}</span><span v-for="r in p.roles" :key="r" :class="`z-evp-role is-${r}`">{{ t(r === 'jury' ? 'Reviewer' : 'Organizer') }}</span><span v-if="p.site" class="z-evp-role is-site">{{ t(p.site === 'superuser' ? 'Superuser' : 'Admin') }}</span></a>
-              <a v-if="head.people.more" class="z-evp is-more" :href="head.people.href">+{{ text.digits(head.people.more) }}</a>
-            </div>
           </div>
           <div class="z-evhead-actions">
             <div v-if="head.picker" class="dropdown">

@@ -162,22 +162,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   });
   const canManageLife = !wikiScope && (can('manageEvent') || can('publishResults') || can('deleteAnything'));
 
-  // On the overview: who runs the event and who reviews it, each once, with their roles (and a site role).
-  let people: Loose | null = null;
-  if (['overview', 'about'].includes(active)) {
-    const rows = await prisma.contestMembership.findMany({ where: { contestId: contest.id, status: 'active', role: { in: ['organizer', 'jury'] } }, select: { role: true, wiki: true, user: { select: { id: true, username: true, globalRoles: { select: { role: true } } } } }, take: 400 });
-    const here = c.contextWiki && c.contextWiki.wiki;
-    const byId = new Map<number, Loose>();
-    for (const m of rows) {
-      if (!m.user || (m.wiki && here && m.wiki !== here)) continue;
-      const p = byId.get(m.user.id) || { username: m.user.username, roles: [] as string[], site: m.user.globalRoles.some((g) => g.role === 'superuser') ? 'superuser' : m.user.globalRoles.some((g) => g.role === 'platform-admin') ? 'admin' : '' };
-      if (!p.roles.includes(m.role)) p.roles.push(m.role);
-      byId.set(m.user.id, p);
-    }
-    const all = [...byId.values()].sort((x, y) => Number(y.roles.includes('organizer')) - Number(x.roles.includes('organizer')) || x.username.localeCompare(y.username));
-    if (all.length) people = { list: all.slice(0, 16), more: Math.max(0, all.length - 16), href: `${base}/participants` };
-  }
-
   // Before the event starts, for its organizers: what is set and what is still missing (a count on Manage,
   // the list in its window, each line to the place where it is set).
   let checks: Loose[] | null = null;
@@ -252,7 +236,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     upload,
     manage: canManageLife,
     checks,
-    people,
     more,
     tabs: tabs.map(([key, label, suffix, icon, group]): Tab & { divider: boolean } => {
       const team = group === 'team';

@@ -91,11 +91,11 @@ export function helpers(code: string, dict: Dictionary, own: string | null = nul
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const t = translator(lang.code, dict);
   const numbers = new Intl.NumberFormat(lang.locale);
-  // Times in the viewer's own zone once known; dates alone keep the zone passed (the event's).
+  // Dates and times in the viewer's own zone once known (stored in UTC); until then the zone passed (the event's).
   const dateFormat = (options: Intl.DateTimeFormatOptions) => (date: unknown, timeZone = 'UTC'): string => {
     if (!date) return '';
     try {
-      if (own && options.timeStyle) timeZone = own;
+      if (own) timeZone = own;
       return new Intl.DateTimeFormat(lang.locale, { ...options, timeZone }).format(new Date(date as string));
     } catch {
       return new Date(date as string).toISOString().slice(0, 16).replace('T', ' ');

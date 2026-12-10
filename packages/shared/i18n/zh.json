@@ -3268,5 +3268,6 @@
   "Share": "分享",
   "Link copied": "链接已复制",
   "Countdown clock": "倒计时钟",
-  "A clock in each event’s header that counts down, second by second, to its start or end.": "每个活动页眉中的时钟，逐秒倒数到开始或结束。"
+  "A clock in each event’s header that counts down, second by second, to its start or end.": "每个活动页眉中的时钟，逐秒倒数到开始或结束。",
+  "Mention": "提及"
 }

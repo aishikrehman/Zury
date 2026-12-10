@@ -6,7 +6,7 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';
-import { text } from '@/lib/shell';
+import { text, zone } from '@/lib/shell';
 import { EVENT_ROLE_LABELS } from '@/lib/entries';
 import EvSrcBadge from './EvSrcBadge.vue';
 
@@ -57,7 +57,7 @@ const D = computed(() => {
   const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((now - new Date(c.startDate).getTime()) / span) * 100))) : 0;
   return { st, proj, stColor, logo, kind, n, communities, single, wikiList, desc, toStart, toEnd, href, over, isGroup, cuts: isGroup ? cuts : cuts.slice(1), pct, ended: !!(c.endDate && new Date(c.endDate) < new Date()) };
 });
-const short = (d: unknown) => new Date(d as string).toLocaleDateString(text.value.lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: props.c.timezone || 'UTC' });
+const short = (d: unknown) => new Date(d as string).toLocaleDateString(text.value.lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: zone() || props.c.timezone || 'UTC' });
 const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiquote|wikisource|wikinews|wikivoyage|wikiversity)$/, '').replace(/_/g, '-').slice(0, 5) || 'w';
 </script>
 

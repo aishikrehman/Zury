@@ -12,6 +12,8 @@ export interface Room {
   peer?: Person; last?: Last | null; unread: number;
   // Kept at the top of everyone's list (the site's own contact).
   pinned?: boolean;
+  // Its address by name (@User_name, an event's path; the server's addressOf).
+  addr?: string;
 }
 export interface Message { id: number; userId: number; body: string; createdAt: string; hidden?: boolean; user?: Person | null; pending?: boolean }
 export interface Info { channel: string; kind: string; title: string; sub?: string; href?: string; avatarUrl?: string | null; members: (Person & { role?: string })[]; counts?: Record<string, number> }
@@ -29,6 +31,10 @@ export const chat = reactive({
 });
 
 export const isDirect = (channel: string): boolean => /^d\d+\.\d+$/.test(channel);
+/** A conversation's page: by its name where known, else by its channel id. */
+export const chatPath = (r: { addr?: string; channel: string }): string => `/chat/${r.addr || r.channel}`;
+/** A conversation with a person, by their name. */
+export const personChat = (username: string): string => `/chat/@${username.replace(/ /g, '_')}`;
 export const directWith = (a: number, b: number): string => `d${Math.min(a, b)}.${Math.max(a, b)}`;
 
 let roomsReq: Promise<void> | null = null;

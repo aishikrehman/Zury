@@ -10,8 +10,8 @@ const areaRoutes = Object.keys(areas).sort().flatMap((k) => areas[k].default);
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    // The chat page: the list, or one conversation open (/chat/e12, /chat/d1.5). An event's own /chat is EventPage's.
-    { path: '/chat/:channel?', component: () => import('@/pages/chat/ChatPage.vue') },
+    // The chat page: the list, or one conversation open (/chat/@User_name, /chat/<event path>, or by id: /chat/e12, /chat/d1.5). An event's own /chat is EventPage's.
+    { path: '/chat/:channel(.*)?', component: () => import('@/pages/chat/ChatPage.vue') },
     ...areaRoutes,
     { path: '/:path(.*)*', component: () => import('@/pages/EventPage.vue') },
   ],

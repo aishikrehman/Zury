@@ -255,7 +255,48 @@ function grow() {
   el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
 }
 watch(draft, () => nextTick(grow));
+// @ in the write box: names to pick from, this conversation's people first, then anyone by name.
+// A name goes in as @User_name (spaces as _), as the server reads mentions.
+const sugg = ref<Person[]>([]);
+const sel = ref(0);
+let atFrom = -1;
+let askSeq = 0;
+async function suggest() {
+  const el = box.value;
+  if (!el) return;
+  const before = el.value.slice(0, el.selectionStart ?? el.value.length);
+  const m = before.match(/(^|[\s(])@([^\s@]{0,40})$/);
+  if (!m) { sugg.value = []; atFrom = -1; return; }
+  atFrom = before.length - m[2].length - 1;
+  const term = m[2].replace(/_/g, ' ').toLowerCase();
+  const near: Person[] = [...(props.info?.members || []), ...(props.room?.peer ? [props.room.peer] : [])].filter((p) => p.id !== me.value);
+  const seen = new Set<number>();
+  const mine = near.filter((p) => p.username.toLowerCase().startsWith(term) && !seen.has(p.id) && seen.add(p.id)).slice(0, 6);
+  sugg.value = mine; sel.value = 0;
+  if (mine.length >= 6 || term.length < 2 || !chat.can.directMessages) return;
+  const n = ++askSeq;
+  try {
+    const d = await api<{ people: Person[] }>(`/api/chat/people?q=${encodeURIComponent(term)}`);
+    if (n !== askSeq || atFrom < 0) return;
+    sugg.value = [...mine, ...(d.people || []).filter((p) => p.id !== me.value && !seen.has(p.id))].slice(0, 6);
+  } catch { /* the names near at hand stay */ }
+}
+function pick(p: Person) {
+  const el = box.value;
+  if (!el || atFrom < 0) return;
+  const end = el.selectionStart ?? el.value.length;
+  const tag = `@${p.username.replace(/ /g, '_')} `;
+  draft.value = el.value.slice(0, atFrom) + tag + el.value.slice(end);
+  const at = atFrom + tag.length;
+  sugg.value = []; atFrom = -1;
+  nextTick(() => { el.focus(); el.setSelectionRange(at, at); });
+}
 function onKey(e: KeyboardEvent) {
+  if (sugg.value.length) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel.value = (sel.value + (e.key === 'ArrowDown' ? 1 : sugg.value.length - 1)) % sugg.value.length; return; }
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); pick(sugg.value[sel.value]); return; }
+    if (e.key === 'Escape') { e.preventDefault(); sugg.value = []; atFrom = -1; return; }
+  }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
 }
 async function send() {
@@ -342,7 +383,10 @@ async function send() {
     </div>
 
     <form v-if="canWrite" class="zc-compose" @submit.prevent="send">
-      <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey"></textarea>
+      <ul v-if="sugg.length" class="zc-mention" role="listbox" :aria-label="t('Mention')">
+        <li v-for="(p, i) in sugg" :key="p.id" role="option" :aria-selected="i === sel" :class="{ on: i === sel }" @mousedown.prevent="pick(p)" @mouseenter="sel = i"><ChatAvatar :name="p.username" :url="p.avatarUrl" kind="direct" :size="28" /><span>{{ p.username }}</span></li>
+      </ul>
+      <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey" @input="suggest" @click="suggest" @blur="sugg = []"></textarea>
       <button type="submit" class="zc-send" :disabled="!draft.trim()" :title="t('Send')" :aria-label="t('Send')" @mousedown.prevent @touchstart.prevent="send"><i class="ti ti-send"></i></button>
     </form>
     <div v-else-if="!loading && !failed" class="zc-compose zc-readonly"><i class="ti ti-lock"></i><span>{{ t('You can only read here') }}</span></div>

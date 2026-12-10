@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 import { text, shell } from '@/lib/shell';
-import { chat, directWith, listTime, type Person, type Room } from '@/lib/chat';
+import { chat, chatPath, listTime, personChat, type Person, type Room } from '@/lib/chat';
 import { presence, needPresence } from '@/lib/presence';
 import { load, store } from '@/lib/uiBase';
 import ChatAvatar from './ChatAvatar.vue';
@@ -70,7 +70,7 @@ async function startFinding() {
   people.value = [];
   if (finding.value) { tab.value = 'people'; await nextTick(); box.value?.focus(); }
 }
-const personLink = (p: Person) => `/chat/${directWith(p.id, chat.me || shell.user?.id || 0)}`;
+const personLink = (p: Person) => personChat(p.username);
 function picked() { finding.value = false; q.value = ''; }
 </script>
 
@@ -102,7 +102,7 @@ function picked() { finding.value = false; q.value = ''; }
         <div v-if="!people.length && !searching" class="zc-empty-note"><i class="ti ti-user-plus"></i></div>
       </template>
       <template v-else>
-        <RouterLink v-for="r in shown" :key="r.channel" :to="`/chat/${r.channel}`" :class="['zc-row', { active: r.channel === channel, unread: r.unread > 0 }]">
+        <RouterLink v-for="r in shown" :key="r.channel" :to="chatPath(r)" :class="['zc-row', { active: r.channel === channel, unread: r.unread > 0 }]">
           <ChatAvatar :name="r.title" :url="r.avatarUrl || r.peer?.avatarUrl" :kind="r.peer ? 'direct' : r.kind" :online="r.peer ? presence[r.peer.id]?.online || null : null" />
           <span class="zc-row-main">
             <span class="zc-row-top"><b class="zc-row-name">{{ r.title }}</b><i v-if="r.pinned" class="ti ti-pin zc-row-pin" :title="t('Pinned')" :aria-label="t('Pinned')"></i><time v-if="r.last" class="zc-row-time" :datetime="r.last.at">{{ listTime(r.last.at) }}</time></span>

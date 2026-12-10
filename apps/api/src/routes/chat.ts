@@ -46,6 +46,13 @@ export default async function chatRoutes(app: FastifyInstance) {
     return { rooms: await chat.rooms(u.id, F), me: { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null }, can: { directMessages: !!F.directMessages } };
   });
 
+  // A conversation by its address (@User_name, an event's path): its channel.
+  app.get<{ Querystring: Loose }>('/chat/where', async (req, reply) => {
+    const channel = await chat.channelAt(req.query.a, req.user!.id);
+    if (!channel) return reply.code(404).send({ error: 'Not found' });
+    return { channel };
+  });
+
   app.get<{ Querystring: Loose }>('/chat/people', async (req) => {
     const F = await features.all();
     if (!F.directMessages) return { people: [] };

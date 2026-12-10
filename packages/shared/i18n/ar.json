@@ -3268,5 +3268,6 @@
   "Share": "مشاركة",
   "Link copied": "نُسخ الرابط",
   "Countdown clock": "ساعة العد التنازلي",
-  "A clock in each event’s header that counts down, second by second, to its start or end.": "ساعة في رأس كل فعالية تعدّ تنازليًا، ثانية بثانية، حتى بدايتها أو نهايتها."
+  "A clock in each event’s header that counts down, second by second, to its start or end.": "ساعة في رأس كل فعالية تعدّ تنازليًا، ثانية بثانية، حتى بدايتها أو نهايتها.",
+  "Mention": "إشارة"
 }

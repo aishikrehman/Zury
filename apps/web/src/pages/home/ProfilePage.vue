@@ -2,6 +2,7 @@
      who they are and their numbers, badges, teams and public events. Only the person themself (and platform
      administrators) see it; anyone else goes on to the person's Wikimedia account. The event filters work in place. -->
 <script setup lang="ts">
+import { toLogin } from './signIn';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, h, nextTick, ref, shallowRef, watch, type FunctionalComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -40,6 +41,7 @@ async function load() {
     P.value = r;
     setTitle(`${r.user.username} — Zury`);
   } catch (e) {
+    if (e instanceof ApiError && e.status === 401) { loaded = ''; await toLogin(); return; }
     if (e instanceof ApiError && e.status === 404) { P.value = null; missing.value = true; setTitle('User Not Found'); } else throw e;
   }
 }

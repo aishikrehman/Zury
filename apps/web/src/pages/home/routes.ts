@@ -14,8 +14,6 @@ const routes: RouteRecordRaw[] = [
   { path: '/preferences/language/:code', component: () => import('./Go.vue'), props: (r) => ({ api: `/api/preferences/language/${encodeURIComponent(String(r.params.code))}?${new URLSearchParams(r.query as Record<string, string>).toString()}` }) },
   { path: '/verify', component: () => import('./VerifyPage.vue') },
   { path: '/verify/:id', component: () => import('./VerifyPage.vue') },
-  // Chats now live on /chat: an old /inbox link opens the chat it named (/inbox/@Name, /inbox/<event>/reviewers, ?c=…).
-  { path: '/inbox/:rest(.*)*', component: () => import('./Go.vue'), props: (r) => ({ api: `/api/legacy?path=${encodeURIComponent(r.fullPath)}`, inPlace: true }) },
 ];
 
 export default routes;

@@ -6,7 +6,7 @@
 import { computed, reactive, ref } from 'vue';
 import { shell } from '@/lib/shell';
 import { entryUrl } from '@/lib/entries';
-import { directWith } from '@/lib/chat';
+import { personChat } from '@/lib/chat';
 import EvAvatar from '@/components/event/EvAvatar.vue';
 import ListFilter, { lfApply, type LfState } from './ListFilter.vue';
 import { t, fmt, fd } from '../admin/kit';
@@ -88,7 +88,7 @@ defineExpose({ clear: () => { who.value = ''; } });
               <div class="dropdown-menu dropdown-menu-end">
                 <a class="dropdown-item" :href="entryUrl({ wiki: r.u.homeWiki || 'metawiki', url: '', title: 'User talk:' + r.u.username })" target="_blank" rel="noopener"><i class="ti ti-message-circle me-2"></i>{{ t('Talk page on the wiki') }}</a>
                 <a class="dropdown-item" :href="entryUrl({ wiki: r.u.homeWiki || 'metawiki', url: '', title: 'Special:Contributions/' + r.u.username })" target="_blank" rel="noopener"><i class="ti ti-history me-2"></i>{{ t('Contributions') }}</a>
-                <a v-if="me && shell.features && shell.features.directMessages && r.u.id !== me.id" class="dropdown-item" :href="`/chat/${directWith(me.id, r.u.id)}`" target="_blank"><i class="ti ti-messages me-2"></i>{{ t('Chat') }}</a>
+                <a v-if="me && shell.features && shell.features.directMessages && r.u.id !== me.id" class="dropdown-item" :href="personChat(r.u.username)" target="_blank"><i class="ti ti-messages me-2"></i>{{ t('Chat') }}</a>
               </div>
             </div>
           </td>

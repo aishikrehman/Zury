@@ -25,14 +25,15 @@ export const shell = reactive({ ready: false }) as { ready: boolean } & Partial<
 export const text = shallowRef<i18n.Helpers>(i18n.helpers('en', {}));
 export const can = (p: string) => (shell.permissions || []).includes(p);
 
-function zone(): string | null {
+/** The viewer's own time zone (dates and times are shown in it). */
+export function zone(): string | null {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; }
 }
 
 export async function loadShell(): Promise<void> {
   // The page tells the server where the viewer is (their time zone).
   const tz = zone();
-  if (tz && !document.cookie.includes('zury_tz=')) document.cookie = `zury_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
+  if (tz && !document.cookie.includes(`zury_tz=${encodeURIComponent(tz)}`)) document.cookie = `zury_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
   // The frame's data. A server that is just starting answers nothing for a moment: asked again a few times.
   // The page's first answer usually brings it (lib/boot.ts); otherwise it is asked for.
   let data = takeShell<Shell>() as Shell;

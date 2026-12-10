@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { shell, text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
-import { chat, loadRooms, roomRead } from '@/lib/chat';
+import { chat, chatPath, loadRooms, roomRead } from '@/lib/chat';
 import ChatThread from '@/components/chat/ChatThread.vue';
 import '@/components/chat/chat.css';
 
@@ -50,7 +50,7 @@ onBeforeUnmount(() => { if (chat.open === channel.value) chat.open = ''; });
           <a v-for="r in rooms" :key="r.key" :href="hrefOf(r.key)" :class="{ 'is-on': r.key === room.key }" :aria-current="r.key === room.key ? 'page' : undefined" :title="t(r.label)" @click.prevent="pick(r.key)"><i :class="`ti ti-${r.icon}`"></i><span>{{ t(r.label) }}</span></a>
         </nav>
         <span class="z-chat2-tools">
-          <RouterLink v-if="channel" class="z-chat2-icon" :to="`/chat/${channel}`" :title="t('Open in full chat')" :aria-label="t('Open in full chat')"><i class="ti ti-arrows-maximize"></i></RouterLink>
+          <RouterLink v-if="channel" class="z-chat2-icon" :to="chatPath(chat.rooms.find((x) => x.channel === channel) || { channel })" :title="t('Open in full chat')" :aria-label="t('Open in full chat')"><i class="ti ti-arrows-maximize"></i></RouterLink>
         </span>
       </div>
       <ChatThread v-if="shell.user && channel" :key="channel" :channel="channel" :room="chat.rooms.find((x) => x.channel === channel)" :info="null" :info-open="false" bare />

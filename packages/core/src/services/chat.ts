@@ -107,6 +107,37 @@ export function mentionName(n: string): string {
   return s;
 }
 
+// A conversation's address on the site, by name: @User_name for two people, the place's own path for its room
+// (fnf/2026/as), and that path with /reviewers for its reviewers' room. The channel ids (d1.5, e12) still work.
+export const REVIEWERS = 'reviewers';
+export function addressOf(r: { room: string; path: string; person?: { username: string } }): string {
+  if (r.room === 'direct' && r.person) return '@' + r.person.username.replace(/ /g, '_');
+  const p = r.path.replace(/^\/(series\/)?/, '');
+  return r.room === 'jury' ? `${p}/${REVIEWERS}` : p;
+}
+/** The channel at an address (see addressOf), or null. Who may read it is checked when it opens. */
+export async function channelAt(address: unknown, me: number): Promise<string | null> {
+  const a = String(address || '').trim().replace(/^\/+|\/+$/g, '').slice(0, 300);
+  if (!a) return null;
+  if (parseChannel(a)) return a;
+  if (a.startsWith('@')) {
+    const u = await prisma.user.findFirst({ where: { username: a.slice(1).replace(/_/g, ' '), status: 'active' }, select: { id: true } });
+    return u && u.id !== me ? directChannel(u.id, me) : null;
+  }
+  const jury = a.endsWith(`/${REVIEWERS}`);
+  const path = jury ? a.slice(0, -REVIEWERS.length - 1) : a;
+  const c = await prisma.contest.findFirst({ where: { path: `/${path}`, deletedAt: null }, select: { id: true } });
+  if (c) return `${jury ? 'j' : 'e'}${c.id}`;
+  if (jury) return null;
+  const [sSlug, eSlug, more] = path.split('/');
+  if (more !== undefined) return null;
+  const series = await prisma.eventSeries.findFirst({ where: { slug: sSlug, deletedAt: null }, select: { id: true } });
+  if (!series) return null;
+  if (!eSlug) return `s${series.id}`;
+  const x = await prisma.edition.findFirst({ where: { seriesId: series.id, slug: eSlug, deletedAt: null }, select: { id: true } });
+  return x ? `x${x.id}` : null;
+}
+
 /** A chat's address (/chat/<channel>), for notification links. (Old /inbox/… links still lead there.) */
 export function chatHref(channel: string | null): string {
   return channel && parseChannel(channel) ? `/chat/${channel}` : '/chat';
@@ -384,6 +415,8 @@ export interface RoomView {
   group?: string;
   topic?: string;
   pinned?: boolean;
+  // Its address (addressOf).
+  addr: string;
 }
 
 /** Messages by others after one's last read mark, per chat. */
@@ -420,7 +453,7 @@ export async function rooms(userId: number, F: Features): Promise<RoomView[]> {
   const byChannel = new Map(msgs.map((m) => [m.channel, m]));
   const out: RoomView[] = list.map((r) => {
     const m = byChannel.get(r.channel);
-    const v: RoomView = { channel: r.channel, kind: r.room, title: r.title, href: r.path, avatarUrl: r.room === 'direct' ? r.person?.avatarUrl ?? null : r.logo ?? null, unread: unread.get(r.channel) || 0 };
+    const v: RoomView = { channel: r.channel, addr: addressOf(r), kind: r.room, title: r.title, href: r.path, avatarUrl: r.room === 'direct' ? r.person?.avatarUrl ?? null : r.logo ?? null, unread: unread.get(r.channel) || 0 };
     if (r.room === 'jury') v.sub = 'Reviewers and organizers';
     if (r.person) v.peer = r.person;
     if (m) v.last = { id: m.id, body: m.hiddenAt ? '' : m.body.slice(0, 160), at: m.createdAt, userId: m.userId, username: by.get(m.userId)?.username || '?' };

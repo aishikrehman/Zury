@@ -187,10 +187,21 @@ async function announce() {
             <details v-for="(f, i) in d.faq" :key="i" class="list-group-item z-faq"><summary>{{ f.q }}</summary><div class="text-secondary mt-2" style="white-space: pre-line">{{ f.a }}</div></details>
           </div>
         </div>
-        <div v-if="d.team.groups.length" class="card mb-3">
+        <div v-if="d.team.organizers.length || d.team.reviewers.length || d.team.groups.length || d.team.settings" class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-users-group me-2"></i>{{ t('Team') }}</h3><div v-if="d.team.settings" class="card-actions"><a class="btn btn-sm btn-icon" :href="d.team.settings" :title="t('People')" :aria-label="t('People')"><i class="ti ti-settings"></i></a></div></div>
-          <div class="card-body">
-            <div v-if="d.team.groups.length" class="mb-2"><div class="d-flex flex-wrap gap-2"><a v-for="e in d.team.groups" :key="e.href" class="z-person" :href="e.href"><span class="avatar avatar-xs rounded-circle bg-green-lt"><i class="ti ti-users-group"></i></span><span>{{ e.name }}</span></a></div></div>
+          <div class="card-body z-team">
+            <div v-if="d.team.groups.length" class="z-team-groups"><a v-for="e in d.team.groups" :key="e.href" class="z-person" :href="e.href"><span class="avatar avatar-xs rounded-circle bg-green-lt"><i class="ti ti-users-group"></i></span><span>{{ e.name }}</span></a></div>
+            <template v-for="[label, icon, kind, list] in ([['Organizers', 'crown', 'org', d.team.organizers], ['Reviewers', 'gavel', 'jury', d.team.reviewers]] as [string, string, string, any[]][])" :key="label">
+              <section v-if="list.length" :class="`z-team-sec is-${kind}`">
+                <h4 class="z-team-h"><i :class="`ti ti-${icon}`"></i>{{ t(label) }}<span class="z-team-n">{{ fmt(list.length) }}</span></h4>
+                <div class="z-team-grid">
+                  <a v-for="u in list" :key="u.id" class="z-tm" :href="`/users/${encodeURIComponent(u.username)}`">
+                    <EvAvatar :u="u" size="lg" />
+                    <span class="z-tm-body"><span class="z-tm-name">{{ u.username }}</span><span v-if="u.rights.length" class="z-tm-rights"><span v-for="r in u.rights" :key="r.key" :class="`z-tm-right is-${r.key}`">{{ t(r.label) }}</span></span></span>
+                  </a>
+                </div>
+              </section>
+            </template>
           </div>
         </div>
     </div>

@@ -3,7 +3,7 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';
-import { text } from '@/lib/shell';
+import { text, zone } from '@/lib/shell';
 import { t, fmt, srcKinds, evSync, evSrcBadge, lfEv, statusOf, badgeOf, PROJECT_LABELS } from '../srcKit';
 
 const props = defineProps<{ events: any[]; listId: string; wikiName: (db: string) => string }>();
@@ -16,7 +16,7 @@ function langOf(db: string) {
   const nm = (l: string) => { try { return new Intl.DisplayNames([l], { type: 'language' }).of(code) || code; } catch { return code; } };
   return { code, own: nm(code), en: nm('en') };
 }
-const sh = (d: unknown, tz: string) => new Date(d as string).toLocaleDateString(text.value.lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: tz || 'UTC' });
+const sh = (d: unknown, tz: string) => new Date(d as string).toLocaleDateString(text.value.lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: zone() || tz || 'UTC' });
 const rows = computed(() => props.events.map((c) => {
   const sync = evSync(c);
   const L = langOf(c.primaryWiki);

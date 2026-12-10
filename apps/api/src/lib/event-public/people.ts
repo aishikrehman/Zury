@@ -102,7 +102,7 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
       progress: staffView ? null : progress[u.id] || { entries: 0, accepted: 0 },
       talk: entryUrl({ wiki: pw, title: 'User talk:' + u.username }),
       contribs: entryUrl({ wiki: pw, title: 'Special:Contributions/' + u.username }),
-      chat: me && o.features.directMessages && u.id !== me.id ? `/chat/d${Math.min(u.id, me.id)}.${Math.max(u.id, me.id)}` : null,
+      chat: me && o.features.directMessages && u.id !== me.id ? `/chat/@${String(u.username).replace(/ /g, '_')}` : null,
     });
   }
   return {

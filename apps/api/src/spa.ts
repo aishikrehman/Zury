@@ -9,7 +9,6 @@ import { ROOT } from '@zury/db';
 import { boot } from '@zury/shared';
 import { env } from './config';
 import { bootFor } from './routes/shell';
-import { LEGACY, legacyTarget } from './legacy';
 
 const DIST = path.join(ROOT, 'apps', 'web', 'dist');
 export const servesWeb = () => (env.production || process.env.ZURY_SERVE_WEB === '1') && fs.existsSync(path.join(DIST, 'index.html'));
@@ -108,12 +107,6 @@ export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   // Browsers ask for /favicon.ico on pages with no icon link (a JSON answer, a file): the site logo.
   if (pathname === '/favicon.ico') return reply.header('Cache-Control', 'public, max-age=86400').redirect('/images/logo.svg?v=2', 301);
   if (servesWeb() && req.method === 'GET' && !NOT_A_PAGE.test(pathname)) {
-    // An old address whose page is elsewhere now: there in one step, before anything is drawn.
-    if (LEGACY.test(pathname)) {
-      const to = await legacyTarget(req, req.url).catch(() => null);
-      // 302: where they lead depends on the viewer and can change (an event's address).
-      if (to) return reply.header('Cache-Control', 'no-store').redirect(to, 302);
-    }
     const data = await bootFor(req, req.url);
     return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(indexHtml(), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
   }
