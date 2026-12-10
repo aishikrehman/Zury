@@ -6583,16 +6583,17 @@ html body .z-subs-table td.z-c-tick > input.form-check-input { display: block; m
    Not on the list's quiet refresh (.z-no-anim), nor for people who ask for less motion. */
 @keyframes z-tree-down { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes z-tree-out { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes z-entry-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* No transform left behind: it would trap a fixed menu inside the cell, under the next row. */
+@keyframes z-entry-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .z-subs-table.is-people tr[data-group]:not([hidden]) > td:not(:first-child),
-  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child > * { animation: z-entry-in .28s ease-out both; }
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child > * { animation: z-entry-in .28s ease-out backwards; }
   .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child::before { transform-origin: top; animation: z-tree-down .3s ease-out both; }
   .z-subs-table.is-people tr[data-group]:not([hidden]) > td:first-child::after { transform-origin: left; animation: z-tree-out .2s .15s ease-out both; }
   .z-subs-table.is-people tr.z-group-row .z-group-caret { transition: transform .2s ease; }
 }
 @media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
-  .z-subs-table.is-people tr[data-group]:not([hidden]) > td { animation: z-entry-in .28s ease-out both; }
+  .z-subs-table.is-people tr[data-group]:not([hidden]) > td { animation: z-entry-in .28s ease-out backwards; }
   .z-subs-table.is-people tr[data-group]:not([hidden])::before { transform-origin: top; animation: z-tree-down .3s ease-out both; }
   .z-subs-table.is-people tr[data-group]:not([hidden])::after { transform-origin: left; animation: z-tree-out .2s .15s ease-out both; }
 }
@@ -6785,7 +6786,7 @@ html body .z-subs-table a.z-ext::after, html body .z-subs-table a.z-ext::before 
   html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { order: 1; flex: 1 1 0 !important; min-width: 0 !important; display: grid !important; grid-template-columns: minmax(0, 1fr); row-gap: .05rem; }
   html body .z-subs-table.is-people tr.z-group-row .z-pg-name::after { content: none !important; display: none !important; }
   html body .z-subs-table.is-people tr.z-group-row .z-pg-name > .z-group-caret { display: none !important; }
-  html body .z-subs-table.is-people tr.z-group-row .z-pg-name > :is(a, span:not(.z-pg-sub)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pg-name > :is(a, span:not(.z-pg-sub):not(.z-pmore)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   html body .z-subs-table.is-people tr.z-group-row .z-pg-sub { display: block !important; font-size: .72rem; font-weight: 400; color: var(--z-fg-muted); white-space: nowrap; }
   html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { order: 2; flex: none !important; }
   html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-pbreak { order: 3; display: block !important; flex: 0 0 100%; height: 0; }
@@ -6870,7 +6871,7 @@ html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people > tbody
    and tabs that don't fit go to the next line. */
 @media (max-width: 767.98px) {
   html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { align-items: flex-start !important; }
-  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pg-name > :is(a, span:not(.z-pg-sub)) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.3; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pg-name > :is(a, span:not(.z-pg-sub):not(.z-pmore)) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.3; }
   html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { white-space: nowrap; line-height: 1.3; }
   html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after { line-height: 1.3; }
   html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { flex-shrink: 0 !important; }
@@ -7932,7 +7933,6 @@ a.is-going::after, .z-frame-loading::after, .z-viewer-pane.is-busy::after { cont
 :is(.btn-icon, .page-link).is-going > * { animation: none !important; }
 [data-live].is-loading :is(tbody, .z-gal, .z-pstrips, .z-pager) { opacity: .45; transition: opacity .15s; }
 
-
 /* Review, wide screens (1200px and up): a reading desk. The entry's title, figures and tools share one line at
    the top; the article takes the whole height; the right column is the decision desk — the queue above, and
    under it, always in view, the checks, the comment and Accept / Reject. */
@@ -8839,7 +8839,8 @@ html .z-set-ctl > .z-dpick-seg.z-set-seg > a > span { min-width: 0; }
   font-size: .875rem;
 }
 .dropdown-menu.show { animation: z-menu-in .14s ease-out both; }
-@keyframes z-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Only opacity and scale: the placement library positions menus with transform, which this must not touch. */
+@keyframes z-menu-in { from { opacity: 0; scale: .98; } to { opacity: 1; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .dropdown-menu.show { animation: none; } }
 .dropdown-item { display: flex; align-items: center; gap: .6rem; min-height: 2.2rem; padding: .4rem .7rem; border-radius: .55rem; color: var(--z-fg); line-height: 1.4; white-space: nowrap; }
 .dropdown-item > .ti:first-child, .dropdown-item > .dropdown-item-icon { flex: none; width: 1.1rem; font-size: 1.05rem; margin: 0 !important; color: var(--z-fg-muted); text-align: center; }
@@ -8953,7 +8954,6 @@ html body .page-body > .container-xl > .row + .row, html body .page-body > .cont
 .z-dash-todos { display: flex; flex-direction: column; gap: 1rem; }
 .z-dash-todos > .card, .z-dash-todos > div > .card, .z-dash-todos > section { margin-bottom: 0 !important; }
 
-
 /* Administration › Activity: one line per action. */
 .z-activity .list-group-item { padding: .7rem 1rem; }
 .z-activity-ic { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: .6rem; background: color-mix(in srgb, var(--tblr-primary) 9%, var(--tblr-bg-surface)); color: var(--tblr-primary); }
@@ -9035,7 +9035,6 @@ html body .z-prof-id .avatar { width: 7.5rem; height: 7.5rem; font-size: 2.75rem
 .z-patrol-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .55rem 1rem; border-bottom: 1px solid var(--z-border); background: color-mix(in srgb, var(--z-fg) 2.5%, var(--tblr-bg-surface)); position: sticky; top: 0; z-index: 2; }
 .z-patrol .form-check-input.flex-none { flex: none; }
 
-
 /* Review page on phones: no bar on top; the menu button before the entry's title opens the event's tabs
    as a one-column list just under it (html.z-evmenu). */
 .z-evrail .z-evrail-tabs { display: contents; }
@@ -9059,7 +9058,6 @@ html body .z-prof-id .avatar { width: 7.5rem; height: 7.5rem; font-size: 2.75rem
   .z-entry-title > .z-evmenu-btn ~ * { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html.z-evmenu .z-entry-title > .z-evmenu-btn { background: color-mix(in srgb, var(--tblr-primary) 10%, transparent); color: var(--tblr-primary); border-color: transparent; }
 }
-
 
 /* Grey shapes in place of a page still waiting for its first answers (App.vue), and before the app draws at all
    (index.html): no white page. They appear after a moment, so a quick page shows none. */
@@ -9343,47 +9341,345 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
   #people-table .z-p-ic { display: inline-block; color: var(--z-fg-muted); font-size: .95rem; }
   #people-table .z-p-acc .z-p-ic { color: inherit; }
 }
-/* No banner: every event gets the same header, a soft gradient in the site's colour with two quiet hills, fading
-   into the white page like a banner does. */
-.z-evhead-cover.is-art { background:
-  url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20220%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%20150%20C150%2090%20300%20170%20450%20120%20S750%2060%20900%20110%20S1100%20150%201200%20100%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.14)%27%2F%3E%3Cpath%20d%3D%27M0%20185%20C200%20130%20350%20200%20550%20160%20S850%20120%201000%20160%20S1150%20175%201200%20150%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.2)%27%2F%3E%3C%2Fsvg%3E") bottom / 100% 100% no-repeat,
-  radial-gradient(circle at 85% 20%, rgba(255,255,255,.22), transparent 40%),
-  linear-gradient(120deg, var(--z-brand) 0%, color-mix(in srgb, var(--z-brand) 55%, #7c3aed) 50%, color-mix(in srgb, var(--z-brand) 40%, #14b8a6) 100%); }
-/* By people on phones: each person a small card. The rank in a round badge (medal tints for the top three), the name,
-   the total under it; then accepted, not accepted and pending in three boxes; then "See entries" across the foot
-   (turned up while open). The "Open all" button keeps its words. */
-html body .z-subs-table .z-pgrid.z-pgrid2 > .z-pfoot { display: none !important; }
+/* No banner: every event gets the same header, a very pale blue that turns to white bit by bit, with a few faint
+   letters from the Wikipedia globe in the top corner. */
+.z-evhead-cover.is-art { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%2296%22%3E%3Cg%20font-family%3D%22Georgia%2CTimes%20New%20Roman%2Cserif%22%20font-size%3D%2232%22%20fill%3D%22rgba(84%2C89%2C93%2C.14)%22%3E%3Ctext%20x%3D%2222%22%20y%3D%2236%22%20text-anchor%3D%22middle%22%3EW%3C%2Ftext%3E%3Ctext%20x%3D%2290%22%20y%3D%2236%22%20text-anchor%3D%22middle%22%3E%CE%A9%3C%2Ftext%3E%3Ctext%20x%3D%22158%22%20y%3D%2236%22%20text-anchor%3D%22middle%22%3E%E6%96%87%3C%2Ftext%3E%3Ctext%20x%3D%2222%22%20y%3D%2284%22%20text-anchor%3D%22middle%22%3E%E0%A6%85%3C%2Ftext%3E%3Ctext%20x%3D%2290%22%20y%3D%2284%22%20text-anchor%3D%22middle%22%3E%D0%96%3C%2Ftext%3E%3Ctext%20x%3D%22158%22%20y%3D%2284%22%20text-anchor%3D%22middle%22%3E%D9%8A%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E") right 2.5rem top 1.25rem / 180px 96px no-repeat, linear-gradient(180deg, #f3f7fd 0%, #f5f8fd 30%, #f8fafe 55%, #fbfcff 78%, #fff 100%); -webkit-mask-image: none !important; mask-image: none !important; }
+@media (max-width: 767.98px) { .z-evhead-cover.is-art { background-size: 120px 64px, auto; background-position: right 1rem top .75rem, 0 0; } }
+html.z-theme-dark .z-evhead-cover.is-art { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%2296%22%3E%3Cg%20font-family%3D%22Georgia%2CTimes%20New%20Roman%2Cserif%22%20font-size%3D%2232%22%20fill%3D%22rgba(220%2C226%2C235%2C.12)%22%3E%3Ctext%20x%3D%2222%22%20y%3D%2236%22%20text-anchor%3D%22middle%22%3EW%3C%2Ftext%3E%3Ctext%20x%3D%2290%22%20y%3D%2236%22%20text-anchor%3D%22middle%22%3E%CE%A9%3C%2Ftext%3E%3Ctext%20x%3D%22158%22%20y%3D%2236%22%20text-anchor%3D%22middle%22%3E%E6%96%87%3C%2Ftext%3E%3Ctext%20x%3D%2222%22%20y%3D%2284%22%20text-anchor%3D%22middle%22%3E%E0%A6%85%3C%2Ftext%3E%3Ctext%20x%3D%2290%22%20y%3D%2284%22%20text-anchor%3D%22middle%22%3E%D0%96%3C%2Ftext%3E%3Ctext%20x%3D%22158%22%20y%3D%2284%22%20text-anchor%3D%22middle%22%3E%D9%8A%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E") right 2.5rem top 1.25rem / 180px 96px no-repeat, linear-gradient(180deg, rgba(51,102,204,.12), transparent); }
+/* By people on phones: a plain table. One heading line (rank, name, accepted, not accepted, pending) and one thin
+   line per person under it, the figures in the same three columns; the total sits small under the name. Tap a line
+   to open the person's entries. */
 @media (max-width: 767.98px) {
   html body .z-table-tools .z-pexpand { padding-inline: .5rem .65rem !important; }
   html body .z-table-tools .z-pexpand [data-pexpand-label] { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { padding: 0 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row { border: 1px solid var(--tblr-border-color) !important; border-radius: 12px; overflow: hidden; display: block; margin: .55rem .6rem; background: var(--tblr-bg-surface, #fff) !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { display: block; border: 0 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-template-areas: none !important; gap: 0 !important; padding: 0 !important; min-width: 0 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::before { content: none !important; display: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / -1 !important; grid-row: 1 !important; display: grid !important; grid-template-columns: 2.1rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .65rem; align-items: center !important; padding: .7rem .85rem .15rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head > td { padding: 0 !important; border: 0 !important; display: block; background-image: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head { display: block; border: 0 !important; border-bottom: 1px solid var(--tblr-border-color) !important; margin: 0 !important; border-radius: 0 !important; background-image: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row::after, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::after { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 { display: grid !important; grid-template-columns: 1.9rem minmax(0, 1fr) repeat(3, 3.15rem) !important; grid-template-areas: none !important; column-gap: .35rem !important; row-gap: 0 !important; align-items: center !important; padding: .5rem .6rem !important; min-width: 0 !important; overflow: visible !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after { content: none !important; display: none !important; }
+  /* heading */
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head { position: sticky; top: 0; z-index: 2; background: var(--tblr-bg-surface, #fff) !important; border-bottom-width: 2px !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 { padding-block: .35rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort { grid-row: 1 !important; display: flex !important; align-items: center; gap: .1rem; min-width: 0 !important; width: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; font-size: .72rem !important; font-weight: 600 !important; line-height: 1.15; color: var(--z-fg-muted) !important; white-space: normal !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] { grid-column: 1 !important; justify-content: center !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="0"] { grid-column: 2 !important; justify-content: flex-start !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"] { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { grid-column: 3 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { grid-column: 4 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { grid-column: 5 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort:is(.is-ok, .is-bad, .is-wait) { justify-content: flex-end !important; text-align: end; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { color: var(--z-green, #2fb344) !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { color: var(--z-red, #d63939) !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { color: var(--z-orange, #b26b00) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort > .ti { font-size: .7rem; flex: none; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort:not([aria-sort]) > .ti { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > :not(.z-psort) { display: none !important; }
+  /* a person */
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / 3 !important; grid-row: 1 !important; display: grid !important; grid-template-columns: 1.9rem minmax(0, 1fr) !important; column-gap: .5rem; align-items: center !important; padding: 0 !important; margin: 0 !important; min-width: 0; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name::after { content: none !important; display: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub { grid-column: 1; grid-row: 1 / span 2; order: 0 !important; width: 2.1rem; height: 2.1rem; min-width: 0 !important; display: grid !important; place-items: center; padding: 0 !important; border-radius: 50% !important; border: 0 !important; background: var(--z-hover) !important; color: var(--z-fg-muted) !important; font-size: .8rem !important; font-weight: 700 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub { grid-column: 1; grid-row: 1; order: 0 !important; justify-self: center; width: 1.6rem; height: 1.6rem; min-width: 0 !important; display: grid !important; place-items: center; padding: 0 !important; border-radius: 50% !important; border: 0 !important; background: var(--z-hover) !important; color: var(--z-fg-muted) !important; font-size: .72rem !important; font-weight: 700 !important; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub::after { content: none !important; display: none !important; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="1"] > .z-pg-sub { background: #faeeda !important; color: #854f0b !important; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="2"] > .z-pg-sub { background: #eceff3 !important; color: #4a5565 !important; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="3"] > .z-pg-sub { background: #fbeee4 !important; color: #8a4a1c !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > a, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > span:not(.z-pg-sub) { grid-column: 2; grid-row: 1; font-weight: 600; font-size: 1rem; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pbreak, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-ptab-all { display: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { display: block !important; grid-column: 1 / -1 !important; grid-row: 2 !important; justify-self: start; align-self: start; padding: 0 .85rem .65rem calc(.85rem + 2.1rem + .65rem) !important; margin: -.05rem 0 0 !important; font-size: .82rem; text-align: start; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 500 !important; font-size: .82rem !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) { display: flex !important; grid-row: 3 !important; flex-direction: column-reverse !important; align-items: center !important; justify-content: center; gap: .05rem !important; margin: 0 !important; padding: .5rem .25rem !important; border-top: 1px solid var(--tblr-border-color); text-align: center; min-width: 0; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok { grid-column: 1 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad { grid-column: 2 !important; border-inline: 1px solid var(--tblr-border-color); } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait { grid-column: 3 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::before { content: attr(data-label) !important; display: block !important; width: auto !important; height: auto !important; background: none !important; border-radius: 0 !important; font-size: .72rem; font-weight: 500; color: var(--z-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::after { content: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) :is(b, small) { font-size: .95rem !important; font-weight: 700 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell[data-n="0"]:is(.is-ok, .is-bad, .is-wait) :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 500 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot { display: flex !important; grid-column: 1 / -1; grid-row: 4; align-items: center; justify-content: center; gap: .3rem; padding: .5rem; border-top: 1px solid var(--tblr-border-color); color: var(--z-brand); font-size: .82rem; font-weight: 600; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot .ti { transition: transform .18s; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pfoot { background: color-mix(in srgb, var(--z-brand) 6%, #fff); }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pfoot .ti { transform: rotate(180deg); }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::after, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::before { content: none !important; display: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { background-image: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row::after { content: none !important; display: none !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { margin: 0 !important; width: auto !important; text-align: center !important; align-self: center !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > :is(a, .z-pg-user), html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > span:not(.z-pg-sub):not(.z-pmore) { grid-column: 2; grid-row: 1; font-weight: 600; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pbreak, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-ptab-all, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pring, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-rank { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { display: block !important; grid-column: 2 !important; grid-row: 2 !important; justify-self: start; padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important; text-align: start; line-height: 1.2; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait)::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait)::after { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 500 !important; font-size: .74rem !important; margin: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) { display: block !important; grid-row: 1 / span 2 !important; align-self: center !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; text-align: end !important; min-width: 0; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok { grid-column: 3 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad { grid-column: 4 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait { grid-column: 5 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::after { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { margin: 0 !important; width: auto !important; text-align: end !important; font-size: .82rem !important; font-weight: 600 !important; font-variant-numeric: tabular-nums; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok > :is(b, small) { color: var(--z-green, #2fb344) !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad > :is(b, small) { color: var(--z-red, #d63939) !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait > :is(b, small) { color: var(--z-orange, #b26b00) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell[data-n="0"]:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 400 !important; opacity: .6; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) { background: color-mix(in srgb, var(--z-brand) 5%, #fff) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pg-name > :is(a, .z-pg-user) { color: var(--z-brand) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > :is(a, span:not(.z-pg-sub):not(.z-pmore)) { display: block !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; word-break: normal !important; overflow-wrap: normal !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] { font-size: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"]::before { content: "#" !important; font-family: inherit !important; font-size: .75rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { font-size: .76rem !important; }
+}
+
+/* By people on phones: no heading; name and total on the first line, then the figures with small round icons. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:is(.is-ok, .is-bad, .is-wait) { justify-content: flex-start !important; text-align: start !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { margin: 0 !important; text-align: start !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pbreak), html body .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell[data-n="0"]:is(.is-ok, .is-bad, .is-wait) { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { grid-template-columns: 1.9rem repeat(3, minmax(0, 5.1rem)) minmax(0, 1fr) 1.6rem !important; column-gap: .45rem !important; row-gap: .15rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / -1 !important; padding-inline-end: 5rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { grid-column: 5 !important; grid-row: 1 !important; justify-self: end; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) :is(b, small) { color: var(--z-fg) !important; font-weight: 700 !important; font-size: .85rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) { grid-row: 2 !important; display: flex !important; gap: .22rem; align-items: center; text-align: start !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok { grid-column: 2 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad { grid-column: 3 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait { grid-column: 4 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::before { display: inline-grid !important; place-items: center; flex: none; width: .82rem !important; height: .82rem !important; border-radius: 50% !important; font-family: "tabler-icons"; font-size: .52rem; line-height: 1; align-self: center; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::before { background: none !important; border: 1.3px solid currentColor; box-sizing: border-box; font-size: .5rem; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok::before { color: var(--z-green, #2fb344) !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad::before { color: var(--z-red, #d63939) !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait::before { color: #e08600 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok::before { content: "\ea5e" !important; color: var(--z-green, #2fb344); } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad::before { content: "\eb55" !important; color: var(--z-red, #d63939); } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait::before { content: "\ea70" !important; color: #b26b00; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) { min-width: 0 !important; white-space: nowrap; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { font-size: .74rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell[data-n="0"] { display: none !important; }
+}
+/* A person's name is plain text (a tap opens their entries); their page and more are in the ⋮ in the last column. */
+.z-pg-user { color: var(--z-fg); font-weight: 600; }
+.z-pmore { display: inline-flex; justify-content: center; align-items: center; }
+.z-pmore > .btn { width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; color: var(--z-fg-muted); }
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / 6 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore { grid-column: 6 !important; grid-row: 1 / span 2 !important; display: inline-flex !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore > .btn { width: 1.6rem; height: 1.6rem; }
+}
+/* Computers, by participant: accepted, not accepted, pending, then the total, then the person's menu; the chevron
+   follows the name. */
+@media (min-width: 768px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > *, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > * { grid-row: 1 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="0"] { grid-column: 2 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { grid-column: 3 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { grid-column: 4 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { grid-column: 5 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait), html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"] { grid-column: 6 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-pmore-sp:not(.is-caret) { grid-column: 7 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcaret, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-pmore-sp.is-caret { grid-column: 8 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcaret { display: inline-block !important; justify-self: center; align-self: center; font-size: 1rem; color: var(--z-fg-muted); transition: transform .2s ease; }
+  html body .z-subs-table.is-people tr.z-group-row.is-folded .z-pgrid.z-pgrid2 > .z-pcaret { transform: rotate(-90deg); }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { display: flex !important; align-items: center; gap: .35rem; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-user { order: 1; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret { order: 2; margin: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore > .btn { color: var(--z-fg-muted); font-size: 1.05rem; }
+}
+/* The person's menu button while its menu is open: a light tint, the icon still showing. */
+html body .z-pmore > .btn.btn-icon:is(.show, :active, [aria-expanded="true"]) { background: color-mix(in srgb, var(--z-brand) 12%, #fff) !important; color: var(--z-brand) !important; border-color: transparent !important; box-shadow: none !important; }
+html body .z-pmore > .btn.btn-icon:hover { background: var(--z-hover) !important; color: var(--z-fg) !important; }
+@media (max-width: 767.98px) { html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcaret, html body .z-subs-table.is-people .z-pmore-sp { display: none !important; } }
+/* The chevron stays inside its column: no stray margins, and the row never scrolls sideways for it. */
+@media (min-width: 768px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcaret { margin: 0 !important; padding: 0 !important; width: 1rem; line-height: 1; text-align: center; }
+  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 { overflow-x: clip; }
+}
+/* Computers, by participant: chevron and name, the person's menu, then total, accepted, not accepted, pending. */
+@media (min-width: 768px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-pmore-sp { grid-column: 3 !important; justify-self: start; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait), html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"] { grid-column: 4 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { grid-column: 5 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { grid-column: 6 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { grid-column: 7 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret { order: 0 !important; margin: 0 !important; width: 1rem; text-align: center; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-user { order: 1 !important; }
+}
+/* Computers, by participant: chevron, the person's menu, then the name, in one column; then total, accepted, not accepted, pending. */
+@media (min-width: 768px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore { grid-column: 2 !important; justify-self: start; align-self: center; margin-inline-start: 1.3rem; position: relative; z-index: 1; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pmore > .btn { width: 1.6rem; height: 1.6rem; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-pmore-sp { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait), html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"] { grid-column: 3 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { grid-column: 4 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { grid-column: 5 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait, html body .z-subs-table.z-subs-table.z-subs-table.is-people tr.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { grid-column: 6 !important; }
+}
+/* The name opens the person's menu (their pages, chat, entries); the chevron and the rest of the row open their entries. */
+.z-pg-name > .z-pmore.z-pg-user { display: inline-flex; min-width: 0; max-width: 100%; }
+.z-pname { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: var(--z-fg); cursor: pointer; text-align: start; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
+.z-pname:hover, .z-pname[aria-expanded="true"] { color: var(--z-brand); text-decoration: underline; text-underline-offset: 3px; }
+.z-pname:focus-visible { outline: 2px solid var(--z-brand); outline-offset: 2px; }
+/* By participant: an entry row under a person need not repeat the person's name. */
+html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > td.z-c-who { display: none !important; }
+html body .z-subs-table.z-subs-table.is-people .z-pg-name > .z-pmore.z-pg-user { justify-content: flex-start !important; justify-self: start !important; grid-column: auto !important; grid-row: auto !important; width: auto !important; }
+/* Phones keep the computer's order: rank, chevron, then the name (which opens the person's menu). */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-template-columns: auto auto minmax(0, 1fr) !important; column-gap: .3rem; align-items: center; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret { display: inline-block !important; order: 0 !important; margin: 0 !important; font-size: .95rem; width: 1rem; text-align: center; color: var(--z-fg-muted); transition: transform .2s ease; }
+  html body .z-subs-table.is-people tr.z-group-row.is-folded .z-pg-name > .z-group-caret { transform: rotate(-90deg); }
+  html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-pg-name > .z-group-caret { color: var(--z-brand); }
+  html body .z-subs-table.z-subs-table.is-people .z-pg-name > .z-pmore.z-pg-user { order: 1 !important; }
+}
+/* Phones, by participant: the reviewer part of an entry's pill shows nothing but its separator, so it goes. */
+@media (max-width: 767.98px) { html body .z-subs-table.z-subs-table.z-subs-table.is-people > tbody > tr[data-group] > td.z-c-rev { display: none !important; } }
+/* An entry nobody has reviewed shows nothing in the reviewer place, at any width (on phones not even the separator). */
+@media (max-width: 767.98px) { html body .z-subs-table.z-subs-table.z-subs-table > tbody > tr > td.z-c-rev:empty { display: none !important; } }
+/* The person's menu: one row of icons (each named on hover and to screen readers). */
+html body .dropdown-menu.z-picons.show { display: flex !important; flex-wrap: nowrap; gap: .15rem; min-width: 0 !important; padding: .3rem !important; }
+html body .dropdown-menu.z-picons > .dropdown-item { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; padding: 0 !important; border-radius: 8px; font-size: 1.1rem; color: var(--z-fg-muted); }
+html body .dropdown-menu.z-picons > .dropdown-item:hover, html body .dropdown-menu.z-picons > .dropdown-item:focus-visible { background: var(--z-hover); color: var(--z-brand); }
+html body .dropdown-menu.z-picons.show { width: max-content !important; max-width: none !important; }
+html body .dropdown-menu.z-picons > .dropdown-item { flex: none !important; width: 2.1rem !important; min-width: 0 !important; }
+/* Wiki tools (open on the wiki, marked with a small arrow) | Zury tools (Zury's blue). */
+html body .dropdown-menu.z-picons > .z-picons-sep { flex: none; align-self: stretch; width: 1px; margin: .3rem .2rem; background: var(--z-border); }
+html body .dropdown-menu.z-picons > .dropdown-item { position: relative; }
+html body .dropdown-menu.z-picons > .z-pi-wiki { color: var(--z-fg); }
+html body .dropdown-menu.z-picons > .z-pi-wiki::after { content: "\ea24"; font-family: "tabler-icons"; position: absolute; top: .2rem; right: .2rem; font-size: .5rem; line-height: 1; color: var(--z-fg-muted); }
+html body .dropdown-menu.z-picons > .z-pi-zury { color: var(--z-brand); }
+html body .dropdown-menu.z-picons > .z-pi-zury:hover { background: color-mix(in srgb, var(--z-brand) 10%, #fff); }
+html body .dropdown-menu.z-picons > .dropdown-item > .ti { color: inherit !important; margin: 0 !important; }
+/* Leaderboard on phones: the move arrow sits beside the rank in a column wide enough for it, not over the name; a name stays on one line (cut with … when long). */
+@media (max-width: 767.98px) {
+  html body .card .table.z-lb.z-lb > tbody > tr > td.z-lb-rank { width: auto !important; max-width: none !important; white-space: nowrap !important; }
+  html body .card .table.z-lb.z-lb > tbody > tr > td.z-lb-rank > .z-rank-mv { display: inline-flex !important; margin: 0 0 0 .2rem !important; font-size: .62rem; line-height: 1; }
+  html body .card .table.z-lb.z-lb > tbody > tr > td.z-lb-rank > .z-rank-mv .ti { font-size: .65rem; }
+  html body .card .table.z-lb.z-lb > tbody > tr > td.z-lb-name { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; max-width: 9.5rem !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+}
+
+/* By participant on phones (ঘ): the name on its own line, then total, accepted, not accepted and pending under their headings, as on computers. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people { --pd-cols: 1.9rem repeat(4, minmax(0, 1fr)); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell { display: block !important; grid-row: 2 !important; justify-self: stretch !important; text-align: end !important; margin: 0 !important; padding: 0 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell::before, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell::after { content: none !important; display: none !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell > :is(b, small) { margin: 0 !important; font-size: .8rem !important; font-weight: 600 !important; text-align: end !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { grid-column: 2 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) > :is(b, small) { color: var(--z-fg) !important; font-weight: 700 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-ok { grid-column: 3 !important; } html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-bad { grid-column: 4 !important; } html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-wait { grid-column: 5 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell[data-n="0"] > :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 400 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head { display: block !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 { display: grid !important; grid-template-columns: var(--pd-cols) !important; column-gap: .4rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort { display: flex !important; grid-row: 1 !important; justify-content: flex-end !important; font-size: .72rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"] { grid-column: 2 !important; } html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { grid-column: 3 !important; } html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { grid-column: 4 !important; } html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { grid-column: 5 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 { grid-template-columns: var(--pd-cols) !important; column-gap: .4rem !important; row-gap: .2rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / -1 !important; grid-row: 1 !important; padding-inline-end: 0 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort:is([data-psort="0"], [data-psort="1"]) { display: none !important; }
+}
+/* ঘ, tidied: roomier, smaller headings that never touch, # over the ranks, a tighter two-line row. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people { --pd-cols: 1.9rem repeat(4, minmax(0, 1fr)); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 { column-gap: .65rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 { padding-block: .4rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort { font-size: .68rem !important; font-weight: 600 !important; white-space: nowrap !important; overflow: hidden; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] { display: flex !important; grid-column: 1 !important; justify-content: center !important; color: var(--z-fg-muted) !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 { row-gap: .1rem !important; padding-block: .45rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell > :is(b, small) { font-size: .78rem !important; font-variant-numeric: tabular-nums; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) > :is(b, small) { font-size: .82rem !important; }
+}
+/* ঘ: no column kept for the rank; it is a small badge before the name, and the four figures use the whole width. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people { --pd-cols: repeat(4, minmax(0, 1fr)); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="1"] { display: none !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"], html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { grid-column: 1 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-ok { grid-column: 2 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-bad { grid-column: 3 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-wait { grid-column: 4 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub { width: 1.3rem !important; height: 1.3rem !important; font-size: .66rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { column-gap: .35rem !important; }
+}
+/* A tap on the name opens the person's entries; the small person icon just after it opens their menu. */
+html body .z-subs-table.is-people .z-pg-name > .z-pg-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .z-subs-table.is-people .z-pg-name > .z-pmore { display: inline-flex !important; flex: none; order: 2 !important; grid-column: auto !important; grid-row: auto !important; width: auto !important; margin: 0 !important; justify-self: start !important; }
+html body .z-subs-table.is-people .z-pg-name > .z-pmore > .z-pname { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px; color: var(--z-fg-muted); font-size: .95rem; text-decoration: none !important; }
+html body .z-subs-table.is-people .z-pg-name > .z-pmore > .z-pname:hover, html body .z-subs-table.is-people .z-pg-name > .z-pmore > .z-pname[aria-expanded="true"] { background: color-mix(in srgb, var(--z-brand) 12%, #fff); color: var(--z-brand); }
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-template-columns: auto auto minmax(0, max-content) auto !important; }
+  html body .z-subs-table.z-subs-table.is-people .z-pg-name > .z-pmore { grid-column: 4 !important; }
+}
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub { grid-column: 1 !important; grid-row: 1 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret { grid-column: 2 !important; grid-row: 1 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-user { grid-column: 3 !important; grid-row: 1 !important; justify-self: start !important; text-align: start !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pmore { grid-column: 4 !important; grid-row: 1 !important; }
+}
+@media (max-width: 767.98px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { justify-content: start !important; justify-items: start !important; } }
+/* Rank and chevron as one pill before the name, on every screen: [১ ›] closed, [১ ⌄] open (the whole row opens the entries). */
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { --rk-bg: color-mix(in srgb, var(--z-fg-muted) 11%, transparent); --rk-fg: var(--z-fg-muted); gap: .35rem !important; column-gap: .35rem !important; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="1"] { --rk-bg: color-mix(in srgb, #f5b800 26%, transparent); --rk-fg: color-mix(in srgb, #c58a00 75%, var(--z-fg)); }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="2"] { --rk-bg: color-mix(in srgb, #8a96a3 24%, transparent); --rk-fg: color-mix(in srgb, #6b7785 70%, var(--z-fg)); }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="3"] { --rk-bg: color-mix(in srgb, #cd7f32 24%, transparent); --rk-fg: color-mix(in srgb, #a0612c 75%, var(--z-fg)); }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pg-name { --rk-bg: color-mix(in srgb, var(--z-brand) 16%, transparent); --rk-fg: var(--z-brand); }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-rank { display: none !important; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub.z-pg-sub { display: inline-flex !important; order: 0 !important; align-items: center; justify-content: center; height: 1.45rem !important; min-width: 1.3rem !important; width: auto !important; padding: 0 .1rem 0 .45rem !important; margin: 0 !important; border-radius: 999px 0 0 999px !important; background: var(--rk-bg) !important; color: var(--rk-fg) !important; font-size: .7rem !important; font-weight: 700 !important; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret.z-group-caret { display: inline-grid !important; place-items: center; order: 1 !important; height: 1.45rem !important; width: 1.2rem !important; padding: 0 .2rem 0 0 !important; margin: 0 0 0 -.35rem !important; border-radius: 0 999px 999px 0 !important; background: var(--rk-bg) !important; color: var(--rk-fg) !important; font-size: .78rem !important; transform: none !important; line-height: 1; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.is-folded .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret::before { content: "\ea61"; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret::before { content: "\ea5f"; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-user { order: 2 !important; margin: 0 !important; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pmore { order: 3 !important; }
+@media (min-width: 768px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / 3 !important; padding-inline-start: .55rem !important; } }
+/* The person icons line up: on computers after a name area of one width, on phones at the far right. */
+@media (min-width: 768px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-user { flex: 0 1 15rem !important; width: 15rem; min-width: 0 !important; } }
+@media (max-width: 767.98px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-template-columns: auto auto minmax(0, 1fr) auto !important; } html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pmore { justify-self: end !important; margin-inline-end: -.3rem !important; } }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub.z-pg-sub { min-width: 1.75rem !important; padding: 0 .05rem 0 .3rem !important; justify-content: center !important; }
+
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { position: relative; --rk-x: 0rem; }
+@media (min-width: 768px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { --rk-x: .55rem; } }
+
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret.z-group-caret { position: absolute !important; margin: 0 !important; padding: 0 !important; z-index: 1; }
+
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.is-folded .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret::before { content: "\ea5f"; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret::before { content: "\ea62"; }
+@media (max-width: 767.98px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-template-columns: auto 0 minmax(0, 1fr) auto !important; } }
+
+/* ঘ: a tab, the number on a coloured head and the chevron on a white tail. */
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub.z-pg-sub { height: 1.2rem !important; width: 1.75rem !important; min-width: 0 !important; padding: 0 !important; border-radius: 7px 7px 0 0 !important; translate: 0 -.38rem; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret.z-group-caret { left: var(--rk-x); top: calc(50% + .22rem) !important; width: 1.75rem !important; height: .8rem !important; background: #fff !important; border: 1px solid var(--rk-bg); border-top: 0; border-radius: 0 0 7px 7px !important; box-sizing: border-box; font-size: .6rem !important; }
+html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { min-height: 2.3rem; }
+@media (max-width: 767.98px) { html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret.z-group-caret { grid-column: 1 / 2 !important; grid-row: 1 !important; } }
+
+/* Phones: the rank tab runs down both lines at the start (number on its head, chevron on its tail); the name and the figures sit beside it. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people { --pd-cols: 1.75rem repeat(4, minmax(0, 1fr)); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 { row-gap: 0 !important; column-gap: .55rem !important; align-items: stretch !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { display: contents !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub.z-pg-sub { grid-column: 1 !important; grid-row: 1 !important; align-self: stretch !important; height: auto !important; min-height: 1.35rem; translate: none !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-group-caret.z-group-caret { position: static !important; grid-column: 1 !important; grid-row: 2 !important; align-self: stretch !important; height: auto !important; min-height: 1.1rem; display: grid !important; place-items: center; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-user { grid-column: 2 / 5 !important; grid-row: 1 !important; align-self: center !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pmore { grid-column: 5 !important; grid-row: 1 !important; justify-self: end !important; align-self: center !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell { grid-row: 2 !important; align-self: center !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait), html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort[data-psort="2"] { grid-column: 2 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-ok, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-ok { grid-column: 3 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-bad, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-bad { grid-column: 4 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.is-wait, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.is-wait { grid-column: 5 !important; }
+}
+/* Phones: the figures and their headings start at the left of their columns, so the total sits right under the name. */
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell, html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell > :is(b, small) { text-align: start !important; justify-content: flex-start !important; justify-self: start !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort { justify-content: flex-start !important; text-align: start !important; }
+}
+/* Phones: a two-line heading like the rows: # (sort by rank) down the start, the name heading (sort by name) above the figures' headings. */
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 { grid-template-rows: auto auto !important; row-gap: .1rem !important; column-gap: .55rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort { justify-self: start !important; justify-content: flex-start !important; text-align: start !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort[data-psort="1"] { display: flex !important; grid-column: 1 !important; grid-row: 1 / 3 !important; justify-self: center !important; align-self: center !important; justify-content: center !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort[data-psort="0"] { display: flex !important; grid-column: 2 / 6 !important; grid-row: 1 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort:is([data-psort="2"], .is-ok, .is-bad, .is-wait) { grid-row: 2 !important; }
+}
+/* Phones: only the total starts under the name; accepted, not accepted and pending stay right-aligned. The rank heading is just #. */
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:is(.is-ok, .is-bad, .is-wait), html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { justify-self: stretch !important; justify-content: flex-end !important; text-align: end !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort:is(.is-ok, .is-bad, .is-wait) { justify-self: end !important; justify-content: flex-end !important; text-align: end !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort[data-psort="1"] { font-size: 0 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 > .z-psort.z-psort[data-psort="1"]::before { content: "#" !important; font-size: .75rem !important; font-family: inherit !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-head.z-group-head.z-group-head.z-group-head .z-pgrid.z-pgrid2 { row-gap: .25rem !important; }
+}
+/* The total, like the status figures, can be tapped (it shows all of the person's entries). */
+html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell { cursor: pointer; }
+/* Phones: a small outlined round icon before each figure: ∑ total, ✓ accepted, ✕ not accepted, clock pending (faint when it is nil). */
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell { display: flex !important; align-items: center; gap: .22rem; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell::before { content: "" !important; display: inline-grid !important; place-items: center; flex: none; width: .85rem !important; height: .85rem !important; border-radius: 50% !important; border: 1.2px solid currentColor !important; box-sizing: border-box; background: none !important; font-family: "tabler-icons" !important; font-size: .5rem !important; line-height: 1; font-weight: 400 !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait)::before { content: "\eb73" !important; color: var(--z-fg-muted); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell.is-ok::before { content: "\ea5e" !important; color: var(--z-green, #2fb344); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell.is-bad::before { content: "\eb55" !important; color: var(--z-red, #d63939); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell.is-wait::before { content: "\ea70" !important; color: var(--z-wait, #e08600); }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell[data-n="0"]::before { opacity: .35; }
+}
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell { flex-direction: row !important; flex-wrap: nowrap !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell.is-ok > :is(b, small) { color: var(--z-green, #2fb344) !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell.is-bad > :is(b, small) { color: var(--z-red, #d63939) !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell.is-wait > :is(b, small) { color: var(--z-wait, #e08600) !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.z-pcell.z-pcell[data-n="0"] > :is(b, small) { color: var(--z-fg-muted) !important; opacity: .6; }
+}
+/* Phones: the people rows get room (padding and a gap between the name line and the figures line). */
+@media (max-width: 767.98px) {
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row > td { padding-top: .55rem !important; padding-bottom: .55rem !important; }
+  html body .table-responsive > .z-subs-table.z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row.z-group-row.z-group-row.z-group-row.z-group-row .z-pgrid.z-pgrid2 { row-gap: .3rem !important; }
+}
+/* Phones: the toolbar above the table, one size and shape for every control (2rem high, 8px corners), even gaps. */
+@media (max-width: 767.98px) {
+  html body .card .z-list-head.z-list-head { padding: .6rem .75rem !important; gap: .5rem !important; }
+  html body .card .z-head-actions .z-seg.z-seg { padding: 2px !important; height: 2.1rem; border-radius: 9px !important; }
+  html body .card .z-head-actions .z-seg.z-seg > .btn { height: 1.75rem !important; min-height: 0 !important; border-radius: 7px !important; }
+  html body .card .z-head-actions > .dropdown > .btn-icon.btn-icon { width: 2.1rem !important; height: 2.1rem !important; border-radius: 9px !important; }
+  html body .card .z-table-tools.z-table-tools { display: grid !important; grid-template-columns: auto auto 1fr; align-items: center; gap: .5rem !important; padding: .1rem .75rem .65rem !important; border-bottom: 1px solid var(--z-border) !important; }
+  html body .card .z-table-tools > .z-tt-all.z-tt-all { width: 2rem !important; height: 2rem !important; padding: 0 !important; display: grid !important; place-items: center; border-radius: 8px !important; margin: 0 !important; }
+  html body .card .z-table-tools > .z-pexpand.z-pexpand { height: 2rem !important; min-height: 0 !important; box-sizing: border-box !important; border-radius: 8px !important; padding: 0 .65rem !important; margin: 0 !important; gap: .3rem; }
+  html body .card .z-table-tools > .z-show-pick.z-show-pick { grid-column: 3 !important; justify-self: end !important; margin: 0 !important; }
+  html body .card .z-table-tools > .z-show-pick .z-seg.z-seg > .btn { height: 2rem !important; min-height: 0 !important; padding: 0 .6rem !important; }
+  html body .card .z-table-tools > .z-show-pick .z-seg.z-seg > .btn:first-child { border-radius: 8px 0 0 8px !important; }
+  html body .card .z-table-tools > .z-show-pick .z-seg.z-seg > .btn:last-child { border-radius: 0 8px 8px 0 !important; }
+  html body .card .z-table-tools > .z-tt-filters.z-tt-filters { grid-column: 1 / -1 !important; grid-row: 2; display: grid !important; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem !important; margin: 0 !important; width: 100% !important; }
+  html body .card .z-table-tools > .z-tt-filters > .z-ttf.z-ttf { height: 2rem !important; border-radius: 8px !important; min-width: 0 !important; width: auto !important; margin: 0 !important; }
+  html body .card .z-table-tools > .z-bulk-slot:empty, html body .card .z-table-tools > .z-bulk-slot:has(> [hidden]) { display: none !important; }
 }

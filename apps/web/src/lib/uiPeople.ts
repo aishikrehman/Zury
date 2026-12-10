@@ -137,7 +137,9 @@ export function installPeople(): void {
     };
     // A tap on one of the person's status cells (accepted, not accepted, pending) shows only those entries;
     // the same cell again shows them all. Closing the person lets go of it.
-    if (t.closest('.z-ptab-all')) {
+    // The total (সব) does the same as the All tab: with a filter on, it shows all the entries again; with none, it folds or unfolds as the rest of the row.
+    const allCell = t.closest('.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait)');
+    if (t.closest('.z-ptab-all') || (allCell && head.dataset.only)) {
       delete head.dataset.only;
       unfold();
       zuryStripe();

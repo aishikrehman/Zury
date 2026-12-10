@@ -365,7 +365,8 @@ export function installUi(): void {
     const m = wrap && wrap.querySelector<HTMLElement>(':scope > .dropdown-menu.show');
     if (!t || !wrap || !m) return;
     m.style.translate = '';
-    requestAnimationFrame(() => {
+    // Two frames: the placement library puts the menu in place first; measuring before that moved it away.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       const tr = t.getBoundingClientRect(); const mr = m.getBoundingClientRect();
       if (m.closest('.navbar, .z-nav') && !m.classList.contains('dropdown-menu-end')) return;
       const vw = document.documentElement.clientWidth; const vh = window.innerHeight;
@@ -377,7 +378,7 @@ export function installUi(): void {
       const top = mr.top + dy;
       if (top < 4) dy += 4 - top; else if (top + mr.height > vh - 4 && !up) dy -= Math.min(top + mr.height - (vh - 4), top - 4);
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) m.style.translate = Math.round(dx) + 'px ' + Math.round(dy) + 'px';
-    });
+    }));
   });
   document.addEventListener('hidden.bs.dropdown', (e) => {
     const w = (e.target as Element | null)?.closest('.dropdown, .dropup, .dropstart, .dropend, .btn-group');

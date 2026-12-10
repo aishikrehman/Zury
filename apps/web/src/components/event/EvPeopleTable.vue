@@ -258,7 +258,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                   <div class="d-flex align-items-center">
                     <span class="me-2"><EvAvatar :u="p.user" size="sm" /></span>
                     <div class="min-w-0">
-                      <a :href="`/users/${encodeURIComponent(p.user.username)}`" class="fw-medium">{{ p.user.username }}</a>
+                      <span class="fw-medium">{{ p.user.username }}</span>
                       <span v-if="p.team" class="badge bg-azure-lt ms-1"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span>
                       <span v-if="p.busy" class="badge bg-orange-lt ms-1" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span><span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1 z-via`" :title="t(srcOf(p.via).label)" role="img" :aria-label="t(srcOf(p.via).label)"><i :class="`ti ti-${srcOf(p.via).icon}`"></i></span>
                       <div v-if="p.details" class="small text-secondary">{{ p.details }}</div>
@@ -310,6 +310,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                   <div class="dropdown">
                     <button class="btn btn-sm btn-ghost-secondary btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('Actions')"><i class="ti ti-dots-vertical"></i></button>
                     <div class="dropdown-menu dropdown-menu-end">
+                      <a class="dropdown-item" :href="`/users/${encodeURIComponent(p.user.username)}`"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
                       <a class="dropdown-item" :href="`${base}/submissions?view=list&participant=${p.user.id}`"><i class="ti ti-files me-2"></i>{{ t('Entries') }}</a>
                       <button v-if="d.team" class="dropdown-item" type="button" @click="openNote(p)"><i class="ti ti-note me-2"></i>{{ p.note ? t('Edit note') : t('Add a note') }}</button>
                       <a class="dropdown-item" :href="p.talk" target="_blank" rel="noopener"><i class="ti ti-message-circle me-2"></i>{{ t('Talk page on the wiki') }}</a>
