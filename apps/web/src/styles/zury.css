@@ -9352,7 +9352,7 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
 /* By people on phones: each person a small card. The rank in a round badge (medal tints for the top three), the name,
    the total under it; then accepted, not accepted and pending in three boxes; then "See entries" across the foot
    (turned up while open). The "Open all" button keeps its words. */
-.z-pfoot { display: none; }
+html body .z-subs-table .z-pgrid.z-pgrid2 > .z-pfoot { display: none !important; }
 @media (max-width: 767.98px) {
   html body .z-table-tools .z-pexpand { padding-inline: .5rem .65rem !important; }
   html body .z-table-tools .z-pexpand [data-pexpand-label] { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; }
@@ -9378,9 +9378,12 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::after { content: none !important; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) :is(b, small) { font-size: .95rem !important; font-weight: 700 !important; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell[data-n="0"]:is(.is-ok, .is-bad, .is-wait) :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 500 !important; }
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot { display: flex; grid-column: 1 / -1; grid-row: 4; align-items: center; justify-content: center; gap: .3rem; padding: .5rem; border-top: 1px solid var(--tblr-border-color); color: var(--z-brand); font-size: .82rem; font-weight: 600; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot { display: flex !important; grid-column: 1 / -1; grid-row: 4; align-items: center; justify-content: center; gap: .3rem; padding: .5rem; border-top: 1px solid var(--tblr-border-color); color: var(--z-brand); font-size: .82rem; font-weight: 600; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot .ti { transition: transform .18s; }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pfoot { background: color-mix(in srgb, var(--z-brand) 6%, #fff); }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pfoot .ti { transform: rotate(180deg); }
   html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::after, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::before { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { background-image: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row::after { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) > :is(b, small) { margin: 0 !important; width: auto !important; text-align: center !important; align-self: center !important; }
 }
