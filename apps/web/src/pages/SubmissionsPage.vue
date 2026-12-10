@@ -619,7 +619,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div :key="`tools-${gen}`" class="z-table-tools">
-      <label v-if="showTick" class="z-tt-all"><input class="form-check-input m-0" type="checkbox" data-check-all="bulk-ids"><span>{{ t('Select all') }}</span></label>
+      <label v-if="showTick" class="z-tt-all" :title="t('Select all')"><input class="form-check-input m-0" type="checkbox" data-check-all="bulk-ids" :aria-label="t('Select all')"></label>
       <button v-if="F.view === 'people' && items.length" type="button" class="z-pexpand" data-pexpand aria-pressed="false"><i class="ti ti-chevrons-down"></i><span data-pexpand-label>{{ t('Open all') }}</span></button>
       <span class="z-tt-filters">
       <label v-if="F.view !== 'people'" :class="['z-ttf', F.status && 'is-on']"><i class="ti ti-filter"></i><select form="subs-filters" class="form-select form-select-sm" name="status" :aria-label="t('Status')" data-autosubmit @change="submitFilters">
