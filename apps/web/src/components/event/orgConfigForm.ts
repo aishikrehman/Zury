@@ -114,6 +114,9 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
       const src = v(key);
       h += `                <div class="z-set-row"><label class="z-set-label" for="${key}">${esc(t(label))}</label><div class="z-set-control is-stack"><div class="z-img-field"><input class="form-control${inv(key)}" id="${key}" name="${key}" value="${esc(src)}" placeholder="${esc(t('https://upload.wikimedia.org/…'))}" data-img-url><span class="z-img-prev${key === 'bannerUrl' ? ' is-wide' : ''}">${/^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<i class="ti ti-photo"></i>'}</span></div>${err(key)}</div></div>\n`;
     }
+    // The header's art when there is no banner: a pattern (or the colour alone) in a chosen colour.
+    const arts: [string, string][] = [['', 'None'], ['solid', 'Colour only'], ['dots', 'Dots'], ['grid', 'Grid'], ['stripes', 'Stripes'], ['waves', 'Waves'], ['hills', 'Hills'], ['shapes', 'Shapes']];
+    h += `                <div class="z-set-row"><label class="z-set-label" for="extras_headArt">${esc(t('Header art'))}<small class="d-block text-secondary fw-normal">${esc(t('Behind the title when there is no banner'))}</small></label><div class="z-set-control z-art-pick"><select class="form-select" id="extras_headArt" name="extras_headArt">${arts.map(([k, l]) => `<option value="${k}"${(form.extras_headArt || '') === k ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select><input type="color" class="form-control form-control-color" id="extras_headColor" name="extras_headColor" value="${esc(form.extras_headColor || '#3366cc')}" title="${esc(t('Header colour'))}" aria-label="${esc(t('Header colour'))}"></div></div>\n`;
     h += `            </div>\n`;
   }
   h += `          </section>\n\n`;

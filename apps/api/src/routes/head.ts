@@ -198,6 +198,8 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   return {
     chat: !!chatHere,
     banner,
+    // No banner: the organizers' colour and pattern, if they chose one (else plain).
+    art: !banner && typeof chatX.headArt === 'string' && /^[a-z]+$/.test(chatX.headArt) ? { pattern: chatX.headArt, color: /^#[0-9a-f]{6}$/i.test(String(chatX.headColor || '')) ? chatX.headColor : headProj.color } : null,
     proj: { color: headProj.color, label: headProj.label, logo: headProj.logo },
     typeName: CONTEST_TYPES[contest.type],
     logo,

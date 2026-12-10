@@ -9343,3 +9343,21 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
   #people-table .z-p-ic { display: inline-block; color: var(--z-fg-muted); font-size: .95rem; }
   #people-table .z-p-acc .z-p-ic { color: inherit; }
 }
+/* Header art (no banner): the organizers' colour, alone or with a drawn pattern; it fades into the white page like a banner. */
+.z-evhead-cover.is-art { --z-art-base: linear-gradient(135deg, color-mix(in srgb, var(--z-art) 78%, #fff), var(--z-art) 60%, color-mix(in srgb, var(--z-art) 82%, #000)); background: var(--z-art-base); }
+.z-evhead-cover.z-art-dots { background: radial-gradient(rgba(255,255,255,.3) 1.6px, transparent 2px) 0 0 / 20px 20px, var(--z-art-base); }
+.z-evhead-cover.z-art-grid { background: linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px) 0 0 / 28px 28px, var(--z-art-base); }
+.z-evhead-cover.z-art-stripes { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.14) 0 12px, transparent 12px 28px), var(--z-art-base); }
+.z-evhead-cover.z-art-waves { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27120%27%20height%3D%2736%27%3E%3Cpath%20d%3D%27M0%2018%20Q15%206%2030%2018%20T60%2018%20T90%2018%20T120%2018%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E") 0 0 / 120px 36px, var(--z-art-base); }
+.z-evhead-cover.z-art-hills { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20220%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%20150%20C150%2090%20300%20170%20450%20120%20S750%2060%20900%20110%20S1100%20150%201200%20100%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.16)%27%2F%3E%3Cpath%20d%3D%27M0%20185%20C200%20130%20350%20200%20550%20160%20S850%20120%201000%20160%20S1150%20175%201200%20150%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.22)%27%2F%3E%3C%2Fsvg%3E") bottom / 100% 100% no-repeat, var(--z-art-base); }
+.z-evhead-cover.z-art-shapes { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27180%27%20height%3D%27180%27%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2735%27%20r%3D%2710%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M120%2020%20l14%2024%20h-28z%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%27100%27%20width%3D%2718%27%20height%3D%2718%27%20rx%3D%273%27%20transform%3D%27rotate(20%2079%20109)%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M150%20120%20l8%208%20m0%20-8%20l-8%208%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%27140%27%20r%3D%274%27%20fill%3D%27rgba(255%2C255%2C255%2C.28)%27%2F%3E%3Cpath%20d%3D%27M95%2060%20q8%20-10%2016%200%20t16%200%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E") 0 0 / 180px 180px, var(--z-art-base); }
+.z-art-pick { display: flex; gap: .5rem; align-items: center; }
+.z-art-pick > .form-select { flex: 1 1 auto; min-width: 0; }
+.z-art-pick > .form-control-color { flex: none; width: 3rem; height: 2.25rem; padding: .2rem; }
+/* By people on phones: the figures under a name start where the name starts (not under the rank); the "Open all" button keeps its words. */
+@media (max-width: 767.98px) {
+  html body .z-subs-table.is-people .z-pg-name > .z-pg-sub { min-width: 1.75rem !important; justify-content: center; box-sizing: border-box; }
+  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { padding-inline-start: calc(1.75rem + .35rem) !important; }
+  html body .z-table-tools .z-pexpand { padding-inline: .5rem .65rem !important; }
+  html body .z-table-tools .z-pexpand [data-pexpand-label] { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; }
+}
