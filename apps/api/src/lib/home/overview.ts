@@ -71,7 +71,7 @@ const organizerPublic = () => (organizers.PUBLIC as Loose);
 
 export interface Overview {
   ending: { title: string; path: string | null; id: number; days: number }[];
-  top: { username: string; accepted: number; words: number; entries: number }[];
+  top: { username: string; avatarUrl: string | null; accepted: number; words: number; entries: number }[];
   communities: { name: string; slug: string; events: number }[];
   totals: { articles: number; words: number; people: number; wikis: number; entries: number };
   month: { entries: number; words: number; people: number };
@@ -103,12 +103,12 @@ async function build(): Promise<Overview> {
     prisma.eventSeries.findMany({
       where: { deletedAt: null, visibility: 'public', status: 'active' },
       orderBy: { updatedAt: 'desc' }, take: 6,
-      select: { slug: true, title: true, shortDescription: true, logoUrl: true, _count: { select: { editionRecords: true } } },
+      select: { slug: true, title: true, shortDescription: true, logoUrl: true, _count: { select: { editionRecords: { where: { deletedAt: null } } } } },
     }).catch(() => []),
     prisma.contest.findMany({ where: PUBLIC, select: { status: true, primaryWiki: true, wikis: { select: { wiki: true } } } }),
     prisma.contest.findMany({ where: { ...PUBLIC, status: 'active', endDate: { gte: new Date(), lte: soon } }, orderBy: { endDate: 'asc' }, take: 6, select: { id: true, title: true, path: true, endDate: true } }),
     prisma.$queryRaw<Loose[]>`
-      SELECT u.username AS username, SUM(p.a) AS accepted, SUM(CASE WHEN p.a = 1 THEN p.w ELSE 0 END) AS words, COUNT(*) AS entries
+      SELECT u.username AS username, MAX(u.avatarUrl) AS avatarUrl, SUM(p.a) AS accepted, SUM(CASE WHEN p.a = 1 THEN p.w ELSE 0 END) AS words, COUNT(*) AS entries
       FROM (SELECT s.participantId AS uid, s.pageKey, MAX(s.status = 'approved') AS a, MAX(COALESCE(s.wordCount, 0)) AS w
             FROM Submission s JOIN Contest c ON c.id = s.contestId JOIN ContestSettings cs ON cs.contestId = c.id
             WHERE c.deletedAt IS NULL AND c.visibility = 'public' AND c.status <> 'draft' AND cs.anonymousParticipants = 0
@@ -126,7 +126,7 @@ async function build(): Promise<Overview> {
   }
   return {
     ending: ending.map((c) => ({ id: c.id, title: c.title, path: c.path, days: Math.max(0, Math.ceil((new Date(c.endDate!).getTime() - Date.now()) / DAY)) })),
-    top: topRows.map((r) => ({ username: r.username, accepted: n(r.accepted), words: n(r.words), entries: n(r.entries) })),
+    top: topRows.map((r) => ({ username: r.username, avatarUrl: r.avatarUrl || null, accepted: n(r.accepted), words: n(r.words), entries: n(r.entries) })),
     communities: comms.filter((x) => x.events).slice(0, 16),
     totals: { articles: n(tot.articles), words: n(tot.words), people: n(tot.people), wikis: n(tot.wikis), entries: n(tot.entries) },
     month: { entries: n(month.entries), words: n(month.words), people: n(month.people) },

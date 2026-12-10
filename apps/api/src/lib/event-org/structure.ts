@@ -4,7 +4,7 @@
 import { prisma } from '@zury/db';
 import { audit } from '@zury/core';
 import type { Loose } from '@zury/core';
-import { defaultCode, slugFree, syncPath, seriesType } from './events';
+import { defaultCode, slugFree, syncPath } from './events';
 import { applyToEvent } from './inherit';
 import { defaultSettings } from './form';
 
@@ -33,12 +33,7 @@ export function targetOf(value: unknown): Target | null {
 }
 
 async function freeName(tx: Loose, wanted: string, parent: Parent, excludeId: number | null, type: string | null = null): Promise<string> {
-  // A series holds one type of event.
-  const seriesId = parent.seriesId || (parent.editionId && (await tx.edition.findUnique({ where: { id: parent.editionId }, select: { seriesId: true } }))?.seriesId);
-  if (seriesId && type) {
-    const theirs = await seriesType(seriesId, { excludeId }, tx);
-    if (theirs && theirs !== type) throw new StructureError('The events of this series are of another type.');
-  }
+  // A series may hold events of different types, so any event may move into it.
   if (!SLUG.test(wanted)) throw new StructureError('Use lowercase letters, numbers and hyphens for the name.');
   if (await slugFree(wanted, parent, { excludeId }, tx)) return wanted;
   for (let i = 2; i < 100; i += 1) {

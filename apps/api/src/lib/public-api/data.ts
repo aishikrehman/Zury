@@ -6,6 +6,7 @@ import { eventContext, urls } from '@zury/core';
 import type { EventContext } from '../../event';
 import { env } from '../../config';
 import { leaderboard } from '../event-public/leaderboard';
+import { publishedBoard } from '../event-public/resultsCopy';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -136,7 +137,7 @@ export async function entries(c: EventContext, { page = 1, perPage = 500 }: { pa
 export async function results(c: EventContext) {
   const ev = c.contest; const wiki = scopeWiki(c);
   if (!eventContext.resultsOpen(ev, c.settings)) return { event: { title: ev.title, path: ev.path }, resultsOpen: false, results: [] };
-  const rows = await leaderboard({ contest: ev, settings: c.eventSettings, wiki });
+  const rows = (await publishedBoard(ev, c.settings, wiki)) || await leaderboard({ contest: ev, settings: c.eventSettings, wiki });
   const anonymous = !!c.settings.anonymousParticipants;
   return {
     event: { title: ev.title, path: ev.path, ...(wiki && { scope: wiki }) },

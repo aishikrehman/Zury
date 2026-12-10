@@ -16,7 +16,12 @@ model User {
   // Central (global) Wikimedia user ID from the OAuth identify `sub` claim.
   // Demo users use negative IDs so they can never collide with real accounts.
   wikimediaId           Int       @unique
+  // The current Wikimedia username; refreshed (by wikimediaId) when the account is renamed.
   username              String    @unique
+  // Earlier usernames of this account, one per line (newest last): old links and searches still find them.
+  formerNames           String    @default("") @db.VarChar(2000)
+  // When the username was last checked against the wikis (by wikimediaId) for a rename.
+  nameCheckedAt         DateTime?
   avatarUrl             String?   @db.Text
   homeWiki              String?
   wikimediaRegisteredAt DateTime?
@@ -739,12 +744,20 @@ model Contribution {
   comment   String   @default("") @db.Text
   timestamp DateTime
   foundAt   DateTime @default(now())
+  // Not counted: the edit was reverted, or it (or its page) was deleted. Cleared again when a re-check finds it restored.
+  excluded    Boolean   @default(false)
+  // reverted | deleted | hidden ("" while counted)
+  excludedWhy String    @default("") @db.VarChar(20)
+  // When the wiki was last asked whether it still counts.
+  checkedAt   DateTime?
 
   contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
 
   @@unique([contestId, key])
   @@index([contestId, wiki])
   @@index([contestId, username])
+  @@index([contestId, excluded])
+  @@index([userId])
 }
 
 // Login sessions, kept in the database so they survive restarts.

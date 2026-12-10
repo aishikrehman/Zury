@@ -9,6 +9,7 @@ import { api, ApiError } from '@/lib/api';
 import { lazy, stubborn } from '@/lib/lazy';
 import { setTitle } from '@/lib/title';
 import { takeEvent } from '@/lib/boot';
+import { prefetchEv } from '@/components/event/evKit';
 import { shell } from '@/lib/shell';
 import ReviewWindow from '@/pages/ReviewWindow.vue';
 import SubmissionsPage from '@/pages/SubmissionsPage.vue';
@@ -21,6 +22,8 @@ const pages: Record<string, Component> = {};
 for (const [file, load] of Object.entries(files)) pages[file.replace(/^.*\/|\.vue$/g, '')] = lazy(load);
 const resolverFile = import.meta.glob<{ default: Component }>('./series/Resolver.vue');
 const Resolver = Object.values(resolverFile)[0] ? lazy(Object.values(resolverFile)[0]) : null;
+// Each page's data, asked for at once while its code loads (the same address its useEvData asks).
+const DATA: Record<string, string> = { index: 'front', list: 'list', report: 'report', results: 'results', 'review-others': 'review/others', 'review-stats': 'review-stats', statistics: 'statistics' };
 // Pages that come without the event header (as on the old site).
 const NO_HEADER = new Set(['certificate', 'certificates', 'clone', 'join', 'move', 'message', 'report']);
 // The header's tab for each page (the tab's key is not always the address's last part).
@@ -49,8 +52,10 @@ watch(() => route.path, async (path) => {
     // The API answers the rest of the address ("/review", "/review?entry=5"): its first part names the page
     // (/review/others is a page of its own).
     const segs = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/');
+    const name = segs[0] === 'review' && segs[1] === 'others' ? 'review-others' : segs[0];
+    if (DATA[name || 'index']) prefetchEv(found, DATA[name || 'index'], route.query as Record<string, unknown>);
     event.value = found;
-    page.value = segs[0] === 'review' && segs[1] === 'others' ? 'review-others' : segs[0];
+    page.value = name;
     if (page.value === 'review') setTitle(`Review — ${found.contest.title}`);
     else if (page.value === 'submissions') setTitle(`Submissions — ${found.contest.title}`);
   } catch (e) {

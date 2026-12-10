@@ -8,6 +8,7 @@ import type { Loose } from './common';
 import { hostOf } from './front';
 import { eventStats, statsPrivacy } from './stats';
 import { leaderboard } from './leaderboard';
+import { publishedBoard } from './resultsCopy';
 
 // The biggest accepted entries (up to 8), each with its picture from the wiki when it has one.
 async function pictures(contestIds: number[]) {
@@ -51,7 +52,7 @@ export async function gather(c: EventContext) {
   const open = eventContext.resultsOpen(contest, c.settings);
   let winners: Loose[] = [];
   if (open) {
-    const rows: Loose[] = await leaderboard({ contest, settings: c.eventSettings, wiki });
+    const rows: Loose[] = (await publishedBoard(contest, c.settings, wiki)) || await leaderboard({ contest, settings: c.eventSettings, wiki });
     const anonymous = !!c.settings.anonymousParticipants;
     winners = rows.slice(0, 10).map((r, i) => ({ rank: r.rank || i + 1, name: anonymous ? null : r.username || (r.user && r.user.username) || null, accepted: r.entries ?? 0, words: r.words ?? 0, points: r.points ?? null }));
   }

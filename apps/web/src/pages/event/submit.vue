@@ -254,10 +254,17 @@ async function check(again = false) {
 
 // ---- Submit: saved, then the entries page (one's own entries when they are one's own).
 const sending = ref(false);
+// For someone else (the box above, or an article credited to its creator): why, kept with the entry for the
+// organizers and told to the person. Recommended; the event may require it.
+const reason = ref('');
+const forOtherBox = computed(() => !!(result.value && participant.value && participant.value !== me.value));
+// Only those the event lets submit for others are asked (from anyone else the server keeps no reason).
+const forOther = computed(() => canOthers.value && (forOtherBox.value || okItems.value.some((i) => askAuthor(i) && claims[i.input] !== 'expansion')));
+const reasonNeeded = computed(() => forOther.value && !!d.value && d.value.behalfReason === 'required');
 async function confirmSubmit() {
   if (sending.value || !result.value) return;
   sending.value = true;
-  const body: Any = { entries: okItems.value.map((i) => i.input).join('\n'), participant: participant.value, ...(bypassOn.value ? { bypass: 'on' } : {}), award: awardChosen.value, as: { ...claims } };
+  const body: Any = { entries: okItems.value.map((i) => i.input).join('\n'), participant: participant.value, ...(bypassOn.value ? { bypass: 'on' } : {}), award: awardChosen.value, as: { ...claims }, ...(forOther.value && reason.value.trim() ? { reason: reason.value.trim() } : {}) };
   let r: Any = null;
   try {
     r = await api<Any>(apiUrl(''), { method: 'POST', body });
@@ -436,7 +443,8 @@ onMounted(async () => {
                   <option v-for="a in d.awards" :key="a.name" :value="a.name">{{ a.name }}</option>
                 </select>
               </label>
-            <button class="btn btn-success w-100" type="submit" :disabled="sending"><i class="ti ti-send me-1"></i>{{ tn('Submit {n} entry', 'Submit {n} entries', okItems.length) }}</button>
+            <label v-if="forOther" class="d-block mb-2" data-behalf-reason><span class="d-flex align-items-center gap-1 small fw-medium mb-1"><i class="ti ti-message-2" aria-hidden="true"></i>{{ t('Reason') }}<small :class="['ms-auto fw-normal', reasonNeeded ? 'text-danger' : 'text-secondary']">{{ reasonNeeded ? t('Required') : t('Recommended') }}</small></span><textarea v-model="reason" name="reason" class="form-control form-control-sm" rows="2" maxlength="500" :required="reasonNeeded" :placeholder="t('Why you are submitting this for them')"></textarea></label>
+            <button class="btn btn-success w-100" type="submit" :disabled="sending || (reasonNeeded && !reason.trim())"><i class="ti ti-send me-1"></i>{{ tn('Submit {n} entry', 'Submit {n} entries', okItems.length) }}</button>
           </form>
       </template>
     </section>

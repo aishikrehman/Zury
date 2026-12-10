@@ -27,6 +27,7 @@ export interface HeadModel {
   wikis: { one: string } | { count: number } | null;
   picker: { code: string | null; allHref: string; items: { code: string; href: string; active: boolean; name: string | null; note: string | null }[] } | null;
   myPage: string | null;
+  myDetails?: string | null;
   join: { kind: 'login' | 'page'; href: string } | { kind: 'wikis'; action: string; wikis: { wiki: string; name: string }[] } | { kind: 'form'; action: string } | null;
   sync: { name: string } | null;
   review: { href: string; sync: boolean } | null;

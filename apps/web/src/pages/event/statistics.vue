@@ -11,6 +11,7 @@ import ZChart from '@/pages/admin/ZChart.vue';
 import EvStats from '@/components/event/EvStats.vue';
 import { evText, evApi, useEvData } from '@/components/event/evKit';
 import NotFound from '@/pages/NotFound.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 
 const props = defineProps<{ event: Record<string, any> }>();
 const { t, fmt, fd } = evText(props.event);
@@ -133,7 +134,7 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
       </div>
       <template v-for="[k, list] in ([['back', cmp.c.backNames], ['new', cmp.c.newNames || []], ['gone', cmp.c.goneNames]] as [string, string[]][])" :key="k">
         <div v-if="list.length" :class="`z-cmpx-names is-${k}`" :data-cmpx-list="k" hidden>
-          <a v-for="n in list" :key="n" class="z-cmpx-chip" :href="`/users/${encodeURIComponent(n)}`"><span class="z-cmpx-av">{{ String(n).trim().charAt(0).toUpperCase() }}</span>{{ n }}</a>
+          <a v-for="n in list" :key="n" class="z-cmpx-chip" :href="`/users/${encodeURIComponent(n)}`"><UserAvatar class="z-cmpx-av" :name="n" :url="cmp.c.avatars?.[n]" />{{ n }}</a>
         </div>
       </template>
     </div>

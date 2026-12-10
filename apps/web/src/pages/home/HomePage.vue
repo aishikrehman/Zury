@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { shell, text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import SpotArt from '@/components/SpotArt.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import HeroArt from './HeroArt.vue';
 import HomeHead from './HomeHead.vue';
 import ContestCard from './ContestCard.vue';
@@ -152,7 +153,7 @@ const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.le
     <HomeHead icon="star" :title="t('Top contributors this month')" :sub="t('By words and articles accepted.')" />
     <div class="z-top z-top-row">
       <div v-for="(p, i) in H.top" :key="p.username" class="z-top-item card">
-        <span :class="`z-top-avatar is-${Number(i) + 1}`">{{ p.username.slice(0, 1).toUpperCase() }}<span class="z-medal">{{ fmt(Number(i) + 1) }}</span></span>
+        <UserAvatar :class="`z-top-avatar is-${Number(i) + 1}`" :name="p.username" :url="p.avatarUrl"><span class="z-medal">{{ fmt(Number(i) + 1) }}</span></UserAvatar>
         <span class="min-w-0"><span class="d-block fw-bold text-truncate">{{ p.username }}</span><span class="small text-secondary">{{ p.words ? t('{n} words', { n: fmt(p.words) }) : '' }}</span></span>
       </div>
     </div>

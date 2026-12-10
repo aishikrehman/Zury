@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { shallowRef, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, onForget } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 
 export function evText(event: Record<string, any>) {
@@ -27,6 +27,18 @@ export function evApi(event: Record<string, any>, page: string, query: Record<st
   return `/api/events/${event.contest.id}/${page}${s ? `?${s}` : ''}`;
 }
 
+// Asked for before the page's code has arrived (EventPage knows the event first): the page takes it, once.
+const early = new Map<string, Promise<unknown>>();
+onForget(() => early.clear());
+export function prefetchEv(event: Record<string, any>, page: string, query: Record<string, unknown> = {}) {
+  const url = evApi(event, page, query);
+  if (early.has(url)) return;
+  const p = api(url);
+  p.catch(() => undefined);
+  early.set(url, p);
+  setTimeout(() => early.delete(url), 15000);
+}
+
 /** The page's data from its API; loaded again (quietly) when the address's query changes. missing: a 404. */
 export function useEvData<T = any>(event: Record<string, any>, page: string) {
   const route = useRoute();
@@ -35,7 +47,10 @@ export function useEvData<T = any>(event: Record<string, any>, page: string) {
   const error = ref('');
   async function load() {
     try {
-      data.value = await api<T>(evApi(event, page, route.query as Record<string, unknown>));
+      const url = evApi(event, page, route.query as Record<string, unknown>);
+      const got = early.get(url);
+      early.delete(url);
+      data.value = (await (got || api<T>(url))) as T;
       missing.value = false;
     } catch (e) {
       // A page for the signed-in sends a visitor to log in.

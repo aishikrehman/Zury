@@ -7,6 +7,7 @@ import { prisma } from '@zury/db';
 import { config, wikiApi, wordCount as words, urls, audit, lifecycle, userDirectory } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { setProgress } from './progress';
+import * as syncLog from './syncLog';
 import { addWiki, EventWikiError } from './wikis';
 import { createEvent } from './events';
 import type { Parsed } from './form';
@@ -133,12 +134,12 @@ export async function finalCounts(wiki: string, pageids: number[], at: Date, met
   return out;
 }
 
-export async function ensureMember(contestId: number, userId: number, role: string, wiki: string, actorId: number | null): Promise<void> {
-  await prisma.contestMembership.upsert({
-    where: { contestId_userId_role_wiki: { contestId, userId, role, wiki } },
-    update: {},
-    create: { contestId, userId, role, wiki, assignedById: actorId },
-  });
+// source: where they came from ('fountain' or 'feather'), kept in the history when they are new here.
+export async function ensureMember(contestId: number, userId: number, role: string, wiki: string, actorId: number | null, source = 'fountain'): Promise<void> {
+  const key = { contestId, userId, role, wiki };
+  if (await prisma.contestMembership.findUnique({ where: { contestId_userId_role_wiki: key }, select: { id: true } })) return;
+  await prisma.contestMembership.upsert({ where: { contestId_userId_role_wiki: key }, update: {}, create: { ...key, assignedById: actorId } });
+  await audit.record({ actorId, contestId, action: 'membership.added', entityType: 'User', entityId: userId, details: { role, wiki: wiki || undefined, source } }).catch(() => null);
 }
 
 /** The same page twice (two imports at once): the oldest entry stays, the others are withdrawn. */
@@ -195,8 +196,14 @@ export async function sync(eventWiki: Loose, { actorId = null }: { actorId?: num
   if (running.has(eventWiki.id)) throw new FountainError('This Fountain editathon is being brought in already. Wait for it to finish.');
   running.add(eventWiki.id);
   setProgress('fountain', eventWiki.fountainCode, { done: 0, total: 0 });
+  const started = Date.now();
   try {
-    return await syncOnce(eventWiki, actorId);
+    const result = await syncOnce(eventWiki, actorId);
+    await syncLog.record(eventWiki.id, 'fountain', { actorId, started, result });
+    return result;
+  } catch (error) {
+    await syncLog.record(eventWiki.id, 'fountain', { actorId, started, error });
+    throw error;
   } finally {
     running.delete(eventWiki.id);
     setProgress('fountain', eventWiki.fountainCode, null);
@@ -239,6 +246,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     : await wordCounts(wiki, allIds, settings?.wordCountMethod || undefined).catch(() => new Map<string, number>());
   let added = 0;
   let updated = 0;
+  let decided = 0; // of those, how many got a new decision or score
   const juryDone = new Set<number>();
   const ensureJury = async (id: number) => { if (!juryDone.has(id)) { juryDone.add(id); await ensureMember(contestId, id, 'jury', wiki, actorId); } };
 
@@ -262,6 +270,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
         const meta = markFinal ? JSON.stringify({ ...JSON.parse(have.metadata || '{}'), wordsAtFinish: finish!.toISOString() }) : undefined;
         await prisma.submission.update({ where: { id: have.id }, data: { status, score, wordCount: newWords, ...(meta && { metadata: meta }) } });
         updated++;
+        if (have.status !== status || have.score !== score) decided++;
       }
       await syncReviews(contestId, have.id, a, editathon.marks || {}, person, ensureJury);
       continue;
@@ -285,7 +294,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   }
 
   await prisma.contestWiki.update({ where: { id: eventWiki.id }, data: { fountainSyncedAt: new Date() } });
-  return { added, updated, total: articles.length };
+  return { added, updated, decided, total: articles.length };
 }
 
 /** Lets a wiki of an event follow a Fountain editathon; adds the wiki to the event when it isn't there yet. */

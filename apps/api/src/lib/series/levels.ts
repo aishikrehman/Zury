@@ -2,6 +2,7 @@
 import type { FastifyRequest } from 'fastify';
 import { prisma, Prisma } from '@zury/db';
 import { organizers, audit, eventContext } from '@zury/core';
+import { COUNTED_SQL } from '../event-org/tracking';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -196,6 +197,29 @@ const notHidden = (hidden: number[], col = 'contestId') => (hidden.length ? Pris
 
 const blank = () => ({ eventCount: 0, entries: 0, words: 0, approved: 0, approvedWords: 0, participants: 0, wikis: [] as Loose[] });
 
+/** Tracked contributions of groups of events: group index → { edits, added (bytes), newPages, contributors (each person
+ *  once across the group's events) }. A group is left out when none of its events tracks contributions or has any. */
+export async function contributionGroups(groupOf: Map<number, number>): Promise<Map<number, Loose>> {
+  const out = new Map<number, Loose>();
+  const ids = [...groupOf.keys()];
+  if (!ids.length) return out;
+  const inIds = Prisma.join(ids);
+  const grp = Prisma.raw(`CASE contestId ${ids.map((id) => `WHEN ${Number(id)} THEN ${Number(groupOf.get(id))}`).join(' ')} END`);
+  const [sums, on] = await Promise.all([
+    prisma.$queryRaw<Loose[]>`
+      SELECT ${grp} AS g, COUNT(*) AS edits, COALESCE(SUM(GREATEST(sizeDiff, 0)), 0) AS added, COALESCE(SUM(isNew), 0) AS newPages,
+             COUNT(DISTINCT NULLIF(username, '')) AS contributors
+      FROM Contribution WHERE contestId IN (${inIds})${COUNTED_SQL} GROUP BY g`,
+    prisma.$queryRaw<Loose[]>`
+      SELECT DISTINCT ${grp} AS g FROM ContestSettings WHERE contestId IN (${inIds})
+        AND (contributionDiscoveryEnabled = 1 OR trackHashtags NOT IN ('', '[]') OR trackCategories NOT IN ('', '[]'))`,
+  ]);
+  for (const r of on) out.set(Number(r.g), { edits: 0, added: 0, newPages: 0, contributors: 0 });
+  for (const r of sums) out.set(Number(r.g), { edits: num(r.edits), added: num(r.added), newPages: num(r.newPages), contributors: num(r.contributors) });
+  return out;
+}
+const contributions = async (ids: number[]) => (await contributionGroups(new Map(ids.map((id) => [id, 0])))).get(0) || null;
+
 export async function survival(contestIds: number[], wiki: string | null = null) {
   const ids = ints(contestIds);
   if (!ids.length) return { accepted: 0, checked: 0, deleted: 0, redirect: 0, stand: 0 };
@@ -214,7 +238,7 @@ export async function survival(contestIds: number[], wiki: string | null = null)
 /** The events' numbers together: each page and each person once. */
 export async function rollup(contestIds: number[]) {
   const ids = ints(contestIds);
-  if (!ids.length) return { ...blank(), survival: await survival([]) };
+  if (!ids.length) return { ...blank(), survival: await survival([]), contributions: null };
   const inIds = Prisma.join(ids);
   const { hidden } = await figureRules(ids);
   const [[totals], [people], wikis] = await Promise.all([
@@ -230,7 +254,7 @@ export async function rollup(contestIds: number[]) {
   ]);
   return {
     eventCount: ids.length, entries: num(totals.entries), words: num(totals.words), approved: num(totals.approved), approvedWords: num(totals.approvedWords),
-    participants: num(people.n), wikis: [...new Map(wikis.map((w) => [w.wiki, w])).values()], survival: await survival(ids),
+    participants: num(people.n), wikis: [...new Map(wikis.map((w) => [w.wiki, w])).values()], survival: await survival(ids), contributions: await contributions(ids),
   };
 }
 
@@ -287,6 +311,8 @@ export async function rollupGroups(groups: { key: number; ids: number[] }[]) {
   totals.forEach((r) => { const o = at(r.g); if (o) Object.assign(o, { entries: num(r.entries), words: num(r.words), approved: num(r.approved), approvedWords: num(r.approvedWords) }); });
   people.forEach((r) => { const o = at(r.g); if (o) o.participants = num(r.n); });
   wikis.forEach((w) => { const o = at(keyOf.get(w.contestId)); if (o && !o.wikis.some((x: Loose) => x.wiki === w.wiki)) o.wikis.push({ wiki: w.wiki, code: w.code }); });
+  // Tracked contributions, when any of the group's events tracks them.
+  (await contributionGroups(new Map(ids.map((id) => [id, keyOf.get(id) as number])))).forEach((v, g) => { const o = at(g); if (o) o.contributions = v; });
   return out;
 }
 

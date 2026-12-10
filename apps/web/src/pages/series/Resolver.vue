@@ -37,7 +37,7 @@ function titleOf(x: any) {
 /** Reads the page's data; quiet: after a change on the page, the page stays as it is meanwhile. */
 async function load(quiet = false) {
   try {
-    const x = await stubborn(() => api<any>(`/api/series-resolve?path=${encodeURIComponent(route.fullPath)}`));
+    const x = await stubborn(() => api<any>(`/api/series-resolve?path=${encodeURIComponent(route.fullPath.split('#')[0])}`));
     if (x.kind === 'redirect') { await router.replace(x.to); return; }
     v.value = x;
     gen.value++;

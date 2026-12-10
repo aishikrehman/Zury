@@ -26,7 +26,10 @@ const prog = computed(() => (props.e.total ? Math.round((props.e.decided / props
         <span v-if="e.daysLeft != null" class="z-rv-left" :title="tn('{n} day left', '{n} days left', e.daysLeft)"><i class="ti ti-clock"></i>{{ fmt(e.daysLeft) }}</span>
       </div>
       <div class="z-rv-card-mid">
-        <div :class="['z-rv-wait', e.remaining ? 'is-on' : 'is-done']"><b>{{ fmt(e.remaining) }}</b><span>{{ t('waiting for you') }}</span></div>
+        <div :class="['z-rv-wait', e.remaining ? 'is-on' : 'is-done']"><b>{{ fmt(e.remaining) }}</b><span>{{ t('waiting for you') }}</span>
+          <span v-if="e.overdue" class="d-block small text-red fw-bold"><i class="ti ti-alarm me-1"></i>{{ t('{n} overdue', { n: fmt(e.overdue) }) }}</span>
+          <span v-else-if="e.nextDue" class="d-block small text-secondary"><i class="ti ti-alarm me-1"></i>{{ t('Next due {when}', { when: text.formatDate(e.nextDue) }) }}</span>
+        </div>
         <div class="z-rv-mine">
           <span :title="t('{n} reviewed by you', { n: fmt(e.reviewed) })"><i class="ti ti-user-check"></i>{{ fmt(e.reviewed) }}</span>
           <span class="text-green" :title="t('Accepted')"><i class="ti ti-check"></i>{{ fmt(e.mineAccept || 0) }}</span>

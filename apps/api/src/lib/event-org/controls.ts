@@ -3,6 +3,7 @@ import { prisma } from '@zury/db';
 import { audit, review, urls } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { leaderboard } from '../event-public/leaderboard';
+import { publishedBoard } from '../event-public/resultsCopy';
 import { rollup } from '../series/levels';
 
 export class ControlError extends Error {}
@@ -11,6 +12,16 @@ export class ControlError extends Error {}
 export async function setResultsPublished({ actorId, contest, published }: { actorId: number; contest: Loose; published: boolean }): Promise<void> {
   await prisma.contest.update({ where: { id: contest.id }, data: { resultsPublishedAt: published ? new Date() : null } });
   await audit.record({ actorId, contestId: contest.id, action: published ? 'results.published' : 'results.unpublished', entityType: 'Contest', entityId: contest.id, details: { title: contest.title } });
+}
+
+/** Reviews reopened after the results are out (open), or locked again; kept in settings.extras.reviewsReopenedAt. */
+export async function setReviewsOpen({ actorId, contest, open }: { actorId: number; contest: Loose; open: boolean }): Promise<void> {
+  const row = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { extras: true } });
+  let x: Loose = {};
+  try { x = JSON.parse((row && row.extras) || '{}') || {}; } catch { x = {}; }
+  if (open) x.reviewsReopenedAt = new Date().toISOString(); else delete x.reviewsReopenedAt;
+  await prisma.contestSettings.update({ where: { contestId: contest.id }, data: { extras: JSON.stringify(x) } });
+  await audit.record({ actorId, contestId: contest.id, action: open ? 'reviews.reopened' : 'reviews.locked', entityType: 'Contest', entityId: contest.id, details: { title: contest.title } });
 }
 
 /** Assignment on ('assigned', 'equal', 'fixed') or off ('open'): off takes back what nobody reviewed yet. */
@@ -101,10 +112,16 @@ export async function table(contest: Loose, settings: Loose, dataset: string, { 
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   if (dataset === 'entries') {
     const items = await prisma.submission.findMany({ where, orderBy: { submittedAt: 'asc' }, include: { participant: { select: { username: true } } } });
-    return { columns: ['Title', 'Wiki', 'Participant', 'Status', 'Words', 'Score', 'Submitted', 'URL'], rows: items.map((s) => [s.title, s.wiki, s.participant.username, s.status, s.wordCount ?? '', s.score ?? '', day(s.submittedAt), s.url]) };
+    // Status and score are the final ones; where an organizer set them by hand, the jury's and the reason follow.
+    const hand = (s: Loose) => review.overrideOf(s);
+    return {
+      columns: ['Title', 'Wiki', 'Participant', 'Status', 'Words', 'Score', 'Jury status', 'Jury score', 'Set by hand', 'Submitted', 'URL'],
+      rows: items.map((s) => { const o = hand(s); return [s.title, s.wiki, s.participant.username, s.status, s.wordCount ?? '', s.score ?? '', o && o.jury ? o.jury.status : '', o && o.jury ? (o.jury.score ?? '') : '', o ? `${o.by}: ${o.reason}` : '', day(s.submittedAt), s.url]; }),
+    };
   }
   if (dataset === 'results') {
-    const rows = await leaderboard({ contest, settings, wiki });
+    // Once published, the results as published (the kept copy), else as they stand.
+    const rows = (await publishedBoard(contest, settings, wiki)) || await leaderboard({ contest, settings, wiki });
     return { columns: ['Rank', 'Participant', 'Submitted', 'Accepted', 'Points', 'Words'], rows: rows.map((r) => [r.rank, r.username, r.submitted ?? r.entries, r.entries, r.points, r.words]) };
   }
   if (dataset === 'people') {
@@ -168,7 +185,7 @@ export async function summary(contest: Loose, settings: Loose, format: string, {
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   const [roll, board, longest] = await Promise.all([
     rollup([contest.id]),
-    leaderboard({ contest, settings, wiki }),
+    publishedBoard(contest, settings, wiki).then((b) => b || leaderboard({ contest, settings, wiki })),
     prisma.submission.findMany({ where: { ...where, status: 'approved' }, orderBy: [{ wordCount: 'desc' }, { id: 'asc' }], take: 10, select: { title: true, wiki: true, url: true, wordCount: true, participant: { select: { username: true } } } }),
   ]);
   const sv: Loose = (roll as Loose).survival || {};

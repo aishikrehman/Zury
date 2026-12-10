@@ -13,6 +13,7 @@ import { languageFor, dictionary } from '../shell';
 import { orgEvent, eventWide } from './event-org-config';
 import * as events from '../../lib/event-org/events';
 import * as controls from '../../lib/event-org/controls';
+import * as resultsCopy from '../../lib/event-public/resultsCopy';
 import * as fountain from '../../lib/event-org/fountain';
 import * as feather from '../../lib/event-org/feather';
 import { EventWikiError } from '../../lib/event-org/wikis';
@@ -41,7 +42,11 @@ export default async function orgControlsRoutes(app: FastifyInstance) {
     }
     if (b.action === 'archive') {
       // Results become final: published if they weren't, and the event's chats go.
-      if (!c.contest.resultsPublishedAt) await controls.setResultsPublished({ actorId: req.user!.id, contest: c.contest, published: true }).catch(() => null);
+      if (!c.contest.resultsPublishedAt) {
+        const out = await controls.setResultsPublished({ actorId: req.user!.id, contest: c.contest, published: true }).then(() => true, () => false);
+        // What is published now is kept as it is (lib/event-public/resultsCopy.ts).
+        if (out) await resultsCopy.save({ subject: req.subject, contestId: c.contest.id, actorId: req.user!.id }).catch(() => null);
+      }
       await chat.pruneArchived().catch(() => null);
     }
     return { ok: true, success: say('Event status updated.') };
@@ -53,7 +58,22 @@ export default async function orgControlsRoutes(app: FastifyInstance) {
     eventWide(c, 'publishResults');
     const published = String((req.body || {}).published) === '1';
     await controls.setResultsPublished({ actorId: req.user!.id, contest: c.contest, published });
+    // Published (again): what the results page shows now is kept as the copy the public sees. Hiding keeps the copies.
+    if (published) {
+      const kept = await resultsCopy.save({ subject: req.subject, contestId: c.contest.id, actorId: req.user!.id }).then(() => true, (err) => { req.log.error({ err }, 'results copy not saved'); return false; });
+      if (!kept) return { ok: true, success: say('Results published.'), warning: say('No copy of the results could be kept: the public sees them live.') };
+    }
     return { ok: true, success: say(published ? 'Results published.' : 'Results hidden again.') };
+  });
+
+  // Reviews after the results are out: reopened for the jury, or locked again.
+  app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/reviews/lock', async (req, reply) => {
+    const c = await orgEvent(req as Req, reply);
+    eventWide(c, 'manageEvent', 'publishResults');
+    if (!c.contest.resultsPublishedAt) return { ok: false, warning: say('Reviews lock only once the results are published.') };
+    const open = String((req.body || {}).open) === '1';
+    await controls.setReviewsOpen({ actorId: req.user!.id, contest: c.contest, open });
+    return { ok: true, success: say(open ? 'Reviews reopened.' : 'Reviews locked.') };
   });
 
   // Deleting the event: its address typed to confirm.

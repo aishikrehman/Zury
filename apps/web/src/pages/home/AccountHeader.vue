@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { shell, text } from '@/lib/shell';
+import UserAvatar from '@/components/UserAvatar.vue';
 
 const props = defineProps<{ tab: 'profile' | 'dashboard' | 'settings' }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
@@ -33,8 +34,7 @@ const current = computed(() => tabs.value.find(([key]) => key === props.tab));
         <div class="card z-prof-side">
           <slot name="side">
             <div v-if="me" class="z-prof-id">
-              <span v-if="me.avatarUrl" class="avatar avatar-xl rounded-circle" :style="`background-image: url('${me.avatarUrl}')`" role="img" :aria-label="me.username"></span>
-              <span v-else class="avatar avatar-xl rounded-circle bg-primary-lt">{{ me.username.charAt(0).toUpperCase() }}</span>
+              <UserAvatar class="avatar avatar-xl rounded-circle bg-primary-lt" :name="me.username" :url="me.avatarUrl" role="img" :aria-label="me.username" />
               <div class="z-prof-side-name">{{ me.username }}</div>
             </div>
           </slot>

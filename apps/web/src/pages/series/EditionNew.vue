@@ -2,12 +2,12 @@
      of an earlier one. The choices change the address' query in place; the form goes to the API. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
-import { submitter } from '@/pages/admin/kit';
+import { submitter, postTo, sayReply } from '@/pages/admin/kit';
 import NotFound from '@/pages/NotFound.vue';
 import { t, tn, fmt } from './srcKit';
 
@@ -34,6 +34,7 @@ const go = (query: Record<string, string>) => { void router.replace({ path: rout
 const pick = (e: MouseEvent, method: string) => {
   e.preventDefault();
   if (method === 'copy' && !d.value.list.length) return;
+  plan.value = null;
   go(method === 'copy' ? { method, ...(d.value.from ? { from: d.value.from.slug } : {}) } : { method });
 };
 const fromChanged = (e: Event) => go({ method: 'copy', from: (e.target as HTMLSelectElement).value });
@@ -41,6 +42,63 @@ const csrf = computed(() => shell.csrfToken || '');
 const onSubmit = submitter(async (r) => {
   if (r && r.ok !== false && typeof r.to === 'string') await router.push(r.to);
 });
+
+// ---- A copy's summary: what will be made and every date (in the viewer's own time), each to change before Create.
+const plan = ref<any>(null);
+const busy = ref(false);
+const formEl = ref<HTMLFormElement | null>(null);
+const summaryEl = ref<HTMLElement | null>(null);
+const pad = (n: number) => String(n).padStart(2, '0');
+const toLocal = (iso: string | null) => {
+  if (!iso) return '';
+  const x = new Date(iso);
+  return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}T${pad(x.getHours())}:${pad(x.getMinutes())}`;
+};
+const setKeys = (ev: any) => Object.keys(plan.value.dateLabels).filter((k) => ev.dates[k]);
+const fieldsOf = (form: HTMLFormElement) => {
+  const out = new URLSearchParams();
+  for (const [k, v] of new FormData(form).entries()) if (typeof v === 'string') out.append(k, v);
+  return out;
+};
+async function onFormSubmit(e: Event) {
+  if (d.value.method !== 'copy') return;
+  e.preventDefault();
+  busy.value = true;
+  const r = await postTo(`/series/${d.value.sr.slug}/new-edition/preview`, fieldsOf(e.target as HTMLFormElement));
+  busy.value = false;
+  if (!r || r.ok === false || !r.plan) { sayReply(r); return; }
+  plan.value = r.plan;
+  await nextTick();
+  summaryEl.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+async function create(e: Event) {
+  if (!formEl.value || !plan.value) return;
+  const box = e.target as HTMLFormElement;
+  // Only a date changed here is sent; the rest are moved by the years on the server (keeping their seconds).
+  const value = (name: string, was: string | null): string | null => {
+    const el = box.querySelector<HTMLInputElement>(`[name="${CSS.escape(name)}"]`);
+    if (!el || el.value === toLocal(was)) return null;
+    return el.value ? new Date(el.value).toISOString() : '';
+  };
+  const events: Record<string, Record<string, string>> = {};
+  for (const ev of plan.value.events) {
+    const mine: Record<string, string> = {};
+    for (const k of setKeys(ev)) { const v = value(`d:${ev.id}:${k}`, ev.dates[k]); if (v !== null) mine[k] = v; }
+    if (Object.keys(mine).length) events[ev.id] = mine;
+  }
+  const dates: Record<string, unknown> = { events };
+  const start = value('d:edition:startDate', plan.value.startDate);
+  const end = value('d:edition:endDate', plan.value.endDate);
+  if (start !== null) dates.startDate = start;
+  if (end !== null) dates.endDate = end;
+  const params = fieldsOf(formEl.value);
+  params.set('dates', JSON.stringify(dates));
+  busy.value = true;
+  const r = await postTo(`/series/${d.value.sr.slug}/new-edition`, params);
+  busy.value = false;
+  sayReply(r);
+  if (r && r.ok !== false && typeof r.to === 'string') await router.push(r.to);
+}
 </script>
 
 <template>
@@ -62,7 +120,7 @@ const onSubmit = submitter(async (r) => {
     </a></div>
   </div>
 
-  <form :key="`${d.method}-${d.from ? d.from.id : 0}`" method="post" :action="`/series/${d.sr.slug}/new-edition`" class="card">
+  <form ref="formEl" :key="`${d.method}-${d.from ? d.from.id : 0}`" method="post" :action="`/series/${d.sr.slug}/new-edition`" class="card" @submit="onFormSubmit" @input="plan = null" @change="plan = null">
     <input type="hidden" name="_csrf" :value="csrf"><input type="hidden" name="method" :value="d.method">
     <div class="card-body">
       <div v-if="d.method === 'copy'" class="mb-3"><label class="form-label" for="ne-from">{{ t('Copy from') }}</label>
@@ -89,8 +147,41 @@ const onSubmit = submitter(async (r) => {
         </div>
       </template>
     </div>
-    <div class="card-footer text-end"><a class="btn btn-link" :href="`/${d.sr.slug}`">{{ t('Cancel') }}</a><button class="btn btn-primary" type="submit">{{ t('Create edition') }}</button></div>
+    <div class="card-footer text-end"><a class="btn btn-link" :href="`/${d.sr.slug}`">{{ t('Cancel') }}</a>
+      <button v-if="d.method === 'copy'" class="btn btn-primary" type="submit" :disabled="busy"><i class="ti ti-eye me-1"></i>{{ t('Preview') }}</button>
+      <button v-else class="btn btn-primary" type="submit">{{ t('Create edition') }}</button>
+    </div>
+  </form>
+
+  <!-- The copy's summary: what will be made, and every date to check or change -->
+  <form v-if="plan && d.method === 'copy'" ref="summaryEl" class="card mt-3 z-copy-plan" @submit.prevent="create">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-list-check me-2"></i>{{ t('Summary') }}</h3></div>
+    <div class="card-body">
+      <div class="mb-1"><span class="fw-medium">{{ plan.title }}</span> <span class="text-secondary text-break">{{ plan.path }}</span></div>
+      <div class="text-secondary small mb-3">{{ t('Copied from {from}', { from: plan.from }) }}</div>
+      <div class="d-flex flex-wrap gap-1 mb-3"><span v-for="(p, i) in plan.partLabels" :key="i" class="badge bg-secondary-lt text-wrap text-start"><i class="ti ti-check me-1"></i>{{ t(p) }}</span></div>
+      <div class="row g-2 mb-3">
+        <div class="col-12 col-sm-6 col-lg-3"><label class="form-label small mb-1" for="cp-ed-start">{{ t('Edition starts') }}</label><input class="form-control form-control-sm" type="datetime-local" id="cp-ed-start" name="d:edition:startDate" :value="toLocal(plan.startDate)"></div>
+        <div class="col-12 col-sm-6 col-lg-3"><label class="form-label small mb-1" for="cp-ed-end">{{ t('Edition ends') }}</label><input class="form-control form-control-sm" type="datetime-local" id="cp-ed-end" name="d:edition:endDate" :value="toLocal(plan.endDate)"></div>
+      </div>
+      <div class="form-label">{{ tn('{n} event', '{n} events', plan.events.length) }}</div>
+      <div v-for="ev in plan.events" :key="ev.id" class="z-copy-plan-ev">
+        <div class="fw-medium">{{ ev.title }}</div>
+        <div class="d-flex flex-wrap gap-1 my-1"><span v-for="w in ev.wikis" :key="w.wiki" class="badge bg-blue-lt">{{ w.label }}</span></div>
+        <div v-if="setKeys(ev).length" class="row g-2">
+          <div v-for="k in setKeys(ev)" :key="k" class="col-12 col-sm-6 col-lg-3"><label class="form-label small mb-1" :for="`cp-${ev.id}-${k}`">{{ t(plan.dateLabels[k]) }}</label><input class="form-control form-control-sm" type="datetime-local" :id="`cp-${ev.id}-${k}`" :name="`d:${ev.id}:${k}`" :value="toLocal(ev.dates[k])"></div>
+        </div>
+        <div v-else class="text-secondary small">{{ t('No dates') }}</div>
+      </div>
+    </div>
+    <div class="card-footer text-end"><button class="btn btn-link" type="button" @click="plan = null">{{ t('Back') }}</button><button class="btn btn-primary" type="submit" :disabled="busy"><i class="ti ti-check me-1"></i>{{ t('Create edition') }}</button></div>
   </form>
 </div></div>
 </div>
 </template>
+
+<style scoped>
+.z-copy-plan-ev { min-width: 0; }
+.z-copy-plan-ev + .z-copy-plan-ev { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--tblr-border-color); }
+.z-copy-plan-ev .fw-medium { overflow-wrap: anywhere; }
+</style>

@@ -172,7 +172,7 @@ async function saveWikiConfig(req: Req, c: EventContext): Promise<Loose> {
   const baseline = form.parse({ ...eventForm, type }, { type, wikiAllowed: () => true });
   const typeValues = JSON.parse(parsed.settings.typeConfig);
   const baseType = JSON.parse(baseline.settings.typeConfig);
-  const locked = Object.entries(await inherit.rulesFor(c.contest)).filter(([, r]) => r.mode === 'locked').map(([k]) => `settings.${k}`);
+  const locked = Object.entries(await inherit.rulesFor(c.contest)).filter(([, r]) => r.mode === 'locked').map(([k]) => (inherit.KEYS[k].store === 'contest' ? `contest.${k}` : `settings.${inherit.KEYS[k].column || k}`));
   const chosen = [
     ...Object.keys(parsed.contest).filter((k) => !same(parsed.contest[k], baseline.contest[k])).map((k) => `contest.${k}`),
     ...Object.keys(parsed.settings).filter((k) => k !== 'typeConfig' && !same(parsed.settings[k], baseline.settings[k])).map((k) => `settings.${k}`),
@@ -271,6 +271,19 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
     eventWide(c, 'editEvent');
     try {
       await inherit.follow({ actorId: req.user!.id, contest: c.contest, key: String((req.body || {}).key || '') });
+      return { ok: true, success: say('Saved.') };
+    } catch (err) {
+      if (!(err instanceof inherit.InheritError)) throw err;
+      return { ok: false, danger: say(err.message) };
+    }
+  });
+
+  // Refuse the series' or edition's update for one setting: the event keeps its current value as its own.
+  app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/config/keep', async (req, reply) => {
+    const c = await orgEvent(req as Req, reply, 'editEvent');
+    eventWide(c, 'editEvent');
+    try {
+      await inherit.keepOwn({ actorId: req.user!.id, contest: c.contest, key: String((req.body || {}).key || '') });
       return { ok: true, success: say('Saved.') };
     } catch (err) {
       if (!(err instanceof inherit.InheritError)) throw err;

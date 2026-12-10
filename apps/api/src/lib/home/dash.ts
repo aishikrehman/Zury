@@ -2,7 +2,7 @@
 // by the page; here are the facts.
 import type { FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
-import { submission } from '@zury/core';
+import { submission, participation } from '@zury/core';
 import { CARD_SELECT } from './cards';
 import { month } from './calendar';
 import { eventProject } from '../../eventLook';
@@ -246,6 +246,12 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
     return { contest: brief(c), endDate: c.endDate, roles: e.roles, tags, today: countOf(todayRows as Loose[], c.id), waiting, people: countOf(peopleRows as Loose[], c.id) };
   }).filter((r) => r.tags.length && r.contest.status !== 'completed')
     .sort((a, b) => Math.min(...a.tags.map((x) => ORDER.indexOf(x)), 9) - Math.min(...b.tags.map((x) => ORDER.indexOf(x)), 9) || new Date(b.endDate || 0).getTime() - new Date(a.endDate || 0).getTime());
+  // Entries one may still take back: the event allows it and their review has not started (submission.reviewStartedIds).
+  const open = mine.items.filter((s) => submission.WITHDRAWABLE.includes(s.status) && !['completed', 'archived', 'cancelled'].includes(s.contest.status)
+    && ['participant', 'both'].includes(String((participation.read(s.contest.settings || {}) as Loose).rules?.withdraw)));
+  const openIds = open.map((s) => s.id);
+  const started = await submission.reviewStartedIds(openIds);
+  const canWithdraw = new Set<number>(openIds.filter((id) => !started.has(id)));
   const wordsOn = (s: Loose | null | undefined) => !!(s && (s.wordCountEnabled || ['words', 'both'].includes(s.rankBy)));
   const organizersOnly = (s: Loose | null | undefined) => String((s && s.participation) || '').includes('"submitVia":"organizers"');
   return {
@@ -254,7 +260,7 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
     notable: notableRows.map((x) => ({ title: x.title, status: x.status, contest: { id: x.contest.id, title: x.contest.title, path: x.contest.path || `/contest/${x.contest.id}` }, comment: x.reviews[0] ? x.reviews[0].comment : '' })),
     mine: {
       counts: mine.counts, total: mine.total, approvedWords: mine.approvedWords,
-      items: mine.items.map((s) => ({ id: s.id, contestId: s.contestId, title: s.title, url: s.url, status: s.status, wordCount: s.wordCount, submittedAt: s.submittedAt, reviews: s.reviews, contest: { id: s.contest.id, title: s.contest.title, status: s.contest.status, path: s.contest.path || `/contest/${s.contest.id}`, words: wordsOn(s.contest.settings), organizersOnly: organizersOnly(s.contest.settings) } })),
+      items: mine.items.map((s) => ({ id: s.id, contestId: s.contestId, title: s.title, url: s.url, status: s.status, wordCount: s.wordCount, submittedAt: s.submittedAt, reviews: s.reviews, canWithdraw: canWithdraw.has(s.id), contest: { id: s.contest.id, title: s.contest.title, status: s.contest.status, path: s.contest.path || `/contest/${s.contest.id}`, words: wordsOn(s.contest.settings), organizersOnly: organizersOnly(s.contest.settings) } })),
     },
     filters: mineFilters,
     withdrawable: submission.WITHDRAWABLE,

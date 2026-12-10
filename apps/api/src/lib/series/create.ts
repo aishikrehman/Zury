@@ -21,13 +21,6 @@ export function newForm(type: string): Loose {
 }
 
 /** The type of a series' events (its first live event's), so a new one in it has that type. */
-export async function seriesTypeOf(slug: string): Promise<string | null> {
-  const sr = await prisma.eventSeries.findFirst({ where: { slug, deletedAt: null }, select: { id: true } });
-  if (!sr) return null;
-  const c = await prisma.contest.findFirst({ where: { deletedAt: null, OR: [{ seriesId: sr.id }, { editionOf: { seriesId: sr.id } }] }, orderBy: { id: 'asc' }, select: { type: true } });
-  return c ? c.type : null;
-}
-
 // What the type list and each type's own fields need (as event-org-config's typesView).
 function typesView(): Loose {
   return Object.fromEntries(Object.entries(EVENT_TYPES).map(([key, td]) => {
@@ -78,10 +71,6 @@ export async function pageData(req: FastifyRequest, { type, form: shown, errors 
 async function seriesFields(tx: Db, series: form.Parsed['series'], title: string, actorId: number, type: string): Promise<{ seriesId: number | null; editionId: number | null }> {
   if (!series) return { seriesId: null, editionId: null };
   let row = await tx.eventSeries.findUnique({ where: { slug: series.slug } });
-  if (row) {
-    const c = await tx.contest.findFirst({ where: { deletedAt: null, OR: [{ seriesId: row.id }, { editionOf: { seriesId: row.id } }] }, orderBy: { id: 'asc' }, select: { type: true } });
-    if (c && c.type !== type) throw new EventError('The events of this series are of another type. Choose that type, or another series.', 'seriesSlug');
-  }
   if (!row) {
     row = await tx.eventSeries.create({ data: { slug: series.slug, title: series.title || title.replace(/\s*(19|20)\d\d\s*/g, ' ').trim() || title } });
     await tx.scopeRole.create({ data: { userId: actorId, role: 'organizer', seriesId: row.id, assignedById: actorId } });

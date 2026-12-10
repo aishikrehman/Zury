@@ -11,6 +11,7 @@ import { say } from '@/lib/toast';
 import EvAvatar from '@/components/event/EvAvatar.vue';
 import EvStats from '@/components/event/EvStats.vue';
 import EvPeopleTable from '@/components/event/EvPeopleTable.vue';
+import EvInviteCard from '@/components/event/EvInviteCard.vue';
 import { SUBMISSION_STATUSES } from '@/lib/entries';
 import { evText, evApi, useEvData } from '@/components/event/evKit';
 import NotFound from '@/pages/NotFound.vue';
@@ -74,6 +75,7 @@ async function announce() {
 <template>
   <NotFound v-if="missing" />
   <div v-else-if="d && d.view === 'about'" class="page-body"><div class="container-xl">
+  <EvInviteCard :event="event" />
   <div class="row row-cards">
     <div class="col-lg-8">
         <div v-if="d.announce" class="z-announce mb-3">
@@ -249,6 +251,7 @@ async function announce() {
 
   <!-- The overview (show.ejs): activity events and events without entries. -->
   <div v-else-if="d && d.view === 'show'" class="page-body"><div class="container-xl">
+    <EvInviteCard :event="event" />
 
     <div v-if="d.signUp && d.signUp.url" class="alert alert-info d-flex align-items-center gap-2"><i class="ti ti-list-check"></i><div class="flex-fill">{{ d.signUp.campaign ? t('Register for the event on Wikimedia, then join here.') : d.signUp.onwiki ? t('Sign up on the event page on the wiki, then join here.') : t('Add your name to the participants list on the wiki.') }}</div><a class="btn btn-sm btn-primary" :href="d.signUp.url" target="_blank" rel="noopener"><i class="ti ti-user-plus me-1"></i>{{ t('Open the wiki page') }}</a></div>
 

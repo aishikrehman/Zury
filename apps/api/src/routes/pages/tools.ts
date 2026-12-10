@@ -4,7 +4,6 @@ import { prisma } from '@zury/db';
 import { eventProject, CONTEST_TYPES, wikiLocalFor } from '../../eventLook';
 import { languageFor } from '../shell';
 import { listPublic, evSync, organizerNames, STATUS_GROUPS, GROUP_TITLES, SORTS, PROJECTS, type Filters } from '../../lib/tools/events';
-import { trackOf, trackHref, parseCode } from '../../lib/tools/tracking';
 import { HttpError } from '../../auth';
 import * as features from '../../features';
 
@@ -82,16 +81,6 @@ export default async function (app: FastifyInstance) {
     };
   });
 
-  // ---- The word count's old address: it is part of the tracking tool now. Answers where to go.
-  const words = async (req: { query: unknown; body?: unknown }) => {
-    const v: Loose = { ...(req.query as Loose), ...((req.body as Loose) || {}) };
-    const ev = ['fountain', 'feather', 'dashboard'].includes(v.source) && v.link ? (v.source === 'dashboard' ? trackOf(v.link) : { kind: v.source, code: parseCode(v.source, v.link) }) : null;
-    if (ev && ev.code) return { go: trackHref(ev) };
-    const keep = ['source', 'wiki', 'category', 'user', 'from', 'to', 'views'].filter((k) => v[k]).map((k) => [k, String(v[k])]);
-    return { go: '/tools/tracking' + (keep.length ? '?' + new URLSearchParams(keep).toString() : '') };
-  };
-  app.get<{ Querystring: Loose }>('/tools/words', async (req) => words(req));
-  app.post<{ Querystring: Loose; Body: Loose }>('/tools/words', async (req) => words(req));
 
   // ---- The copy check's page: only its form (the check runs in the browser). Its wiki starts as one's home wiki.
   app.get('/tools/copy', async (req) => {

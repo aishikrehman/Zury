@@ -57,6 +57,12 @@ export const ASK: Record<string, string> = { email: 'Email', phone: 'Phone', leg
 // The event's rules set on the Review tab (kept with participation).
 export const RULES: Loose = {
   hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', wordsAt: 'reviews', warnLow: 'on', holdDays: '3', holdMax: '3', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
+  // An entry leaving the event takes the event's template off its talk page (or text off the article).
+  untemplate: 'on',
+  // Submitting for someone else: is a reason asked (optional or required), and does the person hear of it.
+  behalfReason: 'optional', behalfNotice: 'on',
+  // Disqualifying by themselves (off unless set): a participant blocked on the event's wiki; one whose last N decided entries were all rejected.
+  wikiBlocked: 'off', rejectStreak: null,
 };
 export const SOURCES: Record<string, string> = {
   none: 'Any article',
@@ -95,8 +101,96 @@ export function read(settings?: Loose | null): Participation {
   };
 }
 
+// --- The details asked when joining (email, phone, names) ---------------------------
+// Kept on the registration (ContestMembership.details), seen by the event's organizers. The person's own
+// copies for next time are on User.profile, put there only when they ask; an event gets a saved one only
+// when they tick "share it" for that event.
+
+// The saved details on a person's profile (strings only).
+export function profileOf(raw: unknown): Record<string, string> {
+  let o: Loose = {};
+  try { o = JSON.parse(String(raw || '{}')) || {}; } catch { o = {}; }
+  return Object.fromEntries(Object.keys(ASK).filter((k) => typeof o[k] === 'string' && o[k].trim()).map((k) => [k, o[k].trim()]));
+}
+
+// A saved detail partly hidden, for showing it back (email: first letter and the domain; phone: last 3 digits).
+export function maskDetail(k: string, v: string): string {
+  const s = String(v || '');
+  if (k === 'email') {
+    const at = s.lastIndexOf('@');
+    return at > 0 ? s.slice(0, 1) + '•'.repeat(Math.min(Math.max(at - 1, 3), 6)) + s.slice(at) : '•••';
+  }
+  if (k === 'phone') {
+    const d = s.replace(/[^\p{Nd}]/gu, '');
+    return (s.trim().startsWith('+') ? '+' : '') + '•'.repeat(Math.min(Math.max(d.length - 3, 3), 10)) + d.slice(-3);
+  }
+  return s;
+}
+
+// One detail's check; null when it is good.
+export function detailError(k: string, v: string): string | null {
+  if (!v) return 'Fill in every detail asked.';
+  if (k === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return 'Enter a valid email address.';
+  if (k === 'phone') {
+    const digits = (v.match(/\p{Nd}/gu) || []).length;
+    if (!/^\+?[\p{Nd}\s().-]+$/u.test(v) || digits < 5 || digits > 20) return 'Enter a valid phone number.';
+  }
+  return null;
+}
+
+// The details from the join (or change) form. For each one asked: the saved one when the person agreed to
+// share it ({k}_share=on), else what they typed ({k}); typed ones go to the profile too when asked ({k}_save=on).
+export function detailAnswers(ask: string[], body: Loose, saved: Record<string, string>): { answers: Record<string, string>; toProfile: Record<string, string>; fromProfile: string[]; error: string | null } {
+  const answers: Record<string, string> = {};
+  const toProfile: Record<string, string> = {};
+  const fromProfile: string[] = [];
+  for (const k of ask) {
+    const useSaved = body[k + '_share'] === 'on' && !!saved[k];
+    const v = useSaved ? saved[k] : String(body[k] || '').trim().slice(0, 200);
+    const error = detailError(k, v);
+    if (error) return { answers, toProfile, fromProfile, error };
+    answers[k] = v;
+    if (useSaved) fromProfile.push(k);
+    else if (body[k + '_save'] === 'on') toProfile[k] = v;
+  }
+  return { answers, toProfile, fromProfile, error: null };
+}
+
+// Adds typed details to the person's profile (the rest of it kept).
+export async function saveToProfile(tx: Db, userId: number, values: Record<string, string>) {
+  if (!Object.keys(values).length) return;
+  let profile: Loose = {};
+  try { profile = JSON.parse((await tx.user.findUnique({ where: { id: userId }, select: { profile: true } }))?.profile || '{}') || {}; } catch { profile = {}; }
+  await tx.user.update({ where: { id: userId }, data: { profile: JSON.stringify({ ...profile, ...values }) } });
+}
+
+// A participant fixes their own registration details (until the event is archived). Only the names of
+// the changed details go to the history, not the values.
+export async function changeDetails({ user, contest, settings, body }: { user: Loose; contest: Loose; settings: Loose | null; body: Loose }): Promise<{ error: string | null; changed: string[] }> {
+  if (contest.status === 'archived') return { error: 'This event is archived; registrations can no longer change.', changed: [] };
+  const p = read(settings);
+  if (!p.ask.length) return { error: 'This event asks for no details.', changed: [] };
+  const m = await prisma.contestMembership.findFirst({ where: { contestId: contest.id, userId: user.id, role: 'participant', status: 'active' }, select: { id: true, details: true } });
+  if (!m) return { error: "You're not a participant in this event.", changed: [] };
+  const saved = profileOf((await prisma.user.findUnique({ where: { id: user.id }, select: { profile: true } }))?.profile);
+  const { answers, toProfile, fromProfile, error } = detailAnswers(p.ask, body || {}, saved);
+  if (error) return { error, changed: [] };
+  let before: Loose = {};
+  try { before = JSON.parse(m.details || '{}') || {}; } catch { before = {}; }
+  const changed = p.ask.filter((k) => String(before[k] || '') !== answers[k]);
+  const audit = await import('./audit');
+  await prisma.$transaction(async (tx) => {
+    if (changed.length) {
+      await tx.contestMembership.update({ where: { id: m.id }, data: { details: JSON.stringify({ ...before, ...answers }) } });
+      await audit.record({ actorId: user.id, contestId: contest.id, action: 'membership.detailsChanged', entityType: 'User', entityId: user.id, details: { username: user.username, fields: changed, fromProfile: fromProfile.filter((k) => changed.includes(k)) } }, tx);
+    }
+    await saveToProfile(tx, user.id, toProfile);
+  });
+  return { error: null, changed };
+}
+
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const lines = (v: unknown): string[] => str(v).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+const lines =(v: unknown): string[] => str(v).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 
 // Review checklist: one question per line; "| yes" after it when a Yes rejects the entry (else a No does).
 export function parseChecklist(text: unknown): ChecklistItem[] {
@@ -128,6 +222,11 @@ export function parse(body: Loose, errors: Record<string, string>) {
     jurorRemoved: ruleIn('jurorRemoved', ['keep', 'delete']),
     blind: ruleIn('blind', ['auto', 'on', 'off']),
     withdraw: ruleIn('withdraw', ['off', 'reviewers', 'participant', 'both']),
+    untemplate: ruleIn('untemplate', ['on', 'off']),
+    behalfReason: ruleIn('behalfReason', ['optional', 'required']),
+    behalfNotice: ruleIn('behalfNotice', ['on', 'off']),
+    wikiBlocked: ruleIn('wikiBlocked', ['off', 'on']),
+    rejectStreak: /^\d{1,2}$/.test(String(body.rule_rejectStreak || '')) && Number(body.rule_rejectStreak) >= 2 ? Math.min(Number(body.rule_rejectStreak), 50) : null,
     editors: ruleIn('editors', ['organizers', 'staff']),
     results: ruleIn('results', ['always', 'afterReview', 'manual']),
     reviewerNames: ruleIn('reviewerNames', ['yes', 'no']),
@@ -322,7 +421,7 @@ export async function importParticipants({ actorId, contest, settings }: { actor
     const roles = await membership.activeRoles(contest.id, user.id);
     if (roles.includes('participant')) continue;
     try {
-      await membership.addMember({ actorId, contest, settings, user, role: 'participant' });
+      await membership.addMember({ actorId, contest, settings, user, role: 'participant', source: p.mode });
       added += 1;
     } catch {
       missing.push(name);

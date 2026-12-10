@@ -10,7 +10,7 @@ import * as participation from './participation';
 import { jurorsFor } from './assignment';
 import { markSeen, running } from './articleWatch';
 import { repin } from './submission';
-import { hiddenMode, archivedFor, resultsFinal } from '../events/context';
+import { hiddenMode, archivedFor, resultsFinal, reviewsLocked } from '../events/context';
 import type { Loose } from '../types';
 const pathOf = (contest: Loose): string => contest.path || `/contest/${contest.id}`;
 
@@ -143,6 +143,115 @@ function decide(reviews: Loose[], settings: Loose): { status: string; score: num
       return { status: 'rejected', score };
     }
   }
+}
+
+// ---- Set by hand: an organizer's final score and/or decision for an entry, with a reason. Kept in the
+// entry's metadata as `override` ({ score, decision, reason, by, byId, at, round, jury }), apart from the
+// reviews; `jury` is what the reviews make of it ({ status, score }). The entry's own status and score
+// columns carry the final value, so results, rankings, statistics and exports read it as they are.
+// An override belongs to the round it was set in: the next round starts from the jury again.
+const OVERRIDABLE = ['pending', 'validated', 'under_review', 'approved', 'rejected'];
+const OVERRIDE_DECISIONS = ['approved', 'rejected'];
+type Override = { score: number | null; decision: string | null; reason: string; by: string; byId: number; at: string; round: number | null; jury: { status: string; score: number | null } };
+const metaOf = (s: Loose): Loose => { try { return (typeof s.metadata === 'string' ? JSON.parse(s.metadata || '{}') : s.metadata) || {}; } catch { return {}; } };
+function overrideOf(s: Loose): Override | null {
+  const o = metaOf(s).override;
+  if (!o || typeof o !== 'object' || !String(o.reason || '').trim()) return null;
+  if (o.round != null && s.round != null && Number(o.round) !== Number(s.round)) return null;
+  return o as Override;
+}
+const scoreRule = (settings: Loose): boolean => ['stars', 'number'].includes(settings.reviewMethod) || settings.decisionRule === 'score';
+// The final { status, score } from the jury's: the override's values where it has them. A score set by hand
+// without a decision decides by the pass mark where the event decides by score.
+function finalOf(o: Override, jury: { status: string; score: number | null }, settings: Loose): { status: string; score: number | null } {
+  const score = o.score != null ? Number(o.score) : jury.score;
+  const status = o.decision && OVERRIDE_DECISIONS.includes(o.decision) ? o.decision
+    : o.score != null && scoreRule(settings || {}) && settings.reviewMethod !== 'rank' ? (Number(o.score) >= (Number(settings.passScore) || 0) ? 'approved' : 'rejected')
+    : jury.status;
+  return { status, score };
+}
+/**
+ * What to write when the reviews decide an entry again: the jury's { status, score }, or, with an override,
+ * the override's final values and the jury's kept beside it (metadata). Every place that re-decides uses it.
+ */
+function settled(s: Loose, next: { status: string; score: number | null }, settings: Loose): { status: string; score: number | null; metadata?: string } {
+  const o = s ? overrideOf(s) : null;
+  if (!o) return { status: next.status, score: next.score };
+  const m = metaOf(s);
+  m.override = { ...o, jury: { status: next.status, score: next.score } };
+  return { ...finalOf(o, next, settings), metadata: JSON.stringify(m) };
+}
+// The jury's own value for an entry right now (from its reviews; none: as it was before any override).
+async function juryValue(db: Prisma.TransactionClient | typeof prisma, s: Loose, settings: Loose): Promise<{ status: string; score: number | null }> {
+  const reviews = await db.review.findMany({ where: { submissionId: s.id }, orderBy: { createdAt: 'asc' } });
+  if (reviews.length) return decide(reviews, settings);
+  const o = overrideOf(s);
+  return o && o.jury ? o.jury : { status: s.status, score: s.score ?? null };
+}
+const fmtScore = (n: number | null | undefined): string => (n == null ? '–' : String(Math.round(Number(n) * 100) / 100));
+// The score an organizer may set: within the event's range (stars 0–5, a number in its range, marks up to their total).
+function checkScore(settings: Loose, raw: unknown): number | null {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const n = Number(String(raw).trim().replace(',', '.'));
+  if (!Number.isFinite(n) || n < 0) throw new ReviewError('Give a score of 0 or more.');
+  const method = settings.reviewMethod;
+  if (method === 'yesno') throw new ReviewError('This event has no score; set the decision instead.');
+  if (method === 'stars' && n > 5) throw new ReviewError('Give half a star to five stars.');
+  if (method === 'number' && ((settings.scoreMin != null && n < settings.scoreMin) || (settings.scoreMax != null && n > settings.scoreMax))) throw new ReviewError('The score is outside the allowed range.');
+  return Math.round(n * 100) / 100;
+}
+
+/** An organizer sets an entry's final score and/or decision by hand, with a reason (history and audit log). */
+async function setOverride({ actor, contest, settings, submissionId, score, decision, reason, permissions = null }: Loose): Promise<{ status: string; score: number | null }> {
+  if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
+  const why = String(reason || '').trim();
+  if (!why) throw new ReviewError('Give a reason for setting it by hand.');
+  if (why.length > 500) throw new ReviewError('Keep the reason to 500 characters.');
+  const dec = decision ? String(decision) : '';
+  if (dec && !OVERRIDE_DECISIONS.includes(dec)) throw new ReviewError('Unknown decision.');
+  const sc = checkScore(settings, score);
+  if (sc == null && !dec) throw new ReviewError('Set a score or a decision.');
+  return txRetry(async (tx) => {
+    const s = await tx.submission.findFirst({ where: { id: submissionId, contestId: contest.id } });
+    if (!s) throw new ReviewError('That entry no longer exists.', 404);
+    if (!OVERRIDABLE.includes(s.status)) throw new ReviewError('This entry cannot be decided now.');
+    const jury = await juryValue(tx, s, settings);
+    const o: Override = { score: sc, decision: dec || null, reason: why, by: actor.username, byId: actor.id, at: new Date().toISOString(), round: s.round ?? null, jury };
+    const fin = finalOf(o, jury, settings);
+    const m = metaOf(s);
+    const was = overrideOf(s);
+    m.override = o;
+    const label = (v: { status: string; score: number | null }) => `${v.status} · ${fmtScore(v.score)}`;
+    await tx.submission.update({
+      where: { id: s.id },
+      data: { status: fin.status, score: fin.score, metadata: JSON.stringify(m), history: { create: { actorId: actor.id, action: 'override_set', previousValue: label({ status: s.status, score: s.score }), newValue: label(fin), note: why } } },
+    });
+    await audit.record({ actorId: actor.id, contestId: contest.id, action: 'submission.override_set', entityType: 'Submission', entityId: s.id, details: { title: s.title, from: { status: s.status, score: s.score }, to: fin, jury, reason: why, note: why, replaced: was ? { score: was.score, decision: was.decision, reason: was.reason } : null } }, tx);
+    return fin;
+  });
+}
+
+/** The override taken away: the entry goes back to the jury's value (history and audit log). */
+async function clearOverride({ actor, contest, settings, submissionId, permissions = null }: Loose): Promise<{ status: string; score: number | null }> {
+  if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
+  return txRetry(async (tx) => {
+    const s = await tx.submission.findFirst({ where: { id: submissionId, contestId: contest.id } });
+    if (!s) throw new ReviewError('That entry no longer exists.', 404);
+    const o = overrideOf(s);
+    if (!o) throw new ReviewError('Nothing was set by hand on this entry.');
+    const jury = await juryValue(tx, s, settings);
+    const m = metaOf(s);
+    delete m.override;
+    const keepStatus = !OVERRIDABLE.includes(s.status);
+    const label = (v: { status: string; score: number | null }) => `${v.status} · ${fmtScore(v.score)}`;
+    const next = keepStatus ? { status: s.status, score: s.score } : jury;
+    await tx.submission.update({
+      where: { id: s.id },
+      data: { status: next.status, score: next.score, metadata: JSON.stringify(m), history: { create: { actorId: actor.id, action: 'override_removed', previousValue: label({ status: s.status, score: s.score }), newValue: label(next), note: o.reason.slice(0, 500) } } },
+    });
+    await audit.record({ actorId: actor.id, contestId: contest.id, action: 'submission.override_removed', entityType: 'Submission', entityId: s.id, details: { title: s.title, from: { status: s.status, score: s.score }, to: next, removed: { score: o.score, decision: o.decision, reason: o.reason, by: o.by } } }, tx);
+    return next;
+  });
 }
 
 /**
@@ -320,6 +429,7 @@ async function releaseStaleHolds(contestId: number): Promise<void> {
 type Block = string | { text: string; name: string } | null;
 async function reviewBlock(settings: Loose, submission: Loose, actorId: number, { contest = null, permissions = null }: { contest?: Loose | null; permissions?: Set<string> | null } = {}): Promise<Block> {
   if (contest && archivedFor(contest, permissions)) return 'This event is over: it can no longer change.';
+  if (contest && reviewsLocked(contest, settings)) return 'The results are out: reviews are locked.';
   if (submission.reviews.some((r: Loose) => r.jurorId === actorId)) return null;
   const organizer = permissions && (permissions.has('manageEvent') || permissions.has('manageAppeals'));
   { const h = holdOf(submission); if (h && h.byId && h.byId !== actorId && !organizer) return { text: '{name} is considering this entry.', name: h.by }; }
@@ -413,7 +523,10 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
       create: { ...data, contestId: contest.id, submissionId: submission.id, jurorId: actor.id },
     });
     const reviews = await tx.review.findMany({ where: { submissionId: submission.id }, orderBy: { createdAt: 'asc' } });
-    const { status, score } = decide(reviews, settings);
+    // An organizer's override (set by hand) keeps the final value; the jury's is kept beside it.
+    const fresh = await tx.submission.findUnique({ where: { id: submission.id }, select: { id: true, metadata: true, round: true, status: true, score: true } });
+    const fin = settled(fresh || submission, decide(reviews, settings), settings);
+    const { status, score } = fin;
     // Reviewers newly disagreeing on it: the organizers hear (once, when it starts).
     if (disagreement(reviews, settings) && !disagreement(submission.reviews, settings)) {
       const orgs = await tx.contestMembership.findMany({ where: { contestId: contest.id, role: 'organizer', status: 'active', userId: { not: actor.id } }, select: { userId: true } });
@@ -425,12 +538,13 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
         contestId: contest.id,
       }, tx);
     }
-    if (status !== submission.status || score !== submission.score) {
+    if (status !== submission.status || score !== submission.score || fin.metadata) {
       await tx.submission.update({
         where: { id: submission.id },
         data: {
           status,
           score,
+          ...(fin.metadata && { metadata: fin.metadata }),
           ...(status !== submission.status && {
             history: { create: { actorId: actor.id, action: 'reviewed', previousValue: submission.status, newValue: status, note: `${reviews.length}/${required}` } },
           }),
@@ -505,6 +619,8 @@ async function resolveAppeal({ actor, contest, appealId, action, response, permi
     const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: upheld ? 'upheld' : 'dismissed', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
     if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
     if (upheld) await tx.review.deleteMany({ where: { submissionId: appeal.submissionId } });
+    // The appeal won: a score or decision set by hand gives way (kept in the history). Dismissed: it stays.
+    if (upheld) await dropOverrideForAppeal(tx, actor, contest, appeal.submission);
     const status = upheld ? 'under_review' : previous;
     await tx.submission.update({
       where: { id: appeal.submissionId },
@@ -521,6 +637,16 @@ async function resolveAppeal({ actor, contest, appealId, action, response, permi
   });
 }
 
+// An accepted (or upheld) appeal takes away an organizer's override: an entry-history row and an audit row say so.
+async function dropOverrideForAppeal(tx: Prisma.TransactionClient, actor: Loose, contest: Loose, sub: Loose): Promise<void> {
+  const m = metaOf(sub);
+  if (!m.override) return;
+  const o = m.override as Loose;
+  delete m.override;
+  await tx.submission.update({ where: { id: sub.id }, data: { metadata: JSON.stringify(m), history: { create: { actorId: actor.id, action: 'override_removed', previousValue: `${sub.status} · ${fmtScore(sub.score)}`, newValue: 'appeal', note: `Removed by accepted appeal. Was: ${String(o.reason || '').slice(0, 400)}` } } } });
+  await audit.record({ actorId: actor.id, contestId: contest.id, action: 'submission.override_removed', entityType: 'Submission', entityId: sub.id, details: { title: sub.title, note: 'removed by accepted appeal', removed: { score: o.score, decision: o.decision, reason: o.reason, by: o.by }, byAppeal: true } }, tx);
+}
+
 // The reviewer (or an organizer) accepts the entry: its reviews become "accept" and it is decided as accepted.
 async function acceptOnAppeal({ actor, contest, appealId, response, settings }: Loose): Promise<void> {
   settings = settings || await prisma.contestSettings.findUnique({ where: { contestId: contest.id } });
@@ -528,6 +654,8 @@ async function acceptOnAppeal({ actor, contest, appealId, response, settings }: 
     const appeal = await tx.appeal.findFirst({ where: { id: appealId, contestId: contest.id, status: 'open' }, include: { submission: true } });
     if (!appeal || appeal.submission.status !== 'appealed') throw new ReviewError('That appeal is already closed.');
     const sid = appeal.submissionId;
+    // The appeal wins over a score or decision set by hand (kept in the history).
+    await dropOverrideForAppeal(tx, actor, contest, appeal.submission);
     const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: 'upheld', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
     if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
     // A reject turned accept gets an accept's points: 1 in Yes/No, at least the pass mark for a score.
@@ -605,7 +733,7 @@ async function redecide(submissionId: number, settings: Loose): Promise<void> {
   const s = await prisma.submission.findUnique({ where: { id: submissionId } });
   const left = await prisma.review.findMany({ where: { submissionId }, orderBy: { createdAt: 'asc' } });
   const next = left.length ? decide(left, settings) : { status: 'pending', score: null };
-  if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: { status: next.status, score: next.score } });
+  if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: settled(s, next, settings) });
 }
 
 // One review deleted; the entry is decided again from the reviews left. False when there was no such review.
@@ -684,13 +812,15 @@ async function createAppeal({ user, contest, settings, submission, reason }: Loo
 async function deleteReviews({ contestId, settings, ids, actorId, higher }: { contestId: number; settings: Loose; ids: unknown; actorId: number; higher: boolean }): Promise<number> {
   const list = ([] as unknown[]).concat(ids || []).map(Number).filter(Number.isInteger).slice(0, 500);
   const where = { contestId, submissionId: { in: list }, ...(higher ? {} : { jurorId: actorId }) };
+  // Reviewers' own reviews stay once the results are out (until an organizer reopens reviews).
+  if (!higher && reviewsLocked(await prisma.contest.findUnique({ where: { id: contestId }, select: { resultsPublishedAt: true } }), settings)) throw new ReviewError('The results are out: reviews are locked.', 409);
   const gone = await prisma.review.findMany({ where, select: { submissionId: true } });
   await prisma.review.deleteMany({ where });
   for (const id of new Set(gone.map((g) => g.submissionId))) {
     const s = await prisma.submission.findUnique({ where: { id } });
     const left = await prisma.review.findMany({ where: { submissionId: id }, orderBy: { createdAt: 'asc' } });
     const next = left.length ? decide(left, settings) : { status: 'pending', score: null };
-    if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id }, data: { status: next.status, score: next.score } });
+    if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id }, data: settled(s, next, settings) });
   }
   return gone.length;
 }
@@ -700,8 +830,9 @@ export {
   bulkSave, redecide, deleteReview, reopenEntry, setFave, flagEntry,
   REVIEWABLE, DECISIONS, METHODS, DECISION_RULES, QUEUE_SORTS, HOLD_DAYS, LOCK_MS, ReviewError,
   markScheme, scoreMarks, verdict, pointsGap, disagreement, assignedMode, decide,
+  OVERRIDABLE, overrideOf, settled, setOverride, clearOverride,
   queue, queuePage, juryActivity, entryForReview,
   holdOf, holdRules, releaseStaleHolds, reviewBlock, takeLock, releaseLock, locksAmong,
   saveReview, progress, appealRights, resolveAppeal, appeals, handOver, handOverChoices,
 };
-export type { Block };
+export type { Block, Override };

@@ -68,7 +68,7 @@ export default async function organizerRoutes(app: FastifyInstance) {
       org.team(found),
     ]);
     const inTeam = new Set(members.map((m) => m.user.id));
-    const team = [...members.map((m) => ({ username: m.user.username, role: m.role === 'admin' ? 'Administrator' : 'Member' })), ...people.filter((u) => !inTeam.has(u.id)).map((u) => ({ username: u.username, role: 'Organizer' }))];
+    const team = [...members.map((m) => ({ username: m.user.username, avatarUrl: m.user.avatarUrl || null, role: m.role === 'admin' ? 'Administrator' : 'Member' })), ...people.filter((u) => !inTeam.has(u.id)).map((u) => ({ username: u.username, avatarUrl: u.avatarUrl || null, role: 'Organizer' }))];
     const entryCounts: Record<number, { entries: number; accepted: number }> = {};
     if (events.length) {
       const rows = await prisma.submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: events.map((c) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } });

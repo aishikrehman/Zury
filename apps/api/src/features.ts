@@ -28,7 +28,7 @@ let cache: Features | null = null;
 let loadedAt = 0;
 
 async function load(): Promise<Features> {
-  const rows = await prisma.siteSetting.findMany().catch(() => []);
+  const rows = await prisma.siteSetting.findMany({ where: { NOT: [{ key: { startsWith: 'eventDraft:' } }, { key: { startsWith: 'results:' } }] } }).catch(() => []);
   const raw = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const out: Features = {};
   for (const [k, def] of Object.entries(SWITCHES)) out[k] = raw[k] === undefined ? def[3] : raw[k] === 'on';

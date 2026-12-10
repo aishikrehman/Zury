@@ -12,6 +12,7 @@ import { notOver, judgedWikis, canJudge } from '../review';
 import { eventFor, signedIn, notFound, say, type Loose, type PReq } from '../../lib/event-part/common';
 import { checkEvent, flagsOf } from '../../lib/event-part/patrolWatch';
 import { statsPrivacy } from '../../lib/event-public/stats';
+import { untemplateLater } from '../../lib/event-part/untemplate';
 
 type R = { Params: { id: string; sid?: string; aid?: string }; Querystring: Loose; Body: Loose };
 const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
@@ -169,6 +170,7 @@ export default async function eventPartPatrol(app: FastifyInstance) {
       }
       if (!c.permissions.has('manageEvent')) throw forbidden();
       await subSvc.changeStatus({ actor: req.user, submission: s1, contestId: c.contest.id, status: 'withdrawn', note: 'Removed from the Patrol room' });
+      if (s1.status !== 'withdrawn') untemplateLater({ req, contest: c.contest, settings: c.settings, base: c.base, subs: [s1] });
       return { ok: true, success: say('Removed from the event.') };
     });
   }

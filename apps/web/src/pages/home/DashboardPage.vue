@@ -36,15 +36,16 @@ async function load() {
 watch(() => route.query, () => { if (route.path === '/dashboard') load(); }, { immediate: true });
 
 // "Worth improving": quick checks on one's latest accepted articles (sources, categories, links, markup
-// errors), asked for once after the page has drawn; shown only when something is found.
+// errors), asked for at once alongside the page's own data (a small answer); shown only when something is found.
 const hints = shallowRef<{ title: string; url: string; edit: string; issues: string[]; contest: { title: string; path: string } }[]>([]);
-let hintsAsked = false;
-watch(D, (d) => {
-  if (!d || hintsAsked) return;
-  hintsAsked = true;
-  api<{ items: any[] }>('/api/dashboard/hints.json').then((r) => { hints.value = r.items || []; }).catch(() => { /* none shown */ });
-});
-const ISSUE: Record<string, string> = { norefs: 'No references', nocat: 'No categories', fewlinks: 'Few links' };
+api<{ items: any[] }>('/api/dashboard/hints.json').then((r) => { hints.value = r.items || []; }).catch(() => { /* none shown */ });
+// An event left half made in the create form (saved as it was filled in): a link back to it.
+const unfinished = shallowRef<{ title: string; href: string } | null>(null);
+if (can('createEvent')) {
+  fetch('/api/create-event/draft', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null)).then((r) => { unfinished.value = r?.draft || null; }).catch(() => { /* none shown */ });
+}
+const ISSUE: Record<string, string> ={ norefs: 'No references', nocat: 'No categories', fewlinks: 'Few links' };
 const issueText = (i: string) => (i.startsWith('lint:') ? t('{n} markup errors', { n: fmt(Number(i.slice(5))) }) : t(ISSUE[i] || i));
 
 const wiki = (w: string | null | undefined) => (w && D.value?.wikiNames?.[w]) || w || '';
@@ -176,6 +177,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
       <h1 class="z-hero-hello">{{ t('Welcome back, {name}', { name: shell.user?.username }) }}</h1>
       <div class="z-hero-acts">
         <a v-if="can('createEvent')" class="btn btn-primary" href="/create/event"><i class="ti ti-plus me-1"></i>{{ t('New event') }}</a>
+        <a v-if="unfinished" class="btn" :href="unfinished.href" :title="unfinished.title || undefined"><i class="ti ti-file-pencil me-1"></i>{{ t('Unfinished event') }}</a>
         <a class="btn" href="/events/active"><i class="ti ti-search me-1"></i>{{ t('Find an event') }}</a>
       </div>
     </div>
@@ -393,7 +395,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
                     <td class="z-m-act">
                       <div class="z-row-actions">
                         <a class="btn btn-sm btn-ghost-secondary btn-icon" :href="s.url" target="_blank" rel="noopener" :title="t('Open on wiki')" :aria-label="t('Open on wiki')"><i class="ti ti-world"></i></a>
-                        <form v-if="D.withdrawable.includes(s.status) && !['completed', 'archived', 'cancelled'].includes(g.contest.status)" method="post" :action="`${g.contest.path}/submissions/${s.id}/withdraw`" :data-confirm="t('Withdraw this entry?')" @submit.prevent="withdraw(g.contest.id, s.id)">
+                        <form v-if="s.canWithdraw" method="post" :action="`${g.contest.path}/submissions/${s.id}/withdraw`" :data-confirm="t('Withdraw this entry?')" @submit.prevent="withdraw(g.contest.id, s.id)">
                           <button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" :title="t('Withdraw')" :aria-label="t('Withdraw')"><i class="ti ti-arrow-back-up"></i></button>
                         </form>
                       </div>

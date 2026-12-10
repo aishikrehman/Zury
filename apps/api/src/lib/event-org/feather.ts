@@ -7,6 +7,7 @@ import { prisma } from '@zury/db';
 import { config, urls, audit, lifecycle, improvement } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { setProgress } from './progress';
+import * as syncLog from './syncLog';
 import { addWiki, EventWikiError } from './wikis';
 import { createEvent } from './events';
 import { moveEvent } from './structure';
@@ -97,8 +98,8 @@ async function applyRules(contestId: number, c: Loose): Promise<void> {
 
 /** Feather's jury and organizers as the event's (on this wiki). */
 async function ensurePeople(contestId: number, wiki: string, c: Loose, person: (n: string) => Promise<Loose | null>, actorId: number | null): Promise<void> {
-  for (const name of (c.juries || []) as string[]) { const u = await person(name); if (u) await ensureMember(contestId, u.id, 'jury', wiki, actorId); }
-  for (const name of (c.organizers || []) as string[]) { const u = await person(name); if (u) await ensureMember(contestId, u.id, 'organizer', '', actorId); }
+  for (const name of (c.juries || []) as string[]) { const u = await person(name); if (u) await ensureMember(contestId, u.id, 'jury', wiki, actorId, 'feather'); }
+  for (const name of (c.organizers || []) as string[]) { const u = await person(name); if (u) await ensureMember(contestId, u.id, 'organizer', '', actorId, 'feather'); }
 }
 
 async function syncReviews(contestId: number, submissionId: number, a: Loose, person: (n: string) => Promise<Loose | null>, ensureJury: (id: number) => Promise<void>): Promise<void> {
@@ -132,8 +133,14 @@ export async function sync(eventWiki: Loose, { actorId = null }: { actorId?: num
   if (running.has(eventWiki.id)) throw new FeatherError('This Feather contest is being brought in already. Wait for it to finish.');
   running.add(eventWiki.id);
   setProgress('feather', eventWiki.featherCode, { done: 0, total: 0 });
+  const started = Date.now();
   try {
-    return await syncOnce(eventWiki, actorId);
+    const result = await syncOnce(eventWiki, actorId);
+    await syncLog.record(eventWiki.id, 'feather', { actorId, started, result });
+    return result;
+  } catch (error) {
+    await syncLog.record(eventWiki.id, 'feather', { actorId, started, error });
+    throw error;
   } finally {
     running.delete(eventWiki.id);
     setProgress('feather', eventWiki.featherCode, null);
@@ -165,9 +172,10 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const existing = await prisma.submission.findMany({ where: { contestId, wiki }, select: { id: true, pageKey: true, status: true, wordCount: true, metadata: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
   const juryDone = new Set<number>();
-  const ensureJury = async (id: number) => { if (!juryDone.has(id)) { juryDone.add(id); await ensureMember(contestId, id, 'jury', wiki, actorId); } };
+  const ensureJury = async (id: number) => { if (!juryDone.has(id)) { juryDone.add(id); await ensureMember(contestId, id, 'jury', wiki, actorId, 'feather'); } };
   let added = 0;
   let updated = 0;
+  let decided = 0; // of those, how many got a new decision
 
   for (const a of articles) {
     prog.done = articles.length + added + updated;
@@ -189,11 +197,12 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
       if (have.status !== status || have.wordCount !== words) {
         await prisma.submission.update({ where: { id: have.id }, data: { status, wordCount: words } });
         updated++;
+        if (have.status !== status) decided++;
       }
       await syncReviews(contestId, have.id, a, person, ensureJury);
       continue;
     }
-    await ensureMember(contestId, u.id, 'participant', '', actorId);
+    await ensureMember(contestId, u.id, 'participant', '', actorId, 'feather');
     const created = dateOf(a.wiki_creation_date);
     const row = await prisma.submission.create({
       data: {
@@ -213,7 +222,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   }
 
   await prisma.contestWiki.update({ where: { id: eventWiki.id }, data: { featherSyncedAt: new Date() } });
-  return { added, updated, total: articles.length };
+  return { added, updated, decided, total: articles.length };
 }
 
 /** Lets a wiki of an event follow a Feather contest; adds the wiki to the event when it isn't there yet. */

@@ -2,7 +2,7 @@
 // is in event-org-controls.ts (the header's menu sends it too).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
-import { eventTypes, review, assignment } from '@zury/core';
+import { eventTypes, review } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { i18n } from '@zury/shared';
 import { HttpError } from '../../auth';
@@ -69,29 +69,47 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
       }
     });
 
-  act('/distribute', async (req, c, t) => {
-    // Entries handed out bind the reviewers: in "anyone of them" mode, assignment is turned on first.
-    let note = '';
-    if (!review.assignedMode(c.settings) && !c.wikiScope) {
-      await setAssignment({ actorId: req.user!.id, contest: c.contest, mode: 'assigned' });
-      note = t('Assignment is on: each reviewer now sees only their own entries.') + ' ';
-    }
-    const settings = { ...c.eventSettings, ...(note && { reviewAssignment: 'assigned' }) };
-    const { created, unfilled } = await assignment.distribute({ actor: req.user as Loose, contest: c.contest, settings, wiki: c.wikiScope ? c.wikiScope.wiki : null });
-    return note + (unfilled ? t('{n} assignments made; {m} entries still need more reviewers.', { n: created, m: unfilled }) : t('{n} assignments made.', { n: created }));
-  });
+  // Sharing out, rebalancing and the inactive's entries: sent without a token, the answer is a preview (nothing
+  // saved); sent again with the preview's token, the same plan is saved. If the plan has come out differently
+  // since (entries, reviewers or conflicts changed), nothing is saved and the new preview comes back instead.
+  const planned = (path: string, toJob: (body: Loose) => A.Job, done: (r: Awaited<ReturnType<typeof A.run>>, t: (s: string, v?: Loose) => string) => string) =>
+    app.post<{ Params: Loose & { id: string }; Querystring: Loose; Body: Loose }>(`/events/:id/assignments${path}`, async (req, reply) => {
+      const c = await assignEvent(req as Req, reply);
+      const code = languageFor(req);
+      const t = i18n.translator(code, dictionary(code)) as (s: string, v?: Loose) => string;
+      const body = (req.body || {}) as Loose;
+      const job = toJob(body);
+      const wiki = c.wikiScope ? c.wikiScope.wiki : null;
+      // Entries handed out bind the reviewers: in "anyone of them" mode, sharing out turns assignment on first.
+      const turnOn = job.kind === 'distribute' && !review.assignedMode(c.settings) && !c.wikiScope;
+      const settings = { ...c.eventSettings, ...(turnOn && { reviewAssignment: 'assigned' }) };
+      const prepared = await A.prepare({ contest: c.contest, settings, wiki, job });
+      if (job.kind === 'reassign' && !prepared.inactive.length) return { ok: true, success: say(t('Every reviewer with entries has reviewed in the last {n} days.', { n: job.days })) };
+      if (job.kind === 'overdue' && !prepared.inactive.length) return { ok: true, success: say(t('No entry is overdue.')) };
+      const show = async () => ({ ...(await A.describe({ contest: c.contest, prepared, local: await wikiLocalFor(code), many: c.eventWikis.length > 1 && !c.wikiScope })), turnOn });
+      const token = typeof body.token === 'string' ? body.token : '';
+      if (!token) return { ok: true, preview: await show() };
+      if (token !== prepared.token) return { ok: true, warning: say(t('Something changed since the preview, so nothing was assigned. Check the new preview.')), preview: await show() };
+      let note = '';
+      if (turnOn) {
+        await setAssignment({ actorId: req.user!.id, contest: c.contest, mode: 'assigned' });
+        note = t('Assignment is on: each reviewer now sees only their own entries.') + ' ';
+      }
+      const r = await A.run({ actor: req.user as Loose, contest: c.contest, wiki, prepared });
+      return { ok: true, success: say(note + done(r, t)) };
+    });
 
-  act('/reassign', async (req, c, t) => {
-    const days = Math.max(1, Math.min(90, Number.parseInt(String((req.body || {}).days), 10) || 7));
-    const r = await A.reassignInactive({ actor: req.user as Loose, contest: c.contest, settings: c.eventSettings, wiki: c.wikiScope ? c.wikiScope.wiki : null, days });
-    if (!r.reviewers) return t('Every reviewer with entries has reviewed in the last {n} days.', { n: days });
-    return t('{m} entries of {r} inactive reviewers were given to the others.', { m: r.moved, r: r.reviewers }) + (r.unfilled ? ' ' + t('{n} still need a reviewer.', { n: r.unfilled }) : '');
-  });
+  planned('/distribute', () => ({ kind: 'distribute' }), (r, t) =>
+    r.unfilled ? t('{n} assignments made; {m} entries still need more reviewers.', { n: r.created, m: r.unfilled }) : t('{n} assignments made.', { n: r.created }));
 
-  act('/rebalance', async (req, c, t) => {
-    const r = await A.rebalance({ actor: req.user as Loose, contest: c.contest, settings: c.eventSettings, wiki: c.wikiScope ? c.wikiScope.wiki : null, mode: (req.body || {}).mode === 'equal' ? 'equal' : 'share' });
-    return t('Shared out again: {m} entries changed hands.', { m: r.moved }) + (r.unfilled ? ' ' + t('{n} still need a reviewer.', { n: r.unfilled }) : '');
-  });
+  planned('/reassign', (b) => ({ kind: 'reassign', days: Math.max(1, Math.min(90, Number.parseInt(String(b.days), 10) || 7)) }), (r, t) =>
+    t('{m} entries of {r} inactive reviewers were given to the others.', { m: r.taken, r: r.reviewers }) + (r.unfilled ? ' ' + t('{n} still need a reviewer.', { n: r.unfilled }) : ''));
+
+  planned('/rebalance', (b) => ({ kind: 'rebalance', mode: b.mode === 'equal' ? 'equal' : 'share' }), (r, t) =>
+    t('Shared out again: {m} entries changed hands.', { m: r.moved }) + (r.unfilled ? ' ' + t('{n} still need a reviewer.', { n: r.unfilled }) : ''));
+
+  planned('/overdue', () => ({ kind: 'overdue' }), (r, t) =>
+    t('{m} overdue entries of {r} reviewers were given to the others.', { m: r.taken, r: r.reviewers }) + (r.unfilled ? ' ' + t('{n} still need a reviewer.', { n: r.unfilled }) : ''));
 
   act('/conflicts', async (req, c, t) => {
     const n = await A.addConflict({ actor: req.user as Loose, contest: c.contest, jurorName: (req.body || {}).juror, participantName: (req.body || {}).participant });
@@ -108,6 +126,14 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
     await entryInScope(c, submissionId);
     await A.assign({ actor: req.user as Loose, contest: c.contest, settings: c.eventSettings, submissionId, jurorId: Number((req.body || {}).jurorId) });
     return t('Assigned.');
+  });
+
+  // One unreviewed entry handed from its reviewer to another.
+  act('/:assignmentId/move', async (req, c, t) => {
+    const a = await prisma.reviewAssignment.findFirst({ where: { id: Number(req.params.assignmentId) || 0, contestId: c.contest.id }, select: { submissionId: true } });
+    if (a) await entryInScope(c, a.submissionId);
+    await A.move({ actor: req.user as Loose, contest: c.contest, settings: c.eventSettings, assignmentId: Number(req.params.assignmentId), jurorId: Number((req.body || {}).jurorId) });
+    return t('Given to another reviewer.');
   });
 
   act('/:assignmentId/remove', async (req, c, t) => {

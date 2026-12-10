@@ -8,18 +8,21 @@ import { leaderboard } from './leaderboard';
 import { eventStats, statsPrivacy } from './stats';
 
 // The best accepted photos (by score, then earliest), ranks shared on equal scores.
-async function photoWinners(c: EventContext, wiki: string | null | undefined) {
+// insider: organizers and reviewers also get what was set by hand ({ jury, reason, by }) beside the final score.
+async function photoWinners(c: EventContext, wiki: string | null | undefined, insider = false) {
   const round = c.settings.roundsOn ? c.settings.currentRound : null;
   const subs = await prisma.submission.findMany({
     where: { contestId: c.contest.id, status: 'approved', ...(round && { round }), ...(wiki && { wiki }) },
-    select: { id: true, title: true, score: true, award: true, metadata: true, participant: { select: { username: true } } },
+    select: { id: true, title: true, score: true, award: true, metadata: true, round: true, participant: { select: { username: true } } },
     orderBy: [{ score: 'desc' }, { id: 'asc' }],
     take: 1000,
   });
   const item = (s: Loose) => {
     const f: Loose = json(s.metadata).file || {};
     const th = f.thumbUrl ? String(f.thumbUrl).replace(/\/\d+px-/, '/500px-') : '';
-    return { id: s.id, file: 'File:' + s.title.replace(/^[^:]+:/, ''), title: s.title.replace(/^[^:]+:/, '').replace(/\.[a-z0-9]+$/i, ''), by: s.participant ? s.participant.username : '', score: s.score == null ? null : Number(s.score), award: s.award, th, big: f.thumbUrl ? (f.width >= 1920 ? String(f.thumbUrl).replace(/\/\d+px-/, '/1920px-') : (f.url || f.thumbUrl)) : '' };
+    const o = insider ? review.overrideOf(s) : null;
+    const hand = o ? { jury: o.jury ? o.jury.score : null, reason: o.reason, by: o.by } : null;
+    return { hand, id: s.id, file: 'File:' + s.title.replace(/^[^:]+:/, ''), title: s.title.replace(/^[^:]+:/, '').replace(/\.[a-z0-9]+$/i, ''), by: s.participant ? s.participant.username : '', score: s.score == null ? null : Number(s.score), award: s.award, th, big: f.thumbUrl ? (f.width >= 1920 ? String(f.thumbUrl).replace(/\/\d+px-/, '/1920px-') : (f.url || f.thumbUrl)) : '' };
   };
   const ranked = (list: Loose[], n: number) => {
     const out: Loose[] = []; let rank = 0; let last: unknown;
@@ -54,12 +57,19 @@ export async function resultsModel(c: EventContext): Promise<Loose> {
     for (const r of rows) r.wordsBy = by[r.username] || { approved: 0, pending: 0, rejected: 0 };
     withWordsBy = true;
   }
+  // Organizers and reviewers: how many of each person's entries an organizer set by hand.
+  if (insider && rows.length) {
+    const set = await prisma.submission.findMany({ where: { contestId: c.contest.id, ...(wiki && { wiki }), metadata: { contains: '"override":{' } }, select: { participantId: true, metadata: true, round: true, status: true, score: true } });
+    const n = new Map<number, number>();
+    for (const s of set) if (review.overrideOf(s)) n.set(s.participantId, (n.get(s.participantId) || 0) + 1);
+    for (const r of rows) r.hand = n.get(r.participantId) || 0;
+  }
   // Blind judging: reviewers see the ranking before it is open, but not whose entries they are.
   const blindNow = !open && eventContext.blindFor(c.permissions, c.contest, c.settings);
   const showNames = !blindNow && (!c.settings.anonymousParticipants || insider || open);
   // Without names, the names stay on the server.
-  const out = rows.map((r) => ({ rank: r.rank, username: showNames ? r.username : '', submitted: r.submitted ?? r.entries, entries: r.entries, points: r.points, words: r.words, wordsBy: r.wordsBy || null }));
-  const winners = showRanking && ['photo', 'photowalk'].includes(c.contest.type) ? await photoWinners(c, wiki) : null;
+  const out = rows.map((r) => ({ rank: r.rank, username: showNames ? r.username : '', submitted: r.submitted ?? r.entries, entries: r.entries, points: r.points, words: r.words, wordsBy: r.wordsBy || null, hand: r.hand || 0 }));
+  const winners = showRanking && ['photo', 'photowalk'].includes(c.contest.type) ? await photoWinners(c, wiki, insider) : null;
   if (winners && !showNames) for (const w of [...winners.overall, ...winners.awards.flatMap((a) => a.items)]) w.by = '';
   const p = insider || c.eventSettings.juryStatsEnabled !== false ? await review.progress(c.contest.id, { wiki }) : null;
   return {

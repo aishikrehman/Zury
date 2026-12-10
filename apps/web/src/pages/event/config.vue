@@ -13,6 +13,8 @@ import { th, escapeHtml } from '@/lib/html';
 import { configFormHtml, databasePane } from '@/components/event/orgConfigForm';
 import { initEventFormPage } from '@/components/event/orgFormScripts';
 import { sendForm, msgText, type Reply } from '@/components/event/orgPost';
+import { inheritValueText } from '@/components/event/inheritValue';
+import { initWikiAdd, addWikis, removeWiki } from '@/components/event/orgWikis';
 
 type Any = any;
 const props = defineProps<{ event: Record<string, Any> }>();
@@ -29,19 +31,25 @@ const scopeQ = computed(() => (props.event.wikiScope ? `?scope=${encodeURICompon
 const can = (p: string) => !!(d.value && d.value.can && d.value.can[p]);
 
 const wikiLabel = (db: string) => { const w = (d.value && d.value.wikiNames && d.value.wikiNames[db]) || { name: db, localName: '' }; return `<span title="${escapeHtml(db)}">${escapeHtml(w.name)}</span>${w.localName ? ` <span class="text-secondary">${escapeHtml(w.localName)}</span>` : ''}`; };
-const show = (v: unknown) => (typeof v === 'boolean' ? t(v ? 'Yes' : 'No') : v === null || v === undefined ? '—' : String(v));
-const lockedKeys = computed(() => JSON.stringify(((d.value && d.value.inherited) || []).filter((i: Any) => i.mode === 'locked').map((i: Any) => i.key)));
+const wikiName = (db: string) => { const w = d.value && d.value.wikiNames && d.value.wikiNames[db]; return w ? w.name || db : db; };
+const show = (v: unknown) => inheritValueText(v, t);
+const lockedKeys = computed(() => JSON.stringify(((d.value && d.value.inherited) || []).filter((i: Any) => i.mode === 'locked').flatMap((i: Any) => i.fields || [i.key])));
+// Updates from the series or edition that wait for this event's organizers come first.
+const inheritedList = computed(() => [...((d.value && d.value.inherited) || [])].sort((a: Any, b: Any) => Number(!!b.pending) - Number(!!a.pending)));
+const pendingCount = computed(() => inheritedList.value.filter((i: Any) => i.pending).length);
 
 const formHtml = computed(() => (d.value ? configFormHtml({ d: d.value, base: base.value, eventBase: eventBase.value, action: `${base.value}/config`, submitLabel: 'Save settings' }) : ''));
 // Without the right to change settings, only the Database part shows.
 const dbOnly = computed(() => (d.value && !can('editEvent') ? databasePane(d.value, base.value, eventBase.value) : ''));
+
+const inEvent = (): string[] => ((d.value && d.value.allWikis) || []).map((w: Any) => w.wiki);
 
 async function load() {
   try {
     d.value = await api(`/api/events/${props.event.contest.id}/org/config${scopeQ.value}`);
     gen.value += 1;
     await nextTick();
-    if (box.value) initEventFormPage(box.value);
+    if (box.value) { initEventFormPage(box.value); initWikiAdd(box.value, inEvent()); }
   } catch (e) {
     failed.value = e instanceof ApiError ? e.message : 'Could not load.';
   }
@@ -53,7 +61,7 @@ async function after(r: Reply & { page?: Any; notes?: Any[] }) {
     d.value = r.page;
     gen.value += 1;
     await nextTick();
-    if (box.value) initEventFormPage(box.value);
+    if (box.value) { initEventFormPage(box.value); initWikiAdd(box.value, inEvent()); }
     return;
   }
   if (r.notes && r.notes.length) {
@@ -80,6 +88,10 @@ async function onSubmit(e: Event) {
     return;
   }
   const action = (by && by.getAttribute('formaction')) || form.getAttribute('action') || '';
+  // The Wikis card: several added at once after seeing their codes; a removal after seeing what it touches.
+  if (form.hasAttribute('data-wikis-add')) { if (await addWikis(props.event as Any, form, wikiName)) await load(); return; }
+  const rm = /\/wikis\/(\d+)\/remove$/.exec(action);
+  if (rm) { if (await removeWiki(props.event as Any, form, rm[1], wikiName)) await load(); return; }
   if (action !== form.getAttribute('action')) form.setAttribute('action', action);
   await sendForm(props.event as Any, form, by, after);
 }
@@ -110,16 +122,21 @@ onMounted(() => { setTitle(`Configuration — ${props.event.contest.title}`); vo
       </div>
 
       <div v-if="d.inherited.length" class="card mb-3" id="inherited" :data-locked-settings="lockedKeys">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-hierarchy-2 me-2"></i>{{ t('From the series') }}</h3></div>
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-hierarchy-2 me-2"></i>{{ t('From the series') }}</h3><span v-if="pendingCount" class="badge bg-orange-lt ms-2"><i class="ti ti-refresh me-1"></i>{{ t('{n} updates', { n: pendingCount }) }}</span></div>
         <div class="list-group list-group-flush">
-          <div v-for="i in d.inherited" :key="i.key" class="list-group-item"><div class="row align-items-center g-2">
-            <div class="col"><span class="fw-medium">{{ t(i.label) }}</span>: {{ show(i.following ? i.value : i.own) }}
+          <div v-for="i in inheritedList" :key="i.key" class="list-group-item"><div class="row align-items-center g-2">
+            <div class="col-12 col-sm"><span class="fw-medium">{{ t(i.label) }}</span>: {{ show(i.following && !i.pending ? i.value : i.own) }}
               <div class="text-secondary small">
                 <template v-if="i.mode === 'locked'"><i class="ti ti-lock me-1"></i>{{ t('Locked by {name}; it cannot be changed here.', { name: i.name }) }}</template>
+                <template v-else-if="i.pending"><i class="ti ti-refresh me-1 text-orange"></i>{{ t('{name} changed it: {from} → {to}', { name: i.name, from: show(i.own), to: show(i.value) }) }}</template>
                 <template v-else-if="i.mode === 'optional'">{{ t('{name} suggests {value}.', { name: i.name, value: show(i.value) }) }}</template>
                 <template v-else-if="i.following">{{ t('Default from {name}.', { name: i.name }) }}</template>
                 <template v-else>{{ t('This event’s own value; the default from {name} is {value}.', { name: i.name, value: show(i.value) }) }}</template>
               </div></div>
+            <div v-if="i.pending && can('editEvent')" class="col-auto d-flex gap-2">
+              <form method="post" :action="`${eventBase}/config/follow`"><input type="hidden" name="_csrf" :value="shell.csrfToken"><input type="hidden" name="key" :value="i.key"><button class="btn btn-sm btn-primary" type="submit"><i class="ti ti-check me-1"></i>{{ t('Take it') }}</button></form>
+              <form method="post" :action="`${eventBase}/config/keep`"><input type="hidden" name="_csrf" :value="shell.csrfToken"><input type="hidden" name="key" :value="i.key"><button class="btn btn-sm" type="submit"><i class="ti ti-x me-1"></i>{{ t('Keep mine') }}</button></form>
+            </div>
             <div v-if="i.mode !== 'locked' && !i.following && can('editEvent') && JSON.stringify(i.own) !== JSON.stringify(i.value)" class="col-auto"><form method="post" :action="`${eventBase}/config/follow`"><input type="hidden" name="_csrf" :value="shell.csrfToken"><input type="hidden" name="key" :value="i.key"><button class="btn btn-sm" type="submit">{{ t(i.mode === 'optional' ? 'Use it' : 'Use the default') }}</button></form></div>
           </div></div>
         </div>

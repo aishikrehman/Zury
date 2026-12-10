@@ -5,6 +5,7 @@ import { prisma } from '@zury/db';
 import { audit, eventTypes } from '@zury/core';
 import * as base from '../event-part/certificate';
 import { attendanceSummary } from '../event-org/sessions';
+import { publishedBoard } from '../event-public/resultsCopy';
 import { userApi } from '../../oauth';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -63,6 +64,13 @@ function details(m: Loose | undefined): Loose {
 // the same figure share a place. Kept a few seconds per event while publishing.
 const boards = new Map<number, { at: number; rows: { id: number; s: number }[] }>();
 async function placeOf(contest: Loose, userId: number): Promise<number | null> {
+  // Once the results are published with a kept copy, one's place is the published one.
+  const pub = await publishedBoard(contest, contest.settings || null, null).catch(() => null);
+  if (pub) {
+    boards.set(contest.id, { at: 0, rows: pub.map((r) => ({ id: r.participantId, s: -r.rank })) });
+    const mine = pub.find((r) => r.participantId === userId);
+    return mine ? mine.rank : null;
+  }
   let hit = boards.get(contest.id);
   if (!hit || Date.now() - hit.at > 30000) {
     const rows = await prisma.submission.groupBy({ by: ['participantId'], where: { contestId: contest.id, status: 'approved' }, _count: { _all: true }, _sum: { wordCount: true } });

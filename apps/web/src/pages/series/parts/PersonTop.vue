@@ -2,14 +2,15 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { t, tn, fmt, fd, nameInPath } from '../srcKit';
+import UserAvatar from '@/components/UserAvatar.vue';
 
-defineProps<{ person: { username: string }; totals: any; reviews: any; rank?: number | null; ranked?: number | null; roles?: string[] | null; since?: unknown; isSelf: boolean }>();
+defineProps<{ person: { username: string; avatarUrl?: string | null }; totals: any; reviews: any; rank?: number | null; ranked?: number | null; roles?: string[] | null; since?: unknown; isSelf: boolean }>();
 const roleNames: Record<string, string> = { participant: 'Participant', jury: 'Reviewer', organizer: 'Organizer', viewer: 'Viewer' };
 </script>
 
 <template>
 <div class="z-person-top">
-  <span class="z-person-avatar">{{ person.username.slice(0, 1).toUpperCase() }}</span>
+  <UserAvatar class="z-person-avatar" :name="person.username" :url="person.avatarUrl" />
   <div class="min-w-0">
     <h1 class="z-person-name">{{ person.username }}<template v-if="isSelf"> <span class="badge bg-blue-lt">{{ t('You') }}</span></template></h1>
     <div class="z-person-meta">

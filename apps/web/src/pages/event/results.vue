@@ -8,12 +8,17 @@ import { computed, watch } from 'vue';
 import { setTitle } from '@/lib/title';
 import SpotArt from '@/components/SpotArt.vue';
 import EvStats from '@/components/event/EvStats.vue';
+import EvResultsCopy from '@/components/event/EvResultsCopy.vue';
 import { evText, useEvData } from '@/components/event/evKit';
 import NotFound from '@/pages/NotFound.vue';
+import { api, ApiError } from '@/lib/api';
+import { zDialog } from '@/lib/dialog';
+import { say } from '@/lib/toast';
+import { apiFor } from '@/components/event/orgPost';
 
 const props = defineProps<{ event: Record<string, any> }>();
-const { t, fmt, fdt } = evText(props.event);
-const { data: d, missing } = useEvData<any>(props.event, 'results');
+const { t, tn, fmt, fdt } = evText(props.event);
+const { data: d, missing, load } = useEvData<any>(props.event, 'results');
 const contest = computed(() => props.event.contest as any);
 const base = computed(() => props.event.base as string);
 watch(() => contest.value.title, (title) => setTitle(`Results — ${title}`), { immediate: true });
@@ -25,6 +30,27 @@ const EXPORTS = computed<[string, string, string][]>(() => [['csv', 'CSV', 'file
 const allW = (r: any) => (d.value.withWordsBy && r.wordsBy ? (r.wordsBy.approved || 0) + (r.wordsBy.pending || 0) + (r.wordsBy.rejected || 0) : r.words);
 const waitingFuture = computed(() => !!(d.value && d.value.waitUntil && new Date(d.value.waitUntil) > new Date()));
 const iso = (x: unknown) => new Date(x as string).toISOString();
+// Set by hand (organizers): a photo's final score with a reason, or back to the jury's; the page stays and reloads its data.
+const r1 = (n: unknown) => fmt(Math.round(Number(n) * 10) / 10);
+const handTitle = (h: any) => t('Set by hand by {name}: {reason}', { name: h.by, reason: h.reason });
+async function sendHand(id: number, body: Record<string, unknown>) {
+  try {
+    const r: any = await api(apiFor(props.event as any, `/review/${id}/override`), { method: 'POST', body });
+    if (r && r.ok === false) { say('error', t(r.message || 'Not saved.')); return; }
+    await load();
+  } catch (e) { say('error', e instanceof ApiError ? t(e.message) : t('Not saved.')); }
+}
+async function setHand(w: any) {
+  const score = await zDialog.prompt(t('Final score (set by hand)'), { min: 1 });
+  if (score == null) return;
+  const reason = await zDialog.prompt(t('Reason (needed)'), { min: 1 });
+  if (reason == null) return;
+  await sendHand(w.id, { score: String(score).trim(), reason: String(reason).trim().slice(0, 500) });
+}
+async function clearHand(w: any) {
+  if (!(await zDialog.confirm(t('Remove what was set by hand? The jury’s value comes back.')))) return;
+  await sendHand(w.id, { remove: true });
+}
 // Wikitext for Commons: a winners gallery for the event page, and the category for the files.
 const commons = computed(() => {
   const w = d.value && d.value.winners;
@@ -70,6 +96,7 @@ const commons = computed(() => {
       </div>
   </div>
 
+    <EvResultsCopy v-if="d.copy && d.copy.versions" :event="event" :copy="d.copy" :reload="load" />
     <div v-if="d.waiting" class="card"><div class="card-body text-center py-5">
       <i class="ti ti-hourglass-high text-secondary" style="font-size:2.5rem"></i>
       <template v-if="waitingFuture">
@@ -96,7 +123,7 @@ const commons = computed(() => {
           <a :href="`${base}/submissions/${w.id}`" class="z-win-img"><img v-if="w.th" :src="w.th" :alt="w.title" loading="lazy" referrerpolicy="no-referrer"><i v-else class="ti ti-photo"></i></a>
           <span :class="`z-rank z-win-rank${medal[w.rank] ? ' z-' + medal[w.rank] : ''}`">{{ fmt(w.rank) }}</span>
           <button v-if="w.big" type="button" class="z-win-view" data-view-open :title="t('View large')" :aria-label="t('View large')"><i class="ti ti-arrows-maximize"></i></button>
-          <figcaption><span class="z-win-t" :title="w.title">{{ w.title }}</span><a v-if="d.showNames && w.by" class="z-win-by" :href="`/users/${encodeURIComponent(w.by)}`"><i class="ti ti-camera"></i>{{ w.by }}</a><span v-if="w.score != null" class="z-win-s"><i class="ti ti-star"></i>{{ fmt(Math.round(w.score * 10) / 10) }}</span></figcaption>
+          <figcaption><span class="z-win-t" :title="w.title">{{ w.title }}</span><a v-if="d.showNames && w.by" class="z-win-by" :href="`/users/${encodeURIComponent(w.by)}`"><i class="ti ti-camera"></i>{{ w.by }}</a><span v-if="w.score != null" class="z-win-s"><i class="ti ti-star"></i>{{ r1(w.score) }}</span><span v-if="w.hand" class="z-win-hand" tabindex="0" :title="handTitle(w.hand)" :aria-label="handTitle(w.hand)">({{ t('jury: {v}', { v: w.hand.jury != null ? r1(w.hand.jury) : '–' }) }})<i class="ti ti-pencil"></i></span><span v-if="d.canManage" class="z-win-handbtns"><button type="button" class="btn btn-sm btn-ghost-secondary" :title="t('Set by hand')" @click="setHand(w)"><i class="ti ti-pencil me-1"></i>{{ t('Set by hand') }}</button><button v-if="w.hand" type="button" class="btn btn-sm btn-ghost-danger" :title="t('Back to the jury’s value')" @click="clearHand(w)"><i class="ti ti-arrow-back-up me-1"></i>{{ t('Jury’s value') }}</button></span></figcaption>
         </figure>
           </div>
         </template>
@@ -134,7 +161,7 @@ const commons = computed(() => {
                 <td class="text-end text-secondary z-lb-stat" :data-v="r.submitted" :data-label="t('Submitted')">{{ fmt(r.submitted) }}</td>
                 <td class="text-end z-lb-stat" :data-v="r.entries" :data-label="t('Accepted')">{{ fmt(r.entries) }}</td>
                 <template v-if="d.withWordsBy"><td class="text-end text-green z-lb-stat" :data-v="r.wordsBy.approved" :data-label="t('Accepted words')">{{ fmt(r.wordsBy.approved) }}</td><td class="text-end text-yellow z-lb-stat" :data-v="r.wordsBy.pending" :data-label="t('Pending words')">{{ fmt(r.wordsBy.pending) }}</td><td class="text-end text-red z-lb-stat" :data-v="r.wordsBy.rejected" :data-label="t('Not accepted words')">{{ fmt(r.wordsBy.rejected) }}</td></template>
-                <td class="text-end fw-bold z-lb-score" :data-v="d.byWords ? allW(r) : r.points">{{ fmt(d.byWords ? allW(r) : r.points) }}</td>
+                <td class="text-end fw-bold z-lb-score" :data-v="d.byWords ? allW(r) : r.points">{{ fmt(d.byWords ? allW(r) : r.points) }}<i v-if="r.hand" class="ti ti-pencil ms-1 text-orange" tabindex="0" :title="tn('{n} entry set by hand', '{n} entries set by hand', r.hand)" :aria-label="tn('{n} entry set by hand', '{n} entries set by hand', r.hand)"></i></td>
               </tr>
           </tbody>
         </table>
@@ -146,3 +173,11 @@ const commons = computed(() => {
 </div>
 </div>
 </template>
+
+<style>
+/* Set by hand: the jury's score beside the final one, and the organizers' buttons. */
+.z-win-hand { display: inline-flex; align-items: center; gap: .15rem; color: var(--tblr-orange, #f76707); cursor: help; font-size: .8em; }
+.z-win-handbtns { display: flex; flex-wrap: wrap; gap: .25rem; width: 100%; }
+.z-win figcaption:has(.z-win-hand, .z-win-handbtns) { flex-wrap: wrap; }
+.z-win-hand { white-space: nowrap; }
+</style>

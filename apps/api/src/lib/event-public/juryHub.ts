@@ -48,6 +48,14 @@ export async function juryHubData(c: EventContext, user: Loose | null): Promise<
   for (const r of revDays) { const set = days.get(r.jurorId) || new Set<string>(); set.add(dayOf.format(r.createdAt)); days.set(r.jurorId, set); }
   const holding = new Map<number, number>();
   for (const s2 of held) { const h = review.holdOf(s2); if (h && h.byId) holding.set(Number(h.byId), (holding.get(Number(h.byId)) || 0) + 1); }
+  // Overdue: given entries not reviewed past the event's due days. Busy now: the reviewer's own switch.
+  const dueN = assignment.dueDays(c.eventSettings || c.settings);
+  const lateBy = new Map<number, number>();
+  if (dueN) {
+    const openRows = await prisma.reviewAssignment.findMany({ where: { contestId: c.contest.id, createdAt: { lt: new Date(Date.now() - dueN * 864e5) }, submission: { status: { in: assignment.REVIEWABLE }, ...(wiki && { wiki }) } }, select: { jurorId: true, submission: { select: { reviews: { select: { jurorId: true } } } } } });
+    for (const a of openRows) if (!a.submission.reviews.some((r) => r.jurorId === a.jurorId)) lateBy.set(a.jurorId, (lateBy.get(a.jurorId) || 0) + 1);
+  }
+  const busyNow = await assignment.busyIds(activity.map((x) => x.id));
   const roleOf: Record<string, string[]> = {};
   for (const m of members) if (m.user) (roleOf[m.user.username] ||= []).push(m.role);
   const assignedMode = ['assigned', 'equal', 'fixed'].includes(c.settings.reviewAssignment);
@@ -55,7 +63,7 @@ export async function juryHubData(c: EventContext, user: Loose | null): Promise<
   return {
     jury: {
       progress: { waiting: jp.waiting, decided: jp.decided, approved: jp.approved, rejected: jp.rejected },
-      activity: activity.map((j) => ({ id: j.id, username: j.username, assigned: j.assigned ?? null, remaining: j.remaining ?? null, reviews: j.reviews || 0, accepted: j.accepted || 0, rejected: j.rejected || 0, agreement: j.agreement ?? null, lastAt: j.lastAt || null, days: days.get(j.id)?.size || 0, holding: holding.get(j.id) || 0, roles: (roleOf[j.username] || []).filter((r) => r !== 'jury').map((r) => ({ key: r, label: registry.EVENT_ROLES[r] ? registry.EVENT_ROLES[r].label : r })) })),
+      activity: activity.map((j) => ({ id: j.id, username: j.username, assigned: j.assigned ?? null, remaining: j.remaining ?? null, reviews: j.reviews || 0, accepted: j.accepted || 0, rejected: j.rejected || 0, agreement: j.agreement ?? null, lastAt: j.lastAt || null, days: days.get(j.id)?.size || 0, holding: holding.get(j.id) || 0, overdue: lateBy.get(j.id) || 0, busy: busyNow.has(j.id), roles: (roleOf[j.username] || []).filter((r) => r !== 'jury').map((r) => ({ key: r, label: registry.EVENT_ROLES[r] ? registry.EVENT_ROLES[r].label : r })) })),
     },
     canRebalance: assignedMode && open && (c.permissions.has('assignJury') || c.permissions.has('manageAssignments')),
     canReviewHere: c.permissions.has('reviewEvent') && open,

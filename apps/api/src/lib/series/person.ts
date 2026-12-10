@@ -3,6 +3,7 @@
 import { prisma } from '@zury/db';
 import { eventContext, participation } from '@zury/core';
 import { leaderboard } from '../event-public/leaderboard';
+import { publishedBoard } from '../event-public/resultsCopy';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -12,7 +13,7 @@ export const groupOf = (s: string) => GROUP[s] || 'pending';
 export async function findPerson(username: string) {
   const name = String(username || '').replace(/_/g, ' ').trim();
   if (!name) return null;
-  return prisma.user.findFirst({ where: { username: name, status: 'active' }, select: { id: true, username: true, homeWiki: true, lastLoginAt: true } });
+  return prisma.user.findFirst({ where: { username: name, status: 'active' }, select: { id: true, username: true, homeWiki: true, avatarUrl: true, lastLoginAt: true } });
 }
 
 export async function inEvent({ contest, settings, person, showNotes }: { contest: Loose; settings: Loose; person: Loose; showNotes: boolean }) {
@@ -24,7 +25,7 @@ export async function inEvent({ contest, settings, person, showNotes }: { contes
     }),
     prisma.contestMembership.findMany({ where: { contestId: contest.id, userId: person.id, status: 'active' }, select: { role: true, wiki: true, assignedAt: true } }),
     prisma.review.groupBy({ by: ['decision'], where: { contestId: contest.id, jurorId: person.id }, _count: { _all: true } }),
-    leaderboard({ contest, settings, wiki: null }).catch(() => [] as Loose[]),
+    publishedBoard(contest, settings, null).then((b) => b || leaderboard({ contest, settings, wiki: null })).catch(() => [] as Loose[]),
   ]);
   const count = (g: string) => entries.filter((e) => groupOf(e.status) === g).length;
   const words = (g?: string) => entries.filter((e) => !g || groupOf(e.status) === g).reduce((a, e) => a + (e.wordCount || 0), 0);
@@ -81,7 +82,7 @@ export async function personAcross({ series, edition, username, viewer }: { seri
   if (!list.length) return null;
   const sum = (k: string) => list.reduce((a, s) => a + s.totals[k], 0);
   return {
-    person: { id: person.id, username: person.username, homeWiki: person.homeWiki },
+    person: { id: person.id, username: person.username, avatarUrl: person.avatarUrl, homeWiki: person.homeWiki },
     isSelf: viewer?.id === person.id,
     data: {
       events: list,

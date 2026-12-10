@@ -3,9 +3,10 @@
 // what the header shows goes out. Text goes as English keys (the page translates them); figures and
 // dates go raw (the page formats them).
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { eventTypes, membership, organizers } from '@zury/core';
+import { eventTypes, membership, organizers, eventContext } from '@zury/core';
 import { prisma } from '@zury/db';
 import { byId, type EventContext } from '../event';
+import * as syncLog from '../lib/event-org/syncLog';
 import { HttpError } from '../auth';
 import * as features from '../features';
 import { languageFor } from './shell';
@@ -229,6 +230,8 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
       })),
     } : null,
     myPage: currentUser && isParticipant ? `${base}/submissions?view=list&participant=me` : null,
+    // A participant's own registration details (the event asks some), to fix until the event is archived.
+    myDetails: currentUser && isParticipant && (pj.ask || []).length && contest.status !== 'archived' ? `${base}/join` : null,
     join,
     sync: syncName ? { name: syncName } : null,
     review,
@@ -243,12 +246,12 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
       if (divider) teamStarted = true;
       return { key, label, href: base + suffix, icon, team, divider };
     }),
-    controls: canManageLife ? controlsModel(c, o, wikiLocal) : null,
+    controls: canManageLife ? controlsModel(c, o, wikiLocal, can('manageEvent') ? await syncLog.forWikis(c.allWikis.filter((w) => w.fountainCode || w.featherCode).map((w) => w.id)) : new Map()) : null,
   };
 }
 
 // The "Manage" window.
-function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) => string): Loose {
+function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) => string, syncRuns: Map<number, syncLog.SyncRun[]>): Loose {
   const can = (p: string) => c.permissions.has(p);
   const contest = c.effectiveContest;
   const s = contest.status;
@@ -278,7 +281,7 @@ function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) 
     status: s,
     steps: steps.map(([label, icon], i) => ({ label, icon: i < stage ? 'check' : icon, state: i < stage ? 'is-done' : i === stage ? 'is-now' : '' })),
     actions: main,
-    results: canResults ? { out: resultsOut } : null,
+    results: canResults ? { out: resultsOut, reviewsLocked: resultsOut ? eventContext.reviewsLocked(contest, c.eventSettings) : false } : null,
     sources: srcRows.map(([k, w]) => {
       const auto = !!w[k + 'Auto'];
       const track = !!w[k + 'TrackOnly'];
@@ -292,6 +295,8 @@ function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) 
         code: w[k + 'Code'],
         wiki: c.allWikis.length > 1 ? wikiLocal(w.wiki) : null,
         synced: w[k + 'SyncedAt'] || null,
+        // The last runs of this sync (newest first), for the list under it.
+        runs: (syncRuns.get(w.id) || []).filter((r) => r.kind === k),
         action: `${c.eventBase}/${k}/${w.id}`,
       };
     }),

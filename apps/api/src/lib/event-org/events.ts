@@ -76,11 +76,6 @@ async function findOrCreateEdition(seriesId: number, slug: string, { title }: { 
   return edition;
 }
 
-export async function seriesType(seriesId: number, { excludeId = null }: { excludeId?: number | null } = {}, client: Db = prisma): Promise<string | null> {
-  const c = await client.contest.findFirst({ where: { deletedAt: null, OR: [{ seriesId }, { editionOf: { seriesId } }], ...(excludeId && { NOT: { id: excludeId } }) }, orderBy: { id: 'asc' }, select: { type: true } });
-  return c ? c.type : null;
-}
-
 async function uniqueSlug(tx: Db, slug: string, { auto, excludeId, parent = {} }: { auto: boolean; excludeId?: number; parent?: Loose }): Promise<string> {
   if (await slugFree(slug, parent, { excludeId }, tx)) return slug;
   if (!auto) throw new EventError('This slug is already used here.', 'slug');
@@ -94,10 +89,7 @@ async function uniqueSlug(tx: Db, slug: string, { auto, excludeId, parent = {} }
 async function seriesFields(tx: Db, series: Parsed['series'], title: string, actorId: number | null, selfId: number | null, type: string | null): Promise<{ seriesId: number | null; editionId: number | null }> {
   if (!series) return { seriesId: null, editionId: null };
   let row = await tx.eventSeries.findUnique({ where: { slug: series.slug } });
-  if (row && type) {
-    const theirs = await seriesType(row.id, { excludeId: selfId }, tx as never);
-    if (theirs && theirs !== type) throw new EventError('The events of this series are of another type. Choose that type, or another series.', 'seriesSlug');
-  }
+  // A series may hold events of different types (a contest, an editathon, a training…).
   if (!row) {
     row = await tx.eventSeries.create({ data: { slug: series.slug, title: series.title || title.replace(/\s*(19|20)\d\d\s*/g, ' ').trim() || title } });
     if (actorId) await tx.scopeRole.create({ data: { userId: actorId, role: 'organizer', seriesId: row.id, assignedById: actorId } });
@@ -157,11 +149,12 @@ function changedKeys(before: Loose, after: Loose): string[] {
 
 /** Saves the settings form. */
 export async function update({ actorId, contest, settings, parsed, autoSlug }: { actorId: number; contest: Loose; settings: Loose; parsed: Parsed; autoSlug: boolean }): Promise<Loose> {
-  parsed.lockedRefused = await inherit.guardUpdate(contest, settings, parsed.settings);
   const same = (a: unknown, b: unknown) => !!(a && b && new Date(a as string).getTime() === new Date(b as string).getTime());
   const c = parsed.contest;
   if (c.startDate && same(contest.submissionOpensAt, contest.startDate) && same(c.submissionOpensAt, contest.startDate)) c.submissionOpensAt = c.startDate;
   if (c.endDate && same(contest.submissionDeadline, contest.endDate) && same(c.submissionDeadline, contest.endDate)) c.submissionDeadline = c.endDate;
+  // After the dates above move together, so a locked submission date is kept even then.
+  parsed.lockedRefused = await inherit.guardUpdate(contest, settings, parsed.settings, parsed.contest);
   return prisma.$transaction(async (tx: Db) => {
     const newType = parsed.type && parsed.type !== contest.type && contest.status === 'draft' ? parsed.type : contest.type;
     const parent = await seriesFields(tx, parsed.series, parsed.contest.title, actorId, contest.id, newType);

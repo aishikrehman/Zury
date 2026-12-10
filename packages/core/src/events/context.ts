@@ -87,6 +87,20 @@ export function resultsFinal(contest: Loose, settings: Loose | null): boolean {
   return !!contest.resultsPublishedAt;
 }
 
+// Reviews lock once the results are published (where results are published by hand): nobody adds or changes a
+// review or decision any more, until an organizer reopens them (settings.extras.reviewsReopenedAt, later than the
+// publishing). An organizer's score or decision set by hand still works.
+export function reviewsReopenedAt(settings: Loose | null): string | null {
+  let x: Loose = {};
+  try { x = JSON.parse((settings && settings.extras) || '{}') || {}; } catch { x = {}; }
+  return typeof x.reviewsReopenedAt === 'string' ? x.reviewsReopenedAt : null;
+}
+export function reviewsLocked(contest: Loose | null, settings: Loose | null): boolean {
+  if (!contest || !contest.resultsPublishedAt || resultsMode(settings) === 'always') return false;
+  const re = reviewsReopenedAt(settings);
+  return !(re && new Date(re).getTime() >= new Date(contest.resultsPublishedAt).getTime());
+}
+
 // Are the results open to everyone? By the event's "results" rule:
 //   always       — from the start, as reviews come in (no publish step)
 //   afterReview  — by themselves once reviewing is over (event completed or archived), or when published

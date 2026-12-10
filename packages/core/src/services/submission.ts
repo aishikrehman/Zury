@@ -15,6 +15,7 @@ import { readTypeConfig } from '../events/eventTypes';
 import { autoAssign } from './assignment';
 import { wordsFollow } from './articleWatch';
 import type { Loose } from '../types';
+import * as reviewSvc from './review';
 
 const MAX_BATCH = 50;
 const STATUSES = ['pending', 'validated', 'invalid', 'under_review', 'approved', 'rejected', 'disqualified', 'withdrawn', 'appealed'];
@@ -297,7 +298,7 @@ async function repin(submission: Loose): Promise<Loose | null> {
   if (!meta.exists) return null;
   const owner = await prisma.user.findUnique({ where: { id: submission.participantId }, select: { username: true } });
   if (contest) await improvement.annotate(meta as never, { contest, username: owner?.username });
-  return prisma.submission.update({ where: { id: submission.id }, data: { revId: meta.revId ?? null, wordCount: improvement.countedWords(meta as never), ...(meta.kind && { kind: meta.kind }), metadata: JSON.stringify({ ...meta, currentRevId: meta.revId }) } });
+  return prisma.submission.update({ where: { id: submission.id }, data: { revId: meta.revId ?? null, wordCount: improvement.countedWords(meta as never), ...(meta.kind && { kind: meta.kind }), metadata: JSON.stringify({ ...meta, currentRevId: meta.revId, ...keptMeta(submission.metadata) }) } });
 }
 
 // The entry judged at another revision of its page (null when that revision is not of this page).
@@ -433,11 +434,52 @@ async function findVisible({ contestId, id, user, can, wiki }: Loose): Promise<L
   });
 }
 
-/** The participant takes their own entry back. */
-function withdraw({ actor, submission, contestId }: Loose): Promise<Loose> {
+// Review has started on an entry once it is (or was) under review or appealed, has (or had) a review or an
+// appeal, or a reviewer is considering it now. Reviews can be deleted again (an upheld appeal, Patrol's
+// "review again"), so the entry's history counts too.
+const STARTED_STATUSES = ['under_review', 'appealed'];
+const STARTED_ACTIONS = ['reviewed', 'review_changed', 'appealed', 'appeal_accepted', 'patrol_reopened', 'flagged'];
+async function reviewStartedIds(ids: number[], db: Db = prisma): Promise<Set<number>> {
+  const list = [...new Set(ids.filter(Number.isInteger))];
+  if (!list.length) return new Set();
+  const [rows, reviews, appeals, history] = await Promise.all([
+    db.submission.findMany({ where: { id: { in: list } }, select: { id: true, status: true, metadata: true } }),
+    db.review.groupBy({ by: ['submissionId'], where: { submissionId: { in: list } } }),
+    db.appeal.groupBy({ by: ['submissionId'], where: { submissionId: { in: list } } }),
+    db.submissionHistory.groupBy({ by: ['submissionId'], where: { submissionId: { in: list }, action: { in: STARTED_ACTIONS } } }),
+  ]);
+  const out = new Set<number>([...reviews, ...appeals, ...history].map((r) => r.submissionId));
+  for (const r of rows) if (STARTED_STATUSES.includes(r.status) || reviewSvc.holdOf(r)) out.add(r.id);
+  return out;
+}
+const reviewStarted = async (submission: Loose, db: Db = prisma): Promise<boolean> => (await reviewStartedIds([submission.id], db)).has(submission.id);
+
+/** The participant takes their own entry back; untilReview: only while no review has started on it (checked
+ * with the entry's row locked, in the same transaction as the change). */
+async function withdraw({ actor, submission, contestId, untilReview = false }: Loose): Promise<Loose> {
   if (submission.participantId !== actor.id) throw new SubmissionError('Only the participant can withdraw this entry.', 403);
-  if (!WITHDRAWABLE.includes(submission.status)) throw new SubmissionError('This entry can no longer be withdrawn.');
-  return changeStatus({ actor, submission, contestId, status: 'withdrawn', action: 'withdrawn' });
+  if (!untilReview) {
+    if (!WITHDRAWABLE.includes(submission.status)) throw new SubmissionError('This entry can no longer be withdrawn.');
+    return changeStatus({ actor, submission, contestId, status: 'withdrawn', action: 'withdrawn' });
+  }
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM Submission WHERE id = ${submission.id} FOR UPDATE`;
+    const now = await tx.submission.findUnique({ where: { id: submission.id } });
+    if (!now || !WITHDRAWABLE.includes(now.status)) throw new SubmissionError('This entry can no longer be withdrawn.');
+    if (await reviewStarted(now, tx)) throw new SubmissionError('Its review has started: the entry can no longer be withdrawn.');
+    const updated = await tx.submission.update({ where: { id: now.id }, data: { status: 'withdrawn', history: { create: { actorId: actor.id, action: 'withdrawn', previousValue: now.status, newValue: 'withdrawn' } } } });
+    await audit.record({ actorId: actor.id, contestId, action: 'submission.withdrawn', entityType: 'Submission', entityId: now.id, details: { title: now.title, from: now.status, to: 'withdrawn' } }, tx);
+    return updated;
+  });
+}
+
+// What an entry keeps of its details when they are read from the wiki again: who submitted it for whom and
+// why, a reviewer's hold, and the event texts Zury put on the wiki for it.
+const KEPT_META = ['behalf', 'auto', 'hold', 'placed', 'override'];
+function keptMeta(raw: unknown): Loose {
+  let m: Loose = {};
+  try { m = JSON.parse(String(raw || '{}')) || {}; } catch { m = {}; }
+  return Object.fromEntries(KEPT_META.filter((k) => m[k] !== undefined).map((k) => [k, m[k]]));
 }
 
 /** Fresh details from the wiki and the rules run again. Decided outcomes (approved, rejected, …) never change by themselves. */
@@ -466,7 +508,7 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
   return prisma.$transaction(async (tx) => tx.submission.update({
     where: { id: submission.id },
     data: {
-      metadata: JSON.stringify(meta.exists ? { ...meta, currentRevId: meta.revId, revId: submission.revId || meta.revId } : { ...JSON.parse(submission.metadata), exists: false }),
+      metadata: JSON.stringify(meta.exists ? { ...meta, currentRevId: meta.revId, revId: submission.revId || meta.revId, ...keptMeta(submission.metadata) } : { ...JSON.parse(submission.metadata), exists: false }),
       ...(meta.exists && (!submission.revId || wordsFollow(contest, eff.settings, submission.status)) && { wordCount: improvement.countedWords(meta as never), revId: meta.revId ?? null }),
       ...(meta.exists && meta.kind && { kind: meta.kind }),
       validation: JSON.stringify({ errors, warnings: result.warnings }),
@@ -505,5 +547,5 @@ function maskMine(m: { entries: Loose[]; counts: Record<string, number> }) {
 
 export {
   MAX_BATCH, STATUSES, INACTIVE, WITHDRAWABLE, SubmissionError, splitLines, mapLimit, activeKeys, activeCount, prepare, save, saveEntries, teamNames, sha1Taken, fillMissingDetails, changeStatus, removeMany, repin, pinRevision,
-  SORTS, HIDDEN_AS_WAITING, maskStatus, list, findVisible, withdraw, revalidate, myEntries, maskMine,
+  SORTS, HIDDEN_AS_WAITING, maskStatus, list, findVisible, withdraw, reviewStarted, reviewStartedIds, revalidate, myEntries, maskMine,
 };

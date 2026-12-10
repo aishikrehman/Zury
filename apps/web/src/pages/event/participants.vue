@@ -5,6 +5,7 @@
 import { ref, watch } from 'vue';
 import { setTitle } from '@/lib/title';
 import EvPeopleTable from '@/components/event/EvPeopleTable.vue';
+import EvInvites from '@/components/event/EvInvites.vue';
 import NotFound from '@/pages/NotFound.vue';
 
 const props = defineProps<{ event: Record<string, any> }>();
@@ -16,5 +17,6 @@ watch(() => props.event.contest.title, (title) => setTitle(`People — ${title}`
   <NotFound v-if="missing" />
   <div v-else class="page-body"><div class="container-xl" data-live>
     <EvPeopleTable :event="event" only="" @missing="missing = true" />
+    <EvInvites :event="event" />
   </div></div>
 </template>

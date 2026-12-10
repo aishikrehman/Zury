@@ -1,7 +1,7 @@
 // My review queue across events: every event where this person is on the jury, with what is left for
 // them, their numbers, the Patrol room across those events and their review target.
 import { prisma } from '@zury/db';
-import { review } from '@zury/core';
+import { review, assignment } from '@zury/core';
 import { eventPath } from './cards';
 import { flagsOf } from './dash';
 import { CONTEST_TYPES } from '../../eventLook';
@@ -110,6 +110,15 @@ export async function myQueue(userId: number, startToday: Date) {
     perDay, streak,
   };
   const DECIDED = ['approved', 'rejected', 'disqualified'];
+  // Entries given to me and not reviewed yet: when each is due, in events with a due time.
+  const mineOpen = await prisma.reviewAssignment.findMany({ where: { jurorId: userId, contestId: { in: running }, submission: { status: { in: review.REVIEWABLE as string[] }, reviews: { none: { jurorId: userId } } } }, select: { contestId: true, createdAt: true } });
+  const dueOf = (e: Loose) => {
+    const days = assignment.dueDays(e.contest.settings);
+    if (!days) return { overdue: 0, nextDue: null as Date | null };
+    const mine = mineOpen.filter((a) => a.contestId === e.contest.id);
+    const ahead = mine.map((a) => assignment.dueAt(a.createdAt, days)!).filter((d) => d.getTime() >= now).sort((x, y) => x.getTime() - y.getTime());
+    return { overdue: mine.filter((a) => assignment.overdue(a.createdAt, days, now)).length, nextDue: ahead[0] || null };
+  };
   const cards = events.map((e) => {
     const id = e.contest.id;
     const t = totals.filter((g) => g.contestId === id);
@@ -122,6 +131,7 @@ export async function myQueue(userId: number, startToday: Date) {
       appeals: appeals.find((g) => g.contestId === id)?._count._all || 0,
       daysLeft: end && end > now ? Math.ceil((end - now) / DAY) : null,
       finished: OVER.includes(e.contest.status),
+      ...dueOf(e),
     };
   });
   const byId = new Map(cards.map((e) => [e.id, e]));

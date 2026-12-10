@@ -15,7 +15,9 @@ import { CONTEST_STATUSES, CONTEST_TYPES, wikiLocalFor } from '../../eventLook';
 import * as features from '../../features';
 import * as svc from '../../lib/admin/service';
 import * as db from '../../lib/admin/database';
+import * as structure from '../../lib/series/structure';
 import * as upkeep from '../../lib/admin/health';
+import * as wikiCatalog from '../../lib/admin/wikiCatalog';
 import { recountAll, recountProgress } from '../../lib/event-part/patrolWatch';
 
 const { PERMISSIONS, PLATFORM_ROLES, EVENT_ROLES } = registry;
@@ -77,11 +79,6 @@ export default async function adminRoutes(app: FastifyInstance) {
     const names: Record<string, string> = {};
     for (const w of [...(ap ? ap.events.map((e) => e.primaryWiki) : []), ...(joining as Loose[]).map((j) => j.wiki), ...evs.list.map((c) => c.primaryWiki)]) if (w) names[w] = wikiLocal(w);
     return { approvals: ap || { total: 0, events: [], series: [], editions: [], who: {} }, recent, joining, events: evs, wikiNames: names, statuses: CONTEST_STATUSES, canDelete: req.permissions.has('deleteAnything') };
-  });
-  // The old address of the event list: the same filters, on Administration's first page (the page goes there).
-  app.get<G>('/admin/events', { preHandler: need('accessAdmin') }, async (req: R) => {
-    const qs = new URLSearchParams(Object.entries(req.query || {}).filter(([, v]) => typeof v === 'string' && v) as [string, string][]).toString();
-    return { redirect: '/admin' + (qs ? '?' + qs : '') + '#events' };
   });
 
   // The activity log: who did what, newest first; by kind of action, person or event, a page at a time.
@@ -187,7 +184,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       isSuperuser(req) ? prisma.chatMessage.count().catch(() => null) : null,
     ]);
     const health = maintain ? await upkeep.health().catch(() => null) : null;
-    return { ...v, status, chatCount, health, wordsRecount: maintain ? recountProgress() : null };
+    const wikiList = maintain ? await wikiCatalog.catalogStatus().catch(() => null) : null;
+    return { ...v, status, chatCount, health, wordsRecount: maintain ? recountProgress() : null, wikiList };
   });
 
   // ---- Actions
@@ -240,6 +238,16 @@ export default async function adminRoutes(app: FastifyInstance) {
     const done = await svc.softDeleteEvent(req.user!.id, idOf(req.params.id));
     return done ? { ok: true, success: say('Event deleted.') } : { ok: true };
   });
+  // Restore a deleted event, edition or series at its old address; refused when that is taken or its parent is deleted.
+  app.post<G>('/admin/:kind/:id/restore', { preHandler: guard('deleteAnything') }, async (req: R) => {
+    const kind = String(req.params.kind || '');
+    const fn = kind === 'events' ? structure.restoreEvent : kind === 'editions' ? structure.restoreEdition : kind === 'series' ? structure.restoreSeries : null;
+    if (!fn) throw new HttpError(404, 'Not Found');
+    try {
+      const r = await fn({ actorId: req.user!.id, id: idOf(req.params.id) });
+      return { ok: true, success: say('Restored at {path}.', { path: r.path || '' }) };
+    } catch (err) { if (err instanceof structure.StructureError) return { ok: false, danger: say(err.message, err.params) }; throw err; }
+  });
   app.post<G>('/admin/events/:id/purge', { preHandler: guard('deleteAnything') }, async (req: R) => {
     const r = await svc.purgeEvent(req.user!.id, idOf(req.params.id), String(body(req).confirm || '').trim());
     if (r === 'wrong') return { ok: false, danger: say('Type the event address to delete it for good.') };
@@ -266,6 +274,10 @@ export default async function adminRoutes(app: FastifyInstance) {
   app.post<G>('/admin/maintenance/words', { preHandler: guard('maintainSite') }, async () => (recountAll()
     ? { ok: true, success: say('Word counts are being updated.') }
     : { ok: true, info: say('Word counts are already being updated.') }));
+  // The wiki list read again from Wikimedia's site matrix, in the background.
+  app.post<G>('/admin/maintenance/wikis', { preHandler: guard('maintainSite') }, async () => (wikiCatalog.refreshInBackground()
+    ? { ok: true, success: say('The wiki list is being updated.') }
+    : { ok: true, info: say('The wiki list is already being updated.') }));
   app.post<G>('/admin/database/:table/:id/remove', { preHandler: guard('maintainSite') }, async (req: R) => {
     try {
       if (!(await db.removeRow(req.user!.id, String(req.params.table || ''), String(req.params.id || '')))) return { ok: false, danger: say('This table cannot be changed here.') };

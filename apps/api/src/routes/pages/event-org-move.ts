@@ -50,7 +50,7 @@ export default async function orgMoveRoutes(app: FastifyInstance) {
       const r = await merge.mergeInto({ actorId: req.user!.id, source: c.contest, target });
       return {
         ok: true,
-        success: say('Moved into “{event}”: {entries} entries, {people} people, {sessions} sessions. The old address now leads here.', { event: target.title, entries: r.submissions, people: r.people, sessions: r.sessions }),
+        success: say('Moved into “{event}”: {entries} entries, {people} people, {sessions} sessions.', { event: target.title, entries: r.submissions, people: r.people, sessions: r.sessions }),
         redirect: `${pathOf(target)}/${r.code}`,
       };
     } catch (err) {

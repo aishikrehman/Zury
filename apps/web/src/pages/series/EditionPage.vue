@@ -43,6 +43,8 @@ const events = computed<any[]>(() => (props.v.events || []).map((c: any) => ({ .
 const wikiName = (db: string) => (props.v.wikiNames && props.v.wikiNames[db]) || db;
 const nWikis = computed(() => new Set(events.value.map((e) => e.primaryWiki)).size);
 const totals = computed(() => props.v.totals);
+// Tracked contributions of its events (only when one of them tracks them).
+const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];
 const banner = computed(() => ed.value.bannerUrl || sr.value.bannerUrl);
 const prizeGroups = computed(() => [{ label: sr.value.title, icon: 'stack-2', prizes: sr.value.prizesList || [] }, { label: ed.value.identifier || ed.value.title, icon: 'calendar', prizes: ed.value.prizesList || [] }]);
 const umbrellas = computed(() => (ed.value.featherCode ? [{ title: '', code: ed.value.featherCode, auto: !!ed.value.featherAuto, syncedAt: ed.value.featherSyncedAt, base: base.value }] : []));
@@ -86,6 +88,7 @@ onMounted(() => { if (root.value) initPickers(root.value); });
             <div><b>{{ fmt(totals.entries || 0) }}</b><span>{{ t('Entries') }}</span></div>
             <div><b class="text-green">{{ fmt(totals.approved || 0) }}</b><span>{{ t('Accepted') }}</span></div>
             <div v-if="totals.approvedWords"><b>{{ fmt(totals.approvedWords) }}</b><span>{{ t('Words accepted') }}</span></div>
+            <template v-if="totals.contributions"><div v-for="[k, label] in CONTRIB" :key="k"><b>{{ fmt(totals.contributions[k]) }}</b><span>{{ t(label) }}</span></div></template>
           </div>
         </div></a>
         <div v-if="totals && totals.survival && totals.survival.checked" class="z-ed-top-sv"><Survival :sv="totals.survival" /></div>
@@ -162,7 +165,7 @@ onMounted(() => { if (root.value) initPickers(root.value); });
           <div class="z-lvl-save"><button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1"></i>{{ t('Save') }}</button></div>
         </form>
         <section data-pane="people"><LevelPeople :series-slug="sr.slug" :edition-id="ed.id" :people="v.people || []" :inherited="v.inherited || []" /></section>
-        <section data-pane="rules"><LevelSettings :series-slug="sr.slug" :edition-id="ed.id" :rules="v.rules || []" :history="v.history || []" :KEYS="v.KEYS || {}" /></section>
+        <section data-pane="rules"><LevelSettings :series-slug="sr.slug" :edition-id="ed.id" :rules="v.rules || []" :history="v.history || []" :KEYS="v.KEYS || {}" :events="v.levelEvents || []" /></section>
         <section data-pane="end">
           <div class="z-set-list mb-3">
             <div v-if="v.canRunSeries" class="z-set-row"><span class="z-set-label">{{ t('Copy edition') }}</span><div class="z-set-control"><a class="btn" :href="`/series/${sr.slug}/new-edition?method=copy&from=${ed.slug}`" :title="t('Copy settings into a new edition. Participants, entries, reviews and results are not copied.')"><i class="ti ti-copy me-1"></i>{{ t('Copy edition') }}</a></div></div>

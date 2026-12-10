@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { shell } from '@/lib/shell';
 import { submitter } from '@/pages/admin/kit';
 import SpotArt from '@/components/SpotArt.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { t, tn, fmt, fd, digits, userPath } from './srcKit';
 import LevelHeader from './parts/LevelHeader.vue';
 import Trackers from './parts/Trackers.vue';
@@ -61,7 +62,7 @@ const onSubmit = submitter(async (r) => { if (r && r.ok !== false) emit('reload'
       <div v-if="carry && carry.before" class="card mb-3 z-ed-carry"><div class="card-body">
         <div class="d-flex align-items-center gap-2"><i class="ti ti-repeat text-primary fs-2"></i><div><b>{{ fmt(carry.back) }}</b> <span class="text-secondary">{{ t('of {n} from the previous edition came back', { n: fmt(carry.before) }) }}</span> · <a :href="`/${sr.slug}/${v.nav.prev.slug}`">{{ digits(v.nav.prev.identifier || v.nav.prev.slug) }}</a></div></div>
         <div class="z-ks-bar"><i :style="`width: ${pct}%; background: var(--z-brand)`"></i></div>
-        <details v-if="carry.backNames && carry.backNames.length" class="z-carry-names"><summary><i class="ti ti-users"></i>{{ t('Who came back') }}</summary><div><a v-for="n in carry.backNames" :key="n" class="z-cmpx-chip" :href="userPath(n)"><span class="z-cmpx-av">{{ String(n).trim().charAt(0).toUpperCase() }}</span>{{ n }}</a></div></details>
+        <details v-if="carry.backNames && carry.backNames.length" class="z-carry-names"><summary><i class="ti ti-users"></i>{{ t('Who came back') }}</summary><div><a v-for="n in carry.backNames" :key="n" class="z-cmpx-chip" :href="userPath(n)"><UserAvatar class="z-cmpx-av" :name="n" :url="carry.avatars?.[n]" />{{ n }}</a></div></details>
         <form v-if="v.canRun && !['completed', 'archived', 'cancelled'].includes(ed.status)" method="post" :action="`${base}/invite`" class="d-flex flex-wrap gap-2 mt-2" :data-confirm="t('Send a bell notification to the people from the previous edition?')">
           <input type="hidden" name="_csrf" :value="csrf">
           <select class="form-select form-select-sm w-auto" name="who" :aria-label="t('Who')"><option value="participants">{{ t('Participants') }}</option><option value="reviewers">{{ t('Reviewers') }}</option><option value="both">{{ t('Participants and reviewers') }}</option></select>

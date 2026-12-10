@@ -198,7 +198,9 @@ export function initEventForm(root: ParentNode): void {
   if (box) {
     for (const name of JSON.parse(box.dataset.lockedSettings || '[]')) {
       form.querySelectorAll<HTMLInputElement>(`[name="${name}"]`).forEach((el) => {
-        el.disabled = true;
+        // Typed values (dates, lists) stay readable and are still sent, so saving does not clear them; choices are disabled.
+        if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'hidden'].includes(el.type))) el.readOnly = true;
+        else if (el.type !== 'hidden') el.disabled = true;
         el.title = zt('Locked by the series or edition');
         const label = el.closest('.z-set-row, .form-check, .mb-3, .col, [class*="col-"]')?.querySelector('label, .form-check-label');
         if (label && !label.querySelector('.ti-lock')) label.insertAdjacentHTML('afterbegin', '<i class="ti ti-lock me-1"></i>');

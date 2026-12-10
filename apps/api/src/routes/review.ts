@@ -4,13 +4,15 @@
 import crypto from 'crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
-import { review as svc, reviewPages, eventContext, participation, eventTypes, award, entryMetadata, urls, audit, config } from '@zury/core';
+import { review as svc, assignment, reviewPages, eventContext, participation, eventTypes, award, entryMetadata, urls, audit, config } from '@zury/core';
 import { i18n } from '@zury/shared';
 import type { Loose } from '@zury/core';
 import { byId, type EventContext } from '../event';
 import { HttpError, requireAuth, forbidden } from '../auth';
 import { languageFor, dictionary, viewerZone } from './shell';
 import * as ranking from '../lib/event-org/rounds';
+import * as assignLib from '../lib/event-org/assignments';
+import * as discipline from '../lib/event-org/discipline';
 
 const REVIEW_PERMISSION = 'reviewAssignedEntry';
 const OPEN = ['pending', 'validated', 'under_review'];
@@ -120,7 +122,7 @@ export function slim(row: Loose): Loose {
   const { metadata, ...rest } = row;
   const m = parse(metadata);
   const f = m.file || {};
-  return { ...rest, source: m.source ?? null, thumb: f.thumbUrl ? { thumbUrl: f.thumbUrl, width: f.width ?? null, url: f.url ?? null } : null, hold: m.hold && m.hold.at ? { by: m.hold.by, at: m.hold.at } : null };
+  return { ...rest, source: m.source ?? (m.auto ? 'auto' : null), thumb: f.thumbUrl ? { thumbUrl: f.thumbUrl, width: f.width ?? null, url: f.url ?? null } : null, hold: m.hold && m.hold.at ? { by: m.hold.by, at: m.hold.at } : null };
 }
 
 // Has the page changed on its wiki since the entry's revision? (Only once the event is over; kept a minute.)
@@ -167,7 +169,7 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     // Secret judging: no file names on the board (the page calls them by number).
     const blind = eventContext.blindFor(c.permissions, c.contest, c.eventSettings);
     if (blind) board.entries.forEach((e) => { e.title = ''; });
-    return { rank: true, board, blind, settings: pickSettings(c.settings), roundNow: c.roundNow, permissions: [...c.permissions].sort() };
+    return { rank: true, board, blind, reviewsLocked: eventContext.reviewsLocked(c.effectiveContest || c.contest, c.eventSettings), settings: pickSettings(c.settings), roundNow: c.roundNow, permissions: [...c.permissions].sort() };
   }
   const wikis = judgedWikis(c);
   if (wikis && !wikis.length) throw forbidden();
@@ -221,10 +223,15 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
   const myList = await prisma.review.findMany({ where: { contestId: c.contest.id, jurorId: user.id }, orderBy: { updatedAt: 'desc' }, take: 300, select: { decision: true, points: true, comment: true, submission: { select: { id: true, title: true, metadata: true, status: true, participant: { select: { username: true } } } } } }).catch(() => []);
   const meId = viewer ? viewer.id : user.id;
   const [asg, myDec] = await Promise.all([
-    prisma.reviewAssignment.findMany({ where: { contestId: c.contest.id, jurorId: meId, submission: { status: { notIn: ['withdrawn'] } } }, orderBy: { createdAt: 'asc' }, take: 500, select: { submission: { select: { id: true, title: true, status: true, wiki: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { jurorId: meId }, select: { decision: true } } } } } }).catch(() => []),
+    prisma.reviewAssignment.findMany({ where: { contestId: c.contest.id, jurorId: meId, submission: { status: { notIn: ['withdrawn'] } } }, orderBy: { createdAt: 'asc' }, take: 500, select: { createdAt: true, submission: { select: { id: true, title: true, status: true, wiki: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { jurorId: meId }, select: { decision: true } } } } } }).catch(() => []),
     prisma.review.groupBy({ by: ['decision'], where: { contestId: c.contest.id, jurorId: meId }, _count: { _all: true } }).catch(() => []),
   ]);
-  const assignedList: Loose[] = asg.map((a) => a.submission).filter((s) => !s.reviews.length && OPEN.includes(s.status));
+  // Each assigned entry's due time (the event's "due within N days" rule): when, and whether it is past.
+  const dueN = assignment.dueDays(c.eventSettings);
+  const assignedList: Loose[] = asg.filter((a) => !a.submission.reviews.length && OPEN.includes(a.submission.status))
+    .map((a) => ({ ...a.submission, due: assignment.dueAt(a.createdAt, dueN), late: assignment.overdue(a.createdAt, dueN) }));
+  const lateCount = assignedList.filter((s) => s.late).length;
+  const nextDue = assignedList.filter((s) => s.due && !s.late).map((s) => s.due as Date).sort((x, y) => x.getTime() - y.getTime())[0] || null;
   const nDec = (d: string) => ((myDec as Loose[]).find((x) => x.decision === d) || { _count: { _all: 0 } })._count._all;
   const lr = session.lastReview as Loose | undefined;
   const undoable = lr && lr.contestId === c.contest.id && Date.now() - lr.at < 30000 ? lr : null;
@@ -257,6 +264,16 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
   const rules = participation.read(c.eventSettings || {}).rules;
   const org = c.scope.permissions.has('manageEvent');
   const showActivity = !hidden && (org ? true : rules.stats === 'anyone' || rules.stats === 'reviewers');
+  // The entry's final value: organizers always; reviewers when an organizer set it by hand (with the jury's beside it).
+  const ov = entry ? svc.overrideOf(entry) : null;
+  const finalBox = entry && (org || (ov && !hidden)) ? {
+    status: entry.status,
+    score: entry.score ?? null,
+    override: ov,
+    canSet: org && !eventContext.archivedFor(c.effectiveContest || c.contest, c.permissions) && (svc.OVERRIDABLE.includes(entry.status) || !!ov),
+    method: c.eventSettings.reviewMethod || 'marks',
+  } : null;
+  if (entry && !org && typeof entry.metadata === 'string' && entry.metadata.includes('"behalf"')) { const { behalf: _b, ...m } = parse(entry.metadata); entry.metadata = JSON.stringify(m); }
   const writers = blind ? [] : await prisma.submission.groupBy({ by: ['participantId'], where: { contestId: c.contest.id, ...(wikis && { wiki: { in: wikis } }) }, _count: { _all: true }, orderBy: { _count: { participantId: 'desc' } }, take: 200 })
     .then(async (rs) => (await prisma.user.findMany({ where: { id: { in: rs.map((r) => r.participantId) } }, select: { id: true, username: true } })).sort((x, y) => x.username.localeCompare(y.username)));
   return {
@@ -270,7 +287,7 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     myList: myList.map((r) => ({ ...r, submission: slim(r.submission) })),
     assignedList: assignedList.map(slim),
     assignedIds: assignedList.map((s) => s.id),
-    myStats: { accepted: nDec('accept'), rejected: nDec('reject'), assigned: asg.length, assignedLeft: assignedList.length },
+    myStats: { accepted: nDec('accept'), rejected: nDec('reject'), assigned: asg.length, assignedLeft: assignedList.length, overdue: lateCount, nextDue },
     undoable: undoable ? { id: undoable.id, title: undoable.title, decision: undoable.decision } : null,
     lockedBy,
     revMode: 'pinned',
@@ -286,7 +303,9 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     handTo,
     blocked,
     entry,
-    meta: entry ? parse(entry.metadata) : null,
+    final: finalBox,
+    // Why it was submitted for someone else is for the organizers only.
+    meta: entry ? (({ behalf, ...m }: Loose) => (behalf && org ? { ...m, behalf } : m))(parse(entry.metadata)) : null,
     preview: entry && !['file', 'item', 'property', 'lexeme'].includes(entry.entryType) && urls.dbnameToHost(entry.wiki) ? previewPath(c, entry.id) : null,
     nextPreviews: nextIds.map((n) => previewPath(c, n)),
     validation: entry ? parse(entry.validation) : null,
@@ -396,6 +415,7 @@ export default async function reviewRoutes(app: FastifyInstance) {
       reply.code(400);
       return { ok: false, message: err.message, needReason: err.message === 'Give a reason to reject.', query: filterQuery(filters, { entry: id }) };
     }
+    discipline.afterDecision(c.contest.id, id);
     req.session.lastReview = { contestId: c.contest.id, id, title: entry.title, decision: body.decision, at: Date.now(), status: entry.status, before: before ? { decision: before.decision, marks: before.marks, points: before.points, comment: before.comment } : null };
     return { ok: true, status: result.status, decision: body.decision, query: filterQuery(filters, { after: id }) };
   });
@@ -469,6 +489,7 @@ export default async function reviewRoutes(app: FastifyInstance) {
     const last = req.session.lastReview as Loose | undefined;
     if (!last || last.contestId !== c.contest.id || Date.now() - last.at > 30000) return { ok: false, warning: say('Too late to undo; open the entry and decide again.'), query: '' };
     delete req.session.lastReview;
+    if (eventContext.reviewsLocked(c.effectiveContest || c.contest, c.eventSettings)) return { ok: false, warning: say('The results are out: reviews are locked.'), query: '' };
     const mine = await prisma.review.findFirst({ where: { submissionId: last.id, jurorId: req.user!.id } });
     if (mine) {
       if (last.before) await prisma.review.update({ where: { id: mine.id }, data: last.before });
@@ -478,9 +499,51 @@ export default async function reviewRoutes(app: FastifyInstance) {
     const left = await prisma.review.findMany({ where: { submissionId: last.id }, orderBy: { createdAt: 'asc' } });
     // No review left: the entry goes back to exactly how it was (e.g. validated).
     const nextState = left.length ? svc.decide(left, c.eventSettings) : { status: last.status || 'pending', score: null };
-    if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: { status: nextState.status, score: nextState.score } });
+    if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: svc.settled(s, nextState, c.eventSettings) });
     await audit.record({ actorId: req.user!.id, contestId: c.contest.id, action: 'review.undone', entityType: 'Submission', entityId: last.id, details: { title: last.title } });
     return { ok: true, success: say('Undone.'), query: `entry=${last.id}` };
+  });
+
+  // A reviewer declares a conflict of interest with the entry's participant (with a reason); their queue moves on.
+  app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/conflict', async (req, reply) => {
+    const c = await load(req as Req, reply, { write: true });
+    const id = sid(req as Req);
+    const body = req.body || {};
+    const filters = reviewFilters(req.query, body);
+    const entry = await prisma.submission.findFirst({ where: { id, contestId: c.contest.id }, select: { wiki: true } });
+    if (!entry || !canJudge(c, entry)) throw notFound();
+    if (!(c.permissions.has('reviewEvent') || c.permissions.has(REVIEW_PERMISSION) || c.permissions.has('manageEvent'))) throw forbidden();
+    try {
+      await assignLib.declareConflict({ actor: req.user!, contest: c.effectiveContest || c.contest, settings: c.eventSettings, submissionId: id, reason: body.reason });
+    } catch (err) {
+      if (!(err instanceof assignLib.AssignError)) throw err;
+      reply.code(400);
+      return { ok: false, message: err.message };
+    }
+    svc.releaseLock(id, req.user!.id).catch(() => null);
+    return { ok: true, success: say('Conflict of interest noted; the entry goes to another reviewer.'), query: filterQuery(filters, { after: id }) };
+  });
+
+  // Organizers: the entry's final score and/or decision set by hand, with a reason; or taken back to the jury's.
+  app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/override', async (req, reply) => {
+    const c = await load(req as Req, reply, { write: true });
+    if (!c.permissions.has('manageEvent')) throw forbidden();
+    const id = sid(req as Req);
+    const here = await prisma.submission.findFirst({ where: { id, contestId: c.contest.id }, select: { wiki: true } });
+    if (!here || !canJudge(c, here)) throw notFound();
+    const body = req.body || {};
+    const remove = body.remove === true || body.remove === 'on' || body.remove === '1';
+    try {
+      await (remove
+        ? svc.clearOverride({ actor: req.user, contest: c.effectiveContest || c.contest, settings: c.eventSettings, submissionId: id, permissions: c.permissions })
+        : svc.setOverride({ actor: req.user, contest: c.effectiveContest || c.contest, settings: c.eventSettings, submissionId: id, score: body.score, decision: body.decision, reason: body.reason, permissions: c.permissions }));
+    } catch (err) {
+      if (!(err instanceof svc.ReviewError)) throw err;
+      reply.code(err.status || 400);
+      return { ok: false, message: err.message };
+    }
+    discipline.afterDecision(c.contest.id, id);
+    return { ok: true, success: say(remove ? 'Back to the jury’s value.' : 'Set by hand.') };
   });
 
   // Photo events: a reviewer moves an entry to another award category (or back to none).
@@ -550,6 +613,7 @@ export default async function reviewRoutes(app: FastifyInstance) {
     const marks: Loose = {};
     for (const [k, v] of Object.entries(body)) if (k.startsWith('mark:')) marks[k.slice(5)] = v;
     const { saved, problems } = await svc.bulkSave({ actor: req.user, contest: c.contest, settings: c.eventSettings, ids: body.ids, decision: body.decision, marks, comment: body.comment, source: req.query.one ? '' : 'bulk', permissions: c.permissions, canJudge: (e: Loose) => canJudge(c, e) });
+    if (saved) discipline.afterDecision(c.contest.id, body.ids);
     const message = [saved ? t('{n} entries reviewed.', { n: saved }) : '', ...problems.map((m) => t(m))].filter(Boolean).join(' ');
     const kind = problems.length ? (saved ? 'warning' : 'danger') : 'success';
     return { ok: !problems.length, saved, message, ...(message && { [kind]: say(message) }) };

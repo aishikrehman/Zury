@@ -120,10 +120,10 @@ const onSubmit = submitter(async () => { await load(); });
                 <thead><tr><th>{{ t('Reviewer') }}</th><th v-if="hub.hasAssigned" class="text-end">{{ t('Assigned') }}</th><th class="text-end">{{ t('Reviewed') }}</th><th v-if="hub.hasAssigned" class="text-end">{{ t('Remaining') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Not accepted') }}</th><th>{{ t('Progress') }}</th><th></th></tr></thead>
                 <tbody>
                   <tr v-for="x in hub.rows" :key="x.id">
-                    <td class="text-nowrap"><span :class="['fw-medium', { 'text-primary': me && x.id === me.id }]">{{ x.username }}</span><template v-for="r in x.roles" :key="r.key">{{ ' ' }}<span :class="`badge bg-${r.key === 'organizer' ? 'purple' : 'secondary'}-lt`">{{ t(r.label) }}</span></template></td>
+                    <td class="text-nowrap"><span :class="['fw-medium', { 'text-primary': me && x.id === me.id }]">{{ x.username }}</span><template v-if="x.busy">{{ ' ' }}<span class="badge bg-orange-lt">{{ t('Busy now') }}</span></template><template v-for="r in x.roles" :key="r.key">{{ ' ' }}<span :class="`badge bg-${r.key === 'organizer' ? 'purple' : 'secondary'}-lt`">{{ t(r.label) }}</span></template></td>
                     <td v-if="hub.hasAssigned" class="text-end">{{ x.assigned ? fmt(x.assigned) : '—' }}</td>
                     <td class="text-end">{{ fmt(x.reviews) }}</td>
-                    <td v-if="hub.hasAssigned" :class="['text-end', x.remaining ? 'text-orange' : 'text-secondary']">{{ x.assigned ? fmt(x.remaining) : '—' }}</td>
+                    <td v-if="hub.hasAssigned" :class="['text-end', x.remaining ? 'text-orange' : 'text-secondary']">{{ x.assigned ? fmt(x.remaining) : '—' }}<div v-if="x.overdue" class="small text-red fw-bold text-nowrap"><i class="ti ti-alarm"></i> {{ t('{n} overdue', { n: fmt(x.overdue) }) }}</div></td>
                     <td class="text-end text-green">{{ fmt(x.accepted) }}</td>
                     <td class="text-end text-red">{{ fmt(x.rejected) }}</td>
                     <td style="min-width: 8rem"><div class="d-flex align-items-center gap-2"><div class="progress progress-sm flex-fill"><div class="progress-bar bg-dark" :style="`width: ${hub.done(x)}%`"></div></div><span class="small text-secondary">{{ fmt(hub.done(x)) }}%</span></div></td>

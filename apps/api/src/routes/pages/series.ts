@@ -11,7 +11,7 @@ import { i18n } from '@zury/shared';
 import { cardOf as homeCard } from '../../lib/home/cards';
 import { wikiLocalFor, eventProject } from '../../eventLook';
 import * as L from '../../lib/series/levels';
-import { KEYS as LEVEL_KEYS, ruleView, setRule, removeRule, InheritError } from '../../lib/series/levelRules';
+import { KEYS as LEVEL_KEYS, ruleView, setRule, removeRule, eventsFor as levelEvents, InheritError } from '../../lib/series/levelRules';
 import * as S from '../../lib/series/structure';
 import * as imports from '../../lib/series/imports';
 import * as fountain from '../../lib/event-org/fountain';
@@ -50,17 +50,17 @@ async function names(req: FastifyRequest, dbs: (string | null | undefined)[]) {
 
 // The team strip: this level's roles (and for an edition the series' that reach it), each person once.
 async function teamOf(level: { seriesId?: number; editionId?: number }) {
-  const inc = { user: { select: { id: true, username: true } } };
+  const inc = { user: { select: { id: true, username: true, avatarUrl: true } } };
   let rows: Loose[] = await prisma.scopeRole.findMany({ where: level, include: inc, orderBy: [{ role: 'asc' }, { assignedAt: 'asc' }] });
   if (level.editionId) {
     const ed1 = await prisma.edition.findUnique({ where: { id: level.editionId }, select: { seriesId: true } });
     rows = [...rows, ...(await prisma.scopeRole.findMany({ where: { seriesId: ed1!.seriesId, appliesToChildren: true }, include: inc, orderBy: [{ role: 'asc' }] }))];
   }
-  const seen = new Set<number>(); const team: { username: string; role: string }[] = [];
+  const seen = new Set<number>(); const team: { username: string; avatarUrl: string | null; role: string }[] = [];
   for (const r of rows) {
     if (!r.user || seen.has(r.user.id)) continue;
     seen.add(r.user.id);
-    team.push({ username: r.user.username, role: r.role === 'member' ? 'Member' : ((registry.EVENT_ROLES as Loose)[r.role] || {}).label || r.role });
+    team.push({ username: r.user.username, avatarUrl: r.user.avatarUrl || null, role: r.role === 'member' ? 'Member' : ((registry.EVENT_ROLES as Loose)[r.role] || {}).label || r.role });
   }
   return team;
 }
@@ -83,7 +83,7 @@ async function settingsOf(level: { seriesId?: number; editionId?: number }) {
       include: { actor: { select: { username: true } } }, orderBy: { id: 'desc' }, take: 20,
     }),
   ]);
-  return { inside, people, inherited, ROLES: L.ROLES, rules: rules.map(ruleView), history, KEYS: LEVEL_KEYS };
+  return { inside, people, inherited, ROLES: L.ROLES, rules: rules.map(ruleView), history, KEYS: LEVEL_KEYS, levelEvents: await levelEvents(level) };
 }
 
 // ── The series page (/wam, /wam/statistics, /wam/settings) ───────────────────────────────────────
@@ -199,8 +199,9 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
     const before = beforeRows.map((r) => r.participantId);
     const backIds = before.filter((u) => nowSet.has(u));
     const named = canRun || !(await L.figureRules([...ids, ...prevIds])).unnamed.size;
-    const backNames = backIds.length && named ? (await prisma.user.findMany({ where: { id: { in: backIds } }, select: { username: true } })).map((u) => u.username).sort((a, b) => a.localeCompare(b)) : [];
-    carry = { before: before.length, back: backIds.length, now: nowSet.size, backNames };
+    const backUsers = backIds.length && named ? await prisma.user.findMany({ where: { id: { in: backIds } }, select: { username: true, avatarUrl: true } }) : [];
+    const backNames = backUsers.map((u) => u.username).sort((a, b) => a.localeCompare(b));
+    carry = { before: before.length, back: backIds.length, now: nowSet.size, backNames, avatars: Object.fromEntries(backUsers.filter((u) => u.avatarUrl).map((u) => [u.username, u.avatarUrl as string])) };
   }
   const trackers = await withNumbers(await prisma.tracker.findMany({ where: { level: 'edition', levelId: edition.id }, orderBy: { id: 'asc' } }));
   // Once it has ended, its runners get advice for the next edition from its numbers.
@@ -321,7 +322,7 @@ async function seriesFor(req: Req, reply: FastifyReply): Promise<Loose> {
   return found;
 }
 const fail = (err: unknown) => {
-  if (err instanceof L.LevelError || err instanceof S.StructureError || err instanceof InheritError) return { ok: false, danger: say(err.message) };
+  if (err instanceof L.LevelError || err instanceof S.StructureError || err instanceof InheritError) return { ok: false, danger: say(err.message, err instanceof S.StructureError ? err.params : {}) };
   throw err;
 };
 // The series and, when the address names one, its edition; 404 when either is missing, 403 when not theirs to run.
@@ -424,6 +425,30 @@ export default async function seriesRoutes(app: FastifyInstance) {
     };
   });
 
+  // A copy's choices from the new-edition form: the edition copied, the parts and events ticked, the years to move by.
+  const copyArgs = async (sr: Loose, b: Loose) => {
+    const list = (v: unknown) => ([] as unknown[]).concat(v ?? []);
+    const source = await prisma.edition.findFirst({ where: { seriesId: sr.id, slug: String(b.from || ''), deletedAt: null } });
+    if (!source) throw new S.StructureError('Choose the edition to copy.');
+    const parts = list(b.parts).map(String).filter((k) => S.ALL_PARTS.includes(k));
+    const years = Math.max(0, Math.min(10, Number.parseInt(b.years, 10) || 0));
+    const eventIds = b.eventPick ? list(b.eventIds).map(Number).filter(Number.isInteger) : null;
+    return { source, args: { edition: source, slug: b.edition, title: b.title, years, parts, eventIds } };
+  };
+  // A copy's summary before it is made: what will be created and every date, each to change.
+  app.post<{ Params: Loose; Body: Loose }>('/series/:series/new-edition/preview', async (req, reply) => {
+    const r = req as Req;
+    const sr = await seriesFor(r, reply);
+    if (sr.deletedAt) throw notFound();
+    if (!(await L.canRunSeries(r, sr.id))) throw forbidden();
+    try {
+      const { args } = await copyArgs(sr, req.body || {});
+      const plan = await S.copyPlan(args);
+      const wl = await wikiLocalFor(languageFor(req));
+      return { ok: true, plan: { ...plan, partLabels: plan.parts.map((k) => S.COPY_PARTS[k]), events: plan.events.map((e) => ({ ...e, wikis: e.wikis.map((w) => ({ wiki: w, label: wl(w) })) })) } };
+    } catch (err) { return fail(err); }
+  });
+
   // A new edition: blank (copying an earlier one comes with the structure tools).
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/new-edition', async (req, reply) => {
     const r = req as Req;
@@ -431,16 +456,13 @@ export default async function seriesRoutes(app: FastifyInstance) {
     if (sr.deletedAt) throw notFound();
     if (!(await L.canRunSeries(r, sr.id))) throw forbidden();
     const b = req.body || {};
-    const list = (v: unknown) => ([] as unknown[]).concat(v ?? []);
     try {
       if (b.method === 'copy') {
-        // A copy of an earlier edition: the parts ticked, its events ticked, the dates moved by whole years.
-        const source = await prisma.edition.findFirst({ where: { seriesId: sr.id, slug: String(b.from || ''), deletedAt: null } });
-        if (!source) throw new S.StructureError('Choose the edition to copy.');
-        const parts = list(b.parts).map(String).filter((k) => S.ALL_PARTS.includes(k));
-        const years = Math.max(0, Math.min(10, Number.parseInt(b.years, 10) || 0));
-        const eventIds = b.eventPick ? list(b.eventIds).map(Number).filter(Number.isInteger) : null;
-        const edition = await S.copyEdition({ actorId: req.user!.id, edition: source, slug: b.edition, title: b.title, years, parts, eventIds });
+        // A copy of an earlier edition: the parts ticked, its events ticked, the dates as set on its summary.
+        const { source, args } = await copyArgs(sr, b);
+        let dates: S.CopyDates | null = null;
+        try { dates = b.dates ? JSON.parse(String(b.dates)) : null; } catch { throw new S.StructureError('A date is not valid.'); }
+        const edition = await S.copyEdition({ ...args, actorId: req.user!.id, dates: dates && typeof dates === 'object' ? dates : null });
         if (!req.permissions.has('approveEvents')) await prisma.edition.update({ where: { id: edition.id }, data: { approval: 'pending' } });
         return { ok: true, success: say('Edition created from {from}. Check its dates and settings before publishing.', { from: source.identifier || source.slug }), to: `/series/${sr.slug}/${edition.slug}` };
       }
@@ -643,7 +665,8 @@ export default async function seriesRoutes(app: FastifyInstance) {
     const editionId = Number(b.editionId) || null;
     if (editionId ? !editionIds.includes(editionId) : !runsSeries) return { ok: false, danger: say("You can't change settings there.") };
     try {
-      const { changed, events } = await setRule({ actorId: req.user!.id, level: editionId ? { editionId } : { seriesId: sr.id }, key: String(b.key || ''), value: b.value, mode: String(b.mode || '') });
+      const { changed, events, offered } = await setRule({ actorId: req.user!.id, level: editionId ? { editionId } : { seriesId: sr.id }, key: String(b.key || ''), value: b.value, mode: String(b.mode || '') });
+      if (offered) return { ok: true, success: say('Saved. {changed} of {events} events below changed; {offered} already under way were offered the update.', { changed, events, offered }) };
       return { ok: true, success: say('Saved. {changed} of {events} events below changed.', { changed, events }) };
     } catch (err) { return fail(err); }
   });

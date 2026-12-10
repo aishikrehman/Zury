@@ -42,7 +42,7 @@ const pattern = computed(() => slug.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       </form>
     </template>
     <template v-else-if="canDelete">
-      <p class="text-secondary small">{{ t('Nothing is inside. Deleting removes it for good.') }}</p>
+      <p class="text-secondary small">{{ t('Nothing is inside. It can be restored from Administration.') }}</p>
       <form method="post" :action="delAction" :data-confirm="editionSlug ? t('Delete this edition?') : t('Delete this series?')"><input type="hidden" name="_csrf" :value="csrf"><button class="btn btn-ghost-danger" type="submit"><i class="ti ti-trash me-1"></i>{{ editionSlug ? t('Delete edition') : t('Delete series') }}</button></form>
     </template>
     <p v-else class="text-secondary small mb-0">{{ t('Nothing is inside. Zury administrators can delete it.') }}</p>

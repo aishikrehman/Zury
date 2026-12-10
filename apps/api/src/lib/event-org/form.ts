@@ -106,7 +106,7 @@ function parseExtras(body: Loose, previous: string): string {
   const prizes = lines(body.extras_prizes).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
   const topics = lines(body.extras_topics).slice(0, 200).map((s) => s.slice(0, 200));
   const faq = String(body.extras_faq || '').split(/\r?\n\s*\r?\n/).map((b) => b.trim()).filter(Boolean).slice(0, 40).map((b) => { const [q, ...a] = b.split(/\r?\n/); return { q: q.trim().slice(0, 300), a: a.join('\n').trim().slice(0, 2000) }; });
-  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on' });
+  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on' });
 }
 function extrasToForm(settings: Loose | null | undefined): Loose {
   const x = readExtras(settings);
@@ -285,6 +285,16 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
     anonymousParticipants: bool(body.anonymousParticipants),
   };
   Object.assign(settings, participation.parse(body, errors));
+  // Each assigned entry is due within N days of being given (empty: no due time). Kept with the review rules.
+  if (typeof settings.participation === 'string') {
+    const days = str(body.rule_dueDays) === '' ? null : Number(body.rule_dueDays);
+    if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 365)) errors.rule_dueDays = 'Enter a number of days from 1 to 365, or leave it empty.';
+    try {
+      const pj = JSON.parse(settings.participation);
+      pj.rules = { ...(pj.rules || {}), dueDays: days !== null && Number.isInteger(days) && days >= 1 && days <= 365 ? days : null };
+      settings.participation = JSON.stringify(pj);
+    } catch { /* left as parsed */ }
+  }
   if ('extras_present' in body) settings.extras = parseExtras(body, body.extras_previous);
   const namespaces = listOf(body.eligibleNamespaces).map(Number);
   if (namespaces.some((n) => !Number.isInteger(n) || n < 0 || n > 9999)) errors.eligibleNamespaces = 'Use namespace numbers such as 0 or 6.';
@@ -303,10 +313,15 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   try { marks = JSON.parse(str(body.marks) || '[]'); } catch { errors.marks = 'The marks could not be read.'; }
   if (!Array.isArray(marks)) marks = [];
   marks = marks
-    .map((m) => ({
-      name: String(m?.name || '').trim().slice(0, 60),
-      values: (Array.isArray(m?.values) ? m.values : []).map((v: Loose) => ({ label: String(v?.label || '').trim().slice(0, 40), points: Number(v?.points) })).filter((v: Loose) => v.label),
-    }))
+    .map((m, i) => {
+      // A short guidance text for the reviewers, beside the criterion in the review window (markGuide_<i> from the form).
+      const guide = String(body[`markGuide_${i}`] ?? m?.guide ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      return {
+        name: String(m?.name || '').trim().slice(0, 60),
+        values: (Array.isArray(m?.values) ? m.values : []).map((v: Loose) => ({ label: String(v?.label || '').trim().slice(0, 40), points: Number(v?.points) })).filter((v: Loose) => v.label),
+        ...(guide && { guide }),
+      };
+    })
     .filter((m) => m.name);
   if (marks.length > 10) errors.marks = 'At most 10 marks.';
   else if (marks.some((m) => !m.values.length || m.values.length > 10)) errors.marks = 'Each mark needs 1 to 10 values.';

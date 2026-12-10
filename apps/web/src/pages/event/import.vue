@@ -1,10 +1,11 @@
 <!-- Importing entries: a source (a wiki page, CSV or a plain list,
-     Fountain; photo events also a Commons category and Montage), Check shows what would come in with the
-     event's own checks, and Import saves the ready ones. The check comes back in place; nothing is saved
-     until Import. -->
+     Fountain; photo events also a Commons category and Montage), Check shows the first rows with the event's
+     own checks, and Import starts the import on the server: every row is checked again there and saved, with
+     a progress bar (read from the server, so it is there after leaving and coming back) and, at the end, the
+     rows that did not come in as a CSV. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
@@ -33,14 +34,41 @@ async function load() {
     d.value = r;
   } catch (e) { failed.value = e instanceof ApiError ? e.message : 'Could not load.'; }
 }
-// Check and Import answer with the form as sent, and the preview or what went wrong.
+// Check and Import answer with the form as sent, and the preview or what went wrong; Import also with the run.
 const onSubmit = submitter(() => props.event as any, (r: any) => {
   if (!d.value || !r || r.redirect) return;
   if (r.f) d.value.f = r.f;
-  d.value.preview = r.preview || null;
-  d.value.error = r.error || null;
+  if ('preview' in r) d.value.preview = r.preview || null;
+  if ('error' in r) d.value.error = r.error || null;
+  if (r.job !== undefined) { d.value.job = r.job; watch(); }
 });
-onMounted(() => { setTitle(`Import — ${props.event.contest.title}`); void load(); });
+
+// The import runs on the server: its progress is asked every 2 seconds while it runs (also after coming back).
+const job = computed<any | null>(() => (d.value && d.value.job) || null);
+const running = computed(() => !!job.value && job.value.status === 'running');
+const pct = computed(() => (job.value && job.value.total ? Math.round((100 * job.value.done) / job.value.total) : 0));
+const missed = computed(() => (job.value ? job.value.skipped + job.value.failed : 0));
+const csvUrl = computed(() => apiFor(props.event as any, '/import/not-imported.csv'));
+const jobTitle = computed(() => {
+  const s = job.value && job.value.status;
+  return s === 'running' ? 'Importing…' : s === 'done' ? 'Import finished' : s === 'interrupted' ? 'The import was interrupted' : 'The import stopped';
+});
+let timer: ReturnType<typeof setTimeout> | null = null;
+let gone = false;
+function watch() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (gone || !running.value) return;
+  timer = setTimeout(async () => {
+    try {
+      const r: any = await api(apiFor(props.event as any, '/import/status'));
+      if (d.value && r && r.ok) d.value.job = r.job;
+    } catch { /* asked again */ }
+    watch();
+  }, 2000);
+}
+onMounted(() => { setTitle(`Import — ${props.event.contest.title}`); void load().then(watch); });
+onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer); });
 </script>
 
 <template>
@@ -52,6 +80,30 @@ onMounted(() => { setTitle(`Import — ${props.event.contest.title}`); void load
   <div v-if="failed" class="alert alert-danger">{{ t(failed) }}</div>
 
   <template v-if="d">
+  <div v-if="job" class="card mb-3 z-imp-job" aria-live="polite">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h3 class="card-title m-0"><i class="ti me-1" :class="running ? 'ti-loader-2' : job.status === 'done' ? 'ti-circle-check text-green' : 'ti-alert-triangle text-yellow'"></i>{{ t(jobTitle) }}</h3>
+        <span class="ms-auto text-secondary small">{{ t('{done} of {total}', { done: n(job.done), total: n(job.total) }) }}</span>
+      </div>
+      <div class="progress mb-2" role="progressbar" :aria-valuenow="pct" aria-valuemin="0" aria-valuemax="100" :aria-label="t(jobTitle)">
+        <div class="progress-bar" :class="{ 'progress-bar-striped progress-bar-animated': running, 'bg-green': job.status === 'done' }" :style="{ width: pct + '%' }"></div>
+      </div>
+      <div class="d-flex flex-wrap gap-1">
+        <span class="badge bg-green-lt"><i class="ti ti-circle-check me-1"></i>{{ t('{n} added', { n: n(job.added) }) }}</span>
+        <span class="badge bg-secondary-lt"><i class="ti ti-copy me-1"></i>{{ t('{n} skipped', { n: n(job.skipped) }) }}</span>
+        <span class="badge bg-red-lt"><i class="ti ti-circle-x me-1"></i>{{ t('{n} failed', { n: n(job.failed) }) }}</span>
+        <span v-if="job.reviewed" class="badge bg-azure-lt"><i class="ti ti-grid-scan me-1"></i>{{ t('{n} reviews', { n: n(job.reviewed) }) }}</span>
+      </div>
+      <div v-if="job.status === 'interrupted'" class="text-secondary small mt-2">{{ t('The server restarted while it ran. The entries added so far are kept; import the rest again.') }}</div>
+      <div v-if="job.error" class="text-red small mt-2"><i class="ti ti-alert-circle me-1"></i>{{ t(job.error) }}</div>
+      <div v-if="!running" class="d-flex flex-wrap gap-2 mt-3">
+        <a v-if="missed" class="btn btn-sm" :href="csvUrl" download><i class="ti ti-download me-1"></i>{{ t('These {n} were not imported, with reasons (CSV)', { n: n(missed) }) }}</a>
+        <RouterLink v-if="job.added" class="btn btn-sm" :to="`${base}/submissions`"><i class="ti ti-list-details me-1"></i>{{ t('See the entries') }}</RouterLink>
+      </div>
+    </div>
+  </div>
+
   <form method="post" :action="`${base}/import/preview`" class="card z-imp">
     <input type="hidden" name="_csrf" :value="shell.csrfToken">
     <div class="card-header">
@@ -142,10 +194,12 @@ onMounted(() => { setTitle(`Import — ${props.event.contest.title}`); void load
         </tbody>
       </table>
     </div>
-    <form v-if="d.preview.summary.ready" method="post" :action="`${base}/import`" class="card-footer d-flex align-items-center gap-2" data-once>
+    <div v-if="d.preview.more" class="card-body border-top py-2 small text-secondary"><i class="ti ti-info-circle me-1"></i>{{ t('Only the first {n} of {total} are shown here. The import checks every one of them.', { n: n(d.preview.summary.total), total: n(d.preview.all) }) }}</div>
+    <form v-if="d.preview.summary.ready || d.preview.more" method="post" :action="`${base}/import`" class="card-footer d-flex align-items-center gap-2" data-once>
       <input type="hidden" name="_csrf" :value="shell.csrfToken">
       <input v-for="k in KEEP" :key="k" type="hidden" :name="k" :value="d.f[k]">
-      <button class="btn btn-success ms-auto" type="submit"><i class="ti ti-file-import me-1"></i>{{ t('Import {n} entries', { n: n(d.preview.summary.ready) }) }}</button>
+      <span v-if="running" class="text-secondary small"><i class="ti ti-loader-2 me-1"></i>{{ t('An import is already running for this event. Wait until it finishes.') }}</span>
+      <button class="btn btn-success ms-auto" type="submit" :disabled="running"><i class="ti ti-file-import me-1"></i>{{ d.preview.more ? t('Import up to {n} entries', { n: n(d.preview.summary.ready + d.preview.more) }) : t('Import {n} entries', { n: n(d.preview.summary.ready) }) }}</button>
     </form>
   </div>
   </template>

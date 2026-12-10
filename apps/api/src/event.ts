@@ -120,7 +120,7 @@ export async function byId(subject: Subject, id: number, code: string | null = n
  * The event an address belongs to, by its stored address (/events/<slug>, /<series>/<slug> or
  * /<series>/<edition>/<slug>): the longest one the address starts with. What follows is an optional
  * wiki code (/bn), then the event's page (/config). Nothing is guessed from the address's shape.
- * /contest/<id>/… finds any event by its number.
+ * /contest/<id>/… finds an event without an address of its own by its number.
  */
 export async function resolve(subject: Subject, address: string): Promise<{ context: EventContext | null; rest: string } | null> {
   const [pathPart, ...q] = address.split('?');
@@ -129,8 +129,8 @@ export async function resolve(subject: Subject, address: string): Promise<{ cont
   let contest: Prisma.ContestGetPayload<{ include: typeof EVENT_INCLUDE }> | null;
   let used: number;
   if (segs[0] === 'contest' && /^\d{1,9}$/.test(segs[1] || '')) {
-    // By number (/contest/12/review): every event has this address (the only one of an event without its own).
-    contest = await prisma.contest.findFirst({ where: { id: Number(segs[1]), deletedAt: null }, include: EVENT_INCLUDE });
+    // By number (/contest/12/review): only an event without an address of its own has this one.
+    contest = await prisma.contest.findFirst({ where: { id: Number(segs[1]), deletedAt: null, OR: [{ path: null }, { path: '' }] }, include: EVENT_INCLUDE });
     if (!contest) return null;
     used = 2;
   } else {

@@ -130,6 +130,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
               </div>
             </div>
             <a v-if="head.myPage" class="btn" :href="head.myPage" :title="t('My entries')"><i class="ti ti-user me-1"></i>{{ t('My page') }}</a>
+            <a v-if="head.myDetails" class="btn" :href="head.myDetails" :title="t('Change the details you gave when joining')"><i class="ti ti-id me-1"></i>{{ t('My details') }}</a>
             <template v-if="head.join">
               <a v-if="head.join.kind === 'login'" :href="head.join.href" class="btn btn-primary"><i class="ti ti-login me-1"></i>{{ t('Log in to join') }}</a>
               <a v-else-if="head.join.kind === 'page'" class="btn btn-primary" :href="head.join.href"><i class="ti ti-user-plus me-1"></i>{{ t('Join this event') }}</a>

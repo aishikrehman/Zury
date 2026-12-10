@@ -16,7 +16,6 @@ const routes: RouteRecordRaw[] = [
   { path: '/tools/tracking/:kind(fountain|feather|ftn|ftr)/:code', component: One },
   { path: '/tools/tracking/:kind(fountain|feather|ftn|ftr)/:code/articles', component: Go, beforeEnter: toApi },
   { path: '/tools/tracking/campwiz/:id/info', component: Go, beforeEnter: toApi },
-  { path: '/tools/words', component: Go, props: { api: '/api/tools/words' } },
   { path: '/tools/copy', component: () => import('./CopyTool.vue') },
   { path: '/tools/mass', component: () => import('./MassPage.vue') },
   { path: '/tools/certificates', component: () => import('./CertificateTool.vue') },

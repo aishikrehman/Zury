@@ -48,6 +48,83 @@ export async function addWiki({ actorId, contest, wiki, status = 'active', reque
   return client === prisma ? prisma.$transaction(run) : run(client);
 }
 
+export const MAX_AT_ONCE = 30;
+export interface AddResult { wiki: string; ok: boolean; code?: string; error?: string }
+class Rollback extends Error {}
+
+/** The wikis asked for in one go ("a, b c" or a list): cleaned, each once, at most MAX_AT_ONCE. */
+export function wikiList(raw: unknown): string[] {
+  const parts = ([] as unknown[]).concat(raw ?? []).flatMap((x) => String(x).split(/[\s,;|]+/)).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return [...new Set(parts)].slice(0, MAX_AT_ONCE);
+}
+
+/**
+ * Adds several wikis, each on its own (one failing does not stop the others). With dry, nothing is kept:
+ * the same steps run in a transaction that is then rolled back, so the codes shown are the ones that would be made.
+ */
+export async function addWikis({ actorId, contest, wikis, dry = false }: { actorId: number; contest: Loose; wikis: string[]; dry?: boolean }): Promise<AddResult[]> {
+  const one = async (wiki: string, c: Loose = contest, client?: Loose): Promise<AddResult> => {
+    try {
+      await checkWiki(wiki);
+      const row = await addWiki({ actorId, contest: c, wiki, ...(client && { client }) });
+      return { wiki, ok: true, code: row.code };
+    } catch (err) {
+      if (err instanceof EventWikiError) return { wiki, ok: false, error: err.message };
+      throw err;
+    }
+  };
+  if (!dry) {
+    const out: AddResult[] = [];
+    for (const w of wikis) out.push(await one(w));
+    return out;
+  }
+  const out: AddResult[] = [];
+  try {
+    await prisma.$transaction(async (tx) => {
+      const c = { ...contest };
+      for (const w of wikis) out.push(await one(w, c, tx));
+      throw new Rollback();
+    }, { timeout: 30000 });
+  } catch (err) {
+    if (!(err instanceof Rollback)) throw err;
+  }
+  return out;
+}
+
+const ACCEPTED = ['approved'];
+const NOT_ACCEPTED = ['rejected', 'disqualified', 'invalid'];
+
+/** What removing one wiki of the event would touch, changing nothing. */
+export async function removalImpact({ contest, wikiId }: { contest: Loose; wikiId: number }): Promise<Loose> {
+  const row = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId: contest.id } });
+  if (!row) throw new EventWikiError('That wiki is not part of this event.');
+  const others = await prisma.contestWiki.count({ where: { contestId: contest.id, status: { not: 'pending' }, id: { not: row.id } } });
+  const [byStatus, subs, members] = await Promise.all([
+    prisma.submission.groupBy({ by: ['status'], where: { contestId: contest.id, wiki: row.wiki, status: { not: 'withdrawn' } }, _count: { _all: true } }),
+    prisma.submission.findMany({ where: { contestId: contest.id, wiki: row.wiki, status: { not: 'withdrawn' } }, select: { participantId: true }, distinct: ['participantId'] }),
+    prisma.contestMembership.findMany({ where: { contestId: contest.id, wiki: row.wiki, status: { not: 'removed' } }, select: { userId: true, role: true } }),
+  ]);
+  const statuses: Record<string, number> = Object.fromEntries(byStatus.map((s) => [s.status, s._count._all]));
+  const total = Object.values(statuses).reduce((a, b) => a + b, 0);
+  const accepted = ACCEPTED.reduce((n, k) => n + (statuses[k] || 0), 0);
+  const notAccepted = NOT_ACCEPTED.reduce((n, k) => n + (statuses[k] || 0), 0);
+  const people = new Set<number>(subs.map((s) => s.participantId));
+  const roles: Record<string, number> = {};
+  for (const m of members) {
+    if (m.role === 'participant') people.add(m.userId);
+    else roles[m.role] = (roles[m.role] || 0) + 1;
+  }
+  return {
+    wiki: row.wiki,
+    code: row.code,
+    status: row.status,
+    entries: { total, accepted, pending: total - accepted - notAccepted, notAccepted, byStatus: statuses },
+    participants: people.size,
+    roles,
+    blocked: row.status !== 'pending' && others === 0 ? 'An event needs at least one wiki.' : null,
+  };
+}
+
 const DONE: Record<string, string> = { approve: 'approved', remove: 'removed', pause: 'paused', resume: 'resumed' };
 
 /** approve (a request), pause, resume or remove one wiki of the event. */

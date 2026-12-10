@@ -4,6 +4,7 @@
 import { prisma } from '@zury/db';
 import { audit, rounds as core, assignment, review, eventContext } from '@zury/core';
 import type { Loose } from '@zury/core';
+import { rulesFor } from './inherit';
 
 export class RoundError extends Error {
   status: number;
@@ -30,9 +31,17 @@ function cleanRound(r: Loose): core.RoundDef {
 }
 
 export async function save({ actorId, contest, list, round1Due, metaList }: { actorId: number; contest: Loose; list: Loose[]; round1Due?: unknown; metaList?: Loose[] }): Promise<void> {
-  const rounds = (Array.isArray(list) ? list : []).slice(0, 9).map(cleanRound);
-  const s = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { currentRound: true } });
+  const lock = (await rulesFor(contest)).rounds;
+  // Rounds locked by the series or edition stay as they are; notes and reviewers still save.
+  const rounds = lock && lock.mode === 'locked' && Array.isArray(lock.value) ? (lock.value as core.RoundDef[]) : (Array.isArray(list) ? list : []).slice(0, 9).map(cleanRound);
+  const s = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { currentRound: true, followed: true, rounds: true } });
   const data: Loose = { rounds: JSON.stringify(rounds) };
+  // Rounds of the event's own: it no longer follows the series' or edition's.
+  if (s && s.rounds !== data.rounds) {
+    let followed: Loose = {};
+    try { followed = JSON.parse(s.followed || '{}') || {}; } catch { followed = {}; }
+    if ('rounds' in followed) { delete followed.rounds; data.followed = JSON.stringify(followed); }
+  }
   if (Array.isArray(metaList)) data.roundMeta = JSON.stringify(metaList.slice(0, rounds.length + 1).map((m) => ({ note: String(m.note || '').trim().slice(0, 2000), paused: !!m.paused, jurors: [...new Set(((m.jurors || []) as unknown[]).map(Number).filter(Number.isInteger))] })));
   if (round1Due !== undefined) data.round1Due = day(round1Due) ? new Date(day(round1Due) + 'T23:59:59Z') : null;
   if (s && (s.currentRound || 1) > rounds.length + 1) data.currentRound = rounds.length + 1;
@@ -253,6 +262,7 @@ export async function saveRanking({ actor, contest, settings, order, permissions
   const organizer = permissions.has('manageEvent') || permissions.has('manageAppeals');
   if (eventContext.archivedFor(contest, permissions)) throw new RoundError('This event is over: it can no longer change.');
   if (settings.roundPaused && !organizer) throw new RoundError('This round is paused.');
+  if (eventContext.reviewsLocked(contest, settings)) throw new RoundError('The results are out: reviews are locked.', 409);
   if (settings.roundJurors && !organizer && !settings.roundJurors.includes(actor.id)) throw new RoundError('You are not on the jury of this round.', 403);
   const board = await rankBoard(contest, settings, actor);
   const ids = board.entries.map((e) => e.id);
@@ -266,9 +276,13 @@ export async function saveRanking({ actor, contest, settings, order, permissions
       await tx.review.upsert({ where: { submissionId_jurorId: { submissionId: list[i], jurorId: actor.id } }, update: data, create: { ...data, contestId: contest.id, submissionId: list[i], jurorId: actor.id } });
     }
     const reviews = await tx.review.findMany({ where: { submissionId: { in: list } } });
+    const rows = await tx.submission.findMany({ where: { id: { in: list } }, select: { id: true, metadata: true, round: true, status: true, score: true } });
     for (const id of list) {
-      const d = review.decide(reviews.filter((r) => r.submissionId === id), { ...settings, reviewMethod: 'number', decisionRule: 'score', passScore: 0 });
-      await tx.submission.update({ where: { id }, data: { status: d.status, score: d.score } });
+      const rule = { ...settings, reviewMethod: 'number', decisionRule: 'score', passScore: 0 };
+      const d = review.decide(reviews.filter((r) => r.submissionId === id), rule);
+      // A score set by hand by an organizer stays; the jury's is kept beside it.
+      const row = rows.find((r) => r.id === id);
+      await tx.submission.update({ where: { id }, data: row ? review.settled(row, d, rule) : { status: d.status, score: d.score } });
     }
   }, { timeout: 30000 });
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'round.ranked', entityType: 'Contest', entityId: contest.id, details: { round: board.round, photos: N } });

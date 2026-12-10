@@ -33,6 +33,8 @@ const tabs = computed<[string, string, string, string?][]>(() => [
   ...(props.v.canRun ? [['settings', 'settings', t('Settings')] as [string, string, string]] : []),
 ]);
 const summary = computed<any[]>(() => props.v.summary || []);
+// Tracked contributions of an edition's events (only when one of them tracks them).
+const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];
 const directEvents = computed<any[]>(() => props.v.directEvents || []);
 const communities = computed(() => String(sr.value.communities || '').split('\n').filter(Boolean));
 const langs = computed<string[]>(() => sr.value.langs || []);
@@ -124,6 +126,7 @@ onMounted(() => { if (root.value) initPickers(root.value); });
                 <div><b>{{ fmt(featured.entries) }}</b><span>{{ t('Entries') }}</span></div>
                 <div><b class="text-green">{{ fmt(featured.approved) }}</b><span>{{ t('Approved') }}</span></div>
                 <div v-if="featured.approvedWords"><b>{{ fmt(featured.approvedWords) }}</b><span>{{ t('Words accepted') }}</span></div>
+                <template v-if="featured.contributions"><div v-for="[k, label] in CONTRIB" :key="k"><b>{{ fmt(featured.contributions[k]) }}</b><span>{{ t(label) }}</span></div></template>
               </div>
               <div class="d-flex flex-wrap gap-2 mt-3">
                 <a class="btn btn-primary" :href="edHref(featured)">{{ live(featured.status) ? t('Take part') : t('Open') }} <i class="ti ti-arrow-right ms-1"></i></a>
@@ -259,7 +262,7 @@ onMounted(() => { if (root.value) initPickers(root.value); });
           <div class="z-lvl-save"><button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1"></i>{{ t('Save') }}</button></div>
         </form>
         <section data-pane="people"><LevelPeople :series-slug="sr.slug" :edition-id="null" :people="v.people || []" /></section>
-        <section data-pane="rules"><LevelSettings :series-slug="sr.slug" :edition-id="null" :rules="v.rules || []" :history="v.history || []" :KEYS="v.KEYS || {}" /></section>
+        <section data-pane="rules"><LevelSettings :series-slug="sr.slug" :edition-id="null" :rules="v.rules || []" :history="v.history || []" :KEYS="v.KEYS || {}" :events="v.levelEvents || []" /></section>
         <section data-pane="end">
           <div class="z-set-list mb-3">
             <div class="z-set-row"><span class="z-set-label">{{ sr.status === 'archived' ? t('This series is archived.') : t('Archive') }}</span><div class="z-set-control">

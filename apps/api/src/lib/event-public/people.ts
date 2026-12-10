@@ -7,6 +7,8 @@ import type { EventContext } from '../../event';
 import type { Loose } from './common';
 import { json } from './common';
 import { entryUrl } from './front';
+import { SOURCES, sourcesFor, notesFor } from './peopleExtras';
+import { autoKind } from '../event-org/discipline';
 
 const PER = 50;
 const SEC_ICON: Record<string, string> = { organizer: 'crown', jury: 'gavel', participant: 'users', viewer: 'eye', blocked: 'ban', none: 'user' };
@@ -64,7 +66,12 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const matches = (p: P) => !show || (show === 'blocked' ? !!p.block : p.roles.some((m) => m.role === show));
   const qRaw = typeof o.query.q === 'string' ? o.query.q.trim().slice(0, 100) : '';
   const q = qRaw.toLowerCase();
-  const shown = rows.filter(matches).filter((p) => !q || p.user.username.toLowerCase().includes(q));
+  // The team sees how each person came in (and may filter by it) and its own notes on them.
+  const team = can('manageParticipants') || can('manageEvent');
+  const via = team ? await sourcesFor(c.contest.id, rows.map((p) => ({ id: p.user.id, participant: p.roles.some((m) => m.role === 'participant') })), pp.mode) : new Map<number, string>();
+  const notes = team ? await notesFor(c.contest.id) : new Map();
+  const qVia = team && typeof o.query.via === 'string' && SOURCES[o.query.via] ? o.query.via : '';
+  const shown = rows.filter(matches).filter((p) => !q || p.user.username.toLowerCase().includes(q)).filter((p) => !qVia || via.get(p.user.id) === qVia);
   const pages = Math.max(1, Math.ceil(shown.length / PER));
   const pageNo = Math.min(pages, Math.max(1, Number.parseInt(o.query.page, 10) || 1));
   const pageRows = shown.slice((pageNo - 1) * PER, pageNo * PER);
@@ -97,7 +104,9 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
       roles: p.roles.map((m) => ({ id: m.id, role: m.role, color: ROLE_COLOR[m.role], label: labelOf(m.role), wiki: m.wiki && !c.wikiScope && c.allWikis.length > 1 ? o.wikiLocal(m.wiki) : '', canRemove: canRemove(m) })),
       overrides: p.overrides.map((ov) => ({ id: ov.id, allowed: ov.allowed, label: registry.PERMISSIONS[ov.permission] || ov.permission })),
       canAdd: canAdd.map(([key, role]) => ({ key, label: role.label })),
-      block: p.block ? { id: p.block.id, reason: p.block.reason || '', createdAt: p.block.createdAt } : null,
+      block: p.block ? { id: p.block.id, reason: p.block.reason || '', createdAt: p.block.createdAt, auto: autoKind(p.block.reason) } : null,
+      via: team && p.roles.length ? via.get(u.id) || 'unknown' : '',
+      note: team ? notes.get(u.id) || null : undefined,
       since: p.since,
       progress: staffView ? null : progress[u.id] || { entries: 0, accepted: 0 },
       talk: entryUrl({ wiki: pw, title: 'User talk:' + u.username }),
@@ -115,7 +124,11 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
     roleOpts: roleOpts.map(([key, role]) => ({ key, label: role.label })),
     memberWikis: memberWikis.map((w) => ({ wiki: w.wiki, name: o.wikiLocal(w.wiki) })),
     overridable: !manage ? [] : registry.OVERRIDABLE_PERMISSIONS.map((p) => ({ key: p, label: registry.PERMISSIONS[p] })),
-    filter: { show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
+    team,
+    sources: team ? Object.entries(SOURCES).map(([key, [label, icon, color]]) => ({ key, label, icon, color, n: rows.filter((p) => p.roles.length && via.get(p.user.id) === key).length })).filter((x) => x.n || x.key === qVia) : [],
+    // Everyone the filter matches, for "select all" (the team only).
+    ids: team ? shown.map((p) => p.user.id) : [],
+    filter: { via: qVia, show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
     page: { no: pageNo, pages, per: PER, shown: shown.length },
     rows: out,
   };

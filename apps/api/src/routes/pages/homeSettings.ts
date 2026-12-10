@@ -7,6 +7,7 @@ import { requireAuth } from '../../auth';
 import { dictionary, languageFor } from '../shell';
 import { wikiLocalFor } from '../../eventLook';
 import { feed, feedPath, check } from '../../lib/home/ics';
+import { erasePersonalData } from '../../lib/home/erase';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const say = (text: string, params?: Loose) => ({ text, ...(params && { params }) });
@@ -136,6 +137,16 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     p.noMass = (req.body || {}).noMass === 'on';
     await prisma.user.update({ where: { id: req.user!.id }, data: { uiPrefs: JSON.stringify(p) } });
     return { ok: true, success: say(p.noMass ? 'You will not get mass messages.' : 'You will get mass messages again.') };
+  });
+
+  // Delete my data: the username typed to confirm; then erased at once and signed out everywhere.
+  app.post<{ Body: Loose }>('/user/settings/erase', { preHandler: requireAuth, config: { rateLimit: { max: 5, timeWindow: 60 * 60 * 1000 } } }, async (req) => {
+    const typed = String((req.body || {}).username || '').trim().replace(/_/g, ' ');
+    if (typed !== req.user!.username) return { ok: false, danger: say('Type your username exactly to confirm.') };
+    const done = await erasePersonalData(req.user!.id);
+    if (!done) return { ok: false };
+    await req.sessionControl.destroy();
+    return { ok: true, erased: true };
   });
 
   // One's deadlines as a calendar feed (signed address; calendar apps fetch it without a login).

@@ -24,6 +24,8 @@ const peer = computed<Person | undefined>(() => props.room?.peer || (direct.valu
 const title = computed(() => props.room?.title || props.info?.title || peer.value?.username || '');
 const avatar = computed(() => props.room?.avatarUrl || props.info?.avatarUrl || peer.value?.avatarUrl || null);
 const kind = computed(() => (direct.value ? 'direct' : props.room?.kind || props.info?.kind || ''));
+// An event, series or edition room: its page, one click away from the head.
+const pageHref = computed(() => (direct.value ? '' : props.info?.href || props.room?.href || ''));
 const status = computed(() => {
   if (peer.value) return presenceLine(presence[peer.value.id]);
   const n = props.info?.counts?.members ?? props.info?.members.length;
@@ -331,13 +333,14 @@ async function send() {
   <section class="zc-thread" :aria-label="title">
     <header v-if="!bare" class="zc-head zc-thread-head">
       <RouterLink to="/chat" class="zc-ib zc-only-phone" :title="t('Back')" :aria-label="t('Back')"><i class="ti ti-arrow-left"></i></RouterLink>
-      <button type="button" class="zc-who" :aria-label="t('Details')" @click="emit('info')">
+      <!-- The name leads to the event's (or room's) page when there is one; in a direct chat it opens the details. -->
+      <component :is="pageHref ? 'a' : 'button'" v-bind="pageHref ? { href: pageHref } : { type: 'button', 'aria-label': t('Details') }" class="zc-who" :title="pageHref ? title : undefined" @click="pageHref ? undefined : emit('info')">
         <ChatAvatar :name="title" :url="avatar" :kind="kind" :size="40" :online="peer ? presence[peer.id]?.online || null : null" />
         <span class="zc-who-text">
           <b class="zc-who-name">{{ title }}</b>
           <span :class="['zc-who-status', { 'is-on': peer && presence[peer.id]?.online }]">{{ status }}</span>
         </span>
-      </button>
+      </component>
       <button type="button" :class="['zc-ib', { active: infoOpen }]" :title="t('Details')" :aria-label="t('Details')" :aria-pressed="infoOpen" @click="emit('info')"><i class="ti ti-layout-sidebar-right"></i></button>
     </header>
 

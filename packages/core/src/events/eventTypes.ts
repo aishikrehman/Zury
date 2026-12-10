@@ -73,6 +73,7 @@ export const EVENT_TYPES: Record<string, EventTypeDef> = {
       { key: 'entryTemplateOnTalk', label: 'Put the template on the talk page (else on the article)', type: 'bool', default: true },
       { key: 'talkText', label: 'At the top of the talk page', type: 'string', maxLength: 5000, default: '' },
       { key: 'articleText', label: 'At the bottom of the article (above the first category)', type: 'string', maxLength: 5000, default: '' },
+      { key: 'autoEntries', label: 'Entries by themselves', type: 'bool', default: false, help: 'A participant’s article edited with the hashtag, or put in one of the categories, comes in as their entry, checked by the rules above.' },
     ],
   },
   data: {
@@ -121,6 +122,7 @@ export const EVENT_TYPES: Record<string, EventTypeDef> = {
       { key: 'entryTemplateOnTalk', label: 'Put the template on the talk page (else on the article)', type: 'bool', default: true },
       { key: 'talkText', label: 'At the top of the talk page', type: 'string', maxLength: 5000, default: '' },
       { key: 'articleText', label: 'At the bottom of the article (above the first category)', type: 'string', maxLength: 5000, default: '' },
+      { key: 'autoEntries', label: 'Entries by themselves', type: 'bool', default: false, help: 'A participant’s article edited with the hashtag, or put in one of the categories, comes in as their entry, checked by the rules above.' },
     ],
   },
 };

@@ -2,6 +2,7 @@
      who they are and their numbers, badges, teams and public events. Only the person themself (and platform
      administrators) see it; anyone else goes on to the person's Wikimedia account. The event filters work in place. -->
 <script setup lang="ts">
+import BusyToggle from '@/components/BusyToggle.vue';
 import { toLogin } from './signIn';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, h, nextTick, ref, shallowRef, watch, type FunctionalComponent } from 'vue';
@@ -12,6 +13,7 @@ import { setTitle } from '@/lib/title';
 import NotFound from '@/pages/NotFound.vue';
 import AccountHeader from './AccountHeader.vue';
 import PillSelect from '@/components/PillSelect.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 
 // Own profile: in the account frame (Profile / Dashboard / Settings); an administrator looking: a plain page.
 const Frame: FunctionalComponent<{ own: boolean }> = (props, { slots }) => (props.own
@@ -27,6 +29,8 @@ const tn = (one: string, other: string, n: number, v?: Record<string, unknown>) 
 const fmt = (n: unknown) => text.value.formatNumber(n);
 const fd = (d: unknown, tz?: string | null) => text.value.formatDate(d, tz || undefined);
 const P = shallowRef<Record<string, any> | null>(null);
+// One's own Busy now switch: the badge follows it in place.
+const setBusy = (b: unknown) => { P.value = { ...P.value!, busy: b }; };
 const missing = shallowRef(false);
 let loaded = '';
 
@@ -109,9 +113,10 @@ const wikisOf = (r: any) => (r.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', r.
   <Frame v-else-if="P" :own="P.own">
     <template #side>
           <div class="z-prof-id">
-            <span v-if="P.user.avatarUrl" :class="['avatar avatar-xl rounded-circle', { 'z-not-joined': away }]" :style="`background-image: url('${P.user.avatarUrl}')`" :title="avatarLabel" role="img" :aria-label="avatarLabel"></span>
-            <span v-else :class="['avatar avatar-xl rounded-circle bg-primary-lt', { 'z-not-joined': away }]" :title="avatarLabel">{{ P.user.username.charAt(0).toUpperCase() }}</span>
+            <UserAvatar :class="['avatar avatar-xl rounded-circle bg-primary-lt', { 'z-not-joined': away }]" :name="P.user.username" :url="P.user.avatarUrl" :title="avatarLabel" role="img" :aria-label="avatarLabel" />
+            <span v-if="P.busy" class="badge bg-orange-lt mt-2" :title="P.busy.until ? t('Busy until {when}', { when: fd(P.busy.until) }) : undefined"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span>
             <h1 class="z-prof-side-name">{{ P.user.username }}</h1>
+            <BusyToggle v-if="P.own" class="justify-content-center my-1" :busy="P.busy" @change="setBusy" />
             <a :href="P.user.centralAuth" rel="noopener" target="_blank" class="small"><i class="ti ti-external-link me-1"></i>{{ t('Wikimedia account') }}</a>
           </div>
           <ul class="list-unstyled z-prof-side-facts">

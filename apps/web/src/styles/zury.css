@@ -1213,8 +1213,8 @@ form[data-wizard="page"] .wizard-pane + .wizard-pane { margin-top: 2rem; padding
   .card-footer:has(> .pagination) > p { flex: 1 1 100%; white-space: nowrap; font-size: 0.8125rem; }
   .card-footer > .pagination { margin: 0 !important; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
   /* Event header: the action buttons side by side, full width. */
-  .z-evhead-actions { width: 100%; justify-content: stretch !important; flex-wrap: nowrap !important; }
-  .z-evhead-actions > .btn, .z-evhead-actions > a.btn { flex: 1 1 0; justify-content: center; }
+  .z-evhead-actions { width: 100%; justify-content: stretch !important; flex-wrap: wrap !important; }
+  .z-evhead-actions > .btn, .z-evhead-actions > a.btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
   .z-evhead-actions > .dropdown { flex: none; }
 
 /* Review on phones: one row on top — entry dropdown, filter, wiki/talk/history — pinned while scrolling;
@@ -2136,8 +2136,8 @@ body:has(.z-review-layout) .z-navbar { position: relative; }
 .z-config-tabs .step-item.active .nav-link { color: var(--z-brand); border-bottom-color: var(--z-brand) !important; font-weight: 600; }
 .z-config-tabs .z-step-num { display: inline-flex; width: auto; height: auto; background: none !important; border: 0 !important; color: inherit; }
 .z-people-filter { flex: 0 0 auto; }
-.z-people-filter .form-select { min-width: 12rem; }
-@media (max-width: 575.98px) { .z-people-filter { flex: 1 1 100%; } .z-people-filter .form-select { width: 100%; } }
+.z-people-filter .form-select { min-width: 10rem; }
+@media (max-width: 575.98px) { .z-people-filter { flex: 1 1 100%; min-width: 0; } .z-people-filter .form-select { flex: 1 1 0; width: auto; min-width: 0; } }
 /* Phones: leaderboards scroll as a whole (nothing pinned); names stay on one line; tighter columns. */
 @media (max-width: 767.98px) {
   .card .table.z-lb { font-size: .875rem; }
@@ -5074,8 +5074,8 @@ html.z-theme-dark { --z-glass: var(--tblr-bg-surface); --z-glass-line: rgba(255,
 }
 /* Phones: the event header's actions share the width (the ⋯ never falls off the edge). */
 @media (max-width: 575.98px) {
-  .z-evhead-actions { display: flex !important; flex-wrap: nowrap !important; gap: .35rem !important; min-width: 0; max-width: 100%; }
-  .z-evhead-actions > .btn { flex: 1 1 0; min-width: 0; padding-inline: .45rem !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .z-evhead-actions { display: flex !important; flex-wrap: wrap !important; gap: .35rem !important; min-width: 0; max-width: 100%; }
+  .z-evhead-actions > .btn { flex: 1 1 auto; padding-inline: .6rem !important; white-space: nowrap; }
   .z-evhead-actions > .dropdown { flex: none; }
 }
 /* Phones: the fixed comment box keeps its rounded look, floating just above the buttons. */
@@ -7926,26 +7926,12 @@ html:not(.zury-underline) a:hover, html:not(.zury-underline) a:focus { text-deco
 .z-ctool-opt.is-cur > span { font-weight: 600; color: var(--z-brand); }
 .z-ctool-none { padding: .6rem; color: var(--z-fg-muted); font-size: .85rem; }
 
-/* Loading: one place only. Whatever is busy (a page or list loading, a preview, a save), a single white pill
-   with three dots shows in the middle of the screen after a short wait; the busy things themselves show no spinner. */
+/* Loading: no spinners on busy things and nothing floating over the page; lists being read again turn faint. */
 html body .spinner-border:not([hidden], [hidden] *) { display: none !important; }
 a.is-going::after, .z-frame-loading::after, .z-viewer-pane.is-busy::after { content: none !important; display: none !important; }
 :is(.btn-icon, .page-link).is-going > * { animation: none !important; }
 [data-live].is-loading :is(tbody, .z-gal, .z-pstrips, .z-pager) { opacity: .45; transition: opacity .15s; }
-@keyframes z-dots {
-  0%, 100% { background: var(--z-dot-off); box-shadow: -.75rem 0 0 0 currentColor, .75rem 0 0 0 var(--z-dot-off); }
-  33% { background: currentColor; box-shadow: -.75rem 0 0 0 var(--z-dot-off), .75rem 0 0 0 var(--z-dot-off); }
-  66% { background: var(--z-dot-off); box-shadow: -.75rem 0 0 0 var(--z-dot-off), .75rem 0 0 0 currentColor; }
-}
-@keyframes z-load-in { to { opacity: 1; } }
-html::before, html::after { content: ''; position: fixed; left: 50%; z-index: 3000; pointer-events: none; opacity: 0; visibility: hidden; }
-html::before { top: 50%; width: 4rem; height: 2rem; margin: -1rem 0 0 -2rem; border-radius: 999px; background: #fff; border: 1px solid var(--tblr-border-color, #e6e7e9); box-shadow: 0 4px 14px rgba(29, 39, 59, .12); }
-html::after { top: 50%; width: .5rem; height: .5rem; margin: -.25rem 0 0 -.25rem; border-radius: 50%; color: var(--tblr-primary, var(--z-brand)); --z-dot-off: color-mix(in srgb, currentColor 22%, transparent); background: var(--z-dot-off); }
-html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::before,
-html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::after { visibility: visible; animation: z-load-in .15s .25s forwards; }
-html:has(a.is-going, [data-live].is-loading, .z-frame-loading, .z-viewer-pane.is-busy, [aria-busy="true"], .spinner-border:not([hidden], [hidden] *))::after { animation: z-load-in .15s .25s forwards, z-dots .9s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { html::after { animation-duration: .15s, 2.4s !important; } }
-@media print { html::before, html::after { display: none; } }
+
 
 /* Review, wide screens (1200px and up): a reading desk. The entry's title, figures and tools share one line at
    the top; the article takes the whole height; the right column is the decision desk — the queue above, and
@@ -9144,22 +9130,22 @@ html body .z-prof-id .avatar { width: 7.5rem; height: 7.5rem; font-size: 2.75rem
 .z-team-sec.is-org, .z-team-sec.z-sec-organizer { --z-sec: var(--tblr-purple, #ae3ec9); }
 .z-team-sec.is-jury, .z-team-sec.z-sec-jury { --z-sec: var(--tblr-green, #2fb344); }
 .z-team-sec.z-sec-blocked { --z-sec: var(--tblr-red, #d63939); }
-.z-team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr)); gap: .75rem; }
-.z-tm { position: relative; display: flex; flex-direction: column; align-items: center; gap: .6rem; min-width: 0; padding: 1.25rem .8rem 1rem; text-align: center; border: 1px solid var(--z-border); border-radius: 1rem; background: #fff; color: var(--z-fg); text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
-a.z-tm:hover, .z-tm:hover { box-shadow: 0 6px 18px rgba(16, 24, 40, .08); transform: translateY(-1px); text-decoration: none; color: var(--z-fg); }
-.z-tm .avatar { flex: none; box-shadow: 0 0 0 3px #fff, 0 0 0 4px color-mix(in srgb, var(--z-sec, var(--tblr-primary)) 35%, #fff); }
-.z-tm-body { display: flex; flex-direction: column; align-items: center; gap: .4rem; min-width: 0; width: 100%; }
-.z-tm-name { max-width: 100%; font-weight: 600; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-fg); text-decoration: none; }
+.z-team-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+.z-tm { position: relative; display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; min-width: 0; padding: .25rem .8rem .25rem .25rem; border: 1px solid var(--z-border); border-radius: 1.3rem; background: #fff; color: var(--z-fg); text-decoration: none; transition: border-color .15s, background-color .15s; }
+a.z-tm:hover, .z-tm:hover { border-color: color-mix(in srgb, var(--z-sec, var(--tblr-primary)) 45%, #fff); background: color-mix(in srgb, var(--z-sec, var(--tblr-primary)) 5%, #fff); text-decoration: none; color: var(--z-fg); }
+.z-tm .avatar { flex: none; width: 2rem; height: 2rem; font-size: .85rem; box-shadow: 0 0 0 2px color-mix(in srgb, var(--z-sec, var(--tblr-primary)) 30%, #fff); }
+.z-tm-body { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; min-width: 0; }
+.z-tm-name { max-width: 14rem; font-weight: 600; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-fg); text-decoration: none; }
 a.z-tm-name:hover { color: var(--tblr-primary); }
-.z-tm-rights { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; }
+.z-tm-rights { display: flex; flex-wrap: wrap; gap: .25rem; }
 .z-tm-rights .badge { font-size: .66rem; }
 .z-tm-right { padding: .05rem .45rem; border-radius: 999px; font-size: .66rem; font-weight: 600; line-height: 1.45; white-space: nowrap; background: color-mix(in srgb, var(--tblr-blue, #206bc4) 11%, #fff); color: var(--tblr-blue, #206bc4); }
 .z-tm-right.is-superuser, .z-tm-right.is-steward { background: color-mix(in srgb, var(--tblr-orange, #f76707) 12%, #fff); color: var(--tblr-orange, #f76707); }
 .z-tm-right.is-global-sysop { background: color-mix(in srgb, var(--tblr-cyan, #17a2b8) 12%, #fff); color: var(--tblr-cyan, #17a2b8); }
-.z-pc-nums { display: flex; justify-content: center; gap: 1rem; width: 100%; margin-top: .15rem; padding-top: .55rem; border-top: 1px solid var(--z-border); font-size: .8rem; color: var(--z-fg-muted); }
+.z-pc-nums { display: inline-flex; gap: .6rem; font-size: .8rem; color: var(--z-fg-muted); }
 .z-pc-nums a, .z-pc-nums span { display: inline-flex; align-items: center; gap: .25rem; color: inherit; text-decoration: none; }
 .z-pc-nums .text-green { color: var(--tblr-green, #2fb344); }
-.z-pc-chat { position: absolute; top: .35rem; inset-inline-end: .35rem; }
+.z-pc-chat { flex: none; margin: -.15rem -.5rem -.15rem 0; }
 /* The People tab's bar on a phone: the search across the top, the table/cards switch small beside the buttons. */
 @media (max-width: 767.98px) {
   .z-list-filters:has(> .z-seg) > .input-icon { grid-column: 1 / -1 !important; order: -1 !important; }

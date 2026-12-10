@@ -1,6 +1,7 @@
 import { prisma } from '@zury/db';
 import { isValidTimezone } from '../utils/time';
 import type { Loose } from '../types';
+import * as directory from './userDirectory';
 
 const LANGUAGE_CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
 
@@ -8,16 +9,17 @@ const LANGUAGE_CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
 // preferences (language, timezone) are never overwritten by sync.
 async function syncFromWikimedia({ wikimediaId, username, homeWiki, registeredAt }: { wikimediaId: number; username: string; homeWiki?: string | null; registeredAt?: Date | null }) {
   const now = new Date();
+  // The person is matched by their permanent id: after a global rename they land on the same row, which takes
+  // the new name (the old one is kept in formerNames). A row still holding the name is someone renamed away.
+  const known = await prisma.user.findUnique({ where: { wikimediaId } });
+  if (known && known.username !== username) await directory.renameTo(known, username);
+  else if (!known) await directory.freeName(username, wikimediaId);
   return prisma.$transaction(async (tx) => {
-    // A global rename can hand an old username to a different account.
-    await tx.user.updateMany({
-      where: { username, NOT: { wikimediaId } },
-      data: { username: `${username} (renamed ${wikimediaId})` },
-    });
     return tx.user.upsert({
       where: { wikimediaId },
       update: {
         username,
+        nameCheckedAt: now,
         lastLoginAt: now,
         ...(homeWiki && { homeWiki }),
         ...(registeredAt && { wikimediaRegisteredAt: registeredAt }),
@@ -27,6 +29,7 @@ async function syncFromWikimedia({ wikimediaId, username, homeWiki, registeredAt
         username,
         homeWiki,
         wikimediaRegisteredAt: registeredAt,
+        nameCheckedAt: now,
         lastLoginAt: now,
         firstLoginAt: now,
       },

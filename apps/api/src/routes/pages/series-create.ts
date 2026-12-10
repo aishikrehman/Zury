@@ -6,6 +6,7 @@ import { eventTypes } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { requireAuth, forbidden } from '../../auth';
 import * as C from '../../lib/series/create';
+import * as D from '../../lib/series/draft';
 import * as F from '../../lib/event-org/form';
 import { orgEvent } from './event-org-config';
 import * as I from '../../lib/series/imports';
@@ -23,17 +24,8 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
     if (!req.permissions.has('createEvent')) throw forbidden();
     const q = req.query || {};
     const series = typeof q.series === 'string' && SLUG.test(q.series) ? q.series : '';
-    let typeFixed = false;
-    // In a series every event has the series' type: straight to that type's form.
-    if (series) {
-      const fixed = await C.seriesTypeOf(series);
-      if (fixed && q.type !== fixed) {
-        const keep = new URLSearchParams(Object.entries(q).filter(([, v]) => typeof v === 'string') as [string, string][]);
-        keep.set('type', fixed);
-        return { redirect: `/create/event?${keep}` };
-      }
-      typeFixed = !!fixed;
-    }
+    // A series may hold events of any type: the type cards are shown in a series too.
+    const typeFixed = false;
     const type = eventTypes.EVENT_TYPES[q.type] ? String(q.type) : '';
     const form = C.newForm(type || 'writing');
     if (!type) form.type = '';
@@ -60,7 +52,33 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
 
   app.post<{ Body: Loose }>('/events/create', { preHandler: requireAuth }, async (req) => {
     if (!req.permissions.has('createEvent')) throw forbidden();
-    return C.create(req as FastifyRequest, req.body || {});
+    const r = await C.create(req as FastifyRequest, req.body || {});
+    if (r.ok) await D.remove(req.user!.id);
+    return r;
+  });
+
+  // The unfinished event (lib/series/draft.ts): what it is, saving it, dropping it, and its form drawn again.
+  app.get('/create-event/draft', { preHandler: requireAuth }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return { draft: D.summary(await D.load(req.user!.id)) };
+  });
+  app.put<{ Body: Loose }>('/create-event/draft', { preHandler: requireAuth }, async (req, reply) => {
+    if (!req.permissions.has('createEvent')) throw forbidden();
+    const problem = await D.save(req.user!.id, req.body || {});
+    if (problem) { reply.code(400); return { ok: false, error: problem }; }
+    return { ok: true };
+  });
+  app.delete('/create-event/draft', { preHandler: requireAuth }, async (req) => {
+    await D.remove(req.user!.id);
+    return { ok: true };
+  });
+  app.get('/create-event/draft/form', { preHandler: requireAuth }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (!req.permissions.has('createEvent')) throw forbidden();
+    const d = await D.load(req.user!.id);
+    if (!d) return { draft: null };
+    const kinds = Object.keys(eventTypes.EVENT_TYPES);
+    return { draft: D.summary(d), step: d.step, type: d.type, kinds, page: await D.formPage(req as FastifyRequest, d) };
   });
 
   // /create/import: where an import can go (a new event on its own, or a series or one of its editions).

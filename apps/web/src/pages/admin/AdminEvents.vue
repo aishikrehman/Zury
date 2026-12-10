@@ -7,7 +7,7 @@ import { setTitle } from '@/lib/title';
 import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
-import { t, fmt, fd, submitter } from './kit';
+import { t, fmt, fd, fdt, submitter } from './kit';
 
 const { data: d, error, load, go, onClick } = useAdmin((route) => `/api/admin?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
 setTitle(`${t('All events')} — ${t('Administration')} — Zury`);
@@ -36,7 +36,8 @@ const onSubmit = submitter(async (_r, form) => {
   form.querySelectorAll<HTMLInputElement>('input[name="confirm"]').forEach((i) => { i.value = ''; });
   await load();
 });
-const pendingCount = computed(() => (d.value && d.value.approvals && d.value.approvals.total) || 0);
+const levels = computed<any[]>(() => (E.value.levels ? [...E.value.levels.series, ...E.value.levels.editions].sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))) : []));
+const pendingCount =computed(() => (d.value && d.value.approvals && d.value.approvals.total) || 0);
 </script>
 
 <template>
@@ -59,7 +60,7 @@ const pendingCount = computed(() => (d.value && d.value.approvals && d.value.app
     </div>
     <div class="table-responsive">
       <table class="table table-sm table-vcenter card-table z-compact">
-        <thead><tr><th>{{ t('Event') }}</th><th>{{ t('Wiki') }}</th><th>{{ t('Status') }}</th><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('People') }}</th><th>{{ t('Created') }}</th><th class="w-1"></th></tr></thead>
+        <thead><tr><th>{{ t('Event') }}</th><th>{{ t('Wiki') }}</th><th>{{ t('Status') }}</th><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('People') }}</th><th>{{ E.deleted ? t('Deleted') : t('Created') }}</th><th class="w-1"></th></tr></thead>
         <tbody>
           <tr v-for="c in E.list" :key="c.id">
             <td><a :href="c.path || `/contest/${c.id}`" class="fw-medium">{{ c.title }}</a><template v-if="c.approval && c.approval !== 'approved'"> <span class="badge bg-yellow-lt">{{ t('Waiting for approval') }}</span></template></td>
@@ -67,10 +68,12 @@ const pendingCount = computed(() => (d.value && d.value.approvals && d.value.app
             <td><span :class="`badge bg-${(STATUSES[c.status] || { badge: 'secondary' }).badge === 'dark' ? 'secondary' : (STATUSES[c.status] || { badge: 'secondary' }).badge}-lt`">{{ t((STATUSES[c.status] || { label: c.status }).label) }}</span></td>
             <td class="text-end">{{ fmt(c._count.submissions) }}</td>
             <td class="text-end">{{ fmt(c._count.memberships) }}</td>
-            <td class="text-secondary small text-nowrap">{{ fd(c.createdAt) }}</td>
+            <td v-if="E.deleted" class="text-secondary small text-nowrap">{{ fdt(c.deletedAt) }}<template v-if="c.deletedBy"><br><a :href="`/users/${encodeURIComponent(c.deletedBy.username)}`" class="text-reset">{{ c.deletedBy.username }}</a></template></td>
+            <td v-else class="text-secondary small text-nowrap">{{ fd(c.createdAt) }}</td>
             <td class="text-nowrap">
               <template v-if="can('deleteAnything')">
-                <form method="post" :action="`/admin/events/${c.id}/hold`" class="d-inline"><button class="btn btn-sm btn-ghost-warning btn-icon" type="submit" :title="c.status === 'paused' ? t('Resume') : t('Hold')" :aria-label="c.status === 'paused' ? t('Resume') : t('Hold')"><i :class="`ti ti-player-${c.status === 'paused' ? 'play' : 'pause'}`"></i></button></form>
+                <form v-if="c.deletedAt && !c.mergedIntoId" method="post" :action="`/admin/events/${c.id}/restore`" class="d-inline"><button class="btn btn-sm btn-ghost-success" type="submit" :title="t('Restore')"><i class="ti ti-restore me-1"></i>{{ t('Restore') }}</button></form>
+                <form v-if="!c.deletedAt" method="post" :action="`/admin/events/${c.id}/hold`" class="d-inline"><button class="btn btn-sm btn-ghost-warning btn-icon" type="submit" :title="c.status === 'paused' ? t('Resume') : t('Hold')" :aria-label="c.status === 'paused' ? t('Resume') : t('Hold')"><i :class="`ti ti-player-${c.status === 'paused' ? 'play' : 'pause'}`"></i></button></form>
                 <form method="post" :action="`/admin/events/${c.id}/purge`" class="d-inline" data-ask="confirm" :data-ask-text="t('Delete permanently? This cannot be undone. Type {slug} to confirm.', { slug: c.slug })"><input type="hidden" name="confirm"><button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" :title="t('Delete for good')" :aria-label="t('Delete for good')"><i class="ti ti-trash-x"></i></button></form>
                 <form v-if="!c.deletedAt" method="post" :action="`/admin/events/${c.id}/delete`" class="d-inline" :data-confirm="t('Delete this event? It stays in the database.')"><button class="btn btn-sm btn-ghost-danger btn-icon" type="submit" :title="t('Delete')" :aria-label="t('Delete')"><i class="ti ti-trash"></i></button></form>
               </template>
@@ -82,6 +85,24 @@ const pendingCount = computed(() => (d.value && d.value.approvals && d.value.app
     </div>
     <div v-if="E.pages > 1" class="card-footer d-flex align-items-center"><span class="text-secondary">{{ t('Page {page} of {pages}', { page: E.page, pages: E.pages }) }}</span>
       <div class="ms-auto btn-list"><a v-if="E.page > 1" class="btn btn-sm" :href="qs({ page: E.page - 1 })">{{ t('Previous') }}</a><a v-if="E.page < E.pages" class="btn btn-sm" :href="qs({ page: E.page + 1 })">{{ t('Next') }}</a></div>
+    </div>
+  </div>
+  <!-- Deleted series and editions, with the Deleted filter on -->
+  <div v-if="E.deleted && E.levels" id="deleted-levels" class="card mt-3">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-stack-2 me-2"></i>{{ t('Deleted series and editions') }} <span class="badge bg-blue-lt ms-1">{{ fmt(levels.length) }}</span></h3></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter card-table z-compact">
+        <thead><tr><th>{{ t('Title') }}</th><th>{{ t('Address') }}</th><th>{{ t('Deleted') }}</th><th class="w-1"></th></tr></thead>
+        <tbody>
+          <tr v-for="l in levels" :key="`${l.kind}-${l.id}`">
+            <td><span class="badge bg-secondary-lt me-1">{{ l.kind === 'series' ? t('Series') : t('Edition') }}</span><span class="fw-medium">{{ l.title }}</span><div v-if="l.kind === 'edition'" class="text-secondary small">{{ l.seriesTitle }}<template v-if="l.seriesDeleted"> · {{ t('series deleted') }}</template></div></td>
+            <td class="text-secondary small text-break">{{ l.path }}</td>
+            <td class="text-secondary small text-nowrap">{{ fdt(l.deletedAt) }}<template v-if="l.by"><br><a :href="`/users/${encodeURIComponent(l.by)}`" class="text-reset">{{ l.by }}</a></template></td>
+            <td class="text-nowrap"><form v-if="can('deleteAnything')" method="post" :action="`/admin/${l.kind === 'series' ? 'series' : 'editions'}/${l.id}/restore`" class="d-inline"><button class="btn btn-sm btn-ghost-success" type="submit" :title="t('Restore')"><i class="ti ti-restore me-1"></i>{{ t('Restore') }}</button></form></td>
+          </tr>
+          <tr v-if="!levels.length"><td colspan="4" class="text-secondary text-center py-4">{{ t('Nothing matches these filters') }}</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </AdminHeader>

@@ -11,6 +11,7 @@ import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount 
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { shell, text } from '@/lib/shell';
+import EvAvatar from '@/components/event/EvAvatar.vue';
 import { setTitle } from '@/lib/title';
 import { say } from '@/lib/toast';
 import { wikiLocal as wikiName } from '@/lib/reviewText';
@@ -569,8 +570,7 @@ onBeforeUnmount(() => {
 
   <div v-if="onePerson" class="z-person-head mb-3">
     <a class="z-person-back" :href="`${base}/submissions`" :title="t('All entries')" :aria-label="t('All entries')"><i class="ti ti-arrow-left"></i></a>
-    <span v-if="onePerson.avatarUrl" :class="['avatar avatar-md rounded-circle', onePerson.lastLoginAt === null && 'z-not-joined']" :style="`background-image: url('${onePerson.avatarUrl}')`" :title="onePerson.lastLoginAt === null ? t('{name} · has not logged in to Zury yet', { name: onePerson.username }) : onePerson.username" role="img" :aria-label="onePerson.lastLoginAt === null ? t('{name} · has not logged in to Zury yet', { name: onePerson.username }) : onePerson.username"></span>
-    <span v-else :class="['avatar avatar-md rounded-circle bg-primary-lt', onePerson.lastLoginAt === null && 'z-not-joined']" :title="onePerson.lastLoginAt === null ? t('{name} · has not logged in to Zury yet', { name: onePerson.username }) : onePerson.username">{{ onePerson.username.charAt(0).toUpperCase() }}</span>
+    <EvAvatar :u="onePerson" size="md" />
     <div class="min-w-0">
       <div class="z-person-name">{{ onePerson.username }}<span v-for="r in onePerson.roles || []" :key="r" :class="`z-chat-role is-${r}`">{{ t(EVENT_ROLE_LABELS[r] || r) }}</span></div>
       <div class="z-person-links">
@@ -635,7 +635,7 @@ onBeforeUnmount(() => {
       </span>
       <span class="z-bulk-slot"><form v-if="items.length" id="bulk-review" method="post" :action="`${base}/review/bulk`" class="z-bulkbar z-bulk-in-head" data-bulk-bar="bulk-ids" hidden @submit.prevent="bulkForm">
           <span class="badge bg-primary-lt" data-bulk-count></span>
-          <select v-for="m in d.marks || []" :key="m.name" class="form-select form-select-sm w-auto" :name="`mark:${m.name}`" :aria-label="m.name" required>
+          <select v-for="m in d.marks || []" :key="m.name" class="form-select form-select-sm w-auto" :name="`mark:${m.name}`" :aria-label="m.name" :title="m.guide ? `${m.name}: ${m.guide}` : m.name" required>
               <option value="">{{ m.name }}…</option>
               <option v-for="val in m.values" :key="val.label" :value="val.label">{{ val.label }} ({{ val.points }})</option>
             </select>
@@ -723,7 +723,7 @@ onBeforeUnmount(() => {
                   <div class="d-flex align-items-center">
                       <span v-if="I(r.s).meta.file && I(r.s).meta.file.thumbUrl" class="avatar avatar-sm me-2" :style="`background-image: url('${I(r.s).meta.file.thumbUrl}')`"></span>
                     <div>
-                      <a :href="entryUrl(r.s)" target="_blank" rel="noopener">{{ r.s.title }}</a><span v-if="I(r.s).WB" :class="`badge bg-${I(r.s).WB[2]}-lt ms-1 z-watch-badge`" :title="I(r.s).watch.movedFrom ? I(r.s).watch.movedFrom + ' →' : ''"><i :class="`ti ti-${I(r.s).WB[1]} me-1`"></i>{{ t(I(r.s).WB[0]) }}</span><span v-if="I(r.s).watch.shrunk" class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i>{{ fmt(I(r.s).watch.shrunk.from) }} → {{ fmt(I(r.s).watch.shrunk.to) }}</span>
+                      <a :href="entryUrl(r.s)" target="_blank" rel="noopener">{{ r.s.title }}</a><span v-if="I(r.s).meta.auto" class="badge bg-azure-lt ms-1 z-watch-badge" :title="I(r.s).meta.auto.from === 'category' ? 'Category:' + I(r.s).meta.auto.via : I(r.s).meta.auto.via"><i :class="`ti ti-${I(r.s).meta.auto.from === 'category' ? 'category' : 'hash'} me-1`"></i>{{ t('Added by itself') }}</span><span v-if="I(r.s).WB" :class="`badge bg-${I(r.s).WB[2]}-lt ms-1 z-watch-badge`" :title="I(r.s).watch.movedFrom ? I(r.s).watch.movedFrom + ' →' : ''"><i :class="`ti ti-${I(r.s).WB[1]} me-1`"></i>{{ t(I(r.s).WB[0]) }}</span><span v-if="I(r.s).watch.shrunk" class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i>{{ fmt(I(r.s).watch.shrunk.from) }} → {{ fmt(I(r.s).watch.shrunk.to) }}</span>
                       <div v-if="d.showWiki" class="text-secondary small z-entry-wiki">{{ (d.wikiNames || {})[r.s.wiki] || wikiLocal(r.s.wiki) }}</div>
                         <div v-if="I(r.s).facts" class="z-entry-facts">
                           <span v-if="I(r.s).expanded" class="is-exp" :title="t('Improved') + (I(r.s).meta.improvement ? ' · ' + t('Words added during the event') + ': ' + fmt(I(r.s).meta.improvement.addedWords) + ' · ' + t('Words in the article') + ': ' + fmt(I(r.s).meta.wordCount || 0) : '')"><i class="ti ti-trending-up"></i>{{ I(r.s).meta.improvement ? '+' + fmt(I(r.s).meta.improvement.addedWords) : t('Improved') }}</span>

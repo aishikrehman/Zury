@@ -10,11 +10,14 @@ import { wikiApi, submission as subSvc, membership, userDirectory, review, audit
 import type { Loose } from '@zury/core';
 import * as fountain from '../tools/tracking';
 
-export const MAX_ROWS = 500;
+// One import brings at most MAX_ROWS entries; the preview checks the first PREVIEW_ROWS of them (the import,
+// in the background, checks every one again: importJob.ts).
+export const MAX_ROWS = 20000;
+export const PREVIEW_ROWS = 500;
 export class ImportError extends Error {}
 export const MONTAGE_KINDS = ['auto', 'yesno', 'rating', 'ranking'];
 
-type Row = { article: string; participant?: string; status?: string; reviewer?: string; note?: string; reviews?: Loose[]; wiki?: string; source?: string; montageKind?: string };
+export type Row = { article: string; participant?: string; status?: string; reviewer?: string; note?: string; reviews?: Loose[]; wiki?: string; source?: string; montageKind?: string };
 
 // ── Reading the sources ─────────────────────────────────────────────────────
 
@@ -208,9 +211,10 @@ export async function fromFountain(input: string, contestWikis: string[]): Promi
 const HARD = /already|not part of this event|does not exist|doesn't exist|not found|could not check|no page/i;
 export type Ctx = { contest: Loose; settings: Loose; eventSettings: Loose; eventWikis: Loose[]; contextWiki?: Loose | null };
 
-export async function check({ ctx, user, rows }: { ctx: Ctx; user: Loose; rows: Row[] }) {
+// `seen` carries "listed twice" across the parts of a large import checked one after another.
+export async function check({ ctx, user, rows, seen = new Set<string>() }: { ctx: Ctx; user: Loose; rows: Row[]; seen?: Set<string> }) {
   if (!rows.length) throw new ImportError('Nothing to import: no titles were found.');
-  if (rows.length > MAX_ROWS) throw new ImportError(`At most ${MAX_ROWS} entries in one import.`);
+  if (rows.length > MAX_ROWS) throw new ImportError('At most 20000 entries in one import.');
   const items: { row: Row; it: Loose }[] = [];
   // The event's own checks, in batches the entry checker accepts.
   for (let i = 0; i < rows.length; i += subSvc.MAX_BATCH) {
@@ -226,7 +230,6 @@ export async function check({ ctx, user, rows }: { ctx: Ctx; user: Loose; rows: 
     });
     checked.forEach((it, j) => items.push({ row: chunk[j], it }));
   }
-  const seen = new Set<string>();
   const out = items.map(({ row, it }) => {
     const given = row.reviews || row.source === 'montage' ? row.status || '' : statusOf(row.status);
     const reasons: string[] = it.reasons || [];
@@ -279,8 +282,9 @@ export type Preview = Awaited<ReturnType<typeof check>>;
 
 // ── Saving ──────────────────────────────────────────────────────────────────
 
-export async function commit({ ctx, actor, preview, source }: { ctx: Ctx; actor: Loose; preview: Preview; source: string }) {
-  const people = new Map<string, Loose | null>();
+// `saved` gets each saved entry's wiki:title as it is saved; `people` keeps the names already looked up; `quiet`
+// leaves the audit record to the caller (the background import records one for the whole run).
+export async function commit({ ctx, actor, preview, source, saved: savedKeys, people = new Map<string, Loose | null>(), quiet = false }: { ctx: Ctx; actor: Loose; preview: Preview; source: string; saved?: Set<string>; people?: Map<string, Loose | null>; quiet?: boolean }) {
   const person = async (name: string) => {
     if (!name) return null;
     if (!people.has(name)) people.set(name, await userDirectory.findOrImport(name).catch(() => null));
@@ -305,9 +309,10 @@ export async function commit({ ctx, actor, preview, source }: { ctx: Ctx; actor:
       settings: ctx.settings,
       participant: who,
       items,
-      ensureParticipant: roles.includes('participant') ? null : (tx: Loose) => membership.joinInTx(tx as never, { user: who, contest: ctx.contest, wiki: ctx.contextWiki?.wiki || '' }),
+      ensureParticipant: roles.includes('participant') ? null : (tx: Loose) => membership.joinInTx(tx as never, { user: who, contest: ctx.contest, wiki: ctx.contextWiki?.wiki || '', source: 'import' }),
     }).catch((e: Error) => { if (/None of these entries/.test(e.message)) return []; throw e; });
     created += saved.length;
+    if (savedKeys) for (const sub of saved) savedKeys.add(`${sub.wiki}:${sub.title}`);
     // Reviews made elsewhere, kept as reviews and marked with where they came from.
     for (const sub of saved) {
       const r = rows.find((x) => x.meta && x.meta.title === sub.title);
@@ -337,6 +342,6 @@ export async function commit({ ctx, actor, preview, source }: { ctx: Ctx; actor:
       await prisma.submission.update({ where: { id }, data: { status: d.status, score: d.score } });
     }
   }
-  await audit.record({ actorId: actor.id, contestId: ctx.contest.id, action: 'entries.imported', entityType: 'Contest', entityId: ctx.contest.id, details: { source, created, reviewed } }).catch(() => null);
+  if (!quiet) await audit.record({ actorId: actor.id, contestId: ctx.contest.id, action: 'entries.imported', entityType: 'Contest', entityId: ctx.contest.id, details: { source, created, reviewed } }).catch(() => null);
   return { created, reviewed };
 }

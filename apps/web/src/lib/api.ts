@@ -49,7 +49,10 @@ export const asksOf = (path: string): string[] => learned[path] || [];
 export function arrived(path: string): void { openedAt = Date.now(); openedPath = path; pageFailed.value = 0; }
 
 /** Forget every remembered answer (after any change). */
-export function forget(): void { memory.clear(); }
+// Others that keep answers (such as data asked for early) drop them too.
+const forgetters = new Set<() => void>();
+export function onForget(fn: () => void): void { forgetters.add(fn); }
+export function forget(): void { memory.clear(); for (const fn of forgetters) fn(); }
 
 const copy = <T>(x: T): T => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 
@@ -127,13 +130,13 @@ export async function api<T = any>(url: string, { method = 'GET', body }: { meth
 }
 
 // Any change anywhere (this module's posts, a page's own fetch, a form sent the old way) forgets the answers.
-// The presence ping changes nothing a page shows.
+// The presence ping and the create form's saved draft change nothing a page shows.
 if (typeof window !== 'undefined') {
   const raw = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const method = String(init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const url = String(input instanceof Request ? input.url : input);
-    if (method !== 'GET' && method !== 'HEAD' && !/\/presence\//.test(url)) forget();
+    if (method !== 'GET' && method !== 'HEAD' && !/\/presence\/|\/api\/create-event\/draft$/.test(url)) forget();
     else if (/\/api\/preferences\//.test(url)) forget();
     return raw(input, init);
   };

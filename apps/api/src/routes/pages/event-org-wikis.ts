@@ -50,6 +50,39 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     }
   });
 
+  // Several wikis at once (wikis=a,b or wikis=a&wikis=b). With ?dry=1 nothing is kept: the codes each would get.
+  app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/wikis/bulk', { config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {
+    const c = await orgEvent(req as Req, reply);
+    eventWide(c, 'manageEvent');
+    const list = wikis.wikiList((req.body || {}).wikis);
+    if (!list.length) return { ok: false, danger: say('Choose an existing wiki.') };
+    const dry = req.query.dry === '1' || req.query.dry === 'true';
+    const results = await wikis.addWikis({ actorId: req.user!.id, contest: c.contest, wikis: list, dry });
+    const added = results.filter((r) => r.ok).length;
+    if (dry) return { ok: true, dry: true, results };
+    const failed = results.length - added;
+    return {
+      ok: added > 0,
+      results,
+      ...(added && { success: say(added === 1 ? '1 wiki added.' : '{n} wikis added.', { n: added }) }),
+      ...(failed && { danger: say('Not added: {list}', { list: results.filter((r) => !r.ok).map((r) => r.wiki).join(', ') }) }),
+    };
+  });
+
+  // What removing a wiki would touch (entries by status, participants, its organizers and reviewers); changes nothing.
+  app.get<{ Params: { id: string; wikiId: string }; Querystring: Loose }>('/events/:id/wikis/:wikiId/impact', async (req, reply) => {
+    const { wikiId } = req.params;
+    if (!/^\d{1,9}$/.test(wikiId)) throw new HttpError(404, 'Not Found');
+    const c = await orgEvent(req as unknown as Req, reply);
+    eventWide(c, 'deleteAnything');
+    try {
+      return { ok: true, ...(await wikis.removalImpact({ contest: c.contest, wikiId: Number(wikiId) })) };
+    } catch (err) {
+      if (!known(err)) throw err;
+      return { ok: false, danger: say((err as Error).message) };
+    }
+  });
+
   // Approve a request, pause, resume (organizers), remove (those who may delete).
   app.post<{ Params: { id: string; wikiId: string; action: string }; Querystring: Loose; Body: Loose }>('/events/:id/wikis/:wikiId/:action', async (req, reply) => {
     const { wikiId, action } = req.params;

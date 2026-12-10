@@ -414,6 +414,40 @@ function settleAppeal(ev: SubmitEvent, ap: Any) {
 const reopen = () => act(`/patrol/${w.value.entry.id}/reopen`, {}, t('Clear its reviews and send it back to the reviewers?'));
 const deleteReview = (r: Any) => act(`/submissions/${w.value.entry.id}/reviews/${r.id}/delete`, {}, t('Delete this review? The entry is re-decided from the others.'));
 const removeEntry = () => { const sid = w.value.entry.id; act('/submissions/remove', { ids: [sid] }, t('Remove this entry from the event? It can be brought back from the entries list.'), () => navigate(fq({ after: sid }))); };
+// ---- Set by hand (organizers): the entry's final score and/or decision, with a reason; or back to the jury's.
+const ov = reactive({ score: '' as string | number, decision: '', reason: '' });
+const ovOpen = ref(false);
+const round2 = (n: unknown) => Math.round(Number(n) * 100) / 100;
+const juryText = computed(() => {
+  const j = w.value && w.value.final && w.value.final.override && w.value.final.override.jury;
+  if (!j) return '–';
+  return j.score != null ? String(fmt(round2(j.score))) : t(SUBMISSION_STATUS_LABELS[j.status] || j.status);
+});
+const handTitle = computed(() => {
+  const o = w.value && w.value.final && w.value.final.override;
+  return o ? t('Set by hand by {name}: {reason}', { name: o.by, reason: o.reason }) : '';
+});
+function resetOverride() {
+  const o = w.value && w.value.final && w.value.final.override;
+  ov.score = o && o.score != null ? o.score : '';
+  ov.decision = (o && o.decision) || '';
+  ov.reason = '';
+  ovOpen.value = false;
+}
+watch(() => w.value && w.value.entry && w.value.entry.id, resetOverride);
+const saveOverride = () => act(`/review/${w.value.entry.id}/override`, { score: ov.score === '' ? '' : String(ov.score), decision: ov.decision, reason: ov.reason.trim() }, '', () => { void reload().then(resetOverride); });
+const removeOverride = () => act(`/review/${w.value.entry.id}/override`, { remove: true }, t('Remove what was set by hand? The jury’s value comes back.'), () => { void reload().then(resetOverride); });
+// A conflict of interest with the entry's participant, declared by this reviewer (with a short reason); the queue moves on.
+async function declareConflict() {
+  const sid = w.value.entry.id;
+  const why = await zDialog.prompt(t('Conflict of interest: why can’t you review this participant’s entries? (e.g. friend, relative, same team)'), { min: 3 });
+  if (why == null) return;
+  const r = await post(`/review/${sid}/conflict`, { reason: String(why).trim().slice(0, 300), filters: fq() });
+  if (!r) return;
+  sayReply(r);
+  if (r.ok === false) return;
+  navigate(fq({ after: sid }));
+}
 const useLatest = () => act(`/submissions/${w.value.entry.id}/latest`);
 const useRevision = () => act(`/submissions/${w.value.entry.id}/revision`, { rev: form.rev });
 
@@ -705,6 +739,7 @@ onBeforeUnmount(() => {
 <EventRail v-if="reviewMode === 'full'" :event="event" />
 <div v-if="w && w.rank" class="page-body"><div class="container-xl">
   <div v-if="w.settings && w.settings.roundsOn && w.settings.roundPaused && !can('manageEvent')" class="alert alert-warning py-2 mb-2"><i class="ti ti-player-pause me-1"></i>{{ t('This round is paused. You can look, but not vote, until the organizers go on.') }}</div>
+  <div v-if="w.reviewsLocked" class="alert alert-info py-2 mb-2"><i class="ti ti-lock me-1"></i>{{ t('The results are out: reviews are locked.') }}</div>
   <details v-if="w.settings && w.settings.roundNote" class="z-round-dir mb-2" open><summary><i class="ti ti-info-circle me-1"></i>{{ t('Directions for this round') }}</summary><div>{{ w.settings.roundNote }}</div></details>
   <RankBoard :board="w.board" :blind="w.blind" :round-now="w.roundNow" :save-url="`${apiBase}/review/rank${withScope('')}`" @done="onRanked" />
 </div></div>
@@ -791,6 +826,7 @@ onBeforeUnmount(() => {
           <span class="z-entry-sub">
             <span v-if="E.srcM" class="z-bdg z-bdg-src" v-html="E.srcM + E.srcName"></span>
             <span v-if="E.e.submittedBy && E.e.submittedBy.id !== E.e.participantId" class="z-bdg z-bdg-x" :title="t('Submitted by')"><i class="ti ti-user-share"></i>{{ E.e.submittedBy.username }}</span>
+            <span v-if="E.meta.behalf && E.meta.behalf.reason" class="z-bdg z-bdg-x z-bdg-why" :title="`${t('Reason')}: ${E.meta.behalf.reason}`"><i class="ti ti-message-2"></i><span class="text-truncate">{{ t('Reason') }}: {{ E.meta.behalf.reason }}</span></span>
             <template v-if="E.impR"><span class="z-bdg z-bdg-strong z-bdg-added" :title="`${t('Words added during the event')} / ${t('Words in the article')}`"><i class="ti ti-trending-up"></i>+{{ fmt(E.impR.addedWords) }} <small>/ {{ fmt(E.meta.wordCount || 0) }}</small></span><span class="z-bdg" :title="t('Participant\'s share of the added text')"><i class="ti ti-user-edit"></i>{{ fmt(E.impR.ownShare) }}%</span><a class="z-bdg" :href="`${E.wB}/w/index.php?diff=${E.e.revId || E.meta.revId}&oldid=${E.impR.baseRevId}`" target="_blank" rel="noopener" :title="t('Changes since the event began')"><i class="ti ti-arrows-diff"></i>{{ t('Diff') }}</a></template>
             <span v-else-if="E.wN != null" class="z-bdg z-bdg-strong" :title="t('Words')"><i class="ti ti-align-justified"></i>{{ t('{n} words', { n: fmt(E.wN) }) }}</span><details v-if="E.wLogRows.length > 1" class="z-wlog"><summary class="z-bdg" :title="t('Word count history')" :aria-label="t('Word count history')"><i class="ti ti-history"></i>{{ fmt(E.wLogRows.length - 1) }}</summary><ol class="z-wlog-list"><li v-for="(row, i) in E.wLogRows" :key="i"><span class="z-wlog-n">{{ fmt(row.n) }}</span><span v-if="row.d" :class="['z-wlog-d', row.d < 0 ? 'is-down' : 'is-up']">{{ row.d > 0 ? '+' : '−' }}{{ fmt(Math.abs(row.d)) }}</span><span class="z-wlog-at"><a v-if="row.rev" :href="`${E.wB}/w/index.php?oldid=${row.rev}`" target="_blank" rel="noopener">{{ row.at ? fdt(row.at) : t('At submission') }}</a><template v-else>{{ row.at ? fdt(row.at) : t('At submission') }}</template></span></li></ol></details>
             <span v-if="E.meta.sizeBytes != null" class="z-bdg z-bdg-x" :title="t('Size')"><i class="ti ti-database"></i>{{ t('{n} bytes', { n: fmt(E.meta.sizeBytes) }) }}</span>
@@ -842,7 +878,7 @@ onBeforeUnmount(() => {
   <div class="z-qside-head">
     <nav class="z-qside-tabs">
       <a :class="{ 'is-active': sideTab === 'queue' }" :href="`${base}/review`" data-qside-tab="queue" @click.prevent="pickTab('queue')">{{ t('Queue') }} <span><template v-if="w.position">{{ fmt(w.position) }}/</template><b data-live-remaining>{{ fmt(live.remaining ?? w.queue.remaining) }}</b></span></a>
-      <a v-if="w.assignedList.length" :class="{ 'is-active': sideTab === 'assigned' }" href="#" data-qside-tab="assigned" :title="t('Assigned to me')" @click.prevent="pickTab('assigned')"><i class="ti ti-user-check"></i> <span>{{ fmt(w.assignedList.length) }}</span></a>
+      <a v-if="w.assignedList.length" :class="{ 'is-active': sideTab === 'assigned' }" href="#" data-qside-tab="assigned" :title="t('Assigned to me')" @click.prevent="pickTab('assigned')"><i class="ti ti-user-check"></i> <span>{{ fmt(w.assignedList.length) }}</span><span v-if="w.myStats && w.myStats.overdue" class="z-due is-late">{{ t('{n} overdue', { n: fmt(w.myStats.overdue) }) }}</span></a>
       <a :class="{ 'is-active': sideTab === 'mine' }" href="#" data-qside-tab="mine" :title="t('My reviews')" @click.prevent="pickTab('mine')"><i class="ti ti-history"></i> <span>{{ fmt(w.queue.reviewedByMe) }}</span></a>
       <a v-if="(w.faveList || []).length" :class="{ 'is-active': sideTab === 'faves' }" href="#" data-qside-tab="faves" :title="t('My favourites')" @click.prevent="pickTab('faves')"><i class="ti ti-heart"></i> <span>{{ fmt(w.faveList.length) }}</span></a>
       <a :class="{ 'is-active': sideTab === 'appeals' }" href="#" data-qside-tab="appeals" :title="`${t('Appeals')} · ${t('Patrol room')}`" @click.prevent="pickTab('appeals')"><i class="ti ti-scale"></i><template v-if="(w.appealList || []).length"> <span>{{ fmt(w.appealList.length) }}</span></template></a>
@@ -859,7 +895,7 @@ onBeforeUnmount(() => {
   </div>
   <div class="z-qside-list" data-qside-assigned :hidden="sideTab !== 'assigned'">
     <a v-for="s in w.assignedList" :key="s.id" :class="['z-qsrow', s.id === E.e.id ? 'is-current' : '']" :href="`${base}/review?entry=${s.id}`" data-qrow :data-find="findOf(s)" :hidden="!shows(findOf(s))">
-      <i class="ti ti-user-check z-qsrow-dec"></i><span class="z-qsrow-t" v-html="srcMark(s) + escapeHtml(nm(s))"></span><span v-if="s.participant" class="z-qsrow-p">{{ s.participant.username }}</span>
+      <i class="ti ti-user-check z-qsrow-dec"></i><span class="z-qsrow-t" v-html="srcMark(s) + escapeHtml(nm(s))"></span><span v-if="s.participant" class="z-qsrow-p">{{ s.participant.username }}</span><span v-if="s.late" class="z-due is-late" :title="s.due ? fdt(s.due, contest.timezone) : undefined">{{ t('Overdue') }}</span><span v-else-if="s.due" class="z-due" :title="fdt(s.due, contest.timezone)">{{ t('Due') }} {{ fdt(s.due, contest.timezone) }}</span>
     </a>
   </div>
   <div class="z-qside-list" data-qside-faves :hidden="sideTab !== 'faves'">
@@ -906,6 +942,8 @@ onBeforeUnmount(() => {
         <span class="is-ok"><b>{{ fmt(w.myStats.accepted) }}</b><small>{{ t('Accepted') }}</small></span>
         <span class="is-no"><b>{{ fmt(w.myStats.rejected) }}</b><small>{{ t('Rejected') }}</small></span>
         <span v-if="w.myStats.assigned" class="is-asg" :title="t('Assigned to me: {a} of {b} left', { a: fmt(w.myStats.assignedLeft), b: fmt(w.myStats.assigned) })"><b>{{ fmt(w.myStats.assignedLeft) }}/{{ fmt(w.myStats.assigned) }}</b><small>{{ t('Assigned to me') }}</small></span>
+        <span v-if="w.myStats.overdue" class="is-no z-due-stat"><b>{{ fmt(w.myStats.overdue) }}</b><small>{{ t('Overdue') }}</small></span>
+        <span v-else-if="w.myStats.nextDue" class="is-asg"><small>{{ t('Next due {when}', { when: fdt(w.myStats.nextDue, contest.timezone) }) }}</small></span>
       </template>
     </div>
   </div>
@@ -934,7 +972,7 @@ onBeforeUnmount(() => {
           <div v-if="w.mine && scored" class="px-3 pt-2 small text-secondary">{{ t('Your review') }}: <span :class="`badge bg-${w.mine.decision === 'accept' ? 'green' : 'red'}-lt`">{{ decisionLabel[w.mine.decision] }}</span></div>
           <div class="card-body">
             <div v-for="(mark, mi) in (w.scheme as Any[])" :key="mark.name" class="mb-3">
-              <div class="form-label">{{ mark.name }}</div>
+              <div class="form-label">{{ mark.name }}<small v-if="mark.guide" class="z-mark-guide"><i class="ti ti-info-circle"></i>{{ mark.guide }}</small></div>
               <div class="form-selectgroup form-selectgroup-pills" :data-mark-group="mi">
                 <label v-for="(v, vi) in (mark.values as Any[])" :key="v.label" class="form-selectgroup-item">
                   <input type="radio" class="form-selectgroup-input" :name="`mark:${mark.name}`" :value="v.label" v-model="form.marks[mark.name]" required>
@@ -985,6 +1023,7 @@ onBeforeUnmount(() => {
               </template>
               <button v-if="E.showHold" type="submit" :class="['btn btn-warning z-hold-btn', E.held ? 'is-chosen' : '']" :formaction="`${base}/review/${E.e.id}/hold`" formnovalidate data-hold :title="holdTitle" :aria-label="E.held ? t('Release from hold') : t('Considering')"><i :class="`ti ti-${E.held ? 'player-play' : 'clock-pause'} me-1`"></i>{{ E.held ? t('Release from hold') : t('Considering') }}</button>
               <a class="btn" :href="`${base}/review?${fq({ after: E.e.id })}`" data-review-skip :title="`${t('Next')} (S)`" :aria-label="t('Next')"><i class="ti ti-chevron-right"></i></a>
+              <button v-if="!viewingAs" type="button" class="btn z-coi-btn" :title="t('Conflict of interest')" @click="declareConflict"><i class="ti ti-user-x me-1"></i><span>{{ t('Conflict of interest') }}</span></button>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('More')"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">
                 <button v-if="isPhoto" type="button" class="dropdown-item" :data-flag="`${apiBase}/review/${E.e.id}/flag`" :data-flag-ask="t('What is wrong with this photo? The organizers will be told.')" :data-flag-done="t('Reported to the organizers.')" @click="flag"><i class="ti ti-flag me-2"></i>{{ t('Report a problem') }}</button>
                 <button v-if="w.handTo.length" type="button" class="dropdown-item" data-open-handover @click="handoverShown = !handoverShown"><i class="ti ti-arrows-exchange me-2"></i>{{ settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') }}</button>
@@ -1028,6 +1067,33 @@ onBeforeUnmount(() => {
             <div v-if="r.comment" class="text-secondary">{{ r.comment }}</div>
           </div>
         </div>
+        <div v-if="w.final" class="card z-others-card z-final-card mt-2">
+          <div class="z-others-h">{{ t('Final result') }}</div>
+          <div class="z-final-row">
+            <span :class="`badge bg-${w.final.status === 'approved' ? 'green' : ['rejected', 'disqualified'].includes(w.final.status) ? 'red' : 'secondary'}-lt`">{{ t(SUBMISSION_STATUS_LABELS[w.final.status] || w.final.status) }}</span>
+            <b v-if="w.final.score != null">{{ fmt(round2(w.final.score)) }}</b>
+            <span v-if="w.final.override" class="z-final-hand" tabindex="0" :title="handTitle" :aria-label="handTitle">
+              <span class="text-secondary">({{ t('jury: {v}', { v: juryText }) }})</span><i class="ti ti-pencil"></i><span>{{ t('Set by hand') }}</span>
+            </span>
+          </div>
+          <div v-if="w.final.override" class="z-final-why text-secondary">{{ w.final.override.by }}: {{ w.final.override.reason }}</div>
+          <details v-if="w.final.canSet" class="z-final-set" :open="ovOpen" @toggle="ovOpen = ($event.target as HTMLDetailsElement).open">
+            <summary><i class="ti ti-pencil me-1"></i>{{ w.final.override ? t('Change what was set by hand') : t('Set by hand') }}</summary>
+            <form method="post" class="z-final-form" @submit.prevent="saveOverride">
+              <input v-if="w.final.method !== 'yesno'" class="form-control form-control-sm" type="number" step="any" min="0" :max="w.final.method === 'stars' ? 5 : (settings.scoreMax ?? undefined)" v-model="ov.score" :placeholder="t('Score')" :aria-label="t('Score')" :title="t('Score')">
+              <select class="form-select form-select-sm" v-model="ov.decision" :aria-label="t('Decision')" :title="t('Decision')">
+                <option value="">{{ t('Decision: as the jury') }}</option>
+                <option value="approved">{{ t('Accepted') }}</option>
+                <option value="rejected">{{ t('Not accepted') }}</option>
+              </select>
+              <textarea class="form-control form-control-sm" rows="2" maxlength="500" required v-model="ov.reason" :placeholder="t('Reason (needed)')" :aria-label="t('Reason (needed)')"></textarea>
+              <div class="z-final-btns">
+                <button class="btn btn-sm btn-primary" type="submit" :disabled="!ov.reason.trim() || (ov.score === '' && !ov.decision)"><i class="ti ti-device-floppy me-1"></i>{{ t('Save') }}</button>
+                <button v-if="w.final.override" class="btn btn-sm btn-outline-danger" type="button" @click="removeOverride"><i class="ti ti-arrow-back-up me-1"></i>{{ t('Back to the jury’s value') }}</button>
+              </div>
+            </form>
+          </details>
+        </div>
         <form v-if="orgTools && E.e.reviews.length && !w.blocked" method="post" class="mt-2" :data-confirm="t('Clear its reviews and send it back to the reviewers?')" @submit.prevent="reopen"><input type="hidden" name="back" value="review"><button class="btn btn-outline-primary w-100" type="submit"><i class="ti ti-arrow-back-up me-1"></i>{{ t('Open for review again') }}</button></form>
 
       </aside>
@@ -1053,3 +1119,24 @@ onBeforeUnmount(() => {
 <div class="visually-hidden" aria-live="polite" data-sr-announce>{{ w && w.entry ? t('Open: {title}', { title: nm(w.entry) }) : '' }}</div>
 </div>
 </template>
+
+<style>
+/* Why it was submitted for someone else: one line, the whole text in its tooltip. */
+.z-bdg-why { max-width: min(100%, 24rem); min-width: 0; }
+.z-bdg-why > .text-truncate { min-width: 0; }
+/* The entry's final value; "set by hand" with the jury's beside it and the reason. */
+.z-final-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
+.z-final-hand { display: inline-flex; align-items: center; gap: .2rem; cursor: help; color: var(--tblr-orange, #f76707); }
+.z-final-why { font-size: .75rem; margin-top: .2rem; overflow-wrap: anywhere; }
+.z-final-set > summary { cursor: pointer; font-size: .78rem; margin-top: .35rem; }
+.z-final-form { display: grid; gap: .35rem; margin-top: .35rem; min-width: 0; }
+.z-final-btns { display: flex; flex-wrap: wrap; gap: .35rem; }
+/* An assigned entry's due time in the queue: small, red once past. */
+.z-due { flex: none; font-size: .7rem; color: var(--tblr-secondary, #667085); white-space: nowrap; margin-left: .25rem; }
+.z-due.is-late { color: var(--tblr-red, #d63939); font-weight: 600; }
+/* Conflict of interest beside Skip: the label gives way on narrow screens before the bar overflows. */
+.z-coi-btn { min-width: 0; }
+.z-coi-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A criterion's guidance for reviewers, under its name (phone and PC alike). */
+.z-mark-guide { display: flex; gap: .25rem; align-items: baseline; font-weight: 400; color: var(--tblr-secondary, #667085); overflow-wrap: anywhere; margin-top: .1rem; }
+</style>

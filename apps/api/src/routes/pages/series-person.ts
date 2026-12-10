@@ -19,6 +19,6 @@ export default async function seriesPersonRoutes(app: FastifyInstance) {
     if (!data.entries.length && !data.roles.length && !data.reviews.accept && !data.reviews.reject) throw notFound('Not Found');
     reply.header('Cache-Control', 'no-store');
     if (data.entries.length) return { redirect: `${c.base}/submissions?view=list&participant=${isSelf ? 'me' : person.id}` };
-    return { person: { id: person.id, username: person.username }, data, isSelf };
+    return { person: { id: person.id, username: person.username, avatarUrl: person.avatarUrl }, data, isSelf };
   });
 }

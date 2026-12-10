@@ -111,12 +111,28 @@ export async function entriesData(c: EventContext, { user, query, cookie, back, 
       signUp: showSignUp ? { url: participation.signUpUrl(c.contest, settings, user!.username), onwiki: elsewhere, campaign: pp.mode === 'campaign' } : null,
     };
   }
+  // The entry details the list page reads (SubmissionsPage's meta.*).
+  const LIST_META = ['createdAt', 'creator', 'entryType', 'file', 'hold', 'improvement', 'source', 'watch', 'wordCount'];
   // What the page's row menus offer, worked out here for each entry.
   const withdrawRule = ['participant', 'both'].includes(pp.rules.withdraw);
   const templateLink = (s: Loose) => (tc.entryTemplate ? urls.templateEditUrl({ wiki: s.wiki, title: s.title, namespace: s.entryType === 'article' ? 0 : -1 }, tc.entryTemplate, tc.entryTemplateOnTalk !== false) : null);
-  const canWithdraw = (s: Loose) => !!user && user.id === s.participantId && !CLOSED.includes(c.contest.status) && submission.WITHDRAWABLE.includes(s.status) && withdrawRule;
+  // A participant takes an entry back only until its review has started (a review recorded, or a reviewer considering it);
+  // staff who may remove entries anyway are not held to that.
+  const staffRemoves = (['reviewers', 'both'].includes(pp.rules.withdraw) && (can('manageEvent') || eventRoles.includes('jury'))) || can('deleteAnything');
+  const ownOpen = user && withdrawRule ? result.items.filter((s: Loose) => s.participantId === user.id && submission.WITHDRAWABLE.includes(s.status)).map((s: Loose) => s.id) : [];
+  const started = ownOpen.length && !staffRemoves ? await submission.reviewStartedIds(ownOpen) : new Set<number>();
+  const canWithdraw = (s: Loose) => !!user && user.id === s.participantId && !CLOSED.includes(c.contest.status) && submission.WITHDRAWABLE.includes(s.status) && withdrawRule && (staffRemoves || !started.has(s.id));
   const canAppeal = (s: Loose) => svc.canAppeal({ submission: s, contest: c.effectiveContest, settings, user });
-  result.items = result.items.map((s: Loose) => ({ ...s, entryUrl: entryUrl(s), templateLink: templateLink(s), canWithdraw: canWithdraw(s), canAppeal: canAppeal(s) }));
+  // Only what the list shows goes out: a long list over a slow line was mostly unused metadata.
+  result.items = result.items.map((s: Loose) => {
+    const { metadata, pageKey, validation, checkedAt, updatedAt, revId, localEventId, reviewLockBy, reviewLockUntil, submittedById, contestId, ...keep } = s;
+    let m: Loose = {};
+    try { m = (typeof metadata === 'string' ? JSON.parse(metadata) : metadata) || {}; } catch { m = {}; }
+    const meta: Loose = {};
+    for (const k of LIST_META) if (m[k] !== undefined && m[k] !== null) meta[k] = m[k];
+    const url = entryUrl(s);
+    return { ...keep, url, metadata: JSON.stringify(meta), ...(tc.entryTemplate && { templateLink: templateLink(s) }), canWithdraw: canWithdraw(s), canAppeal: canAppeal(s) };
+  });
   // Names the page would not show are not sent either: anonymous participants (but the visitor's own) and,
   // where the event keeps them back, the reviewers.
   const showReviewers = staffView || pp.rules.reviewerNames === 'yes';

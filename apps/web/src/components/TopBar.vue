@@ -6,6 +6,7 @@ import { startPwa } from '@/pages/home/pwa';
 import DisplayMenu from '@/components/DisplayMenu.vue';
 import BellMenu from '@/components/BellMenu.vue';
 import UserMenu from '@/components/UserMenu.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 
 const { t, fmt, navItems, unread } = useNav();
 // Once for the tab: the bell's quiet check, and the app's service worker (install, push).
@@ -50,8 +51,7 @@ startPwa();
           </div>
           <div class="dropdown">
             <button class="z-user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" :aria-label="t('Open user menu')">
-              <span v-if="shell.user.avatarUrl" class="avatar avatar-sm rounded-circle" :style="{ backgroundImage: `url('${shell.user.avatarUrl}')` }" :title="shell.user.username" role="img" :aria-label="shell.user.username"></span>
-              <span v-else class="avatar avatar-sm rounded-circle bg-primary-lt" :title="shell.user.username">{{ shell.user.username.charAt(0).toUpperCase() }}</span>
+              <UserAvatar class="avatar avatar-sm rounded-circle bg-primary-lt" :name="shell.user.username" :url="shell.user.avatarUrl" :title="shell.user.username" />
               <span class="d-none d-md-inline text-truncate">{{ shell.user.username }}</span>
               <i class="ti ti-chevron-down d-none d-md-inline"></i>
             </button>

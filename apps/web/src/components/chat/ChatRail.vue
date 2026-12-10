@@ -7,6 +7,7 @@ import { useNav } from '@/lib/nav';
 import DisplayMenu from '@/components/DisplayMenu.vue';
 import BellMenu from '@/components/BellMenu.vue';
 import UserMenu from '@/components/UserMenu.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 
 const props = defineProps<{ open: boolean; inEvent?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -58,8 +59,7 @@ const popper = JSON.stringify({ strategy: 'fixed' });
       </div>
       <div v-if="shell.user" class="dropend">
         <button class="zc-rail-btn zc-rail-me" type="button" data-bs-toggle="dropdown" :data-bs-popper-config="popper" aria-expanded="false" :title="shell.user.username" :aria-label="t('Open user menu')">
-          <span v-if="shell.user.avatarUrl" class="avatar avatar-sm rounded-circle" :style="{ backgroundImage: `url('${shell.user.avatarUrl}')` }"></span>
-          <span v-else class="avatar avatar-sm rounded-circle bg-primary-lt">{{ shell.user.username.charAt(0).toUpperCase() }}</span>
+          <UserAvatar class="avatar avatar-sm rounded-circle bg-primary-lt" :name="shell.user.username" :url="shell.user.avatarUrl" />
           <span class="zc-rail-label">{{ shell.user.username }}</span>
         </button>
         <div class="dropdown-menu zc-rail-menu"><UserMenu /></div>

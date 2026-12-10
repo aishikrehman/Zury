@@ -13,6 +13,7 @@ import { HttpError, forbidden, requireAuth } from '../auth';
 import { byId } from '../event';
 import { load, say, sid, notFound, notOver, canJudge, type Req } from './review';
 import type { EventContext } from '../event';
+import { untemplateLater } from '../lib/event-part/untemplate';
 
 type P = { Params: { id: string; sid: string }; Querystring: Loose; Body: Loose };
 const anyOf = (c: EventContext, ...perms: string[]) => { if (!perms.some((p) => c.permissions.has(p))) throw forbidden(); };
@@ -62,7 +63,10 @@ export default async function submissionRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/submissions/remove', async (req, reply) => {
     const c = await load(req as Req, reply, { entries: false, closed: false });
     anyOf(c, 'manageEvent');
-    const n = await submission.removeMany({ actor: req.user, contestId: c.contest.id, ids: (req.body || {}).ids });
+    const ids = ([] as unknown[]).concat((req.body || {}).ids || []).map(Number).filter(Number.isInteger).slice(0, 500);
+    const before = await prisma.submission.findMany({ where: { contestId: c.contest.id, id: { in: ids }, status: { not: 'withdrawn' } }, select: { id: true, wiki: true, title: true, entryType: true, metadata: true } });
+    const n = await submission.removeMany({ actor: req.user, contestId: c.contest.id, ids });
+    untemplateLater({ req, contest: c.contest, settings: c.settings, base: c.base, subs: before });
     return { ok: true, n, success: say('{n} entries removed.', { n }) };
   });
 
@@ -101,9 +105,12 @@ export default async function submissionRoutes(app: FastifyInstance) {
       const rule = participation.read(c.settings).rules.withdraw;
       const own = s.participantId === req.user!.id;
       const staff = c.permissions.has('manageEvent') || (c.scope.eventRoles || []).includes('jury');
-      const ok = (own && ['participant', 'both'].includes(rule)) || (staff && ['reviewers', 'both'].includes(rule)) || c.permissions.has('deleteAnything');
+      const staffOk = (staff && ['reviewers', 'both'].includes(rule)) || c.permissions.has('deleteAnything');
+      const ok = (own && ['participant', 'both'].includes(rule)) || staffOk;
       if (!ok) throw new submission.SubmissionError('Entries cannot be removed in this event.', 403);
-      return own ? submission.withdraw({ actor: req.user, submission: s, contestId: c.contest.id }) : submission.changeStatus({ actor: req.user, submission: s, contestId: c.contest.id, status: 'withdrawn', note: 'Removed by a reviewer' });
+      // A participant may take their entry back only until its review has started.
+      await (own ? submission.withdraw({ actor: req.user, submission: s, contestId: c.contest.id, untilReview: !staffOk }) : submission.changeStatus({ actor: req.user, submission: s, contestId: c.contest.id, status: 'withdrawn', note: 'Removed by a reviewer' }));
+      untemplateLater({ req, contest: c.contest, settings: c.settings, base: c.base, subs: [s] });
     }, 'Entry withdrawn.');
   });
 
@@ -115,6 +122,7 @@ export default async function submissionRoutes(app: FastifyInstance) {
     const s = await prisma.submission.findFirst({ where: { id: sid(req as Req), contestId: c.contest.id } });
     if (!s) return { ok: false };
     await prisma.submission.delete({ where: { id: s.id } });
+    if (s.status !== 'withdrawn') untemplateLater({ req, contest: c.contest, settings: c.settings, base: c.base, subs: [s] });
     await maintenance.cleanOrphans().catch((err) => req.log.error(err, 'orphan clean-up'));
     await audit.record({ actorId: req.user!.id, contestId: c.contest.id, action: 'submission.deleted', entityType: 'Submission', entityId: s.id, details: { title: s.title, wiki: s.wiki, participantId: s.participantId } });
     return { ok: true, success: say('Entry deleted.') };
@@ -126,7 +134,10 @@ export default async function submissionRoutes(app: FastifyInstance) {
     const c = await guard(req as Req, reply);
     anyOf(c, 'manageEvent');
     const body = req.body || {};
-    return onEntry(req as Req, c, (s) => submission.changeStatus({ actor: req.user, submission: s, contestId: c.contest.id, status: body.status, note: typeof body.note === 'string' ? body.note : undefined }), 'Status updated.');
+    return onEntry(req as Req, c, async (s) => {
+      await submission.changeStatus({ actor: req.user, submission: s, contestId: c.contest.id, status: body.status, note: typeof body.note === 'string' ? body.note : undefined });
+      if (body.status === 'withdrawn' && s.status !== 'withdrawn') untemplateLater({ req, contest: c.contest, settings: c.settings, base: c.base, subs: [s] });
+    }, 'Status updated.');
   });
 
   // Organizers: one entry checked again (fresh details from the wiki, the rules run again).

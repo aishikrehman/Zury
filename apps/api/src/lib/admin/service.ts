@@ -210,7 +210,7 @@ export async function saveFeatures(body: Loose) {
 
 // As saved now (the site's own copy is read again within a minute).
 export async function freshFeatures(): Promise<Record<string, boolean | number>> {
-  const rows = await prisma.siteSetting.findMany().catch(() => []);
+  const rows = await prisma.siteSetting.findMany({ where: { NOT: [{ key: { startsWith: 'eventDraft:' } }, { key: { startsWith: 'results:' } }] } }).catch(() => []);
   const raw: Record<string, string> = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const out: Record<string, boolean | number> = {};
   for (const [k, def] of Object.entries(SWITCHES)) out[k] = raw[k] === undefined ? def[3] : raw[k] === 'on';
@@ -255,10 +255,29 @@ export async function eventList(q: Loose) {
   const where: Loose = { deletedAt: deleted ? { not: null } : null, ...(text && { title: { contains: text } }), ...(st && { status: st }), ...(wiki && { primaryWiki: wiki }) };
   const orderBy: Loose = sort === 'oldest' ? { createdAt: 'asc' } : sort === 'title' ? { title: 'asc' } : sort === 'entries' ? { submissions: { _count: 'desc' } } : { createdAt: 'desc' };
   const [list, total] = await Promise.all([
-    prisma.contest.findMany({ where, orderBy, skip: (page - 1) * perPage, take: perPage, select: { id: true, slug: true, title: true, path: true, status: true, approval: true, primaryWiki: true, createdAt: true, deletedAt: true, _count: { select: { submissions: true, memberships: true } } } }),
+    prisma.contest.findMany({ where, orderBy: deleted && sort === 'newest' ? { deletedAt: 'desc' } : orderBy, skip: (page - 1) * perPage, take: perPage, select: { id: true, slug: true, title: true, path: true, status: true, approval: true, primaryWiki: true, createdAt: true, deletedAt: true, mergedIntoId: true, deletedBy: { select: { username: true } }, series: { select: { deletedAt: true } }, editionOf: { select: { deletedAt: true } }, _count: { select: { submissions: true, memberships: true } } } }),
     prisma.contest.count({ where }),
   ]);
-  return { list, total, page, pages: Math.max(1, Math.ceil(total / perPage)), q: text, status: st, wiki, sort, deleted };
+  return { list, total, page, pages: Math.max(1, Math.ceil(total / perPage)), q: text, status: st, wiki, sort, deleted, ...(deleted && { levels: await deletedLevels(text) }) };
+}
+
+// Deleted series and editions, newest first, with who deleted them (from the activity log) and their old address.
+export async function deletedLevels(text = '') {
+  const match = text ? { title: { contains: text } } : {};
+  const [series, editions] = await Promise.all([
+    prisma.eventSeries.findMany({ where: { deletedAt: { not: null }, ...match }, orderBy: { deletedAt: 'desc' }, take: 100, select: { id: true, slug: true, originalSlug: true, title: true, deletedAt: true } }),
+    prisma.edition.findMany({ where: { deletedAt: { not: null }, ...match }, orderBy: { deletedAt: 'desc' }, take: 100, select: { id: true, slug: true, originalSlug: true, title: true, deletedAt: true, series: { select: { slug: true, originalSlug: true, title: true, deletedAt: true } } } }),
+  ]);
+  const logs = series.length || editions.length ? await prisma.auditLog.findMany({
+    where: { OR: [{ action: 'series.deleted', entityId: { in: series.map((s) => String(s.id)) } }, { action: 'edition.deleted', entityId: { in: editions.map((e) => String(e.id)) } }] },
+    orderBy: { id: 'desc' }, select: { action: true, entityId: true, actor: { select: { username: true } } },
+  }) : [];
+  const by = (action: string, id: number) => { const l = logs.find((x) => x.action === action && x.entityId === String(id)); return (l && l.actor && l.actor.username) || null; };
+  const name = (r: { id: number; slug: string; originalSlug: string | null }) => r.originalSlug || (r.slug.startsWith(`~${r.id}-`) ? r.slug.slice(`~${r.id}-`.length) : r.slug);
+  return {
+    series: series.map((s) => ({ kind: 'series', id: s.id, title: s.title, path: `/${name(s)}`, deletedAt: s.deletedAt, by: by('series.deleted', s.id) })),
+    editions: editions.map((e) => ({ kind: 'edition', id: e.id, title: e.title, path: `/${e.series.deletedAt ? name({ id: 0, ...e.series, slug: e.series.slug.replace(/^~\d+-/, '') }) : e.series.slug}/${name(e)}`, seriesTitle: e.series.title, seriesDeleted: !!e.series.deletedAt, deletedAt: e.deletedAt, by: by('edition.deleted', e.id) })),
+  };
 }
 export async function holdEvent(actorId: number, id: number) {
   const c = await prisma.contest.findFirst({ where: { id, deletedAt: null } });

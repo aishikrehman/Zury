@@ -10,6 +10,7 @@ import { setTitle } from '@/lib/title';
 import { sayReply } from '@/components/event/orgPost';
 import EvAvatar from '@/components/event/EvAvatar.vue';
 import AccountHeader from './AccountHeader.vue';
+import BusyToggle from '@/components/BusyToggle.vue';
 import { toLogin } from './signIn';
 import { pwa, install, pushable as canPush, pushOn, setPush } from './pwa';
 
@@ -31,7 +32,26 @@ async function load() {
 }
 load();
 
-const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['access', 'accessible', 'Accessibility'], ['device', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar']];
+const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['reviewing', 'coffee', 'Reviewing'], ['access', 'accessible', 'Accessibility'], ['device', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar'], ['my-data', 'shield-lock', 'My data']];
+
+// Delete my data: a dialog asks for the username, then the data goes and this person is signed out.
+const eraseDlg = ref<HTMLDialogElement | null>(null);
+const eraseTyped = ref('');
+const eraseBusy = ref(false);
+const eraseMatch = computed(() => !!S.value && eraseTyped.value.trim().replace(/_/g, ' ') === S.value.me.username);
+function eraseOpen() { eraseTyped.value = ''; eraseDlg.value?.showModal(); }
+async function eraseNow() {
+  if (!eraseMatch.value || eraseBusy.value) return;
+  eraseBusy.value = true;
+  try {
+    const r = await api('/api/user/settings/erase', { method: 'POST', body: { username: eraseTyped.value } });
+    if (!r.erased) { sayReply(r); return; }
+    try { localStorage.clear(); sessionStorage.clear(); } catch { /* not kept */ }
+    location.assign('/');
+  } catch (e) {
+    sayReply({ ok: false, danger: e instanceof ApiError && e.status === 429 ? t('Too many tries. Try again later.') : t('Could not delete your data. Try again later.') } as any);
+  } finally { eraseBusy.value = false; }
+}
 
 // The app card: this device's push switch.
 const pushable = canPush();
@@ -219,6 +239,14 @@ function findLangs(q: string) {
         </form>
       </section>
 
+      <section class="z-set-card" id="reviewing">
+        <div class="z-set-head"><i class="ti ti-grid-scan"></i>{{ t('Reviewing') }}</div>
+        <div class="z-set-row">
+          <div class="z-set-what"><span><i class="ti ti-coffee"></i>{{ t('Busy now') }}</span><small>{{ t('No new entries come to you in any event; the ones you have stay') }}</small></div>
+          <div class="z-set-ctl"><BusyToggle /></div>
+        </div>
+      </section>
+
       <section class="z-set-card" id="access">
         <div class="z-set-head"><i class="ti ti-accessible"></i>{{ t('Accessibility') }}</div>
         <div class="z-set-row">
@@ -254,7 +282,52 @@ function findLangs(q: string) {
           </div>
         </div>
       </section>
+
+      <section class="z-set-card" id="my-data">
+        <div class="z-set-head"><i class="ti ti-shield-lock"></i>{{ t('My data') }}</div>
+        <div class="z-set-row z-erase-row">
+          <div class="z-set-what">
+            <label><i class="ti ti-trash"></i>{{ t('Delete my data') }}</label>
+            <small>{{ t('Erased at once, and you are signed out:') }}</small>
+            <ul class="z-erase-list small">
+              <li><i class="ti ti-address-book"></i>{{ t('Details given to events: email, phone, legal name, name in English') }}</li>
+              <li><i class="ti ti-user"></i>{{ t('Profile picture, language and time zone') }}</li>
+              <li><i class="ti ti-adjustments"></i>{{ t('Display preferences and devices for notifications') }}</li>
+              <li><i class="ti ti-bell"></i>{{ t('Notifications') }}</li>
+              <li><i class="ti ti-messages"></i>{{ t('Your chat and direct messages') }}</li>
+              <li><i class="ti ti-heart"></i>{{ t('Your favourite photos lists') }}</li>
+            </ul>
+            <small><i class="ti ti-info-circle me-1"></i>{{ t('Your username stays on your entries, reviews and results: they are part of the events’ public records on the wikis.') }}</small>
+          </div>
+          <div class="z-set-ctl"><button class="btn btn-outline-danger" type="button" @click="eraseOpen"><i class="ti ti-trash me-1"></i>{{ t('Delete my data') }}</button></div>
+        </div>
+      </section>
      </div>
+     <dialog ref="eraseDlg" class="z-erase-dlg" aria-labelledby="erase-title" @close="eraseTyped = ''">
+       <form method="dialog" @submit.prevent="eraseNow">
+         <h3 id="erase-title"><i class="ti ti-alert-triangle me-2"></i>{{ t('Delete my data?') }}</h3>
+         <p class="small">{{ t('This cannot be undone.') }}</p>
+         <label class="form-label small" for="erase-user">{{ t('Type your username to confirm: {name}', { name: S.me.username }) }}</label>
+         <input id="erase-user" v-model="eraseTyped" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+         <div class="z-erase-foot">
+           <button class="btn" type="button" @click="eraseDlg?.close()"><i class="ti ti-x me-1"></i>{{ t('Cancel') }}</button>
+           <button class="btn btn-danger" type="submit" :disabled="!eraseMatch || eraseBusy"><i class="ti ti-trash me-1"></i>{{ t('Delete my data') }}</button>
+         </div>
+       </form>
+     </dialog>
 </template>
 </AccountHeader>
 </template>
+
+<style scoped>
+.z-erase-list { list-style: none; padding: 0; margin: .4rem 0 .5rem; display: grid; gap: .2rem; color: var(--z-fg-muted); }
+.z-erase-list li { display: flex; gap: .4rem; align-items: baseline; }
+.z-set-card#my-data { grid-column: 1 / -1; }
+.z-erase-row { grid-template-columns: minmax(0, 1fr) auto; }
+.z-erase-row .z-set-ctl { align-self: center; }
+@media (max-width: 575.98px) { .z-erase-row { grid-template-columns: minmax(0, 1fr); } .z-erase-row .z-set-ctl { justify-self: start; } }
+.z-erase-dlg { width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--z-card-line, #d9dee7); border-radius: .5rem; padding: 1.25rem; background: var(--z-surface, #fff); color: inherit; }
+.z-erase-dlg::backdrop { background: rgba(0, 0, 0, .4); }
+.z-erase-dlg h3 { font-size: 1.1rem; margin: 0 0 .5rem; display: flex; align-items: center; color: var(--z-red, #d63939); }
+.z-erase-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+</style>

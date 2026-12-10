@@ -116,7 +116,7 @@ async function look(contest: Loose, settings: Loose, wikis: Loose[], opts: Intak
         settings: effective,
         participant: person,
         items: ok,
-        ensureParticipant: roles.includes('participant') ? null : (tx: Db) => membershipService.joinInTx(tx, { user: person, contest, wiki: commons ? commons.wiki : '' }),
+        ensureParticipant: roles.includes('participant') ? null : (tx: Db) => membershipService.joinInTx(tx, { user: person, contest, wiki: commons ? commons.wiki : '', source: 'commons' }),
       }).catch((e) => { console.error(`Commons intake "${contest.title}": ${e.message}`); return []; });
       created += saved.length;
       opts.progress?.({ stage: 'saving', contestId: contest.id, files: files.length, created });

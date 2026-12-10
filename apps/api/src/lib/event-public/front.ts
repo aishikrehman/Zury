@@ -8,6 +8,7 @@ import type { EventContext } from '../../event';
 import { eventProject, CONTEST_STATUSES } from '../../eventLook';
 import { json, jsonList, extrasOf, type Loose } from './common';
 import { leaderboard } from './leaderboard';
+import { publishedBoard } from './resultsCopy';
 import { eventStats, statsPrivacy } from './stats';
 
 type H = { t: (s: string, v?: Loose) => string; formatDate: (d: unknown, tz?: string) => string; formatNumber: (n: unknown) => string };
@@ -90,7 +91,7 @@ async function myProgress(c: EventContext, user: Loose) {
   const ok = rows.find((r) => r.status === 'approved');
   let rank: number | null = null;
   try {
-    const board = await leaderboard({ contest: c.contest, settings: c.eventSettings, wiki: null });
+    const board = (await publishedBoard(c.contest, c.settings, null)) || await leaderboard({ contest: c.contest, settings: c.eventSettings, wiki: null });
     const me = board.find((r) => r.username === user.username);
     rank = me ? me.rank : null;
   } catch { rank = null; }

@@ -1,15 +1,17 @@
 // Changing a series' or an edition's structure. Who may do it is checked by the caller.
 import { prisma } from '@zury/db';
 import { audit, eventContext } from '@zury/core';
-import { defaultCode, slugFree, syncPath } from '../event-org/events';
-import { applyToEvent } from '../event-org/inherit';
-import { defaultSettings } from '../event-org/form';
+import { defaultCode, slugFree, syncPath, pathFor } from '../event-org/events';
+import { applyToEvent, shiftRuleValue } from '../event-org/inherit';
+import { defaultSettings, DATE_FIELDS } from '../event-org/form';
 import { featherCode, fountainCode, campaignId, categoryName } from '../tools/tracking';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Level = { seriesId?: number | null; editionId?: number | null };
 
-export class StructureError extends Error {}
+export class StructureError extends Error {
+  constructor(message: string, public params: Record<string, unknown> = {}) { super(message); }
+}
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const rec = (entry: Loose, tx?: Loose) => audit.record(entry as never, tx as never);
 
@@ -63,16 +65,20 @@ async function eventsInside(level: Level) {
   return prisma.contest.findMany({ where: { deletedAt: null, OR: [{ seriesId: level.seriesId! }, ...(eds.length ? [{ editionId: { in: eds.map((e) => e.id) } }] : [])] }, select: { id: true, slug: true, title: true, path: true } });
 }
 
-async function removeEdition(tx: Loose, id: number) {
-  await tx.contest.updateMany({ where: { editionId: id }, data: { editionId: null } });
-  await tx.levelSetting.deleteMany({ where: { editionId: id } });
-  await tx.scopeRole.deleteMany({ where: { editionId: id } });
-  await tx.seriesSlug.deleteMany({ where: { editionId: id } });
-  await tx.edition.delete({ where: { id } });
+// Out of view, kept for a restore: the address is freed (the name kept in originalSlug); its people, settings
+// and deleted events stay linked to it.
+async function removeEdition(tx: Loose, e: { id: number; slug: string; originalSlug?: string | null }) {
+  await tx.seriesSlug.deleteMany({ where: { editionId: e.id } });
+  await tx.edition.update({ where: { id: e.id }, data: { deletedAt: new Date(), originalSlug: e.originalSlug || e.slug, slug: `~${e.id}-${e.slug}`.slice(0, 190) } });
 }
 
-/** Refused while anything is inside, unless withEvents (Zury administrators): the events inside are soft-deleted first. */
+/** Refused while anything is inside, unless withEvents (Zury administrators): the events (and a series' editions) inside are soft-deleted first. */
 export async function deleteLevel({ actorId, level, withEvents = false }: { actorId: number; level: Level; withEvents?: boolean }) {
+  if (withEvents && level.seriesId && !level.editionId) {
+    for (const e of await prisma.edition.findMany({ where: { seriesId: level.seriesId, deletedAt: null }, select: { id: true } })) {
+      await deleteLevel({ actorId, level: { editionId: e.id }, withEvents: true });
+    }
+  }
   if (withEvents) {
     const list = await eventsInside(level);
     for (let i = 0; i < list.length; i += 20) {
@@ -93,19 +99,73 @@ export async function deleteLevel({ actorId, level, withEvents = false }: { acto
   return prisma.$transaction(async (tx) => {
     if (level.editionId) {
       const e = await tx.edition.findUnique({ where: { id: level.editionId }, include: { series: true } });
-      await removeEdition(tx, e!.id);
-      await rec({ actorId, action: 'edition.deleted', entityType: 'Edition', entityId: e!.id, details: { series: e!.series.slug, edition: e!.slug } }, tx);
+      await removeEdition(tx, e!);
+      await rec({ actorId, action: 'edition.deleted', entityType: 'Edition', entityId: e!.id, details: { series: e!.series.slug, edition: e!.slug, title: e!.title } }, tx);
       return { kind: 'edition' };
     }
+    // Soft: the series gives up its address and keeps its editions (deleted), people and settings for a restore.
     const sr = await tx.eventSeries.findUnique({ where: { id: level.seriesId! } });
-    for (const e of await tx.edition.findMany({ where: { seriesId: sr!.id }, select: { id: true } })) await removeEdition(tx, e.id);
-    await tx.contest.updateMany({ where: { seriesId: sr!.id }, data: { seriesId: null } });
-    await tx.levelSetting.deleteMany({ where: { seriesId: sr!.id } });
-    await tx.scopeRole.deleteMany({ where: { seriesId: sr!.id } });
-    await tx.seriesSlug.deleteMany({ where: { seriesId: sr!.id } });
-    await tx.eventSeries.delete({ where: { id: sr!.id } });
-    await rec({ actorId, action: 'series.deleted', entityType: 'EventSeries', entityId: sr!.id, details: { slug: sr!.slug } }, tx);
+    await tx.eventSeries.update({ where: { id: sr!.id }, data: { deletedAt: new Date(), originalSlug: sr!.originalSlug || sr!.slug, slug: `~${sr!.id}-${sr!.slug}`.slice(0, 190) } });
+    await rec({ actorId, action: 'series.deleted', entityType: 'EventSeries', entityId: sr!.id, details: { slug: sr!.slug, title: sr!.title } }, tx);
     return { kind: 'series' };
+  });
+}
+
+// ---- Restoring what was deleted (Zury administrators). Back at its old address, or refused when that is taken.
+const stripped = (slug: string, prefix: string) => (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug);
+
+/** A deleted series back at /<its slug>; its editions and events stay deleted until restored one by one. */
+export async function restoreSeries({ actorId, id }: { actorId: number; id: number }) {
+  const sr = await prisma.eventSeries.findUnique({ where: { id } });
+  if (!sr || !sr.deletedAt) throw new StructureError('This series is not deleted.');
+  const slug = sr.originalSlug || stripped(sr.slug, `~${sr.id}-`);
+  const other = await prisma.eventSeries.findUnique({ where: { slug }, select: { id: true } });
+  const taken = eventContext.RESERVED.has(slug) || (other && other.id !== sr.id) || (await prisma.contest.findFirst({ where: { path: `/${slug}` }, select: { id: true } }));
+  if (taken) throw new StructureError('{path} is taken now. Free that address first.', { path: `/${slug}` });
+  await prisma.$transaction(async (tx) => {
+    await tx.eventSeries.update({ where: { id: sr.id }, data: { slug, originalSlug: null, deletedAt: null } });
+    await rec({ actorId, action: 'series.restored', entityType: 'EventSeries', entityId: sr.id, details: { slug, title: sr.title } }, tx);
+  });
+  return { path: `/${slug}` };
+}
+
+/** A deleted edition back at /<series>/<its slug>; refused while its series is deleted. */
+export async function restoreEdition({ actorId, id }: { actorId: number; id: number }) {
+  const e = await prisma.edition.findUnique({ where: { id }, include: { series: true } });
+  if (!e || !e.deletedAt) throw new StructureError('This edition is not deleted.');
+  if (e.series.deletedAt) throw new StructureError('Its series is deleted. Restore the series first.');
+  const slug = e.originalSlug || stripped(e.slug, `~${e.id}-`);
+  const entry = await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: e.seriesId, slug } } });
+  const other = await prisma.edition.findUnique({ where: { seriesId_slug: { seriesId: e.seriesId, slug } }, select: { id: true } });
+  const path = `/${e.series.slug}/${slug}`;
+  const taken = eventContext.SERIES_RESERVED.has(slug) || (entry && entry.editionId !== e.id) || (other && other.id !== e.id) || (await prisma.contest.findFirst({ where: { path }, select: { id: true } }));
+  if (taken) throw new StructureError('{path} is taken now. Free that address first.', { path });
+  await prisma.$transaction(async (tx) => {
+    await tx.edition.update({ where: { id: e.id }, data: { slug, originalSlug: null, deletedAt: null } });
+    if (!entry) await tx.seriesSlug.create({ data: { seriesId: e.seriesId, slug, editionId: e.id } });
+    await rec({ actorId, action: 'edition.restored', entityType: 'Edition', entityId: e.id, details: { series: e.series.slug, edition: slug, title: e.title } }, tx);
+  });
+  return { path };
+}
+
+/** A deleted event back at its old address under its parent; refused while the parent is deleted or the address taken. */
+export async function restoreEvent({ actorId, id }: { actorId: number; id: number }) {
+  const c = await prisma.contest.findUnique({ where: { id }, include: { series: { select: { deletedAt: true } }, editionOf: { select: { deletedAt: true, series: { select: { deletedAt: true } } } } } });
+  if (!c || !c.deletedAt) throw new StructureError('This event is not deleted.');
+  if (c.mergedIntoId) throw new StructureError('This event was merged into another one and can’t be restored.');
+  if (c.editionOf && (c.editionOf.deletedAt || c.editionOf.series.deletedAt)) throw new StructureError('Its edition is deleted. Restore the edition first.');
+  if (c.series && c.series.deletedAt) throw new StructureError('Its series is deleted. Restore the series first.');
+  const slug = stripped(c.slug, `deleted-${c.id}-`);
+  const parent = { seriesId: c.seriesId, editionId: c.editionId };
+  if (!(await slugFree(slug, parent, { excludeId: c.id }))) {
+    const path = await pathFor(slug, parent);
+    throw new StructureError('{path} is taken now. Free that address first.', { path: path || slug });
+  }
+  return prisma.$transaction(async (tx) => {
+    await tx.contest.update({ where: { id: c.id }, data: { slug, deletedAt: null, deletedById: null } });
+    const path = await syncPath(c.id, tx);
+    await rec({ actorId, contestId: c.id, action: 'contest.restored', entityType: 'Contest', entityId: c.id, details: { title: c.title, slug, path } }, tx);
+    return { path };
   });
 }
 
@@ -163,7 +223,16 @@ const SETTING_PARTS: Record<string, string[]> = {
   review: ['juryReviewEnabled', 'appealsEnabled', 'marks', 'requiredReviews', 'decisionRule', 'passScore', 'certificateMin', 'tieBreak', 'secretBallot', 'reviewAssignment', 'assignPerJuror', 'rankBy', 'reviewMethod', 'scoreMin', 'scoreMax', 'reviewers', 'selfReview', 'bulkReviewEnabled', 'juryStatsEnabled'],
   notifications: ['participantNotificationsEnabled'],
 };
-const DATE_KEYS = ['registrationOpensAt', 'startDate', 'endDate', 'submissionOpensAt', 'submissionDeadline', 'reviewOpensAt', 'reviewDeadline', 'appealDeadline', 'resultsAnnouncedAt'];
+export const DATE_KEYS = ['registrationOpensAt', 'registrationClosesAt', 'startDate', 'endDate', 'submissionOpensAt', 'submissionDeadline', 'reviewOpensAt', 'reviewDeadline', 'appealDeadline', 'resultsAnnouncedAt'];
+// Dates chosen on the copy's summary (UTC ISO text, '' for none), by event id; a date not given is moved by `years`.
+export type CopyDates = { startDate?: string | null; endDate?: string | null; events?: Record<string, Record<string, string | null>> };
+const chosen = (v: unknown): Date | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const d = new Date(String(v));
+  if (Number.isNaN(d.getTime())) throw new StructureError('A date is not valid.');
+  return d;
+};
+const pick = (given: Record<string, unknown> | undefined, key: string, fallback: Date | null) => (given && key in given ? chosen(given[key]) : fallback);
 const shift = (d: Date | null | undefined, years: number) => {
   if (!d || !years) return d || null;
   const n = new Date(d);
@@ -171,8 +240,8 @@ const shift = (d: Date | null | undefined, years: number) => {
   return n;
 };
 
-/** One event copied as a draft into an edition: settings, wikis, organizers and reviewers; dates moved by `years`. */
-async function copyEventTx(tx: Loose, ev: Loose, { actorId, parent, years, rename, parts }: { actorId: number; parent: Level; years: number; rename: (s: string) => string; parts: string[] }) {
+/** One event copied as a draft into an edition: settings, wikis, organizers and reviewers; dates as chosen, else moved by `years`. */
+async function copyEventTx(tx: Loose, ev: Loose, { actorId, parent, years, rename, parts, dates }: { actorId: number; parent: Level; years: number; rename: (s: string) => string; parts: string[]; dates?: Record<string, string | null> }) {
   /* eslint-disable @typescript-eslint/no-unused-vars */
   const { id, path, createdAt, updatedAt, status, statusMode, resultsPublishedAt, mergedIntoId, mergedWikiCode, settings, wikis, memberships, editionId, seriesId, deletedAt, deletedById, slug: oldSlug, ...rest } = ev;
   const { contestId: _cid, trackedAt: _t, updatedAt: _u, eligibleTitles: _e, ...copySettings } = (settings || {}) as Loose;
@@ -189,7 +258,7 @@ async function copyEventTx(tx: Loose, ev: Loose, { actorId, parent, years, renam
     data: {
       ...rest,
       ...parent,
-      ...Object.fromEntries(DATE_KEYS.map((k) => [k, shift(ev[k], years)])),
+      ...Object.fromEntries(DATE_KEYS.map((k) => [k, pick(dates, k, shift(ev[k], years))])),
       slug: name,
       title: rename(ev.title),
       mainCategory: rename(ev.mainCategory || ''),
@@ -203,20 +272,48 @@ async function copyEventTx(tx: Loose, ev: Loose, { actorId, parent, years, renam
     },
   });
   await syncPath(contest.id, tx);
-  await applyToEvent(contest.id, { actorId }, tx as never);
+  // The copy keeps the dates chosen for it on the summary; other settings follow the rules.
+  await applyToEvent(contest.id, { actorId, noDates: true }, tx as never);
   await rec({ actorId, contestId: contest.id, action: 'contest.created', entityType: 'Contest', entityId: contest.id, details: { title: contest.title, from: ev.path } }, tx);
   return contest;
 }
 
-/** An edition copied with its events (drafts), its people and its settings for the events below. */
-export async function copyEdition({ actorId, edition, slug: raw, title, years = 0, parts = ALL_PARTS, eventIds = null }: { actorId: number; edition: Loose; slug: unknown; title: unknown; years?: number; parts?: string[]; eventIds?: number[] | null }) {
+type CopyArgs = { edition: Loose; slug: unknown; title: unknown; years?: number; parts?: string[]; eventIds?: number[] | null };
+// The new edition's address checked, and the edition to copy with its events.
+async function copySource({ edition, slug: raw }: CopyArgs) {
   const slug = String(raw || '').trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(slug)) throw new StructureError('Give the edition a short name, such as 2026.');
   if (eventContext.SERIES_RESERVED.has(slug)) throw new StructureError('That address is reserved.');
   const series = await prisma.eventSeries.findUnique({ where: { id: edition.seriesId } });
-  if (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: series!.id, slug } } })) throw new StructureError(`/${series!.slug}/${slug} already exists.`);
-  const source = await prisma.edition.findUnique({ where: { id: edition.id }, include: { events: { where: { deletedAt: null }, include: { settings: true, wikis: true, memberships: true } } } });
+  if (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: series!.id, slug } } })) throw new StructureError('{path} already exists.', { path: `/${series!.slug}/${slug}` });
+  const source = await prisma.edition.findUnique({ where: { id: edition.id }, include: { events: { where: { deletedAt: null }, orderBy: [{ startDate: 'asc' }, { id: 'asc' }], include: { settings: true, wikis: true, memberships: true } } } });
   const rename = (s: string) => (s || '').split(source!.slug).join(slug);
+  return { slug, series: series!, source: source!, rename };
+}
+
+/** What a copy would make, before it is made: the edition, its events with their wikis, and every date (moved by `years`). */
+export async function copyPlan(args: CopyArgs) {
+  const { years = 0, parts = ALL_PARTS, eventIds = null, title } = args;
+  const { slug, series, source, rename } = await copySource(args);
+  const events = parts.includes('events') ? source.events.filter((e) => !eventIds || eventIds.includes(e.id)) : [];
+  return {
+    slug, path: `/${series.slug}/${slug}`, title: String(title || '').trim() || rename(source.title), from: source.identifier || source.slug,
+    startDate: shift(source.startDate, years), endDate: shift(source.endDate, years),
+    parts: ALL_PARTS.filter((k) => parts.includes(k)), dateLabels: Object.fromEntries(DATE_FIELDS),
+    events: events.map((ev) => ({
+      id: ev.id, title: rename(ev.title),
+      wikis: [...new Set([ev.primaryWiki, ...(parts.includes('wikis') ? ev.wikis.map((w) => w.wiki) : [])])],
+      dates: Object.fromEntries(DATE_KEYS.map((k) => [k, shift((ev as Loose)[k], years)])),
+    })),
+  };
+}
+
+/** An edition copied with its events (drafts), its people and its settings for the events below; dates as chosen on the summary. */
+export async function copyEdition(args: CopyArgs & { actorId: number; dates?: CopyDates | null }) {
+  const { actorId, title, years = 0, parts = ALL_PARTS, eventIds = null } = args;
+  const own: CopyDates = args.dates || {};
+  const { slug, series: sr, source: src, rename } = await copySource(args);
+  const series: Loose = sr; const source: Loose = src;
   return prisma.$transaction(async (tx) => {
     // A deleted edition still holding the name gives it up (it keeps it for a restore).
     const old = await tx.edition.findUnique({ where: { seriesId_slug: { seriesId: series!.id, slug } } });
@@ -224,7 +321,7 @@ export async function copyEdition({ actorId, edition, slug: raw, title, years = 
     const created = await tx.edition.create({
       data: {
         seriesId: series!.id, slug, title: String(title || '').trim() || rename(source!.title), year: /^\d{4}$/.test(slug) ? Number(slug) : null,
-        startDate: shift(source!.startDate, years), endDate: shift(source!.endDate, years),
+        startDate: pick(own, 'startDate', shift(source!.startDate, years)), endDate: pick(own, 'endDate', shift(source!.endDate, years)),
         description: source!.description || '', cycleType: source!.cycleType, visibility: source!.visibility, createdById: actorId || null,
         identifier: (source!.identifier || '').includes(source!.slug) ? rename(source!.identifier || '') : slug,
       },
@@ -235,9 +332,12 @@ export async function copyEdition({ actorId, edition, slug: raw, title, years = 
     const keep = new Map<string, Loose>([[`${actorId}:organizer`, { userId: actorId, role: 'organizer', appliesToChildren: false }], ...roles.map((r) => [`${r.userId}:${r.role}`, r] as [string, Loose])]);
     for (const r of keep.values()) await tx.scopeRole.create({ data: { userId: r.userId, role: r.role, editionId: created.id, appliesToChildren: r.appliesToChildren, assignedById: actorId } });
     for (const r of parts.includes('settings') ? await tx.levelSetting.findMany({ where: { editionId: source!.id } }) : []) {
-      await tx.levelSetting.create({ data: { editionId: created.id, key: r.key, value: r.value, mode: r.mode, updatedById: actorId } });
+      // Date rules move with the copy by the same years as its events.
+      await tx.levelSetting.create({ data: { editionId: created.id, key: r.key, value: shiftRuleValue(r.key, r.value, years), mode: r.mode, updatedById: actorId } });
     }
-    for (const ev of parts.includes('events') ? source!.events.filter((e) => !eventIds || eventIds.includes(e.id)) : []) await copyEventTx(tx, ev, { actorId, parent: { seriesId: null, editionId: created.id }, years, rename, parts });
+    for (const ev of parts.includes('events') ? source!.events.filter((e: Loose) => !eventIds || eventIds.includes(e.id)) : []) {
+      await copyEventTx(tx, ev, { actorId, parent: { seriesId: null, editionId: created.id }, years, rename, parts, dates: own.events && own.events[String(ev.id)] });
+    }
     await rec({ actorId, action: 'edition.created', entityType: 'Edition', entityId: created.id, details: { series: series!.slug, edition: slug, from: source!.slug, parts } }, tx);
     return created;
   }, { timeout: 60000 });

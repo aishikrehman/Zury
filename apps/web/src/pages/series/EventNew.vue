@@ -56,7 +56,7 @@ const formHtml = computed(() => (page.value ? configFormHtml({ d: page.value, ba
 
 // The review step is filled in each time it opens.
 let watcher: MutationObserver | null = null;
-async function drawn() {
+async function drawn(step = 0) {
   gen.value += 1;
   await nextTick();
   if (!box.value) return;
@@ -67,19 +67,109 @@ async function drawn() {
     watcher = new MutationObserver(() => { if (!pane.classList.contains('d-none')) buildReview(box.value!); });
     watcher.observe(pane, { attributes: true, attributeFilter: ['class'] });
   }
+  if (step) toStep(step);
+  keepDraft();
 }
-onBeforeUnmount(() => watcher?.disconnect());
+onBeforeUnmount(() => { watcher?.disconnect(); flushDraft(); window.removeEventListener('pagehide', flushDraft); });
+
+// ---- The unfinished event (api: /api/create-event/draft): saved a moment after each change and on each step,
+// so it can be taken up later, here or on another device. Not for copies of an event.
+const unfinished = ref<{ title: string; typeLabel: string; href: string } | null>(null);
+const DRAFT_URL = '/api/create-event/draft';
+let saveTimer: number | undefined;
+let dirty = false;
+let saving: Promise<unknown> = Promise.resolve();
+const theForm = () => box.value?.querySelector<HTMLFormElement>('form[data-event-form]') || null;
+const panesOf = (f: HTMLFormElement) => [...f.querySelectorAll<HTMLElement>('.wizard-pane')];
+function draftBody(): Record<string, unknown> | null {
+  const f = theForm();
+  if (!f || !d.value?.type) return null;
+  const fields: [string, string][] = [];
+  for (const [k, v] of new FormData(f).entries()) if (typeof v === 'string' && k !== '_csrf') fields.push([k, v]);
+  const q = route.query;
+  const s = (k: string) => (typeof q[k] === 'string' ? (q[k] as string) : '');
+  return { type: d.value.type, project: s('project'), series: s('series'), edition: s('edition'), step: Math.max(0, panesOf(f).findIndex((p) => !p.classList.contains('d-none'))), fields };
+}
+function saveDraft(): void {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  const body = dirty ? draftBody() : null;
+  if (!body) return;
+  saving = saving.then(() => api(DRAFT_URL, { method: 'PUT', body }).catch(() => null));
+}
+// Leaving the page: what is waiting goes at once (and still arrives as the tab closes).
+function flushDraft(): void {
+  if (saveTimer === undefined) return;
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  const body = dirty ? draftBody() : null;
+  if (body) void fetch(DRAFT_URL, { method: 'PUT', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-csrf-token': shell.csrfToken || '' }, body: JSON.stringify(body) }).catch(() => null);
+}
+window.addEventListener('pagehide', flushDraft);
+function keepDraft(): void {
+  const f = theForm();
+  if (props.event || !f) return;
+  const later = (e: Event) => {
+    if (e.isTrusted) { dirty = true; unfinished.value = null; }
+    if (!dirty) return;
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveDraft, 1500);
+  };
+  f.addEventListener('input', later);
+  f.addEventListener('change', later);
+  f.addEventListener('click', (e) => {
+    if ((e.target as Element).closest?.('[data-wizard-next], [data-wizard-back], [data-step-link]')) window.setTimeout(saveDraft, 0);
+  });
+}
+// The step it was left on: forward one step at a time, as far as the filled fields allow.
+function toStep(step: number): void {
+  const f = theForm();
+  const next = f?.querySelector<HTMLButtonElement>('[data-wizard-next]');
+  if (!f || !next) return;
+  const at = () => panesOf(f).findIndex((p) => !p.classList.contains('d-none'));
+  for (let i = 0; i < step; i += 1) {
+    const was = at();
+    next.click();
+    if (at() === was) break;
+  }
+}
+async function askDraft(): Promise<void> {
+  unfinished.value = null;
+  if (props.event) return;
+  const r = await fetch(DRAFT_URL, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  unfinished.value = r?.draft || null;
+}
+async function startNew(): Promise<void> {
+  unfinished.value = null;
+  await api(DRAFT_URL, { method: 'DELETE' }).catch(() => null);
+}
 
 async function load() {
   if (!shell.user) { void toLogin(); return; }
   if (!allowed.value) return;
   setTitle(`${t('Create an event')} — Zury`);
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  dirty = false;
   try {
+    // ?draft=1: the unfinished event, as it was left (or a fresh form when there is none any more).
+    if (!props.event && route.query.draft === '1') {
+      unfinished.value = null;
+      const r = await fetch(`${DRAFT_URL}/form`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (r?.page) {
+        d.value = r;
+        page.value = r.page;
+        await drawn(Number(r.step) || 0);
+        return;
+      }
+    }
     const q = new URLSearchParams(route.query as Record<string, string>);
+    q.delete('draft');
     const r = await api<any>(props.event ? `/api/events/${props.event.contest.id}/clone-form?${q}` : `/api/create-event?${q}`);
     if (r.redirect) { await router.replace(r.redirect); return; }
     d.value = r;
     page.value = r.page;
+    if (route.query.draft !== '1') void askDraft();
     if (r.page) await drawn();
   } catch (e) {
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) missing.value = true;
@@ -94,6 +184,10 @@ async function onSubmit(e: Event) {
   e.preventDefault();
   if (busy.value) return;
   busy.value = true;
+  // Nothing more is kept once the event is asked for (a save still on its way arrives first).
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  await saving;
   const params = new URLSearchParams();
   for (const [k, v] of new FormData(form).entries()) if (typeof v === 'string') params.append(k, v);
   const r: any = await postTo('/events/create', params);
@@ -119,6 +213,13 @@ async function onSubmit(e: Event) {
 <CreateTabs kind="event" />
 <div class="page-body z-create-body">
   <div class="container-xl" ref="box" @submit="onSubmit">
+    <div v-if="unfinished" class="z-unfinished mb-3">
+      <span class="z-unfinished-t"><i class="ti ti-file-pencil"></i><span>{{ unfinished.title || t(unfinished.typeLabel) }}</span></span>
+      <span class="z-unfinished-acts">
+        <RouterLink class="btn btn-primary btn-sm" :to="unfinished.href"><i class="ti ti-player-play me-1"></i>{{ t('Continue the unfinished event') }}</RouterLink>
+        <button type="button" class="btn btn-sm" @click="startNew"><i class="ti ti-plus me-1"></i>{{ t('Start new') }}</button>
+      </span>
+    </div>
     <template v-if="!d.type">
       <div class="z-pick-cards">
         <template v-for="c in cards" :key="c.key">
@@ -146,3 +247,11 @@ async function onSubmit(e: Event) {
 </div>
 </div>
 </template>
+
+<style scoped>
+/* The unfinished event: one line (two on a phone), plain white. */
+.z-unfinished { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .625rem .875rem; background: #fff; border: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 8px; }
+.z-unfinished-t { display: flex; align-items: center; gap: .5rem; min-width: 0; flex: 1 1 12rem; font-weight: 500; }
+.z-unfinished-t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-unfinished-acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+</style>
