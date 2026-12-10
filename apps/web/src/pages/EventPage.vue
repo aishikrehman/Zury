@@ -31,6 +31,8 @@ const NO_HEADER = new Set(['certificate', 'certificates', 'clone', 'join', 'move
 const TAB: Record<string, string> = { '': 'overview', participants: 'people', patrol: 'appeals', 'review-stats': 'reviewstats', config: 'configuration', 'talk-jobs': 'configuration', import: 'configuration', assignments: 'configuration', user: 'submissions', 'review-others': 'review' };
 // The report is a sheet of its own (to print or save): without the site's bars.
 const BARE = new Set(['report']);
+// Pages that follow their own filters in the address (the list stays, only its rows change); the rest are made anew.
+const OWN_QUERY = new Set(['participants']);
 
 const route = useRoute();
 // The review page's mode (display choices): full screen only (the default; its own rail of the header's tabs),
@@ -103,7 +105,7 @@ watch(() => route.path, async (path) => {
   </template>
   <template v-else-if="event && other">
     <EventHeader v-if="!NO_HEADER.has(page)" :key="`head-${event.contest.id}`" :event="event" :active="TAB[page] || page" />
-    <component :is="other" :key="`${event.contest.id}-${route.fullPath}`" :event="event" />
+    <component :is="other" :key="`${event.contest.id}-${OWN_QUERY.has(page) ? route.path : route.fullPath}`" :event="event" />
   </template>
   <NotFound v-else-if="event" />
 </template>
