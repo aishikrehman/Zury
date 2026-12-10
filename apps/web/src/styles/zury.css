@@ -9302,10 +9302,12 @@ html.z-review-full .z-dock-bubbles { padding-bottom: 4.5rem; }
 .z-chatmenu-push:hover { background: color-mix(in srgb, var(--z-brand) 11%, #fff); }
 /* The event chat’s lock: everyone’s room (open lock) or the reviewers’ and organizers’ own (shut, amber). */
 .z-chat2-lock.is-on { background: #fdf0e3; color: #b54708; }
-.z-chat2-lock { position: relative; flex: none; align-self: flex-end; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--z-fg-muted); font-size: 1.15rem; }
+.z-chat2-lock { position: relative; z-index: 1; flex: none; align-self: flex-end; display: inline-grid; place-items: center; width: 34px; height: 34px; margin: 0 calc(-38px - .5rem) 4px 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--z-fg-muted); font-size: 1.15rem; }
 .z-chat2-lock:hover { background: var(--z-hover); color: var(--z-fg); }
 .z-chat2-lock .z-chat2-dot { position: absolute; top: -.2rem; inset-inline-end: -.3rem; }
 /* Window head: compact buttons so the name keeps room (it trims when long). */
 .z-dock-head { gap: .15rem; }
 .z-dock-head > .zc-av { margin-inline-end: .3rem; }
 .z-dock-head .z-dock-ib { width: 1.75rem; height: 1.75rem; font-size: 1rem; }
+/* The lock sits inside the write box, at its start: the box leaves room for it. */
+.zc-compose:has(.z-chat2-lock) .zc-input { padding-inline-start: 2.6rem; }
