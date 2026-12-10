@@ -9324,3 +9324,10 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
 /* Phones: a chat box is a sheet from the foot of the screen over the page; the bubbles wait behind it. */
 .z-dock.is-phone .z-dock-win { position: fixed; inset-inline: 0; bottom: 0; width: auto; height: min(82dvh, 44rem); border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .22); z-index: 1047; }
 .z-dock.is-phone:has(.z-dock-win) .z-dock-bubbles { display: none; }
+/* People lists on phones: the search box on a line of its own, then the view switch and buttons (they wrap, never run under each other). */
+@media (max-width: 767.98px) {
+  .z-list-head > .z-list-filters:has(> .z-seg) { flex-wrap: wrap !important; }
+  .z-list-head > .z-list-filters:has(> .z-seg) > .input-icon { flex: 1 1 100% !important; order: -1 !important; }
+  .z-list-head > .z-list-filters:has(> .z-seg) > .btn, .z-list-head > .z-list-filters:has(> .z-seg) > form { flex: 1 1 auto; }
+  .z-list-head > .z-list-filters:has(> .z-seg) > form > .btn { width: 100%; }
+}
