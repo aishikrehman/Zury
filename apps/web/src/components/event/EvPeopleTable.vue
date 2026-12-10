@@ -259,7 +259,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                     <div class="min-w-0">
                       <a :href="`/users/${encodeURIComponent(p.user.username)}`" class="fw-medium">{{ p.user.username }}</a>
                       <span v-if="p.team" class="badge bg-azure-lt ms-1"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span>
-                      <span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1`" :title="t('How they came')"><i :class="`ti ti-${srcOf(p.via).icon} me-1`"></i>{{ t(srcOf(p.via).label) }}</span>
+                      <span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1 z-via`" :title="t(srcOf(p.via).label)" role="img" :aria-label="t(srcOf(p.via).label)"><i :class="`ti ti-${srcOf(p.via).icon}`"></i></span>
                       <div v-if="p.details" class="small text-secondary">{{ p.details }}</div>
                       <form v-if="d.team && noteFor === p.user.id" method="post" :action="act('notes')" class="z-note-form mt-1">
                         <input type="hidden" name="user" :value="p.user.id">
