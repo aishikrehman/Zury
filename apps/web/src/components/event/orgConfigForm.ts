@@ -114,19 +114,6 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
       const src = v(key);
       h += `                <div class="z-set-row"><label class="z-set-label" for="${key}">${esc(t(label))}</label><div class="z-set-control is-stack"><div class="z-img-field"><input class="form-control${inv(key)}" id="${key}" name="${key}" value="${esc(src)}" placeholder="${esc(t('https://upload.wikimedia.org/…'))}" data-img-url><span class="z-img-prev${key === 'bannerUrl' ? ' is-wide' : ''}">${/^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<i class="ti ti-photo"></i>'}</span></div>${err(key)}</div></div>\n`;
     }
-    // The header's art when there is no banner: a pattern (or the colour alone) in a chosen colour.
-    // The header's art when there is no banner: pattern tiles drawn in the chosen colour, and colour dots; plain
-    // radio buttons (no script), the tiles take the picked colour through :has().
-    const arts: [string, string][] = [['', 'None'], ['solid', 'Colour only'], ['dots', 'Dots'], ['grid', 'Grid'], ['stripes', 'Stripes'], ['waves', 'Waves'], ['hills', 'Hills'], ['shapes', 'Shapes']];
-    const palette = ['#3366cc', '#0b7a75', '#2e7d32', '#00838f', '#b54708', '#c62828', '#ad1457', '#6a1b9a', '#37474f', '#5d4037'];
-    const curColor = /^#[0-9a-f]{6}$/i.test(String(form.extras_headColor || '')) ? String(form.extras_headColor).toLowerCase() : palette[0];
-    if (!palette.includes(curColor)) palette.push(curColor);
-    const curArt = String(form.extras_headArt || '');
-    h += `                <div class="z-set-row z-art-row"><div class="z-set-label">${esc(t('Header art'))}<small class="d-block text-secondary fw-normal">${esc(t('Behind the title when there is no banner'))}</small></div><div class="z-art-picker">`
-      + `<style>${palette.map((c) => `.z-art-picker:has(input[name="extras_headColor"][value="${c}"]:checked) { --z-art: ${c}; }`).join(' ')}</style>`
-      + `<div class="z-art-tiles" role="radiogroup" aria-label="${esc(t('Header art'))}">${arts.map(([k, l]) => `<label class="z-art-tile"><input type="radio" name="extras_headArt" value="${k}"${curArt === k ? ' checked' : ''}><span class="z-art-prev${k ? ` z-evhead-cover is-art z-art-${k}` : ' is-none'}"></span><small>${esc(t(l))}</small></label>`).join('')}</div>`
-      + `<div class="z-art-colors" role="radiogroup" aria-label="${esc(t('Header colour'))}">${palette.map((c) => `<label class="z-art-swatch" style="--c: ${c}" title="${c}"><input type="radio" name="extras_headColor" value="${c}"${curColor === c ? ' checked' : ''} aria-label="${c}"></label>`).join('')}</div>`
-      + `</div></div>\n`;
     h += `            </div>\n`;
   }
   h += `          </section>\n\n`;

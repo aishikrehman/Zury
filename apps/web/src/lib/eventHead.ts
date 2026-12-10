@@ -10,8 +10,6 @@ type Href = { href: string };
 export interface HeadTab { key: string; label: string; href: string; icon: string; team: boolean; divider: boolean }
 export interface HeadModel {
   banner: string;
-  /** No banner: a colour and a drawn pattern chosen by the organizers. */
-  art?: { pattern: string; color: string } | null;
   proj: { color: string; label: string; logo: string };
   typeName: string;
   logo: string;

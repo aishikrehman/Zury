@@ -716,6 +716,7 @@ onBeforeUnmount(() => {
                   <span class="z-pring" aria-hidden="true" :style="pring(r.pp).style"><b class="z-pr-n">{{ fmt(pring(r.pp).n) }}%</b><b class="z-pr-w">{{ fmt(pring(r.pp).w) }}%</b></span><span class="text-secondary z-pg-rank" :data-v="r.pp.rank || 99999" :data-label="t('Rank')"><b v-if="r.pp.rank" :data-top="r.pp.rank <= 3 ? r.pp.rank : ''">{{ fmt(r.pp.rank) }}</b><template v-else>—</template></span>
                   <span class="z-pbreak" aria-hidden="true"></span><button type="button" class="z-ptab-all">{{ t('All') }} <b>{{ fmt(r.pp.entries || 0) }}</b><small v-if="wc">{{ fmt(r.pp.words || 0) }}</small></button>
                     <span v-for="c in pcells(r.pp)" :key="c.cls" :class="['z-pcell', c.cls]" :data-n="c.n" :data-w="c.w" :style="`--vn: ${c.n}; --vw: ${c.w}`" :data-label="c.label"><b><template v-if="c.n">{{ fmt(c.n) }}<span class="z-unit-n">{{ ' ' + t('Articles') }}</span></template><template v-else>—</template></b><small v-if="wc"><template v-if="c.w">{{ fmt(c.w) }}<span class="z-unit">{{ ' ' + wordsUnit }}</span></template><template v-else>—</template></small></span>
+                  <span class="z-pfoot" aria-hidden="true">{{ t('See entries') }}<i class="ti ti-chevron-down"></i></span>
                 </div></td>
               <template v-else>
                 <td v-if="showTick" class="z-c-tick"><input v-if="tickable(r.s)" class="form-check-input m-0" type="checkbox" name="ids" :value="r.s.id" form="bulk-review" data-check="bulk-ids" :aria-label="`${t('Select')} ${r.s.title}`"></td>

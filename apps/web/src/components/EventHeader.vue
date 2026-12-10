@@ -82,9 +82,9 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
 
 <template>
   <template v-if="head">
-    <header :class="`z-evhead d-print-none${head.banner || head.art ? ' has-cover' : ' has-proj'}`" :style="`--z-proj: ${head.proj.color}`">
+    <header :class="`z-evhead d-print-none${' has-cover'}`" :style="`--z-proj: ${head.proj.color}`">
       <div v-if="head.banner" class="z-evhead-cover" :style="`background-image: url('${head.banner}')`"></div>
-      <div v-else-if="head.art" :class="`z-evhead-cover is-art z-art-${head.art.pattern}`" :style="`--z-art: ${head.art.color}`"></div>
+      <div v-else class="z-evhead-cover is-art" aria-hidden="true"></div>
       <div class="container-xl">
         <div class="z-evhead-main">
           <span v-if="head.logo" class="z-evhead-logo" :style="`background-image: url('${head.logo}')`"></span>

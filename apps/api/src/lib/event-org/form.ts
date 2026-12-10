@@ -96,21 +96,17 @@ function intField(value: unknown, { min, max, optional = false }: { min: number;
 }
 
 // ---- extras
-// The header's art when there is no banner: a colour, alone or with a drawn pattern in it.
-export const HEAD_ARTS = ['solid', 'dots', 'grid', 'stripes', 'waves', 'hills', 'shapes'];
-const headColor = (v: unknown): string | undefined => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined);
-const headArt = (v: unknown): string | undefined => (typeof v === 'string' && HEAD_ARTS.includes(v) ? v : undefined);
 function readExtras(settings: Loose | null | undefined): Loose {
   let x: Loose = {};
   try { x = JSON.parse((settings && settings.extras) || '{}') || {}; } catch { x = {}; }
   const listOn = typeof x.worklist === 'boolean' ? x.worklist : Number((/^{"n":(\d+)/.exec((settings && settings.worklist) || '') || [])[1] || 0) > 0;
-  return { headColor: headColor(x.headColor), headArt: headArt(x.headArt), prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], faq: x.faq || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false, worklist: listOn };
+  return { prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], faq: x.faq || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false, worklist: listOn };
 }
 function parseExtras(body: Loose, previous: string): string {
   const prizes = lines(body.extras_prizes).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
   const topics = lines(body.extras_topics).slice(0, 200).map((s) => s.slice(0, 200));
   const faq = String(body.extras_faq || '').split(/\r?\n\s*\r?\n/).map((b) => b.trim()).filter(Boolean).slice(0, 40).map((b) => { const [q, ...a] = b.split(/\r?\n/); return { q: q.trim().slice(0, 300), a: a.join('\n').trim().slice(0, 2000) }; });
-  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on', headArt: headArt(body.extras_headArt), headColor: headArt(body.extras_headArt) ? headColor(body.extras_headColor) : undefined });
+  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on' });
 }
 function extrasToForm(settings: Loose | null | undefined): Loose {
   const x = readExtras(settings);
@@ -122,8 +118,6 @@ function extrasToForm(settings: Loose | null | undefined): Loose {
     extras_chat: x.chat ? 'on' : 'off',
     extras_juryChat: x.juryChat ? 'on' : 'off',
     extras_worklist: x.worklist ? 'on' : 'off',
-    extras_headArt: x.headArt || '',
-    extras_headColor: x.headColor || '',
   };
 }
 

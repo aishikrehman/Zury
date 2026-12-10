@@ -3598,14 +3598,5 @@
   "Turn on": "চালু করুন",
   "{name}: {text}": "{name}: {text}",
   "{name} mentioned you in a chat: {text}": "{name} আলাপে আপনার কথা বলেছেন: {text}",
-  "Header art": "শিরোনামের সাজ",
-  "Behind the title when there is no banner": "ব্যানার না থাকলে শিরোনামের পেছনে",
-  "Header colour": "শিরোনামের রং",
-  "Colour only": "শুধু রং",
-  "Dots": "বিন্দু",
-  "Grid": "ছক",
-  "Stripes": "ডোরা",
-  "Waves": "ঢেউ",
-  "Hills": "পাহাড়",
-  "Shapes": "নকশা"
+  "See entries": "জমাগুলো দেখুন"
 }

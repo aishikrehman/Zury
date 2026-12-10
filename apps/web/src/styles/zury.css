@@ -9343,58 +9343,44 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
   #people-table .z-p-ic { display: inline-block; color: var(--z-fg-muted); font-size: .95rem; }
   #people-table .z-p-acc .z-p-ic { color: inherit; }
 }
-/* Header art (no banner): the organizers' colour, alone or with a drawn pattern; it fades into the white page like a banner. */
-.z-evhead-cover.is-art { --z-art-base: linear-gradient(135deg, color-mix(in srgb, var(--z-art) 78%, #fff), var(--z-art) 60%, color-mix(in srgb, var(--z-art) 82%, #000)); background: var(--z-art-base); }
-.z-evhead-cover.z-art-dots { background: radial-gradient(rgba(255,255,255,.3) 1.6px, transparent 2px) 0 0 / 20px 20px, var(--z-art-base); }
-.z-evhead-cover.z-art-grid { background: linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px) 0 0 / 28px 28px, var(--z-art-base); }
-.z-evhead-cover.z-art-stripes { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.14) 0 12px, transparent 12px 28px), var(--z-art-base); }
-.z-evhead-cover.z-art-waves { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27120%27%20height%3D%2736%27%3E%3Cpath%20d%3D%27M0%2018%20Q15%206%2030%2018%20T60%2018%20T90%2018%20T120%2018%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E") 0 0 / 120px 36px, var(--z-art-base); }
-.z-evhead-cover.z-art-hills { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20220%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%20150%20C150%2090%20300%20170%20450%20120%20S750%2060%20900%20110%20S1100%20150%201200%20100%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.16)%27%2F%3E%3Cpath%20d%3D%27M0%20185%20C200%20130%20350%20200%20550%20160%20S850%20120%201000%20160%20S1150%20175%201200%20150%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.22)%27%2F%3E%3C%2Fsvg%3E") bottom / 100% 100% no-repeat, var(--z-art-base); }
-.z-evhead-cover.z-art-shapes { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27180%27%20height%3D%27180%27%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2735%27%20r%3D%2710%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M120%2020%20l14%2024%20h-28z%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%27100%27%20width%3D%2718%27%20height%3D%2718%27%20rx%3D%273%27%20transform%3D%27rotate(20%2079%20109)%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M150%20120%20l8%208%20m0%20-8%20l-8%208%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%27140%27%20r%3D%274%27%20fill%3D%27rgba(255%2C255%2C255%2C.28)%27%2F%3E%3Cpath%20d%3D%27M95%2060%20q8%20-10%2016%200%20t16%200%27%20fill%3D%27none%27%20stroke%3D%27rgba(255%2C255%2C255%2C.28)%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E") 0 0 / 180px 180px, var(--z-art-base); }
-/* By people on phones: the figures under a name start where the name starts (not under the rank); the "Open all" button keeps its words. */
+/* No banner: every event gets the same header, a soft gradient in the site's colour with two quiet hills, fading
+   into the white page like a banner does. */
+.z-evhead-cover.is-art { background:
+  url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20220%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%20150%20C150%2090%20300%20170%20450%20120%20S750%2060%20900%20110%20S1100%20150%201200%20100%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.14)%27%2F%3E%3Cpath%20d%3D%27M0%20185%20C200%20130%20350%20200%20550%20160%20S850%20120%201000%20160%20S1150%20175%201200%20150%20V220%20H0Z%27%20fill%3D%27rgba(255%2C255%2C255%2C.2)%27%2F%3E%3C%2Fsvg%3E") bottom / 100% 100% no-repeat,
+  radial-gradient(circle at 85% 20%, rgba(255,255,255,.22), transparent 40%),
+  linear-gradient(120deg, var(--z-brand) 0%, color-mix(in srgb, var(--z-brand) 55%, #7c3aed) 50%, color-mix(in srgb, var(--z-brand) 40%, #14b8a6) 100%); }
+/* By people on phones: each person a small card. The rank in a round badge (medal tints for the top three), the name,
+   the total under it; then accepted, not accepted and pending in three boxes; then "See entries" across the foot
+   (turned up while open). The "Open all" button keeps its words. */
+.z-pfoot { display: none; }
 @media (max-width: 767.98px) {
-  html body .z-subs-table.is-people .z-pg-name > .z-pg-sub { min-width: 1.75rem !important; justify-content: center; box-sizing: border-box; }
-  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > :is(.z-ptab-all, .z-pcell.is-ok, .z-pcell.is-bad, .z-pcell.is-wait) { padding-inline-start: calc(1.75rem + .35rem) !important; }
   html body .z-table-tools .z-pexpand { padding-inline: .5rem .65rem !important; }
   html body .z-table-tools .z-pexpand [data-pexpand-label] { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { padding: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row { border: 1px solid var(--tblr-border-color) !important; border-radius: 12px; overflow: hidden; display: block; margin: .55rem .6rem; background: var(--tblr-bg-surface, #fff) !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td { display: block; border: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-template-areas: none !important; gap: 0 !important; padding: 0 !important; min-width: 0 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::before { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name { grid-column: 1 / -1 !important; grid-row: 1 !important; display: grid !important; grid-template-columns: 2.1rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .65rem; align-items: center !important; padding: .7rem .85rem .15rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name::before, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name::after { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub { grid-column: 1; grid-row: 1 / span 2; order: 0 !important; width: 2.1rem; height: 2.1rem; min-width: 0 !important; display: grid !important; place-items: center; padding: 0 !important; border-radius: 50% !important; border: 0 !important; background: var(--z-hover) !important; color: var(--z-fg-muted) !important; font-size: .8rem !important; font-weight: 700 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > .z-pg-sub::after { content: none !important; display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="1"] > .z-pg-sub { background: #faeeda !important; color: #854f0b !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="2"] > .z-pg-sub { background: #eceff3 !important; color: #4a5565 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name[data-top="3"] > .z-pg-sub { background: #fbeee4 !important; color: #8a4a1c !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > a, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pg-name > span:not(.z-pg-sub) { grid-column: 2; grid-row: 1; font-weight: 600; font-size: 1rem; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pbreak, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-ptab-all { display: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { display: block !important; grid-column: 1 / -1 !important; grid-row: 2 !important; justify-self: start; align-self: start; padding: 0 .85rem .65rem calc(.85rem + 2.1rem + .65rem) !important; margin: -.05rem 0 0 !important; font-size: .82rem; text-align: start; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 500 !important; font-size: .82rem !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) { display: flex !important; grid-row: 3 !important; flex-direction: column-reverse !important; align-items: center !important; justify-content: center; gap: .05rem !important; margin: 0 !important; padding: .5rem .25rem !important; border-top: 1px solid var(--tblr-border-color); text-align: center; min-width: 0; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-ok { grid-column: 1 !important; } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-bad { grid-column: 2 !important; border-inline: 1px solid var(--tblr-border-color); } html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell.is-wait { grid-column: 3 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::before { content: attr(data-label) !important; display: block !important; width: auto !important; height: auto !important; background: none !important; border-radius: 0 !important; font-size: .72rem; font-weight: 500; color: var(--z-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait)::after { content: none !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:is(.is-ok, .is-bad, .is-wait) :is(b, small) { font-size: .95rem !important; font-weight: 700 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell[data-n="0"]:is(.is-ok, .is-bad, .is-wait) :is(b, small) { color: var(--z-fg-muted) !important; font-weight: 500 !important; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot { display: flex; grid-column: 1 / -1; grid-row: 4; align-items: center; justify-content: center; gap: .3rem; padding: .5rem; border-top: 1px solid var(--tblr-border-color); color: var(--z-brand); font-size: .82rem; font-weight: 600; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pfoot .ti { transition: transform .18s; }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pfoot { background: color-mix(in srgb, var(--z-brand) 6%, #fff); }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row:not(.is-folded) .z-pgrid.z-pgrid2 > .z-pfoot .ti { transform: rotate(180deg); }
+  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::after, html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row > td::before { content: none !important; display: none !important; }
 }
-/* Select all: the tick box alone (its name as a tooltip), every screen size. */
-html body .z-tt-all { padding: 0 !important; width: 2rem; height: 2rem; min-width: 0 !important; justify-content: center; gap: 0 !important; }
-html body .z-tt-all > span { display: none !important; }
-/* By people on phones: no arrow on the right; under the rank a thin line runs down the person's figures to a small round
-   chevron, turned up while the person is open. */
-@media (max-width: 767.98px) {
-  html body .z-subs-table.z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2::after { content: none !important; display: none !important; }
-  html body .z-subs-table.is-people tr.z-group-row .z-pgrid.z-pgrid2 { position: relative; }
-  html body .z-subs-table.is-people tr.z-group-row .z-pg-sub::after { content: ""; position: absolute; left: calc(.875rem - 1px); top: 1.85rem; bottom: 1.35rem; width: 2px; border-radius: 2px;
-    background: linear-gradient(var(--tblr-border-color), color-mix(in srgb, var(--z-brand) 35%, var(--tblr-border-color))); pointer-events: none; }
-  html body .z-subs-table.is-people tr.z-group-row .z-pg-name::before { content: "\ea5f"; font-family: "tabler-icons"; position: absolute; left: calc(.875rem - .6rem); bottom: .1rem; width: 1.2rem; height: 1.2rem;
-    display: grid; place-items: center; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--z-brand) 35%, var(--tblr-border-color)); background: var(--tblr-bg-surface, #fff);
-    color: var(--z-brand); font-size: .8rem; line-height: 1; transition: transform .18s, background-color .18s; pointer-events: none; }
-  html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-pg-name::before { transform: rotate(180deg); background: color-mix(in srgb, var(--z-brand) 10%, #fff); }
-  html body .z-subs-table.is-people tr.z-group-row:not(.is-folded) .z-pg-sub::after { background: var(--z-brand); }
-}
-/* By people on phones: no total beside the name (the "All" line under it says it). */
-@media (max-width: 767.98px) {
-  html body .z-subs-table.z-subs-table.is-people.is-people > tbody > tr.z-group-row .z-pgrid.z-pgrid2 > .z-pcell:not(.is-ok):not(.is-bad):not(.is-wait) { display: none !important; }
-}
-/* Header art picker in the settings: the whole row, pattern tiles in the picked colour, then colour dots. */
-.z-set-row.z-art-row { grid-column: 1 / -1; grid-template-columns: 1fr; align-items: start; }
-.z-art-picker { --z-art: #3366cc; display: flex; flex-direction: column; gap: .75rem; }
-.z-art-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .6rem; }
-.z-art-tile { position: relative; display: flex; flex-direction: column; gap: .3rem; cursor: pointer; margin: 0; }
-.z-art-tile > input, .z-art-swatch > input { position: absolute; opacity: 0; pointer-events: none; }
-.z-art-prev { display: block; height: 3.25rem; border-radius: 10px; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--z-border); -webkit-mask-image: none !important; mask-image: none !important; transition: box-shadow .15s, transform .15s; }
-.z-art-prev.z-evhead-cover { height: 3.25rem !important; }
-.z-art-prev.is-none { background: #fff; background-image: linear-gradient(135deg, transparent 47%, var(--z-border) 47% 53%, transparent 53%); }
-.z-art-tile small { font-size: .78rem; color: var(--z-fg-muted); text-align: center; }
-.z-art-tile:hover .z-art-prev { transform: translateY(-1px); }
-.z-art-tile:has(input:checked) .z-art-prev { box-shadow: 0 0 0 2px var(--z-brand); }
-.z-art-tile:has(input:checked) small { color: var(--z-brand); font-weight: 600; }
-.z-art-tile:has(input:focus-visible) .z-art-prev { box-shadow: 0 0 0 2px var(--z-brand), 0 0 0 5px color-mix(in srgb, var(--z-brand) 25%, transparent); }
-.z-art-colors { display: flex; flex-wrap: wrap; gap: .5rem; }
-.z-art-swatch { position: relative; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--c); cursor: pointer; margin: 0; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--z-border); transition: transform .12s; }
-.z-art-swatch:hover { transform: scale(1.08); }
-.z-art-swatch:has(input:checked) { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
-.z-art-swatch:has(input:checked)::after { content: "\ea5e"; font-family: "tabler-icons"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1rem; }
-.z-art-swatch:has(input:focus-visible) { outline: 2px solid var(--z-brand); outline-offset: 3px; }
