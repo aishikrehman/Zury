@@ -52,6 +52,7 @@ const pageHref = (n: number) => router.resolve(go({ page: n }) as any).fullPath;
 const filtered = computed(() => !!(d.value && (d.value.filter.show || d.value.filter.via || d.value.filter.q)));
 
 // How each person came in: the filter's list doubles as the badges' look-up.
+const busyTitle = (b: any) => (b && b.until ? t('Busy until {when}', { when: fd(b.until) }) : t('Busy now'));
 const srcOf = (k: string) => (d.value && k ? (d.value.sources || []).find((x: any) => x.key === k) : null);
 
 // Ticked people (kept across pages and filters until the action is done); the team only, in the table.
@@ -235,7 +236,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
             <EvAvatar :u="p.user" size="lg" />
             <span class="z-tm-body">
               <a class="z-tm-name" :href="`/users/${encodeURIComponent(p.user.username)}`">{{ p.user.username }}</a>
-              <span class="z-tm-rights"><span v-for="m in p.roles" :key="m.id" :class="`badge bg-${m.color}-lt`">{{ t(m.label) }}{{ m.wiki ? ` · ${m.wiki}` : '' }}</span><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span></span>
+              <span class="z-tm-rights"><span v-for="m in p.roles.filter((r: any) => r.role !== g.key)" :key="m.id" :class="`badge bg-${m.color}-lt`">{{ t(m.label) }}{{ m.wiki ? ` · ${m.wiki}` : '' }}</span><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span><span v-if="p.busy" class="badge bg-orange-lt" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span></span>
               <span v-if="!d.staffView && (p.progress.entries || p.progress.accepted)" class="z-pc-nums"><a :href="`${base}/submissions?view=list&participant=${p.user.id}`" :title="t('Entries')"><i class="ti ti-files"></i>{{ fmt(p.progress.entries) }}</a><span class="text-green" :title="t('Accepted')"><i class="ti ti-circle-check"></i>{{ fmt(p.progress.accepted) }}</span></span>
             </span>
             <a v-if="p.chat" class="btn btn-sm btn-icon btn-ghost-secondary z-pc-chat" :href="p.chat" target="_blank" :title="t('Chat')" :aria-label="t('Chat')"><i class="ti ti-messages"></i></a>
@@ -259,7 +260,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                     <div class="min-w-0">
                       <a :href="`/users/${encodeURIComponent(p.user.username)}`" class="fw-medium">{{ p.user.username }}</a>
                       <span v-if="p.team" class="badge bg-azure-lt ms-1"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span>
-                      <span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1 z-via`" :title="t(srcOf(p.via).label)" role="img" :aria-label="t(srcOf(p.via).label)"><i :class="`ti ti-${srcOf(p.via).icon}`"></i></span>
+                      <span v-if="p.busy" class="badge bg-orange-lt ms-1" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span><span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1 z-via`" :title="t(srcOf(p.via).label)" role="img" :aria-label="t(srcOf(p.via).label)"><i :class="`ti ti-${srcOf(p.via).icon}`"></i></span>
                       <div v-if="p.details" class="small text-secondary">{{ p.details }}</div>
                       <form v-if="d.team && noteFor === p.user.id" method="post" :action="act('notes')" class="z-note-form mt-1">
                         <input type="hidden" name="user" :value="p.user.id">

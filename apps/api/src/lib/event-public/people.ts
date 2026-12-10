@@ -2,7 +2,7 @@
 // one row per person with their roles, block and permission overrides, filtered by role and name and shown
 // 50 at a time. The rows are worked out here (as the partial did), ready to draw.
 import { prisma } from '@zury/db';
-import { participation, registry, eventContext } from '@zury/core';
+import { participation, registry, eventContext, assignment } from '@zury/core';
 import type { EventContext } from '../../event';
 import type { Loose } from './common';
 import { json } from './common';
@@ -85,6 +85,15 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const labelOf = (role: string) => EVENT_ROLES[role]?.label || role;
   const out: Loose[] = [];
   let lastSec: string | null = null;
+  // Reviewers away for a while (their own Busy now switch): a badge beside the name.
+  const jurorIds = pageRows.filter((p) => p.roles.some((m) => m.role === 'jury')).map((p) => p.user.id);
+  const busy = new Map<number, assignment.Busy>();
+  if (jurorIds.length) {
+    for (const u of await prisma.user.findMany({ where: { id: { in: jurorIds }, profile: { contains: '"busy"' } }, select: { id: true, profile: true } })) {
+      const b = assignment.busyOf(u.profile);
+      if (b) busy.set(u.id, b);
+    }
+  }
   for (const p of pageRows) {
     const u = p.user;
     const sec = secOf(p);
@@ -105,6 +114,7 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
       overrides: p.overrides.map((ov) => ({ id: ov.id, allowed: ov.allowed, label: registry.PERMISSIONS[ov.permission] || ov.permission })),
       canAdd: canAdd.map(([key, role]) => ({ key, label: role.label })),
       block: p.block ? { id: p.block.id, reason: p.block.reason || '', createdAt: p.block.createdAt, auto: autoKind(p.block.reason) } : null,
+      busy: busy.get(u.id) || null,
       via: team && p.roles.length ? via.get(u.id) || 'unknown' : '',
       note: team ? notes.get(u.id) || null : undefined,
       since: p.since,
