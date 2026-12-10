@@ -245,7 +245,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
       </section>
     </div>
     <div v-else class="table-responsive">
-      <table id="people-table" class="table table-vcenter card-table">
+      <table id="people-table" class="table table-vcenter card-table z-no-stack">
         <thead><tr><th v-if="bulkOn" class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" :checked="allOnPage" :aria-label="t('Choose everyone on this page')" :title="t('Choose everyone on this page')" @change="tickPage(($event.target as HTMLInputElement).checked)"></th><th>{{ t('User') }}</th><th>{{ t('Roles') }}</th><template v-if="d.staffView"><th>{{ t('Status') }}</th><th>{{ t('Since') }}</th></template><template v-else><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th></template><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
         <tbody>
           <tr v-if="!d.rows.length"><td :colspan="bulkOn ? 6 : 5" class="text-secondary">{{ t('No members yet.') }}</td></tr>
@@ -253,7 +253,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
             <tr v-if="p.section" :class="`z-role-sec z-sec-${p.section}`"><td :colspan="bulkOn ? 6 : 5"><i :class="`ti ti-${p.icon} me-2`"></i>{{ t(p.label) }}<span class="badge ms-2">{{ fmt(p.n) }}</span></td></tr>
             <template v-else>
               <tr class="z-person-row">
-                <td v-if="bulkOn" class="w-1"><input v-model="ticked" class="form-check-input m-0 align-middle" type="checkbox" :value="p.user.id" :aria-label="t('Choose {user}', { user: p.user.username })"></td>
+                <td v-if="bulkOn" class="w-1 z-p-pick"><input v-model="ticked" class="form-check-input m-0 align-middle" type="checkbox" :value="p.user.id" :aria-label="t('Choose {user}', { user: p.user.username })"></td>
                 <td class="z-p-user">
                   <div class="d-flex align-items-center">
                     <span class="me-2"><EvAvatar :u="p.user" size="sm" /></span>
@@ -303,8 +303,8 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                   <td class="text-secondary text-nowrap z-p-since">{{ p.since ? fd(p.since) : p.block ? fd(p.block.createdAt) : '—' }}</td>
                 </template>
                 <template v-else>
-                  <td class="text-end">{{ p.progress.entries ? fmt(p.progress.entries) : '—' }}</td>
-                  <td class="text-end text-green">{{ p.progress.accepted ? fmt(p.progress.accepted) : '—' }}</td>
+                  <td class="text-end z-p-ent" :title="t('Entries')"><i class="ti ti-file-text z-p-ic"></i>{{ p.progress.entries ? fmt(p.progress.entries) : '—' }}</td>
+                  <td class="text-end text-green z-p-acc" :title="t('Accepted')"><i class="ti ti-circle-check z-p-ic"></i>{{ p.progress.accepted ? fmt(p.progress.accepted) : '—' }}</td>
                 </template>
                 <td class="z-p-act">
                   <div class="dropdown">

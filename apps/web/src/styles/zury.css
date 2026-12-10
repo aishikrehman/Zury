@@ -9331,3 +9331,15 @@ html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bott
   .z-list-head > .z-list-filters:has(> .z-seg) > .btn, .z-list-head > .z-list-filters:has(> .z-seg) > form { flex: 1 1 auto; }
   .z-list-head > .z-list-filters:has(> .z-seg) > form > .btn { width: 100%; }
 }
+/* People cards on phones: the tick box beside the name; for everyone else, entries and accepted as small counts with icons. */
+.z-p-ic { display: none; }
+@media (max-width: 767.98px) {
+  #people-table tr.z-person-row:has(> .z-p-pick) { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "pick user user act" "roles roles roles roles" "status status since since"; }
+  #people-table .z-p-pick { grid-area: pick; align-self: center; width: auto !important; min-width: 1.1rem; }
+  #people-table tr.z-person-row:has(> .z-p-ent) { grid-template-areas: "user user act" "roles roles roles" "ent acc acc"; }
+  #people-table .z-p-ent { grid-area: ent; justify-self: start; }
+  #people-table .z-p-acc { grid-area: acc; justify-self: end; }
+  #people-table .z-p-ent, #people-table .z-p-acc { display: inline-flex !important; align-items: center; gap: .3rem; font-size: .8125rem; }
+  #people-table .z-p-ic { display: inline-block; color: var(--z-fg-muted); font-size: .95rem; }
+  #people-table .z-p-acc .z-p-ic { color: inherit; }
+}
