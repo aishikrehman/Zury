@@ -2,7 +2,7 @@
      own participants come first (from an empty box), then wiki usernames that start with what is typed.
      A name loads when it is picked from the list or the box is left (Enter too): the page hears `pick`. -->
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { api } from '@/lib/api';
 import { text } from '@/lib/shell';
 
@@ -16,6 +16,8 @@ const box = ref<HTMLInputElement | null>(null);
 // What the form sends: the name typed, when the box is on (an empty or switched-off box means oneself).
 const who = computed(() => (other.value ? name.value.trim() : ''));
 let lastWho = who.value;
+// The page may fill the box itself (an article typed that someone else created): it opens with that name.
+watch(() => props.initial, (v) => { if (v && v !== props.me && v !== name.value) { other.value = true; name.value = v; lastWho = v; } });
 const whoChanged = () => { emit('who', who.value); const v = who.value; if (v === lastWho) return; lastWho = v; emit('pick', v); };
 
 // Usernames that start with what is typed, in a list under the box; arrows and Enter to pick.

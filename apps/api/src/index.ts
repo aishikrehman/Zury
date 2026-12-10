@@ -2,7 +2,7 @@
 import { env, oauthVersion } from './config';
 import { buildApp } from './app';
 import { startSyncJobs } from './lib/series/jobs';
-import { wordsOnce } from './lib/event-part/wordsOnce';
+import { wordsOnce, recountOnce } from './lib/event-part/wordsOnce';
 
 buildApp()
   .then(async (app) => {
@@ -12,7 +12,12 @@ buildApp()
     if (env.production || process.env.ZURY_JOBS === '1') {
       startSyncJobs();
       // Once per site: words counted until the reviews are done, the running events' words brought up to today.
-      setTimeout(() => { wordsOnce().catch((err) => console.error('Words once failed:', (err as Error).message)); }, 20_000).unref();
+      setTimeout(() => {
+        wordsOnce()
+          // Then once more after the reused-reference fix to the word count.
+          .then(() => recountOnce('once:words-reused-refs'))
+          .catch((err) => console.error('Words once failed:', (err as Error).message));
+      }, 20_000).unref();
     }
     const stop = async () => {
       await app.close();

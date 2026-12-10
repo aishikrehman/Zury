@@ -37,7 +37,10 @@ export function countZtools(wikitext: unknown, wiki = ''): number {
   let s = String(wikitext || '');
   s = s.replace(/<!--[\s\S]*?-->/g, '');                                        // comments
   s = s.replace(/<math>[\s\S]*?<\/math>/gi, ' ');                               // formulas
-  s = s.replace(/<ref[\s\S]*?>[\s\S]*?<\/ref>/gi, ' ');                         // references
+  // A reused reference (<ref name="x" />) has no closing tag: taken out first, or the next rule would read it
+  // as an opening tag and remove all the text up to the next </ref>.
+  s = s.replace(/<ref\b[^>]*?\/\s*>/gi, ' ');
+  s = s.replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/gi, ' ');                          // references
   s = s.replace(/<ref.*?>/gi, ' ');                                             // (within one line, like Python's .)
   // Files, images and categories (the Bengali য় written as য + nukta, as MediaWiki stores it).
   s = s.replace(/\[\[(File|Image|Category|চিত্র|ছবি|বিষয়শ্রেণী):[\s\S]*?\]\]/gi, '');

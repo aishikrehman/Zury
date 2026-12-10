@@ -211,7 +211,15 @@ const stateOf = (i: Any) => (i.ok ? (i.warnings.length ? 'warn' : 'ok') : 'bad')
 const askAuthor = (i: Any) => i.ok && kindOf(i) !== 'improved' && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== (result.value.participant || me.value);
 const msg = (m: Any) => (typeof m === 'string' ? t(m) : m ? t(m.text, m.params || {}) : '');
 
-async function check() {
+// Submitting for others allowed, "for someone else" not on, and every article typed created by one other person:
+// that person goes into the box above and the check runs again for them (once).
+function creatorOfAll(items: Any[]): string {
+  const arts = items.filter((i) => i.meta && i.meta.entryType === 'article' && i.meta.creator);
+  if (!arts.length) return '';
+  const names = [...new Set(arts.map((i) => String(i.meta.creator)))];
+  return names.length === 1 && names[0] !== me.value ? names[0] : '';
+}
+async function check(again = false) {
   if (lines.value.trim()) lines.value = written.value.join('\n');
   const body: Any = { entries: lines.value, pick: picks.value, ...(canOthers.value && whoName.value ? { participant: whoName.value } : {}), ...(bypassOn.value ? { bypass: 'on' } : {}) };
   const ruleTexts = [wikiList.value.map(wikiLocal).join(', '), ...rules.value].filter(Boolean);
@@ -239,6 +247,8 @@ async function check() {
     awardChosen.value = r.awardChosen || '';
     for (const k of Object.keys(claims)) delete claims[k];
     r.items.forEach((i: Any) => { if (askAuthor(i)) claims[i.input] = 'author'; });
+    const creator = !again && canOthers.value && !whoName.value ? creatorOfAll(r.items) : '';
+    if (creator) { whoName.value = creator; participant.value = creator; await check(true); }
   }
 }
 
@@ -307,7 +317,7 @@ onMounted(async () => {
 <div class="page-body"><div class="container-xl">
   <div v-if="d" class="z-sub2 z-sub3">
 
-    <form method="post" class="z-sub2-pick z-cps" data-sub2 @submit.prevent="check">
+    <form method="post" class="z-sub2-pick z-cps" data-sub2 @submit.prevent="check()">
       <div v-for="(e, i) in errors" :key="i" class="alert alert-danger" role="alert"><i class="ti ti-alert-circle me-1"></i>{{ e }}</div>
       <div v-if="!d.window.open" class="alert alert-warning"><i class="ti ti-clock me-1"></i>{{ t(d.window.reason || '') }}{{ canOthers ? ' ' + t('As an organizer you can still submit for participants.') : '' }}</div>
 
