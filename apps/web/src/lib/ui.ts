@@ -1073,28 +1073,6 @@ export function installUi(): void {
     });
   });
 
-  // Dashboard: "Worth improving" asks for quick checks on one's accepted articles (shown only if something is found).
-  {
-    type Hints = { items?: { url: string; title: string; edit: string; issues: string[] }[] };
-    let got: Hints | null = null; // read once; a redraw of the page puts the same list back
-    const show = (box: HTMLElement, j: Hints): void => {
-      const L = JSON.parse(box.dataset.labels || '{}') as Record<string, string>;
-      if (!j.items || !j.items.length) return;
-      const list = box.querySelector('[data-hints-list]');
-      if (!list) return;
-      list.innerHTML = j.items.map((x) => '<div class="list-group-item z-hint-row"><span class="min-w-0 flex-fill"><a class="d-block text-truncate fw-medium" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a><span class="z-hint-tags">'
-        + x.issues.map((i) => '<span>' + esc(i.startsWith('lint:') ? (L.lint || '').replace('{n}', nf(Number(i.slice(5)))) : L[i]) + '</span>').join('') + '</span></span>'
-        + '<a class="btn btn-sm btn-ghost-primary" href="' + esc(x.edit) + '" target="_blank" rel="noopener" title="' + esc(L.edit) + '"><i class="ti ti-pencil"></i></a></div>').join('');
-      box.hidden = false;
-    };
-    const run = (box: HTMLElement): void => {
-      if (got) return show(box, got);
-      fetch(box.dataset.hints || '', { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).then((j: Hints) => { got = j; show(box, j); }).catch(() => {});
-    };
-    appear('[data-hints]', run);
-    document.addEventListener(REFRESHED, () => { const box = document.querySelector<HTMLElement>('[data-hints]'); if (box) run(box); });
-  }
-
   // Review target: a personal daily goal, kept in this browser only (click to change).
   appear('[data-goal]', (el) => {
     const KEY = 'zury.reviewGoal';

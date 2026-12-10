@@ -9165,3 +9165,8 @@ a.z-tm-name:hover { color: var(--tblr-primary); }
   .z-list-filters:has(> .z-seg) > .input-icon { grid-column: 1 / -1 !important; order: -1 !important; }
   .z-list-filters > .z-seg { width: auto !important; justify-self: start; }
 }
+/* Steady while a page loads: the scrollbar's room is kept always (a page that grows long does not shift
+   everything sideways), and the main area fills the screen so the footer starts below it instead of
+   showing half way down and jumping when the content arrives. */
+html { scrollbar-gutter: stable; }
+.z-main { min-height: calc(100svh - 7rem); }

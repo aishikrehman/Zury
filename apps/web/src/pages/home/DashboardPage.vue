@@ -11,6 +11,7 @@ import { setTitle } from '@/lib/title';
 import { sayReply } from '@/components/event/orgPost';
 import SpotArt from '@/components/SpotArt.vue';
 import AccountHeader from './AccountHeader.vue';
+import CalendarMonth from './CalendarMonth.vue';
 import { toLogin } from './signIn';
 
 const route = useRoute();
@@ -25,7 +26,7 @@ setTitle('Dashboard — Zury');
 
 async function load() {
   const q = new URLSearchParams();
-  for (const k of ['status', 'event', 'q', 'sort']) if (route.query[k]) q.set(k, String(route.query[k]));
+  for (const k of ['status', 'event', 'q', 'sort', 'month']) if (route.query[k]) q.set(k, String(route.query[k]));
   try {
     D.value = await api(`/api/dashboard${q.toString() ? `?${q}` : ''}`);
   } catch (e) {
@@ -33,6 +34,18 @@ async function load() {
   }
 }
 watch(() => route.query, () => { if (route.path === '/dashboard') load(); }, { immediate: true });
+
+// "Worth improving": quick checks on one's latest accepted articles (sources, categories, links, markup
+// errors), asked for once after the page has drawn; shown only when something is found.
+const hints = shallowRef<{ title: string; url: string; edit: string; issues: string[]; contest: { title: string; path: string } }[]>([]);
+let hintsAsked = false;
+watch(D, (d) => {
+  if (!d || hintsAsked) return;
+  hintsAsked = true;
+  api<{ items: any[] }>('/api/dashboard/hints.json').then((r) => { hints.value = r.items || []; }).catch(() => { /* none shown */ });
+});
+const ISSUE: Record<string, string> = { norefs: 'No references', nocat: 'No categories', fewlinks: 'Few links' };
+const issueText = (i: string) => (i.startsWith('lint:') ? t('{n} markup errors', { n: fmt(Number(i.slice(5))) }) : t(ISSUE[i] || i));
 
 const wiki = (w: string | null | undefined) => (w && D.value?.wikiNames?.[w]) || w || '';
 const numbers = computed(() => (D.value ? [
@@ -314,6 +327,15 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
           </div>
         </div>
       </div>
+      <div v-if="hints.length" class="card mb-3" id="dash-hints">
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-bulb me-2 text-orange"></i>{{ t('Worth improving') }}</h3><span class="badge bg-orange-lt ms-auto">{{ fmt(hints.length) }}</span></div>
+        <div class="list-group list-group-flush">
+          <div v-for="x in hints" :key="x.url" class="list-group-item z-hint-row">
+            <span class="min-w-0 flex-fill"><a class="d-block text-truncate fw-medium" :href="x.url" target="_blank" rel="noopener">{{ x.title }}</a><span class="small text-secondary d-block text-truncate">{{ x.contest.title }}</span><span class="z-hint-tags"><span v-for="i in x.issues" :key="i">{{ issueText(i) }}</span></span></span>
+            <a class="btn btn-sm btn-icon btn-ghost-primary" :href="x.edit" target="_blank" rel="noopener" :title="t('Edit')" :aria-label="t('Edit')"><i class="ti ti-pencil"></i></a>
+          </div>
+        </div>
+      </div>
       <div v-if="D.running.length" class="card mb-3" id="my-events">
         <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-event me-2 text-primary"></i>{{ t('My events') }}</h3><span class="badge bg-blue-lt ms-auto">{{ fmt(D.running.length) }}</span></div>
         <div class="card-body border-bottom py-2"><nav class="z-msg-chips z-src-chips" data-chip-filter="#my-events tbody" :aria-label="t('Show')">
@@ -332,6 +354,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
           </tr></tbody>
         </table></div>
       </div>
+      <div v-if="D.calendar" class="mb-3"><CalendarMonth :cal="D.calendar" :lang="shell.lang?.code" /></div>
       <section id="mine">
         <div v-if="!D.mine.total" class="card">
           <div class="empty">

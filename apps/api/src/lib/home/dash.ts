@@ -172,7 +172,7 @@ async function extras(user: Loose, myEvents: { contest: Loose; roles: string[] }
     goal = { ...goal, words: Number(goal.words) || 0, articles: Number(goal.articles) || 0, gotWords: got._sum.wordCount || 0, gotArticles: got._count._all, pace };
   } else goal = null;
 
-  return { goal, ready, countdowns: countdowns.slice(0, 6), myNumbers: { rate, accepted: acc, rejected: rej, ranks }, appealable, streak, certificates, hintsSrc: '/api/dashboard/hints.json' };
+  return { goal, ready, countdowns: countdowns.slice(0, 6), myNumbers: { rate, accepted: acc, rejected: rej, ranks }, appealable, streak, certificates };
 }
 
 export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (req: FastifyRequest) => Promise<Loose | null>) {
