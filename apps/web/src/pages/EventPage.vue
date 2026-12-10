@@ -42,8 +42,8 @@ const missing = ref(false);
 const other = computed(() => (event.value ? pages[page.value || 'index'] || null : null));
 watch(() => !!event.value && !missing.value && BARE.has(page.value), (bare) => document.documentElement.classList.toggle('z-bare', bare), { immediate: true });
 onBeforeUnmount(() => document.documentElement.classList.remove('z-bare'));
-// The event on screen, for the floating chat (it opens this event's room); none on its own chat page.
-watch(() => (event.value && !missing.value && page.value !== 'chat' ? event.value : null), (e) => { eventHere.value = e; }, { immediate: true });
+// The event on screen, for the floating chat (it opens this event's room).
+watch(() => (event.value && !missing.value ? event.value : null), (e) => { eventHere.value = e; }, { immediate: true });
 onBeforeUnmount(() => { eventHere.value = null; });
 
 // The event last opened, kept to move between its own pages without asking the server where an address leads

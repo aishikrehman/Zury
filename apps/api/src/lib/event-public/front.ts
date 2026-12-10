@@ -325,7 +325,7 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
   const ciC = (() => { const v = json(contest.contactInfo, { page: contest.contactInfo }); return v && typeof v === 'object' ? v : { page: contest.contactInfo }; })();
   const evWiki = eventWikiPage(contest, settings);
   const rowsC: { icon: string; label: string; href: string; ext: boolean }[] = [];
-  if (chatOn) rowsC.push({ icon: 'messages', label: t('Event chat'), href: user ? `${c.base}/chat` : '/login', ext: false });
+  if (chatOn) rowsC.push({ icon: 'messages', label: t('Event chat'), href: user ? `/chat/e${c.contest.id}` : '/login', ext: false });
   if (evWiki) { rowsC.push({ icon: 'world', label: t('On-wiki event page'), href: evWiki.page || '#', ext: true }); rowsC.push({ icon: 'message-circle', label: t('Talk page on the wiki'), href: evWiki.talk || '#', ext: true }); }
   for (const [k, label, icon] of [['page', 'Contact page', 'message'], ['email', 'Email', 'mail'], ['phone', 'Phone', 'phone'], ['website', 'Website', 'link']] as [string, string, string][]) {
     if (!ciC[k]) continue;

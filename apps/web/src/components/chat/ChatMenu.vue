@@ -6,7 +6,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { shell, text } from '@/lib/shell';
 import { chat, chatPath, loadRooms } from '@/lib/chat';
-import { dock, itemOf, openWindow, phoneDock } from '@/lib/chatDock';
+import { dock, itemOf, openWindow } from '@/lib/chatDock';
 import { pushable, pushOn, setPush } from '@/pages/home/pwa';
 import ChatList from './ChatList.vue';
 import './chat.css';
@@ -22,7 +22,8 @@ function toggle(e: MouseEvent) {
 }
 function pick(channel: string, title: string) {
   dock.listOpen = false;
-  if (phoneDock()) { void router.push(chatPath(itemOf(channel, { title }))); return; }
+  // On the chat page itself the conversation opens there; elsewhere in a chat box over the page (phones too).
+  if (location.pathname === '/chat' || location.pathname.startsWith('/chat/')) { void router.push(chatPath(itemOf(channel, { title }))); return; }
   openWindow(itemOf(channel, { title }));
 }
 // New messages as the device's own notifications (push): offered here while they are off on this device.

@@ -1033,10 +1033,10 @@ onBeforeUnmount(() => {
               </template>
               <button v-if="E.showHold" type="submit" :class="['btn btn-warning z-hold-btn', E.held ? 'is-chosen' : '']" :formaction="`${base}/review/${E.e.id}/hold`" formnovalidate data-hold :title="holdTitle" :aria-label="E.held ? t('Release from hold') : t('Considering')"><i :class="`ti ti-${E.held ? 'player-play' : 'clock-pause'} me-1`"></i>{{ E.held ? t('Release from hold') : t('Considering') }}</button>
               <a class="btn" :href="`${base}/review?${fq({ after: E.e.id })}`" data-review-skip :title="`${t('Next')} (S)`" :aria-label="t('Next')"><i class="ti ti-chevron-right"></i></a>
-              <button v-if="!viewingAs" type="button" class="btn z-coi-btn" :title="t('Conflict of interest')" @click="declareConflict"><i class="ti ti-user-x me-1"></i><span>{{ t('Conflict of interest') }}</span></button>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('More')"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">
                 <button v-if="isPhoto" type="button" class="dropdown-item" :data-flag="`${apiBase}/review/${E.e.id}/flag`" :data-flag-ask="t('What is wrong with this photo? The organizers will be told.')" :data-flag-done="t('Reported to the organizers.')" @click="flag"><i class="ti ti-flag me-2"></i>{{ t('Report a problem') }}</button>
                 <button v-if="w.handTo.length" type="button" class="dropdown-item" data-open-handover @click="handoverShown = !handoverShown"><i class="ti ti-arrows-exchange me-2"></i>{{ settings.reviewAssignment === 'assigned' ? t('Hand to another reviewer') : t('Ask another reviewer') }}</button>
+                <button v-if="!viewingAs" type="button" class="dropdown-item" @click="declareConflict"><i class="ti ti-user-x me-2"></i>{{ t('Conflict of interest') }}</button>
                 <template v-if="can('manageEvent')"><div class="dropdown-divider"></div><button type="submit" form="remove-entry" class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i>{{ t('Remove from the event') }}</button></template>
               </div></div>
             </div>
@@ -1144,9 +1144,6 @@ onBeforeUnmount(() => {
 /* An assigned entry's due time in the queue: small, red once past. */
 .z-due { flex: none; font-size: .7rem; color: var(--tblr-secondary, #667085); white-space: nowrap; margin-left: .25rem; }
 .z-due.is-late { color: var(--tblr-red, #d63939); font-weight: 600; }
-/* Conflict of interest beside Skip: the label gives way on narrow screens before the bar overflows. */
-.z-coi-btn { min-width: 0; }
-.z-coi-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A criterion's guidance for reviewers, under its name (phone and PC alike). */
 .z-mark-guide { display: flex; gap: .25rem; align-items: baseline; font-weight: 400; color: var(--tblr-secondary, #667085); overflow-wrap: anywhere; margin-top: .1rem; }
 </style>

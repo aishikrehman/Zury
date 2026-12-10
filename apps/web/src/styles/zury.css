@@ -9311,3 +9311,16 @@ html.z-review-full .z-dock-bubbles { padding-bottom: 4.5rem; }
 .z-dock-head .z-dock-ib { width: 1.75rem; height: 1.75rem; font-size: 1rem; }
 /* The lock sits inside the write box, at its start: the box leaves room for it. */
 .zc-compose:has(.z-chat2-lock) .zc-input { padding-inline-start: 2.6rem; }
+/* Bubbles can be dragged anywhere (they settle on the nearer side, kept for next time); on the left, names show to their right. */
+.z-dock-bubbles { touch-action: none; user-select: none; -webkit-user-select: none; }
+.z-dock-bubbles.is-free { z-index: 1046; }
+.z-dock-bubbles.is-dragging { cursor: grabbing; transition: none; }
+.z-dock-bubbles.is-dragging .z-dock-bubble-btn { transform: scale(1.06); }
+.z-dock-bubbles.is-left .z-dock-bubble-name { inset-inline-end: auto; inset-inline-start: calc(100% + .75rem); }
+.z-dock-bubbles.is-left .z-dock-bubble-x { inset-inline-start: auto; inset-inline-end: -.3rem; }
+.z-dock-bubbles img { -webkit-user-drag: none; pointer-events: none; }
+/* Phones, review window: above its write box and buttons, so the menu is not under a bubble. */
+html.z-review-full .z-dock.is-phone .z-dock-bubbles:not(.is-free) { padding-bottom: 9rem; }
+/* Phones: a chat box is a sheet from the foot of the screen over the page; the bubbles wait behind it. */
+.z-dock.is-phone .z-dock-win { position: fixed; inset-inline: 0; bottom: 0; width: auto; height: min(82dvh, 44rem); border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .22); z-index: 1047; }
+.z-dock.is-phone:has(.z-dock-win) .z-dock-bubbles { display: none; }
