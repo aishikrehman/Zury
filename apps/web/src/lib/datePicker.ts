@@ -36,9 +36,6 @@ function pairOf(input: DateInput): { other: DateInput | null; isEnd: boolean } {
   return { other: null, isEnd: false };
 }
 
-let refreshFn: (input: DateInput) => void = () => {};
-// A value set by a script shows on the button too.
-export function dateRefresh(input: HTMLInputElement): void { refreshFn(input); }
 
 export function installDatePicker(): void {
   const loc = document.documentElement.dataset.locale || document.documentElement.lang || 'en-GB';
@@ -71,7 +68,6 @@ export function installDatePicker(): void {
     btn.classList.toggle('is-invalid', input.classList.contains('is-invalid'));
     btn.disabled = input.disabled || input.readOnly;
   }
-  refreshFn = refresh;
 
   function enhance(input: DateInput): void {
     if (buttons.has(input) || input.closest('[data-native-date]')) return;

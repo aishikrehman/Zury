@@ -4,7 +4,6 @@ import type { FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { submission, participation } from '@zury/core';
 import { CARD_SELECT } from './cards';
-import { month } from './calendar';
 import { eventProject } from '../../eventLook';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -179,10 +178,9 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
   const user = req.user as Loose;
   const uid = user.id as number;
   const canSeePending = req.permissions.has('manageAnyEvent');
-  const [myEvents, submissionCount, calendar, pendingWikis] = await Promise.all([
+  const [myEvents, submissionCount, pendingWikis] = await Promise.all([
     listForUser(uid),
     prisma.submission.count({ where: { participantId: uid, contest: { deletedAt: null } } }),
-    month(query.month, { memberships: { some: { userId: uid, status: 'active' } } }),
     canSeePending ? prisma.contestWiki.findMany({ where: { status: 'pending', contest: { deletedAt: null } }, include: { contest: { select: { id: true, title: true, path: true } } }, orderBy: { createdAt: 'asc' }, take: 20 }) : [],
   ]);
   const inEvents = new Set(myEvents.map((e) => e.contest.id));
@@ -271,7 +269,6 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
     organizing: myEvents.filter((e) => e.roles.includes('organizer')).length,
     juryCount: myEvents.filter((e) => e.roles.includes('jury')).length,
     submissionCount,
-    calendar,
     pendingWikis: (pendingWikis as Loose[]).map((w) => ({ wiki: w.wiki, createdAt: w.createdAt, contest: { id: w.contest.id, title: w.contest.title, path: w.contest.path || `/contest/${w.contest.id}` } })),
     glance: { myWaiting: myWaiting.map((s) => ({ id: s.id, title: s.title, contest: { title: s.contest.title, path: s.contest.path || `/contest/${s.contest.id}` } })), myRejected: myRejected.map((s) => ({ id: s.id, title: s.title, contest: { title: s.contest.title, path: s.contest.path || `/contest/${s.contest.id}` } })) },
   };

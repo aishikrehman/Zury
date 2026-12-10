@@ -82,7 +82,7 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
       const wiki = c.wikiScope ? c.wikiScope.wiki : null;
       // Entries handed out bind the reviewers: in "anyone of them" mode, sharing out turns assignment on first.
       const turnOn = job.kind === 'distribute' && !review.assignedMode(c.settings) && !c.wikiScope;
-      const settings = { ...c.eventSettings, ...(turnOn && { reviewAssignment: 'assigned' }) };
+      const settings = { ...c.eventSettings, ...(turnOn && { reviewAssignment: 'equal' }) };
       const prepared = await A.prepare({ contest: c.contest, settings, wiki, job });
       if (job.kind === 'reassign' && !prepared.inactive.length) return { ok: true, success: say(t('Every reviewer with entries has reviewed in the last {n} days.', { n: job.days })) };
       if (job.kind === 'overdue' && !prepared.inactive.length) return { ok: true, success: say(t('No entry is overdue.')) };

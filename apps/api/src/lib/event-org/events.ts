@@ -1,7 +1,7 @@
 // Saving an event's settings, changing its status and deleting it, with where it sits (series, edition)
 // and so its address.
 import { prisma } from '@zury/db';
-import { audit, lifecycle, eventContext, organizers } from '@zury/core';
+import { assignment, audit, lifecycle, eventContext, organizers } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { defaultSettings, type Parsed, type Catalog } from './form';
 import * as inherit from './inherit';
@@ -155,7 +155,9 @@ export async function update({ actorId, contest, settings, parsed, autoSlug }: {
   if (c.endDate && same(contest.submissionDeadline, contest.endDate) && same(c.submissionDeadline, contest.endDate)) c.submissionDeadline = c.endDate;
   // After the dates above move together, so a locked submission date is kept even then.
   parsed.lockedRefused = await inherit.guardUpdate(contest, settings, parsed.settings, parsed.contest);
-  return prisma.$transaction(async (tx: Db) => {
+  const auto = (m: unknown) => ['equal', 'fixed'].includes(String(m));
+  const nowAuto = parsed.settings && auto(parsed.settings.reviewAssignment) && !auto(settings.reviewAssignment);
+  const saved = await prisma.$transaction(async (tx: Db) => {
     const newType = parsed.type && parsed.type !== contest.type && contest.status === 'draft' ? parsed.type : contest.type;
     const parent = await seriesFields(tx, parsed.series, parsed.contest.title, actorId, contest.id, newType);
     const slug = parent.editionId ? await editionSlug(tx, parent, parsed.contest.primaryWiki || contest.primaryWiki, contest.id) : await uniqueSlug(tx, parsed.contest.slug, { auto: autoSlug, excludeId: contest.id, parent });
@@ -182,6 +184,8 @@ export async function update({ actorId, contest, settings, parsed, autoSlug }: {
     if (moved) await inherit.applyToEvent(updated.id, { actorId, adopt: true }, tx as never);
     return updated;
   }, { timeout: 20000 });
+  if (nowAuto) await assignment.handOutWaiting({ contest, settings: { ...settings, ...parsed.settings } }).catch(() => null);
+  return saved;
 }
 
 /** Publish, pause, resume, cancel, archive …. */

@@ -132,14 +132,14 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 0 1.25rem .75rem; }
 .zc-top { display: flex; justify-content: center; min-height: 1px; padding-top: .5rem; }
 .zc-msgs { list-style: none; margin: 0 auto; padding: 0; max-width: 860px; display: flex; flex-direction: column; }
-.zc-day { align-self: center; margin: .9rem 0 .5rem; position: sticky; top: .4rem; z-index: 1; }
+.zc-day { align-self: center; margin: .9rem 0 .5rem; }
 .zc-day span { display: inline-block; padding: .2rem .75rem; border: 1px solid var(--z-border); border-radius: 999px; background: var(--z-surface); color: var(--z-fg-muted); font-size: .78rem; font-weight: 600; }
 .zc-msg { display: flex; align-items: flex-start; gap: .5rem; margin-top: 2px; max-width: 100%; }
 .zc-msg.is-head { margin-top: .6rem; }
 .zc-msg.is-mine { justify-content: flex-end; }
 .zc-msg-av { flex: none; width: 28px; }
 .zc-bubble {
-  position: relative; min-width: 4.5rem; max-width: min(36rem, 78%); padding: .4rem .7rem .3rem; border-radius: 16px;
+  position: relative; min-width: 2.5rem; max-width: min(36rem, 78%); padding: .4rem .75rem; border-radius: 16px;
   border: 1px solid var(--z-border); background: var(--z-surface-2); overflow-wrap: anywhere;
 }
 .zc-msg.is-mine .zc-bubble { background: var(--z-brand-soft); border-color: color-mix(in srgb, var(--z-brand) 22%, var(--z-border)); }
@@ -150,7 +150,10 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-msg-name { display: block; margin-bottom: .1rem; color: var(--z-brand-ink); font-size: .8rem; font-weight: 650; text-decoration: none; }
 .zc-msg-body { white-space: pre-wrap; line-height: 1.45; }
 .zc-msg-body a { color: var(--z-brand); text-decoration: underline; }
-.zc-msg-meta { float: right; display: inline-flex; align-items: center; gap: .2rem; margin: .35rem 0 -.1rem .6rem; color: var(--z-fg-muted); font-size: .7rem; line-height: 1; white-space: nowrap; }
+.zc-msg-col { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: min(36rem, 78%); }
+.zc-msg.is-mine .zc-msg-col { align-items: flex-end; }
+.zc-msg-col > .zc-bubble { max-width: 100%; }
+.zc-msg-meta { display: inline-flex; align-items: center; gap: .2rem; margin: .2rem .5rem 0; color: var(--z-fg-muted); font-size: .7rem; line-height: 1; white-space: nowrap; }
 .zc-tick { font-size: .95rem; }
 .zc-tick.is-read { color: var(--z-brand); }
 .zc-msg-menu { position: absolute; top: 2px; right: 2px; }
@@ -173,7 +176,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 }
 .zc.has-kb .zc-compose { padding-bottom: .6rem; }
 .zc-input {
-  flex: 1 1 auto; min-width: 0; min-height: 42px; max-height: 160px; padding: .55rem 1rem; resize: none; overflow-y: auto;
+  flex: 1 1 auto; min-width: 0; min-height: 42px; max-height: 160px; padding: .55rem 1rem; resize: none; overflow-y: hidden; scrollbar-width: thin;
   border: 1px solid var(--z-border); border-radius: 21px; background: var(--z-surface-2); color: var(--z-fg); font: inherit; font-size: 1rem; line-height: 1.4; outline: none;
 }
 .zc-input:focus { border-color: var(--z-brand); box-shadow: var(--z-ring); background: var(--z-surface); }
@@ -235,7 +238,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-rail-menu { margin-left: 0 !important; }
   .zc-scrim { display: block; position: absolute; inset: 0; z-index: 9; background: rgba(16, 24, 40, .35); }
   .zc-scroll { padding: 0 .5rem .5rem; }
-  .zc-bubble { max-width: 85%; }
+  .zc-msg-col { max-width: 85%; }
   .zc-compose { padding-left: .5rem; padding-right: .5rem; }
   /* 16px or more: phones do not zoom in when the box takes focus. */
   .zc-input, .zc-search input { font-size: 16px; }
@@ -262,3 +265,27 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-mention li { display: flex; align-items: center; gap: .55rem; padding: .35rem .5rem; border-radius: .5rem; cursor: pointer; font-weight: 500; min-width: 0; }
 .zc-mention li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zc-mention li.on { background: var(--z-brand-soft, rgba(51, 102, 204, .1)); color: var(--z-brand); }
+
+/* The list's filters: round pills in one row; when narrow it scrolls sideways, */
+.zc-filters { flex: none; display: flex; gap: .3rem; padding: .15rem .75rem .6rem; overflow-x: auto; scrollbar-width: none; }
+.zc-filters::-webkit-scrollbar { display: none; }
+.zc-filter { flex: none; display: inline-flex; align-items: center; gap: .3rem; height: 2rem; padding: 0 .72rem; border: 1px solid var(--z-border); border-radius: 999px;
+  background: #fff; color: var(--z-fg-muted); font-size: .84rem; font-weight: 600; white-space: nowrap; transition: background .12s, color .12s, border-color .12s; }
+.zc-filter:hover { background: var(--z-hover); color: var(--z-fg); }
+.zc-filter.active { background: var(--z-brand); border-color: var(--z-brand); color: #fff; }
+.zc-filter-dot { min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; border-radius: 999px; background: var(--z-red, #d63939); color: #fff; font-size: .68rem; line-height: 1.15rem; text-align: center; }
+.zc-filter.active .zc-filter-dot { background: #fff; color: var(--z-brand); }
+
+/* A room's kind, on its picture (staff rooms: a lock). */
+.zc-row-av { position: relative; flex: none; display: inline-flex; }
+.zc-row-kind { position: absolute; inset-inline-end: -.15rem; bottom: -.15rem; width: 1.15rem; height: 1.15rem; display: grid; place-items: center; border-radius: 50%;
+  background: var(--z-brand); color: #fff; font-size: .62rem; box-shadow: 0 0 0 2px var(--z-surface); }
+.zc-row-kind.is-staff { background: #b54708; }
+.zc-row { transition: background-color .12s, transform .12s; }
+.zc-row:active { transform: scale(.985); }
+.zc-row.unread .zc-row-name { font-weight: 750; }
+.zc-rows { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--z-fg-muted) 35%, transparent) transparent; }
+
+/* A room's logo (an event's, a series'): the whole picture inside the circle, never cut. */
+.zc-av.is-logo .zc-av-img { background: #fff; box-shadow: inset 0 0 0 1px var(--z-border); }
+.zc-av.is-logo .z-uav-img { object-fit: contain; padding: 12%; background: #fff; }

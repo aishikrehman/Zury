@@ -2,7 +2,7 @@
      New messages come in without moving the reader; older ones load at the top, keeping the place. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 import { onLive } from '@/lib/live';
 import { say } from '@/lib/toast';
@@ -41,6 +41,8 @@ const canModerate = ref(false);
 const readUpTo = ref(0);
 const loading = ref(true);
 const failed = ref(false);
+// The room is not for this person (an event's chat is for its own people): said plainly, no "try again".
+const closed = ref(false);
 const loadingOlder = ref(false);
 const scroller = ref<HTMLElement | null>(null);
 const top = ref<HTMLElement | null>(null);
@@ -70,6 +72,7 @@ function toBottom(smooth = false) {
 async function first() {
   loading.value = true;
   failed.value = false;
+  closed.value = false;
   try {
     const d = await api<Page>(`${base.value}/messages?take=50`);
     items.value = (d.items || []).slice().sort(byId);
@@ -77,8 +80,9 @@ async function first() {
     canWrite.value = !!d.canWrite;
     canModerate.value = !!d.canModerate;
     readUpTo.value = d.readUpTo || 0;
-  } catch {
-    failed.value = true;
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 403 || e.status === 404)) closed.value = true;
+    else failed.value = true;
   } finally {
     loading.value = false;
   }
@@ -253,8 +257,11 @@ let tempId = -1;
 function grow() {
   const el = box.value;
   if (!el) return;
+  // The text's height and the border (the box counts it): no scroll bar until it is as tall as it may be.
   el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  const full = el.scrollHeight + el.offsetHeight - el.clientHeight;
+  el.style.height = `${Math.min(full, 160)}px`;
+  el.style.overflowY = full > 160 ? 'auto' : 'hidden';
 }
 watch(draft, () => nextTick(grow));
 // @ in the write box: names to pick from, this conversation's people first, then anyone by name.
@@ -350,6 +357,7 @@ async function send() {
         <span v-if="loadingOlder" class="spinner-border spinner-border-sm text-secondary"></span>
       </div>
       <div v-if="loading && !items.length" class="zc-empty-note"><span class="spinner-border spinner-border-sm text-secondary"></span></div>
+      <div v-else-if="closed" class="zc-empty-note"><i class="ti ti-lock"></i><span>{{ t('Only this event’s participants, reviewers and organizers can see its chat.') }}</span></div>
       <div v-else-if="failed" class="zc-empty-note"><i class="ti ti-alert-circle"></i><button type="button" class="btn btn-sm" @click="first"><i class="ti ti-refresh me-1"></i>{{ t('Try again') }}</button></div>
       <div v-else-if="!items.length" class="zc-empty-note"><i class="ti ti-message-circle"></i></div>
       <ol class="zc-msgs">
@@ -357,18 +365,10 @@ async function send() {
           <li v-if="r.day" class="zc-day"><span>{{ r.day }}</span></li>
           <li v-else-if="r.m" :class="['zc-msg', r.mine ? 'is-mine' : 'is-theirs', { 'is-head': r.head, 'is-tail': r.tail, 'is-hidden': r.m.hidden, 'is-pending': r.m.pending }]">
             <span v-if="!r.mine && !direct" class="zc-msg-av"><ChatAvatar v-if="r.head" :name="r.m.user?.username" :url="r.m.user?.avatarUrl" :size="28" /></span>
-            <div class="zc-bubble">
+            <div class="zc-msg-col">
+            <div class="zc-bubble" :title="r.tail ? undefined : timeOf(r.m.createdAt)">
               <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username)}`">{{ r.m.user.username }}</a>
               <span class="zc-msg-body" dir="auto"><template v-for="(p, i) in pieces(r.m.body)" :key="i"><a v-if="p.href" :href="p.href" target="_blank" rel="noopener noreferrer nofollow">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></span>
-              <span class="zc-msg-meta">
-                <i v-if="r.m.hidden" class="ti ti-eye-off" :title="t('Hidden')"></i>
-                <time :datetime="r.m.createdAt">{{ timeOf(r.m.createdAt) }}</time>
-                <template v-if="r.mine && direct">
-                  <i v-if="r.m.pending" class="ti ti-clock zc-tick" :title="t('Sending')"></i>
-                  <i v-else-if="r.m.id <= readUpTo" class="ti ti-checks zc-tick is-read" :title="t('Read')"></i>
-                  <i v-else class="ti ti-check zc-tick" :title="t('Sent')"></i>
-                </template>
-              </span>
               <div v-if="mayHide(r.m) || mayDelete(r.m)" class="dropdown zc-msg-menu">
                 <button type="button" class="zc-msg-more" data-bs-toggle="dropdown" :data-bs-popper-config="JSON.stringify({ strategy: 'fixed' })" aria-expanded="false" :aria-label="t('More')" :title="t('More')"><i class="ti ti-chevron-down"></i></button>
                 <div :class="['dropdown-menu', { 'dropdown-menu-end': r.mine }]">
@@ -376,6 +376,17 @@ async function send() {
                   <button v-if="mayDelete(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-trash me-2"></i>{{ t('Delete') }}</button>
                 </div>
               </div>
+            </div>
+            <!-- The time (and the read mark) under the last bubble of a run; the others show it when pointed at. -->
+            <span v-if="r.tail || r.m.pending" class="zc-msg-meta">
+              <i v-if="r.m.hidden" class="ti ti-eye-off" :title="t('Hidden')"></i>
+              <time :datetime="r.m.createdAt">{{ timeOf(r.m.createdAt) }}</time>
+              <template v-if="r.mine && direct">
+                <i v-if="r.m.pending" class="ti ti-clock zc-tick" :title="t('Sending')"></i>
+                <i v-else-if="r.m.id <= readUpTo" class="ti ti-checks zc-tick is-read" :title="t('Read')"></i>
+                <i v-else class="ti ti-check zc-tick" :title="t('Sent')"></i>
+              </template>
+            </span>
             </div>
           </li>
         </template>
@@ -389,9 +400,11 @@ async function send() {
       <ul v-if="sugg.length" class="zc-mention" role="listbox" :aria-label="t('Mention')">
         <li v-for="(p, i) in sugg" :key="p.id" role="option" :aria-selected="i === sel" :class="{ on: i === sel }" @mousedown.prevent="pick(p)" @mouseenter="sel = i"><ChatAvatar :name="p.username" :url="p.avatarUrl" kind="direct" :size="28" /><span>{{ p.username }}</span></li>
       </ul>
+      <!-- Before the write box: what the page puts there (an event's lock switch, components/event/EvChatBox.vue). -->
+      <slot name="compose-start"></slot>
       <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey" @input="suggest" @click="suggest" @blur="sugg = []"></textarea>
       <button type="submit" class="zc-send" :disabled="!draft.trim()" :title="t('Send')" :aria-label="t('Send')" @mousedown.prevent @touchstart.prevent="send"><i class="ti ti-send"></i></button>
     </form>
-    <div v-else-if="!loading && !failed" class="zc-compose zc-readonly"><i class="ti ti-lock"></i><span>{{ t('You can only read here') }}</span></div>
+    <div v-else-if="!loading && !failed && !closed" class="zc-compose zc-readonly"><i class="ti ti-lock"></i><span>{{ t('You can only read here') }}</span></div>
   </section>
 </template>

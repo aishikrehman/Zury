@@ -26,6 +26,8 @@ class ReviewError extends Error {
   }
 }
 
+const STATUS_GROUPS: Record<string, string[]> = { pending: ['pending', 'validated', 'under_review', 'invalid'], rejected: ['rejected', 'disqualified'] };
+
 function markScheme(settings: Loose): Loose[] {
   if (settings.reviewMethod && settings.reviewMethod !== 'marks') return [];
   try {
@@ -269,12 +271,14 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
     ...(onWikis && { wiki: { in: onWikis } }),
     ...(mode === 'mine' ? { reviews: { some: { jurorId } } } : { status: { in: REVIEWABLE } }),
     ...(mode === 'waiting' && { reviews: { none: { jurorId } } }),
-    ...(mode !== 'mine' && assignedMode(settings) && { assignments: { some: { jurorId } } }),
+    // Handed out: the entries given to this reviewer, and every entry not given to anyone (open to all, as on Fountain).
+    ...(mode !== 'mine' && assignedMode(settings) && { OR: [{ assignments: { some: { jurorId } } }, { assignments: { none: {} } }] }),
     ...(filters.participantId && { participantId: filters.participantId }),
     ...(filters.q && { title: { contains: filters.q } }),
     ...((filters.minWords || filters.maxWords) && { wordCount: { ...(filters.minWords && { gte: filters.minWords }), ...(filters.maxWords && { lte: filters.maxWords }) } }),
     ...((filters.from || filters.to) && { submittedAt: { ...(filters.from && { gte: filters.from }), ...(filters.to && { lte: filters.to }) } }),
-    ...(filters.status && { status: filters.status }),
+    // The filter's statuses are the ones people see: Pending covers every waiting step, Not accepted both kinds of no.
+    ...(filters.status && { status: STATUS_GROUPS[filters.status] ? { in: STATUS_GROUPS[filters.status] } : filters.status }),
     ...(filters.reviews === 'none' && { reviews: { none: {} } }),
     ...(filters.reviews === 'some' && { reviews: { some: {} } }),
     ...(filters.checks === 'warnings' && { validation: { contains: '"warnings":["' } }),
@@ -440,7 +444,8 @@ async function reviewBlock(settings: Loose, submission: Loose, actorId: number, 
   if (await prisma.reviewConflict.count({ where: { contestId: submission.contestId, jurorId: actorId, participantId: submission.participantId } })) return 'You have a conflict of interest with this participant.';
   if (assignedMode(settings)) {
     const given = await prisma.reviewAssignment.findMany({ where: { submissionId: submission.id }, select: { jurorId: true, juror: { select: { username: true } } } });
-    if (!given.some((a) => a.jurorId === actorId)) return given.length ? { text: 'This entry is given to {name}.', name: given.map((a) => a.juror.username).join(', ') } : 'This entry is not assigned to you.';
+    // An entry given to no one is open to every reviewer.
+    if (given.length && !given.some((a) => a.jurorId === actorId)) return { text: 'This entry is given to {name}.', name: given.map((a) => a.juror.username).join(', ') };
   }
   const maxReviews = participation.read(settings).rules.maxReviews;
   if (maxReviews && submission.reviews.length >= maxReviews) return 'This entry already has all the reviews it takes.';

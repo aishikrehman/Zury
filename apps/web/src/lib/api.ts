@@ -82,6 +82,13 @@ function ask(url: string) {
   return p;
 }
 
+/** A page about to open: its answer fresh in memory (asked now if missing or old), so it opens complete. */
+export function warm(url: string): Promise<void> {
+  const m = memory.get(url);
+  if (m && Date.now() - m.at < FRESH) return Promise.resolve();
+  return ask(url).then(() => undefined, () => undefined);
+}
+
 /** Ask ahead for a page about to open (a link pointed at): kept in memory for its first questions. */
 export function prefetch(url: string): void {
   const m = memory.get(url);

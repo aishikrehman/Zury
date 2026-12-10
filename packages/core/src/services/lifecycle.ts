@@ -69,28 +69,4 @@ export function applyAction(contest: Loose, settings: Loose | null | undefined, 
   }
 }
 
-// Brings auto-mode events in line with their dates. Safe to run any time.
-export async function refreshStatuses(now = new Date()): Promise<number> {
-  const candidates = await prisma.contest.findMany({
-    where: { deletedAt: null, statusMode: 'auto', status: { notIn: STICKY_STATUSES } },
-    include: { settings: { select: { juryReviewEnabled: true } } },
-  });
-  let changed = 0;
-  for (const c of candidates) {
-    const next = computeAutoStatus(c, c.settings, now);
-    if (next === c.status) continue;
-    await prisma.$transaction(async (tx) => {
-      // Only update if nobody changed the status since we read it.
-      const { count } = await tx.contest.updateMany({ where: { id: c.id, status: c.status, statusMode: 'auto' }, data: { status: next } });
-      if (count) {
-        await audit.record(
-          { contestId: c.id, action: 'contest.statusChanged', entityType: 'Contest', entityId: c.id, details: { from: c.status, to: next, by: 'schedule' } },
-          tx,
-        );
-      }
-    });
-    changed += 1;
-  }
-  return changed;
-}
 

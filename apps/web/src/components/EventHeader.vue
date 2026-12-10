@@ -159,11 +159,12 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
               <a v-else :href="head.submit.href" class="btn btn-primary"><i class="ti ti-upload me-1"></i>{{ t('Submit entries') }}</a>
             </template>
             <a v-if="head.upload" :href="head.upload.href" class="btn z-btn-soft" target="_blank" rel="noopener" :title="head.upload.auto ? t('Photos uploaded here come into the event by themselves.') : t('Upload on Commons')"><i class="ti ti-cloud-upload me-1"></i>{{ t('Upload on Commons') }}</a>
-            <button class="btn btn-icon" type="button" :title="shared === 'check' ? t('Link copied') : t('Share')" :aria-label="t('Share')" @click="shareEvent(head.title)"><i :class="`ti ti-${shared || 'share'}`"></i></button>
             <button v-if="head.manage" class="btn" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i>{{ t('Manage') }}<span v-if="missing(head)" class="z-checks-count" :title="t('Still to set')">{{ text.digits(missing(head)) }}</span></button>
-            <div v-if="head.more.length" class="dropdown">
+            <div class="dropdown">
               <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
               <div class="dropdown-menu dropdown-menu-end">
+                <button class="dropdown-item" type="button" @click.stop="shareEvent(head.title)"><i :class="`ti ti-${shared || 'share'} me-2`"></i>{{ shared === 'check' ? t('Link copied') : t('Share') }}</button>
+                <div v-if="head.more.length" class="dropdown-divider"></div>
                 <template v-for="(m, i) in head.more" :key="i">
                   <div v-if="!m" class="dropdown-divider"></div>
                   <div v-else-if="m.assign" class="z-dd-assign">
@@ -171,8 +172,8 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
                     <form method="post" :action="m.assign.action" class="z-seg z-assign-mode is-sm" role="group" :aria-label="t('Who reviews which entry')">
                       <input type="hidden" name="_csrf" :value="shell.csrfToken"><input type="hidden" name="back" :value="m.assign.back">
                       <button type="submit" name="mode" value="open" :class="m.assign.mode === 'open' ? 'is-on' : ''" :title="t('Any reviewer of the wiki')" :data-confirm="m.assign.mode !== 'open' ? t('Turn assignment off? Entries not yet reviewed go back to every reviewer.') : undefined">{{ t('Off') }}</button>
-                      <button type="submit" name="mode" value="assigned" :class="m.assign.mode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')">{{ t('By hand') }}</button>
                       <button type="submit" name="mode" value="equal" :class="['equal', 'fixed'].includes(m.assign.mode) ? 'is-on' : ''" :title="t('Shared out equally, automatically')">{{ t('Automatic') }}</button>
+                      <button type="submit" name="mode" value="assigned" :class="m.assign.mode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')">{{ t('Manual') }}</button>
                     </form>
                   </div>
                   <a v-else class="dropdown-item" :href="m.href"><i :class="`ti ti-${m.icon} me-2`"></i>{{ t(m.label) }}</a>

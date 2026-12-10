@@ -143,7 +143,8 @@ export function chatHref(channel: string | null): string {
   return channel && parseChannel(channel) ? `/chat/${channel}` : '/chat';
 }
 
-// The other person in a conversation, and people named with @, hear of it (at most once in 10 minutes per chat).
+// The other person in a conversation, and people named with @, hear of it on their devices (push): who wrote and
+// what (the start), leading to the chat; one note per chat on a device, replaced by the next (at most one a minute).
 const told = new Map<string, number>();
 async function tell({ user, channel, body, contest, link: given }: { user: Loose; channel: string; body: string; contest: Loose | null; link: string }) {
   const targets: number[] = [];
@@ -155,11 +156,11 @@ async function tell({ user, channel, body, contest, link: given }: { user: Loose
     targets.push(...found.map((u) => u.id));
   }
   const now = Date.now();
-  const fresh = [...new Set(targets)].filter((id) => id && id !== user.id && now - (told.get(`${id}:${channel}`) || 0) > 10 * 60000);
+  const fresh = [...new Set(targets)].filter((id) => id && id !== user.id && now - (told.get(`${id}:${channel}`) || 0) > 60000);
   if (!fresh.length) return;
   fresh.forEach((id) => told.set(`${id}:${channel}`, now));
-  const link = given || (contest ? chatHref(channel) : '');
-  await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name} sent you a message.' : '{name} mentioned you in a chat.', params: { name: user.username }, link, contestId: contest ? contest.id : null });
+  const text = body.replace(/\s+/g, ' ').trim().slice(0, 140);
+  await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name}: {text}' : '{name} mentioned you in a chat: {text}', params: { name: user.username, text }, link: given || chatHref(channel), contestId: contest ? contest.id : null });
 }
 
 /** A new message. contest: the event, for an event's rooms (its blocks, its link); link: where a notification leads. */
@@ -467,13 +468,13 @@ export async function rooms(userId: number, F: Features): Promise<RoomView[]> {
   return out.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || at(b) - at(a));
 }
 
-// How many of a person's rooms have something new (kept a minute, for the header).
+// How many messages a person has not seen yet, in all their rooms (kept a minute, for the header's chat badge).
 const unreadCache = new Map<number, { at: number; n: number }>();
 export async function unreadRooms(userId: number, F: Features): Promise<number> {
   const hit = unreadCache.get(userId);
   if (hit && Date.now() - hit.at < 60000) return hit.n;
   const list = (await myRooms(userId, F)).filter((r) => !r.old);
-  const n = [...(await unreadCounts(userId, list.map((r) => r.channel))).values()].filter((x) => x > 0).length;
+  const n = [...(await unreadCounts(userId, list.map((r) => r.channel))).values()].reduce((sum, x) => sum + Math.max(0, x), 0);
   unreadCache.set(userId, { at: Date.now(), n });
   return n;
 }

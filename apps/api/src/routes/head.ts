@@ -69,7 +69,7 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   // The chat (not once the event is archived).
   let chatX: Loose = {}; try { chatX = JSON.parse(settings.extras || '{}'); } catch { /* */ }
   const chatHere = currentUser && contest.status !== 'archived' && !c.linkedFrom && ((o.features.chat && chatX.chat !== false) || (o.features.juryChat && patrolStaff && chatX.juryChat !== false));
-  if (chatHere) tabs.push(['chat', 'Chat', '/chat', 'messages']);
+  // No tab: a floating chat button on the event's pages opens a small chat box (the page's own /chat still opens).
   if (!hiddenNow && (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser)))) tabs.push(['appeals', 'Patrol room', '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
   if (entriesOn && currentUser && !hiddenNow && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', 'Review statistics', '/review-stats', 'chart-dots', 'team']);
   if (['photo', 'photowalk'].includes(contest.type) && entriesOn && can('manageEvent')) tabs.push(['rounds', 'Rounds', '/rounds', 'stairs']);
@@ -196,6 +196,7 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
 
   let teamStarted = false;
   return {
+    chat: !!chatHere,
     banner,
     proj: { color: headProj.color, label: headProj.label, logo: headProj.logo },
     typeName: CONTEST_TYPES[contest.type],

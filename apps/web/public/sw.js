@@ -76,7 +76,10 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Zury', { body: d.body || '', icon: '/images/app-192.png', badge: '/images/app-192.png', data: { url: d.url || '/notifications' }, tag: d.tag || undefined }));
+  const show = () => self.registration.showNotification(d.title || 'Zury', { body: d.body || '', icon: '/images/app-192.png', badge: '/images/app-192.png', data: { url: d.url || '/notifications' }, tag: d.tag || undefined, renotify: !!d.tag });
+  // A chat message while Zury is open in front of the person: the page itself shows it (its bubble and sound).
+  if (d.chat) e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => (list.some((c) => c.focused && c.visibilityState === 'visible') ? null : show())));
+  else e.waitUntil(show());
 });
 
 // A click opens the page it is about (in an open Zury window when there is one).

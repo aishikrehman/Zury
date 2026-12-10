@@ -14,6 +14,8 @@ export interface Room {
   pinned?: boolean;
   // Its address by name (@User_name, an event's path; the server's addressOf).
   addr?: string;
+  /** An ended event's room: its news does not count in the header. */
+  old?: boolean;
 }
 export interface Message { id: number; userId: number; body: string; createdAt: string; hidden?: boolean; user?: Person | null; pending?: boolean }
 export interface Info { channel: string; kind: string; title: string; sub?: string; href?: string; avatarUrl?: string | null; members: (Person & { role?: string })[]; counts?: Record<string, number> }
@@ -26,6 +28,8 @@ export const chat = reactive({
   failed: false,
   /** The conversation on screen: its news does not count as unread. */
   open: '' as string,
+  /** Conversations open in the chat windows at the foot of the screen (lib/chatDock.ts): their news is read too. */
+  shown: [] as string[],
   /** Titles and the like learnt from a conversation's details, for one not in the list yet. */
   infos: {} as Record<string, Info>,
 });
@@ -65,9 +69,9 @@ export function sortRooms(): void {
   chat.rooms.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || lastAt(b) - lastAt(a));
 }
 
-/** The top bar's chat dot follows the list: rooms with something unread. */
+/** The top bar's chat badge follows the list: messages not seen yet. */
 export function syncUnread(): void {
-  shell.unreadRooms = chat.rooms.filter((r) => r.unread > 0).length;
+  shell.unreadRooms = chat.rooms.reduce((sum, r) => sum + (r.old ? 0 : r.unread || 0), 0);
 }
 
 let unknownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,7 +86,7 @@ export function roomGotMessage(channel: string, item: Message): void {
   }
   if (room.last && room.last.id >= item.id) return;
   room.last = { id: item.id, body: item.body, at: item.createdAt, userId: item.userId, username: item.user?.username || '' };
-  if (item.userId !== chat.me && channel !== chat.open) room.unread = (room.unread || 0) + 1;
+  if (item.userId !== chat.me && channel !== chat.open && !(chat.shown.includes(channel) && document.visibilityState === 'visible')) room.unread = (room.unread || 0) + 1;
   sortRooms();
   syncUnread();
 }

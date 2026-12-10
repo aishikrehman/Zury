@@ -3,7 +3,8 @@
      from the same data as the header (lib/eventHead.ts); Review is the current one.
      Wide screens: a column at the window's start edge; phones: one scrolling row across the top. -->
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount } from 'vue';
+import { computed, onMounted, onBeforeUnmount } from 'vue';
+import { useRouter } from 'vue-router';
 import { text } from '@/lib/shell';
 import { useEventHead } from '@/lib/eventHead';
 import ChatRail from '@/components/chat/ChatRail.vue';
@@ -12,6 +13,24 @@ import '@/components/chat/chat.css';
 const props = defineProps<{ event: Record<string, any> }>(); // eslint-disable-line @typescript-eslint/no-explicit-any
 const { head } = useEventHead(() => props.event, () => 'review');
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
+// The back arrow at the top: to the page the reviewer came from in this event (not another review page);
+// otherwise, or when they came from elsewhere, the event's entries.
+const router = useRouter();
+const back = computed(() => {
+  const base = String(props.event.base || '').replace(/\/+$/, '');
+  const href = `${base}/submissions`;
+  return {
+    href,
+    label: `${t('All entries')} · ${props.event.contest?.title || ''}`,
+    name: String(props.event.contest?.title || ''),
+    go(e: MouseEvent) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      const prev = String((window.history.state as { back?: string } | null)?.back || '');
+      const p = prev.split('?')[0].replace(/\/+$/, '');
+      if (prev && (p === base || p.startsWith(base + '/')) && !p.startsWith(base + '/review')) { e.preventDefault(); router.back(); }
+    },
+  };
+});
 // Phones: the bar is not shown; the menu button before the entry's title (data-evmenu) opens the tabs as a
 // list on top (html.z-evmenu); a tap on a tab, outside the list or on the button again closes it.
 const html = () => document.documentElement;
@@ -34,7 +53,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); close(); }
 </script>
 
 <template>
-  <ChatRail class="z-evrail d-print-none" :open="false" in-event>
+  <ChatRail class="z-evrail d-print-none" :open="false" in-event :back="back">
     <template v-if="head">
       <div class="z-evrail-tabs">
         <template v-for="tab in head.tabs" :key="tab.key + tab.href + tab.team">

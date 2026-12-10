@@ -5,6 +5,7 @@ import { useNav, startBell } from '@/lib/nav';
 import { startPwa } from '@/pages/home/pwa';
 import DisplayMenu from '@/components/DisplayMenu.vue';
 import BellMenu from '@/components/BellMenu.vue';
+import ChatMenu from '@/components/chat/ChatMenu.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 
@@ -33,14 +34,14 @@ startPwa();
 
       <div class="z-topbar-end">
         <div class="dropdown">
-          <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" :aria-label="t('Display')" :title="`${t('Display')} · ${shell.lang?.native}`"><i class="ti ti-language"></i></button>
+          <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" :aria-label="t('Display')" :title="`${t('Display')} · ${shell.lang?.native}`"><i class="ti ti-palette"></i></button>
           <div class="dropdown-menu dropdown-menu-end z-dpick-menu">
             <DisplayMenu />
           </div>
         </div>
 
         <template v-if="shell.user">
-          <a v-if="shell.features?.inbox" class="z-bell-btn" href="/chat" :aria-label="t('Chat')" :title="t('Chat')"><i class="ti ti-messages"></i><span class="z-chat-dot" data-chat-dot :hidden="!shell.unreadRooms"></span></a>
+          <ChatMenu v-if="shell.features?.inbox" />
           <div class="dropdown" data-notifications :data-bell-known="unread">
             <button class="z-bell-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" :aria-label="t('Notifications') + (unread ? ` (${unread})` : '')" :title="t('Notifications')">
               <i class="ti ti-bell"></i><span v-if="unread" class="z-bell-count" data-bell-count>{{ unread > 99 ? '99+' : fmt(unread) }}</span>

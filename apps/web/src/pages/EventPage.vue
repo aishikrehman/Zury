@@ -5,11 +5,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, onForget } from '@/lib/api';
 import { lazy, stubborn } from '@/lib/lazy';
 import { setTitle } from '@/lib/title';
 import { takeEvent } from '@/lib/boot';
 import { prefetchEv } from '@/components/event/evKit';
+import { eventHere } from '@/lib/eventHead';
 import { shell } from '@/lib/shell';
 import ReviewWindow from '@/pages/ReviewWindow.vue';
 import SubmissionsPage from '@/pages/SubmissionsPage.vue';
@@ -41,6 +42,26 @@ const missing = ref(false);
 const other = computed(() => (event.value ? pages[page.value || 'index'] || null : null));
 watch(() => !!event.value && !missing.value && BARE.has(page.value), (bare) => document.documentElement.classList.toggle('z-bare', bare), { immediate: true });
 onBeforeUnmount(() => document.documentElement.classList.remove('z-bare'));
+// The event on screen, for the floating chat (it opens this event's room); none on its own chat page.
+watch(() => (event.value && !missing.value && page.value !== 'chat' ? event.value : null), (e) => { eventHere.value = e; }, { immediate: true });
+onBeforeUnmount(() => { eventHere.value = null; });
+
+// The event last opened, kept to move between its own pages without asking the server where an address leads
+// (one round trip less on every tab). Only for an address under its base whose next part is one of its pages;
+// asked again quietly behind, and forgotten after any change (a POST).
+let known: Record<string, any> | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+onForget(() => { known = null; });
+const PAGE_NAMES = new Set([...Object.keys(pages), 'review', 'submissions']);
+function fromKnown(path: string): Record<string, any> | null { // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!known) return null;
+  const base = String(known.base || '').replace(/\/+$/, '');
+  if (!base || (path !== base && !path.startsWith(base + '/'))) return null;
+  const rest = path.slice(base.length);
+  const first = rest.replace(/^\/+/, '').split('/')[0];
+  if (first && !PAGE_NAMES.has(first)) return null;
+  const q = route.fullPath.includes('?') ? route.fullPath.slice(route.fullPath.indexOf('?')) : '';
+  return { ...known, page: (rest || '/') + q };
+}
 
 watch(() => route.path, async (path) => {
   missing.value = false;
@@ -48,7 +69,10 @@ watch(() => route.path, async (path) => {
     // The page's first answer may already say what is at this address (lib/boot.ts).
     const given = takeEvent(path);
     if (given === null) { missing.value = true; event.value = null; return; }
-    const found = (given as Record<string, any>) || await stubborn(() => api(`/api/resolve?path=${encodeURIComponent(path)}`)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const cached = given ? null : fromKnown(path);
+    const found = (given as Record<string, any>) || cached || await stubborn(() => api(`/api/resolve?path=${encodeURIComponent(path)}`)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (cached) api(`/api/resolve?path=${encodeURIComponent(path)}`).then((x) => { if (known && x && x.contest && x.contest.id === known.contest.id) known = x; }).catch(() => undefined);
+    else if (found && found.contest) known = found;
     // The API answers the rest of the address ("/review", "/review?entry=5"): its first part names the page
     // (/review/others is a page of its own).
     const segs = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/');

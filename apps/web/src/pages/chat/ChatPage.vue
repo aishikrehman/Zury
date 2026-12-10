@@ -39,14 +39,17 @@ const room = computed(() => chat.rooms.find((r) => r.channel === channel.value))
 const phoneQuery = window.matchMedia('(max-width: 767.98px)');
 const isPhone = ref(phoneQuery.matches);
 const onPhoneChange = () => { isPhone.value = phoneQuery.matches; };
-const infoOpen = ref(load('zury.chat.info') !== '0');
+// The details: shut at first. Opened on a wide screen (beside the chat) it stays open next time; on a narrower one
+// it covers the messages, so it is never opened by itself there.
+const wideInfo = () => window.matchMedia('(min-width: 1200px)').matches;
+const infoOpen = ref(wideInfo() && load('zury.chat.info') === '1');
 const sheet = ref(false);
 const railOpen = ref(false);
 const showInfo = computed(() => !!channel.value && (isPhone.value ? sheet.value : infoOpen.value));
 function toggleInfo() {
   if (isPhone.value) { sheet.value = !sheet.value; return; }
   infoOpen.value = !infoOpen.value;
-  store('zury.chat.info', infoOpen.value ? '1' : '0');
+  if (wideInfo()) store('zury.chat.info', infoOpen.value ? '1' : '0');
 }
 function closeInfo() { if (isPhone.value) sheet.value = false; else if (infoOpen.value) toggleInfo(); }
 watch(channel, () => { sheet.value = false; railOpen.value = false; });

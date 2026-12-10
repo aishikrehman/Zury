@@ -3975,7 +3975,7 @@ html.z-bdg-open .z-bdg-dots { background: var(--z-hover); }
 .z-rf-f > span:first-child { font-size: .72rem; color: var(--z-fg-muted); }
 .z-rf-wide { grid-column: 1 / -1; }
 .z-rf-range { display: flex; gap: .25rem; }
-.z-rf-range input { min-width: 0; }
+.z-rf-range input { flex: 1 1 0; min-width: 0; }
 
 /* The full-screen / back button: easy to see — brand tint, a little bigger. */
 .z-full-lead { width: 2.25rem; height: 2.25rem; border-radius: 10px; border-color: color-mix(in srgb, var(--z-brand, var(--z-brand)) 35%, transparent); background: color-mix(in srgb, var(--z-brand, var(--z-brand)) 10%, var(--tblr-bg-surface)); color: var(--z-brand, var(--z-brand)); }
@@ -9167,3 +9167,145 @@ html { scrollbar-gutter: stable; }
 .z-acct-jump .z-prof-side-nav a b { font-weight: 600; font-size: .72rem; padding: 0 .4rem; border-radius: 999px; background: var(--z-surface-2, #f1f3f5); color: var(--z-fg-muted); }
 @media (max-width: 767.98px) { .z-acct-jump { flex-basis: 100%; order: 2; } }
 .z-via { padding: .2rem .3rem; } .z-via .ti { margin: 0; }
+
+/* Review window, full screen, wide screens: the rail’s back arrow (top) leads back; the event-title pill goes.
+   Phones keep the pill row as before (the rail is not shown there). */
+/* The back button: an arrow like the rail’s other buttons; when the rail opens, the event’s name beside it. */
+.zc-rail-back { position: relative; width: 44px; height: 44px; border-radius: 12px; color: var(--z-fg-muted); text-decoration: none; transition: background-color .15s, color .15s; }
+.zc-rail-back > .ti { font-size: 1.35rem; flex: none; transition: transform .15s; }
+.zc-rail-back:hover { color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 8%, transparent); }
+.zc-rail-back:hover > .ti { transform: translateX(-2px); }
+@media (min-width: 768px) { html:has(.z-evrail) .z-review-layout a.z-full-lead { display: none !important; } }
+/* Review rail, wide screens with a mouse: a short hover opens it wider, over the page, with each tab’s name. */
+@media (min-width: 768px) and (hover: hover) {
+  .zc-rail.z-evrail { transition: width .16s ease, box-shadow .16s ease; transition-delay: 0s; }
+  .zc-rail.z-evrail:hover { width: 16.5rem; transition-delay: .25s; box-shadow: 0 8px 28px rgba(15, 23, 42, .14); }
+  .zc-rail.z-evrail:hover, .zc-rail.z-evrail:hover .zc-rail-main, .zc-rail.z-evrail:hover .zc-rail-end { align-items: stretch; }
+  .zc-rail.z-evrail:hover { padding-inline: calc((var(--z-rail-w) - 44px) / 2); }
+  .zc-rail.z-evrail:hover .zc-rail-btn { width: 100%; justify-content: flex-start; padding-inline: 11px; }
+  .zc-rail.z-evrail:hover .zc-rail-btn .ti { flex: none; }
+  .zc-rail.z-evrail:hover .z-evrail-name, .zc-rail.z-evrail:hover .zc-rail-label { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; font-weight: 550; }
+  .zc-rail.z-evrail:hover .z-evrail-sep { width: auto; align-self: stretch; }
+  .zc-rail.z-evrail:hover .zc-rail-back { width: 100%; justify-content: flex-start; gap: .55rem; padding-inline: 11px; margin-bottom: .4rem; }
+  .zc-rail.z-evrail:hover .zc-rail-back .zc-rail-label { color: var(--z-fg); font-weight: 650; }
+}
+.z-done-icon.is-wait { color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 10%, transparent); }
+
+/* A page being opened (the one on screen stays until it is ready): a thin line at the top, moving. */
+html.z-nav-wait::after { content: ""; position: fixed; z-index: 2000; inset-inline: 0; top: 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--z-brand) 40%, var(--z-brand) 60%, transparent); background-size: 40% 100%; background-repeat: no-repeat;
+  animation: z-nav-line 1s ease-in-out infinite; }
+@keyframes z-nav-line { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { html.z-nav-wait::after { animation: none; background: var(--z-brand); opacity: .5; } }
+
+/* The rooms as buttons (the chat box) as well as links. */
+.z-chat2-rooms button { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .85rem; border: 0; border-radius: 999px; background: none; font-size: .85rem; color: var(--z-fg-muted); white-space: nowrap; }
+.z-chat2-rooms button:hover { color: var(--z-fg); }
+.z-chat2-rooms button.is-on { background: var(--tblr-bg-surface); color: var(--z-fg); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, .1); }
+.z-chat2-dot { min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; border-radius: 999px; background: var(--z-brand); color: #fff; font-size: .68rem; line-height: 1.1rem; text-align: center; }
+.z-chat2-title { display: inline-flex; align-items: center; gap: .4rem; font-size: .95rem; }
+
+/* ---- The chat windows at the foot of the screen (components/chat/ChatDock.vue) and the top bar’s chat list
+   (components/chat/ChatMenu.vue). Solid white, a soft shadow; no glass. */
+.z-chatmenu { position: relative; }
+.z-chatmenu-panel { position: absolute; z-index: 1060; inset-inline-end: 0; top: calc(100% + .5rem); width: 22.5rem; height: min(34rem, calc(100vh - 6rem));
+  margin: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px !important; background: #fff; box-shadow: 0 16px 44px rgba(15, 23, 42, .18); }
+.z-chatmenu-panel .zc-list { width: 100%; max-width: none; height: 100%; border: 0; }
+.z-dock { position: fixed; z-index: 1045; inset-inline-end: 1rem; bottom: 0; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; }
+.z-dock > *, .z-dock-row > * { pointer-events: auto; }
+.z-dock-row { display: flex; align-items: flex-end; gap: .75rem; pointer-events: none; }
+.z-dock-win { width: 20.5rem; height: min(28rem, calc(100vh - 5rem)); display: flex; flex-direction: column; overflow: hidden; background: #fff;
+  border: 1px solid var(--z-border); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 10px 34px rgba(15, 23, 42, .18); animation: z-dock-in .16s ease-out; }
+.z-dock-win .zc-thread { flex: 1 1 auto; min-height: 0; }
+.z-dock-win .z-chat2-head.is-compact { padding: .35rem .5rem; }
+.z-dock-head { display: flex; align-items: center; gap: .45rem; padding: .4rem .4rem .4rem .55rem; border-bottom: 1px solid var(--z-border); flex: none; }
+.z-dock-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+.z-dock-ib { flex: none; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--z-fg-muted); text-decoration: none; font-size: 1.05rem; }
+.z-dock-ib:hover { background: var(--z-hover); color: var(--z-brand); }
+.z-dock-bubbles { display: flex; flex-direction: column-reverse; gap: .55rem; padding-bottom: 1rem; }
+.z-dock-bubble { position: relative; }
+.z-dock-bubble-btn { position: relative; display: block; padding: 0; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 6px 18px rgba(15, 23, 42, .2); transition: transform .15s; }
+.z-dock-bubble-btn:hover { transform: scale(1.06); }
+.z-dock-bubble-btn .zc-av-img { border: 2px solid #fff; }
+.z-dock-bubble-btn.is-event { width: 3.5rem; height: 3.5rem; overflow: visible; background: #fff; box-shadow: 0 0 0 3px #fff, 0 0 0 5px color-mix(in srgb, var(--z-brand) 55%, transparent), 0 8px 22px rgba(15, 23, 42, .22); }
+.z-dock-bubble-img { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #fff; }
+.z-dock-bubble-img.is-letter { background: var(--z-brand-soft, #e7efff); color: var(--z-brand); font-size: 1.35rem; font-weight: 700; }
+.z-dock-bubble-chat { position: absolute; inset-inline-end: -.3rem; bottom: -.3rem; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 50%;
+  background: var(--z-brand); color: #fff; font-size: .9rem; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(15, 23, 42, .25); }
+.z-dock-bubble-name { position: absolute; inset-inline-end: calc(100% + .75rem); top: 50%; transform: translate(.4rem, -50%); display: inline-flex; align-items: center; gap: .35rem;
+  max-width: 16rem; padding: .4rem .75rem; border-radius: 999px; background: #fff; color: var(--z-fg); font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .16); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
+.z-dock-bubble-name .ti { color: var(--z-brand); }
+.z-dock-bubble-btn.is-event:hover .z-dock-bubble-name, .z-dock-bubble-btn.is-event:focus-visible .z-dock-bubble-name { opacity: 1; transform: translate(0, -50%); }
+@media (hover: none) { .z-dock-bubble-name { display: none; } }
+.z-dock-count { position: absolute; top: -.15rem; inset-inline-end: -.2rem; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; border-radius: 999px; background: var(--z-red, #d63939);
+  color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.3rem; text-align: center; border: 2px solid #fff; }
+.z-dock-bubble-x { position: absolute; top: -.3rem; inset-inline-start: -.3rem; width: 1.3rem; height: 1.3rem; display: grid; place-items: center; padding: 0; border: 1px solid var(--z-border);
+  border-radius: 50%; background: #fff; color: var(--z-fg-muted); font-size: .75rem; opacity: 0; transition: opacity .12s; }
+.z-dock-bubble:hover .z-dock-bubble-x, .z-dock-bubble-x:focus-visible { opacity: 1; }
+@keyframes z-dock-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* The review window has its own bar at the bottom: bubbles and toasts sit above it. */
+html.z-review-full .z-dock-bubbles { padding-bottom: 4.5rem; }
+/* Phones: no windows; bubbles small and few, toasts across the top. */
+.z-dock.is-phone { inset-inline-end: .7rem; }
+.z-dock.is-phone .z-dock-bubbles { padding-bottom: .8rem; }
+.z-dock.is-phone .z-dock-bubble:nth-child(n + 4) { display: none; }
+
+/* ---- Chat: finishing (list panel, windows, toasts; every screen size). */
+.z-chatmenu-panel { width: 24rem; border: 1px solid var(--z-border); animation: z-dock-drop .16s ease-out; transform-origin: top right; }
+.z-chatmenu-panel .zc-head { padding: .75rem .75rem .25rem 1rem; }
+.z-chatmenu-panel .zc-head-title { font-size: 1.4rem; }
+.z-chatmenu-panel .zc-head .zc-ib { width: 2.2rem; height: 2.2rem; font-size: 1.15rem; background: var(--z-surface-2, #f1f3f6); color: var(--z-fg); }
+.z-chatmenu-panel .zc-head .zc-ib:hover { background: color-mix(in srgb, var(--z-brand) 12%, #fff); color: var(--z-brand); }
+.z-chatmenu-panel .zc-search input { border-color: transparent; }
+.z-chatmenu-panel .zc-rows { padding: .15rem .45rem .5rem; }
+@keyframes z-dock-drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+.z-dock-win { border-radius: 14px 14px 0 0; }
+.z-dock-head { padding: .5rem .4rem .5rem .6rem; background: #fff; box-shadow: 0 1px 0 var(--z-border); }
+.z-dock-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.z-dock-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-fg-muted); font-size: .74rem; }
+.z-dock-head .z-dock-ib { color: var(--z-brand); }
+.z-dock-head .z-dock-ib:hover { background: color-mix(in srgb, var(--z-brand) 10%, transparent); }
+.z-dock-bubble-btn:active { transform: scale(.94); }
+.z-dock-count { animation: z-dock-pop .3s ease-out; }
+@keyframes z-dock-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: none; } }
+/* Tablets: two windows at most fit (set in the dock), a little narrower. */
+@media (min-width: 768px) and (max-width: 1099.98px) { .z-dock-win { width: 19rem; } }
+/* Phones: the list is a sheet under the top bar. */
+@media (max-width: 767.98px) {
+  .z-chatmenu-panel { display: flex; position: fixed; top: 3.6rem; inset-inline: .5rem; width: auto; height: calc(100dvh - 4.4rem); border-radius: 16px !important; transform-origin: top center; }
+}
+/* Bubbles: one size and one look for all (a person, a group, an event); an event’s carries a small chat badge. */
+.z-dock-bubbles { gap: .7rem; }
+.z-dock-bubble-btn, .z-dock-bubble-btn.is-event { width: 3.25rem; height: 3.25rem; padding: 0; overflow: visible; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 6px 18px rgba(15, 23, 42, .18); }
+.z-dock-bubble-btn .zc-av { --zc-av: 3.25rem !important; width: 3.25rem; height: 3.25rem; }
+.z-dock-bubble-btn .zc-av-img { border: 0; }
+.z-dock-bubble-btn:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #fff, 0 10px 24px rgba(15, 23, 42, .22); }
+.z-dock-bubble-chat { inset-inline-end: -.1rem; bottom: -.1rem; width: 1.3rem; height: 1.3rem; font-size: .72rem; border-width: 2px; box-shadow: none; }
+.z-dock-bubble-btn.is-more { display: grid; place-items: center; color: var(--z-fg); font-weight: 700; font-size: .95rem; }
+.z-dock-bubble-chat.is-staff { background: #b54708; }
+/* Every bubble: a thin blue ring. */
+.z-dock-bubble-btn, .z-dock-bubble-btn.is-event { box-shadow: 0 0 0 2px var(--z-brand), 0 6px 18px rgba(15, 23, 42, .18); }
+.z-dock-bubble-btn:hover { box-shadow: 0 0 0 2px var(--z-brand), 0 10px 24px rgba(15, 23, 42, .22); }
+/* An event’s logo in its bubble: whole, inside the circle. */
+.z-dock-bubble-img { object-fit: contain; padding: .4rem; }
+@media (max-width: 767.98px) { html:has(.z-chatmenu-panel) .z-dock { display: none; } }
+/* The ring: light blue; full blue when the conversation has unseen messages. */
+.z-dock-bubble-btn, .z-dock-bubble-btn.is-event { box-shadow: 0 0 0 2px color-mix(in srgb, var(--z-brand) 28%, #fff), 0 6px 18px rgba(15, 23, 42, .16); }
+.z-dock-bubble-btn:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--z-brand) 45%, #fff), 0 10px 24px rgba(15, 23, 42, .2); }
+.z-dock-bubble-btn.has-news, .z-dock-bubble-btn.has-news:hover { box-shadow: 0 0 0 2px var(--z-brand), 0 8px 22px rgba(15, 23, 42, .2); }
+.z-chatmenu-push { flex: none; display: flex; align-items: center; gap: .6rem; margin: 0; padding: .7rem 1rem; border: 0; border-top: 1px solid var(--z-border); background: color-mix(in srgb, var(--z-brand) 6%, #fff); color: var(--z-fg); font-size: .85rem; text-align: start; }
+.z-chatmenu-push .ti { color: var(--z-brand); font-size: 1.2rem; }
+.z-chatmenu-push span { flex: 1 1 auto; min-width: 0; }
+.z-chatmenu-push b { flex: none; color: var(--z-brand); }
+.z-chatmenu-push:hover { background: color-mix(in srgb, var(--z-brand) 11%, #fff); }
+/* The event chat’s lock: everyone’s room (open lock) or the reviewers’ and organizers’ own (shut, amber). */
+.z-chat2-lock.is-on { background: #fdf0e3; color: #b54708; }
+.z-chat2-lock { position: relative; flex: none; align-self: flex-end; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--z-fg-muted); font-size: 1.15rem; }
+.z-chat2-lock:hover { background: var(--z-hover); color: var(--z-fg); }
+.z-chat2-lock .z-chat2-dot { position: absolute; top: -.2rem; inset-inline-end: -.3rem; }
+/* Window head: compact buttons so the name keeps room (it trims when long). */
+.z-dock-head { gap: .15rem; }
+.z-dock-head > .zc-av { margin-inline-end: .3rem; }
+.z-dock-head .z-dock-ib { width: 1.75rem; height: 1.75rem; font-size: 1rem; }

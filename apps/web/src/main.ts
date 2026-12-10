@@ -6,7 +6,7 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router';
 import { loadShell, text } from './lib/shell';
-import { ApiError, arrived, prefetch, asksOf } from './lib/api';
+import { ApiError, arrived, prefetch, asksOf, warm } from './lib/api';
 import { say } from './lib/toast';
 import { installUi } from './lib/ui';
 import { startHeartbeat } from './lib/presence';
@@ -25,7 +25,23 @@ window.addEventListener('unhandledrejection', (e) => { if (told(e.reason)) e.pre
 loadShell().finally(() => {
   installUi(); installLinks(router); installPrefetch(router, prefetch, asksOf); startHeartbeat();
   // A page opening: its first questions may be answered from memory (lib/api.ts).
-  router.beforeEach((to, from) => { if (to.path !== from.path || !from.matched.length) arrived(to.path); });
+  // Moving to another page: the page on screen stays until the new one's first answers are in (what it asked
+  // the last time, lib/api.ts), at most HOLD; so it opens whole, with no blank or grey flash in between.
+  // A thin line at the top shows the click was taken, after a moment (a quick answer shows nothing).
+  const HOLD = 900;
+  let line = 0;
+  router.beforeEach(async (to, from) => {
+    if (to.path === from.path && from.matched.length) return;
+    const asks = from.matched.length ? asksOf(to.path) : [];
+    if (asks.length) {
+      clearTimeout(line);
+      line = window.setTimeout(() => document.documentElement.classList.add('z-nav-wait'), 120);
+      await Promise.race([Promise.all(asks.map(warm)), new Promise((r) => setTimeout(r, HOLD))]);
+    }
+    arrived(to.path);
+  });
+  router.afterEach(() => { clearTimeout(line); document.documentElement.classList.remove('z-nav-wait'); });
+  router.onError(() => { clearTimeout(line); document.documentElement.classList.remove('z-nav-wait'); });
   const app = createApp(App);
   app.config.errorHandler = (err) => { if (!told(err)) console.error(err); };
   app.use(router).mount('#app');

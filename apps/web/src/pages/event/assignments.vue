@@ -102,9 +102,9 @@ onMounted(() => { setTitle(`Assignments — ${props.event.contest.title}`); void
          equally as entries come). The same setting as in Configuration. -->
     <form v-if="!d.wikiScope" method="post" :action="`${base}/assignments/mode`" class="z-seg z-assign-mode" role="group" :aria-label="t('Who reviews which entry')">
       <input type="hidden" name="_csrf" :value="shell.csrfToken">
-      <button type="submit" name="mode" value="open" :class="d.assignMode === 'open' ? 'is-on' : ''" :title="t('Any reviewer of the wiki')" :data-confirm="d.assignMode !== 'open' && d.openAssignments ? t('Turn assignment off? {n} assignments not yet reviewed will be cancelled.', { n: d.openAssignments }) : undefined"><i class="ti ti-users"></i>{{ t('Anyone') }}</button>
-      <button type="submit" name="mode" value="assigned" :class="d.assignMode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')"><i class="ti ti-hand-finger"></i>{{ t('By hand') }}</button>
+      <button type="submit" name="mode" value="open" :class="d.assignMode === 'open' ? 'is-on' : ''" :title="t('Any reviewer of the wiki')" :data-confirm="d.assignMode !== 'open' && d.openAssignments ? t('Turn assignment off? {n} assignments not yet reviewed will be cancelled.', { n: d.openAssignments }) : undefined"><i class="ti ti-users"></i>{{ t('Off') }}</button>
       <button type="submit" name="mode" value="equal" :class="['equal', 'fixed'].includes(d.assignMode) ? 'is-on' : ''" :title="t('Shared out equally, automatically')"><i class="ti ti-arrows-split"></i>{{ t('Automatic') }}</button>
+      <button type="submit" name="mode" value="assigned" :class="d.assignMode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')"><i class="ti ti-hand-finger"></i>{{ t('Manual') }}</button>
     </form>
     <!-- Rebalance: proportional, equal, or only the entries of reviewers who have not reviewed for some days. -->
     <div class="dropdown ms-auto">

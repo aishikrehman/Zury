@@ -11,7 +11,6 @@ import { setTitle } from '@/lib/title';
 import { sayReply } from '@/components/event/orgPost';
 import SpotArt from '@/components/SpotArt.vue';
 import AccountHeader from './AccountHeader.vue';
-import CalendarMonth from './CalendarMonth.vue';
 import { toLogin } from './signIn';
 
 const route = useRoute();
@@ -356,7 +355,6 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
           </tr></tbody>
         </table></div>
       </div>
-      <div v-if="D.calendar" class="mb-3"><CalendarMonth :cal="D.calendar" :lang="shell.lang?.code" /></div>
       <section id="mine">
         <div v-if="!D.mine.total" class="card">
           <div class="empty">

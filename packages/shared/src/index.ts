@@ -7,9 +7,6 @@
 export const EVENT_STATUSES = ['draft', 'published', 'upcoming', 'active', 'submission_closed', 'under_review', 'completed', 'archived', 'paused', 'cancelled'] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
-/** No review on these (src/routes/events.js CLOSED_POST), unless the person may delete anything. */
-export const CLOSED_STATUSES: readonly EventStatus[] = ['completed', 'archived', 'cancelled'];
-
 export const EVENT_TYPES = ['photo', 'writing', 'data', 'audio', 'editathon', 'workshop', 'training', 'photowalk', 'proofread', 'glam', 'digitization'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

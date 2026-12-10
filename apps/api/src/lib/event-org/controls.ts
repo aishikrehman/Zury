@@ -1,6 +1,6 @@
 // The Manage window's and the header's actions on an event, and its downloads (the Data export menu on the settings page).
 import { prisma } from '@zury/db';
-import { audit, review, urls } from '@zury/core';
+import { assignment, audit, review, urls } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { leaderboard } from '../event-public/leaderboard';
 import { publishedBoard } from '../event-public/resultsCopy';
@@ -36,7 +36,8 @@ export async function setAssignment({ actorId, contest, mode }: { actorId: numbe
     const ids = open.filter((a) => !a.submission.reviews.some((r) => r.jurorId === a.jurorId)).map((a) => a.id);
     if (ids.length) cancelled = (await prisma.reviewAssignment.deleteMany({ where: { id: { in: ids } } })).count;
   }
-  await prisma.contestSettings.update({ where: { contestId: contest.id }, data: { reviewAssignment: mode } });
+  const row = await prisma.contestSettings.update({ where: { contestId: contest.id }, data: { reviewAssignment: mode } });
+  if (['equal', 'fixed'].includes(mode)) await assignment.handOutWaiting({ contest, settings: row }).catch(() => null);
   await audit.record({ actorId, contestId: contest.id, action: 'assignments.mode', entityType: 'Contest', entityId: contest.id, details: { mode, cancelled } });
   return { mode, cancelled };
 }

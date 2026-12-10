@@ -109,7 +109,9 @@ export async function toUsers(userIds: number[], { message, params = {}, link = 
     const t = i18n.helpers(code, dictionary(code)).t;
     const values = Object.fromEntries(Object.entries(params || {}).map(([k, v]) => [k, String(v)]));
     const body = String(t(message, values));
-    const results = await Promise.all(devices.map((d) => sendOne(d, { title: t('Zury'), body: body.slice(0, 300), url: link || '/notifications' }, env.siteUrl)));
+    // A chat's notes share a tag: the next one takes the place of the last (and the device says so again).
+    const chatNote = /(^|\/)chat(\/|$)/.test(link);
+    const results = await Promise.all(devices.map((d) => sendOne(d, { title: t('Zury'), body: body.slice(0, 300), url: link || '/notifications', ...(chatNote ? { tag: `chat:${link}`, chat: true } : {}) }, env.siteUrl)));
     const gone = devices.filter((_d, i) => results[i] === 'gone').map((d) => d.endpoint);
     if (gone.length) await update(u.id, (list) => list.filter((s) => !gone.includes(s.endpoint)));
   }

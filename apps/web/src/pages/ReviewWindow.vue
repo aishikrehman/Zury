@@ -208,13 +208,15 @@ const scored = computed(() => method.value === 'stars' || method.value === 'numb
 const qAssigned = computed(() => ['assigned', 'equal', 'fixed'].includes(settings.value.reviewAssignment));
 const viewingAs = computed(() => (w.value && w.value.viewingAs) || null);
 const qPick = computed(() => !viewingAs.value && !scored.value);
+// Entries wait, but the event hands entries out and none is handed to this reviewer: say so, not "all caught up".
+const notHanded = computed(() => (qAssigned.value && !(w.value?.myStats?.assignedLeft) && Number(w.value?.progress?.waiting) > 0 ? Number(w.value.progress.waiting) : 0));
 const orgTools = computed(() => !!(w.value && w.value.entry) && (can('manageEvent') || can('deleteAnything')) && !['completed', 'archived', 'cancelled'].includes(contest.value.status));
 const roundJurors = computed<number[]>(() => {
   let r = settings.value.roundJurors;
   if (typeof r === 'string') { try { r = JSON.parse(r); } catch { r = r.split(','); } }
   return Array.isArray(r) ? r.map(Number) : [];
 });
-const statusOptions = ['pending', 'validated', 'under_review', 'approved', 'rejected', 'appealed'];
+const statusOptions: [string, string][] = [['pending', 'Pending'], ['appealed', 'Appealed'], ['approved', 'Accepted'], ['rejected', 'Not accepted']];
 const sortOptions = computed(() => [['', t('Oldest first')], ['newest', t('Newest first')], ...(settings.value.wordCountEnabled ? [['words-desc', t('Most words')], ['words-asc', t('Fewest words')]] : []), ['title', t('Title')]]);
 const notifyOptions: [string, string, string][] = [['auto', 'Bell only if not accepted', 'bell'], ['bell', 'Bell always, accepted too', 'bell-ringing'], ['onwiki', 'Message on their talk page', 'message'], ['none', 'Do not tell', 'bell-off']];
 const notifyIcon = computed(() => (notifyOptions.find((o) => o[0] === form.notify) || notifyOptions[0])[2]);
@@ -783,20 +785,28 @@ onBeforeUnmount(() => {
     </div>
     <div class="z-rf-grid">
       <label class="z-rf-f z-rf-wide"><span>{{ t('Participant') }}</span><select class="form-select form-select-sm" name="participant" v-model="flt.participant"><option value="">{{ t('All participants') }}</option><option v-for="u in w.writers" :key="u.id" :value="String(u.id)">{{ u.username }}</option></select></label>
-      <label class="z-rf-f"><span>{{ t('Status') }}</span><select class="form-select form-select-sm" name="status" v-model="flt.status"><option value="">{{ t('Any') }}</option><option v-for="v in statusOptions" :key="v" :value="v">{{ SUBMISSION_STATUS_LABELS[v] }}</option></select></label>
+      <label class="z-rf-f"><span>{{ t('Status') }}</span><select class="form-select form-select-sm" name="status" v-model="flt.status"><option value="">{{ t('Any') }}</option><option v-for="[v, l] in statusOptions" :key="v" :value="v">{{ t(l) }}</option></select></label>
       <label class="z-rf-f"><span>{{ t('Reviews so far') }}</span><select class="form-select form-select-sm" name="reviews" v-model="flt.reviews"><option value="">{{ t('Any') }}</option><option value="none">{{ t('None yet') }}</option><option value="some">{{ t('At least one') }}</option></select></label>
       <label class="z-rf-f"><span>{{ t('Automatic checks') }}</span><select class="form-select form-select-sm" name="checks" v-model="flt.checks"><option value="">{{ t('Any') }}</option><option value="warnings">{{ t('With warnings') }}</option></select></label>
       <label v-if="w.reviewWikiList.length > 1" class="z-rf-f"><span>{{ t('Wiki') }}</span><select class="form-select form-select-sm" name="wiki" v-model="flt.wiki"><option value="">{{ t('All wikis') }}</option><option v-for="x in w.reviewWikiList" :key="x" :value="x">{{ wikiLocal(x) }}</option></select></label>
       <label class="z-rf-f"><span>{{ t('Order') }}</span><select class="form-select form-select-sm" name="sort" v-model="flt.sort"><option v-for="[v, label] in sortOptions" :key="v" :value="v">{{ label }}</option></select></label>
-      <label v-if="settings.wordCountEnabled" class="z-rf-f"><span>{{ t('Words') }}</span><span class="z-rf-range"><input class="form-control form-control-sm" name="minWords" type="number" min="0" :placeholder="t('Min.')" :aria-label="t('Min. words')" v-model="flt.minWords"><input class="form-control form-control-sm" name="maxWords" type="number" min="0" :placeholder="t('Max.')" :aria-label="t('Max. words')" v-model="flt.maxWords"></span></label>
+      <label v-if="settings.wordCountEnabled" class="z-rf-f z-rf-wide"><span>{{ t('Words') }}</span><span class="z-rf-range"><input class="form-control form-control-sm" name="minWords" type="number" min="0" :placeholder="t('Min.')" :aria-label="t('Min. words')" v-model="flt.minWords"><input class="form-control form-control-sm" name="maxWords" type="number" min="0" :placeholder="t('Max.')" :aria-label="t('Max. words')" v-model="flt.maxWords"></span></label>
     </div>
   </form>
 
   <div v-if="!E" class="card">
     <div class="card-body text-center py-6">
-      <div class="z-done-icon"><i class="ti ti-circle-check"></i></div>
-      <h3 class="mt-3 mb-1">{{ filtered ? t('Nothing matches these filters') : t('All caught up') }}</h3>
-      <p class="text-secondary mb-3">{{ filtered ? t('Change or clear the filters to see more entries.') : t('There is nothing waiting for your review right now.') }}</p>
+      <template v-if="!filtered && notHanded">
+        <div class="z-done-icon is-wait"><i class="ti ti-user-question"></i></div>
+        <h3 class="mt-3 mb-1">{{ t('No entries handed to you') }}</h3>
+        <p class="text-secondary mb-3">{{ t('{n} entries are waiting, but this event hands entries out to reviewers, and none is handed to you yet.', { n: fmt(notHanded) }) }}</p>
+        <a v-if="can('manageEvent') || can('assignJury')" class="btn btn-primary me-1" :href="`${base}/assignments`"><i class="ti ti-users-group me-1"></i>{{ t('Hand out entries') }}</a>
+      </template>
+      <template v-else>
+        <div class="z-done-icon"><i class="ti ti-circle-check"></i></div>
+        <h3 class="mt-3 mb-1">{{ filtered ? t('Nothing matches these filters') : t('All caught up') }}</h3>
+        <p class="text-secondary mb-3">{{ filtered ? t('Change or clear the filters to see more entries.') : t('There is nothing waiting for your review right now.') }}</p>
+      </template>
       <a class="btn" :href="`${base}/results`"><i class="ti ti-chart-bar me-1"></i>{{ t('See the results') }}</a>
     </div>
   </div>
@@ -1078,11 +1088,11 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="w.final.override" class="z-final-why text-secondary">{{ w.final.override.by }}: {{ w.final.override.reason }}</div>
           <details v-if="w.final.canSet" class="z-final-set" :open="ovOpen" @toggle="ovOpen = ($event.target as HTMLDetailsElement).open">
-            <summary><i class="ti ti-pencil me-1"></i>{{ w.final.override ? t('Change what was set by hand') : t('Set by hand') }}</summary>
+            <summary :title="t('Organizers only: set this entry’s final result yourself, with a reason. The reviews stay as they are.')"><i class="ti ti-pencil me-1"></i>{{ w.final.override ? t('Change what was set by hand') : t('Change the final result') }}</summary>
             <form method="post" class="z-final-form" @submit.prevent="saveOverride">
               <input v-if="w.final.method !== 'yesno'" class="form-control form-control-sm" type="number" step="any" min="0" :max="w.final.method === 'stars' ? 5 : (settings.scoreMax ?? undefined)" v-model="ov.score" :placeholder="t('Score')" :aria-label="t('Score')" :title="t('Score')">
               <select class="form-select form-select-sm" v-model="ov.decision" :aria-label="t('Decision')" :title="t('Decision')">
-                <option value="">{{ t('Decision: as the jury') }}</option>
+                <option value="" :disabled="w.final.method === 'yesno'">{{ w.final.method === 'yesno' ? t('Choose a decision') : t('Decision: as the jury') }}</option>
                 <option value="approved">{{ t('Accepted') }}</option>
                 <option value="rejected">{{ t('Not accepted') }}</option>
               </select>

@@ -105,8 +105,6 @@ export function listen(fn: Listener): () => void {
     if (!listeners.size) unsubscribe();
   };
 }
-export const listenerCount = () => listeners.size;
-export const subscribed = () => !!sub;
 export const subscriberReady = () => !!sub && subOk && sub.status === 'ready';
 
 /** To every process's listeners (through Redis), or this one's when Redis is away. Never throws. */

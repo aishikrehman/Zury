@@ -7,13 +7,8 @@
 import { prisma } from '@zury/db';
 import * as live from './live';
 
-let ttlSeconds = Number(process.env.ZURY_PRESENCE_TTL) || 75;
-let sweepEveryMs = 15000;
-/** Tests: a shorter life and sweep. */
-export function configure(o: { ttlSeconds?: number; sweepEveryMs?: number }) {
-  if (o.ttlSeconds) ttlSeconds = o.ttlSeconds;
-  if (o.sweepEveryMs) sweepEveryMs = o.sweepEveryMs;
-}
+const ttlSeconds = Number(process.env.ZURY_PRESENCE_TTL) || 75;
+const sweepEveryMs = 15000;
 
 const K = {
   on: (id: number) => live.key(`presence:${id}`),

@@ -9,7 +9,8 @@ import BellMenu from '@/components/BellMenu.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 
-const props = defineProps<{ open: boolean; inEvent?: boolean }>();
+// back: the review page's rail starts with a back arrow (to that address, or the page before it) instead of the logo.
+const props = defineProps<{ open: boolean; inEvent?: boolean; back?: { href: string; label: string; name?: string; go?: (e: MouseEvent) => void } }>();
 const emit = defineEmits<{ close: [] }>();
 const { t, fmt, navItems, unread } = useNav();
 // Menus open beside the rail and are never clipped by it.
@@ -18,7 +19,8 @@ const popper = JSON.stringify({ strategy: 'fixed' });
 
 <template>
   <nav :class="['zc-rail', { 'is-open': open }]" :aria-label="props.inEvent ? t('Event') : t('Primary')" @click="($event.target as HTMLElement).closest('a[href]:not([data-bs-toggle])') && emit('close')">
-    <a :href="shell.user ? '/dashboard' : '/'" class="zc-rail-logo" :title="t('Zury')" :aria-label="t('Zury')">
+    <a v-if="props.back" :href="props.back.href" class="zc-rail-logo zc-rail-back" :title="props.back.label" :aria-label="props.back.label" @click="props.back.go && props.back.go($event)"><i class="ti ti-arrow-left" aria-hidden="true"></i><span v-if="props.back.name" class="zc-rail-label">{{ props.back.name }}</span></a>
+    <a v-else :href="shell.user ? '/dashboard' : '/'" class="zc-rail-logo" :title="t('Zury')" :aria-label="t('Zury')">
       <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="13"><path d="M12 52 L49 15" /><path d="M42 53 L52 43" /></g><circle cx="15" cy="15" r="8" fill="currentColor" /></svg>
       <span class="zc-rail-label">{{ t('Zury') }}</span>
     </a>
@@ -54,7 +56,7 @@ const popper = JSON.stringify({ strategy: 'fixed' });
         <div class="dropdown-menu z-bell-menu zc-rail-menu"><BellMenu /></div>
       </div>
       <div class="dropend">
-        <button class="zc-rail-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" :data-bs-popper-config="popper" aria-expanded="false" :title="`${t('Display')} · ${shell.lang?.native}`" :aria-label="t('Display')"><i class="ti ti-language"></i><span class="zc-rail-label">{{ t('Display') }}</span></button>
+        <button class="zc-rail-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" :data-bs-popper-config="popper" aria-expanded="false" :title="`${t('Display')} · ${shell.lang?.native}`" :aria-label="t('Display')"><i class="ti ti-palette"></i><span class="zc-rail-label">{{ t('Display') }}</span></button>
         <div class="dropdown-menu z-dpick-menu zc-rail-menu"><DisplayMenu /></div>
       </div>
       <div v-if="shell.user" class="dropend">

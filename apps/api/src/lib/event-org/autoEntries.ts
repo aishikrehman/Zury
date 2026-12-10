@@ -272,11 +272,6 @@ export function run(args: { contest: Loose; settings: Loose; eventWikis: Loose[]
   return p;
 }
 
-/** What a run would save now, saving nothing (for checks). */
-export function dryRun(args: { contest: Loose; settings: Loose; eventWikis: Loose[] }) {
-  return runOne(args, false);
-}
-
 /** Every running article event with it on: tracking reads what is new, then the entries are made (from jobs.ts). */
 export async function sweep(): Promise<number> {
   const events = await prisma.contest.findMany({

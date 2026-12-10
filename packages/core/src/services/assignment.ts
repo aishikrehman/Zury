@@ -236,4 +236,10 @@ async function autoAssign({ contest, settings, ids }: { contest: Loose; settings
   return distribute({ actor: null, contest, settings, wiki: null, ids });
 }
 
-export { REVIEWABLE, dueDays, dueAt, overdue, busyOf, busyIds, pathOf, jurorsFor, plan, apply, distribute, autoAssign };
+// Automatic just turned on: the entries already waiting are handed out at once, as new ones will be.
+async function handOutWaiting({ contest, settings }: { contest: Loose; settings: Loose }) {
+  if (!['equal', 'fixed'].includes(settings.reviewAssignment)) return null;
+  return distribute({ actor: null, contest, settings, wiki: null });
+}
+
+export { REVIEWABLE, dueDays, dueAt, overdue, busyOf, busyIds, pathOf, jurorsFor, plan, apply, distribute, autoAssign, handOutWaiting };

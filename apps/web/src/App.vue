@@ -6,6 +6,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import TopBar from '@/components/TopBar.vue';
 import SiteFooter from '@/components/SiteFooter.vue';
 import ToastNote from '@/components/ToastNote.vue';
+import ChatDock from '@/components/chat/ChatDock.vue';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { shell, text } from '@/lib/shell';
 import { pageLoading, pageFresh, pageFailed, arrived } from '@/lib/api';
@@ -71,5 +72,6 @@ onBeforeUnmount(() => { window.removeEventListener('online', onNet); window.remo
     </main>
     <div v-if="offline" class="z-offline-mark" role="status"><i class="ti ti-wifi-off"></i>{{ text.t('Offline') }}</div>
     <SiteFooter />
+    <ChatDock />
   </template>
 </template>
