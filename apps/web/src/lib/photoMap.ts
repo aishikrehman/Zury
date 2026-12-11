@@ -1,6 +1,3 @@
-// A map of photos (Wikimedia Maps tiles, web Mercator): fits the pins,
-// wheel or buttons zoom, drag moves; a pin shows the photo with links to open it or see it large.
-// Set up once per [data-map] element (data-points: [{ a: lat, o: lon, t: title, u: page, v: large, th: thumb, s }]).
 interface Point { a: number; o: number; t?: string; u?: string; v?: string; th?: string; s?: string }
 
 const esc = (s: unknown): string => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
@@ -15,7 +12,7 @@ export function initPhotoMap(el: HTMLElement): void {
   const zoomBox = document.createElement('div'); zoomBox.className = 'z-map-zoom';
   zoomBox.innerHTML = '<button type="button" data-z="1" aria-label="+">+</button><button type="button" data-z="-1" aria-label="−">−</button>';
   el.append(tiles, pins, card, zoomBox);
-  let z = 2; let cx = 0; let cy = 0; // the map's centre, in pixels at zoom z
+  let z = 2; let cx = 0; let cy = 0;
   const fit = (): void => {
     const w = el.clientWidth; const h = el.clientHeight;
     if (!pts.length) { z = 2; [cx, cy] = px(23.7, 90.4, z); return; }
@@ -70,7 +67,6 @@ export function initPhotoMap(el: HTMLElement): void {
     const p = pts[Number(pin.dataset.i)];
     card.innerHTML = '<div data-view="' + esc(p.v) + '" data-view-title="' + esc(p.t) + '">' + (p.th ? '<img src="' + esc(p.th) + '" alt="" referrerpolicy="no-referrer">' : '') + '<div class="z-map-card-t">' + esc(p.t) + '</div><div class="z-map-card-a"><a href="' + esc(p.u) + '">' + esc(el.dataset.open) + '</a>' + (p.v ? '<button type="button" data-view-open>' + esc(el.dataset.viewLabel) + '</button>' : '') + '</div></div>';
     card.style.left = pin.style.left; card.style.top = pin.style.top;
-    // Near the top edge the card opens below the pin, so it is not cut off.
     card.classList.toggle('is-below', parseFloat(pin.style.top) < 250);
     card.hidden = false;
   });

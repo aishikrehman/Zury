@@ -1,7 +1,3 @@
-// /tools/mass: a mass message tool on its own. People are
-// gathered from several sources at once (the events someone runs, a pasted list, the user links on a wiki
-// page, a wiki's active editors, a Quarry result), shown for a check, then sent as a Zury notification,
-// talk-page sections, emails, or a MassMessage list on the wiki. Admins only.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { wikiApi } from '@zury/core';
@@ -21,10 +17,8 @@ const lines = (v: unknown) => [...new Set(String(v || '').split(/[\n,]/).map((s)
 const MAX_NAMES = 5000;
 const str = (v: unknown, n = 10000) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 const arr = (v: unknown) => ([] as unknown[]).concat(v == null ? [] : v).map((x) => String(x));
-// A message the page shows translated, with its numbers.
 class Said extends Error { constructor(public said: Msg) { super(said.text); } }
 
-// Who may use it: organizers of any event, and site staff who send notifications.
 async function managedEvents(userId: number): Promise<Ev[]> {
   const rows = await prisma.contestMembership.findMany({
     where: { userId, role: 'organizer', status: 'active', contest: { deletedAt: null } },
@@ -35,7 +29,6 @@ async function managedEvents(userId: number): Promise<Ev[]> {
 }
 const staff = (req: FastifyRequest) => req.permissions.has('sendNotifications') || req.permissions.has('maintainSite');
 
-// The user links on a wiki page (namespaces User and User talk), e.g. a sign-up page.
 async function namesOnPage(wiki: string, title: string): Promise<string[]> {
   if (!wiki || !title) return [];
   const out = new Set<string>();
@@ -49,11 +42,9 @@ async function namesOnPage(wiki: string, title: string): Promise<string[]> {
   return [...out];
 }
 
-// An IP address (v4 or v6) or a temporary account (~2025-12345-67).
 const anonymous = (n: string) => /^~/.test(n) || /^\d{1,3}(\.\d{1,3}){3}$/.test(n) || /^[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,7}$/i.test(n);
 
 interface Found { people: P[]; left: { username: string; why: string }[]; notOnZury: number }
-// Everyone from the chosen sources, without repeats, minus the excluded names.
 async function gather(req: FastifyRequest, form: Loose, events: Ev[]): Promise<Found> {
   const byName = new Map<string, P>();
   const left: { username: string; why: string }[] = [];
@@ -63,14 +54,12 @@ async function gather(req: FastifyRequest, form: Loose, events: Ev[]): Promise<F
     const ev = events.find((e) => e.id === id);
     for (const p of await msg.recipients({ contestId: id, audience: form.audience || 'participant' })) add({ ...p, wiki: p.wiki || (ev && ev.primaryWiki) || form.wiki });
   }
-  // Active editors of a wiki over a period (no bots).
   let active: string[] = [];
   if (form.activeWiki) {
     const r = await activeEditors({ wiki: form.activeWiki, days: form.activeDays, minEdits: form.activeMin }).catch((err: Error) => { throw new Said({ text: err.message || 'The wiki database could not be read.' }); });
     active = r.people.map((p) => p.username);
     left.push(...r.left.map((p) => ({ username: p.username, why: p.why || '' })));
   }
-  // A Quarry query's result.
   let fromQuarry: string[] = [];
   if (form.quarry) {
     const q = await quarry.names(form.quarry, form.quarryColumn).catch((err: Error) => { throw new Said({ text: err.message }); });
@@ -88,7 +77,6 @@ async function gather(req: FastifyRequest, form: Loose, events: Ev[]): Promise<F
   const people: P[] = [];
   let notOnZury = 0;
   for (const p of [...byName.values()].sort((a, b) => a.username.localeCompare(b.username))) {
-    // IP addresses and temporary accounts never get mass messages and are not listed anywhere.
     if (anonymous(p.username)) continue;
     if (skip.has(p.username.toLowerCase())) continue;
     if (/bot(?![a-z])|বট/i.test(p.username)) left.push({ username: p.username, why: 'Bot-like name' });
@@ -96,12 +84,9 @@ async function gather(req: FastifyRequest, form: Loose, events: Ev[]): Promise<F
     else if (form.method === 'bell' && !p.id) notOnZury += 1;
     else people.push(p);
   }
-  // Only the suspected bots and tools are shown as left out.
   return { people: people.slice(0, MAX_NAMES), left: left.filter((u) => !anonymous(u.username) && /bot/i.test(u.why || '')), notOnZury };
 }
 
-// How the message will look: wikitext made into HTML by the wiki itself (talk page, MassMessage); a
-// notification is plain text.
 async function preview(form: Loose, homeWiki?: string | null): Promise<Loose | null> {
   const body = String(form.body || '').trim();
   if (!body) return null;
@@ -120,7 +105,6 @@ export default async function (app: FastifyInstance) {
     const methods = feats.massMessages && mmOk ? msg.METHODS : Object.fromEntries(Object.entries(msg.METHODS).filter(([k]) => k !== 'massmessage'));
     return { events, methods };
   }
-  // What the page shows; people stay as names (and whether each uses Zury).
   function view(req: FastifyRequest, s: { events: Ev[]; methods: Loose }, locals: Loose) {
     const user = req.user as Loose;
     const found: Found | null = locals.found || null;
@@ -147,7 +131,6 @@ export default async function (app: FastifyInstance) {
     return view(req, s, { form: {} });
   });
 
-  // One page to write it (compose, with "people" listing who it reaches), a check (preview), then sending.
   app.post<{ Body: Loose }>('/tools/mass', { preHandler: requireAuth, config: { rateLimit: { max: 60, timeWindow: 10 * 60 * 1000 } } }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const b = req.body || {};
@@ -160,13 +143,10 @@ export default async function (app: FastifyInstance) {
     const { events } = s;
     const fail = (error: Msg, extra: Loose = {}) => { reply.code(422); return view(req, s, { form, step: 'compose', error, ...extra }); };
     try {
-      // People ticked to drop on the people step join the "leave out" list.
       const drop = arr(b.drop).map((x) => x.trim()).filter(Boolean);
       if (drop.length) form.exclude = [String(form.exclude || '').trim(), ...drop].filter(Boolean).join('\n');
       const step = ['compose', 'people', 'preview', 'send'].includes(b.step) ? String(b.step) : 'compose';
       if (step === 'compose') return view(req, s, { form, step });
-      // The same page with who it will reach listed beside the sources (no message needed yet). Everyone
-      // is listed here whatever the way of sending (people not on Zury are marked "wiki only").
       if (step === 'people') {
         const found = await gather(req, { ...form, method: '' }, events);
         if (!found.people.length) return fail({ text: 'Nobody matches these recipients.' });

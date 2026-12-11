@@ -1,7 +1,3 @@
-// Series and editions: their pages (/wam, /wam/2026, /series/wam/2026, their statistics and settings), the
-// list of series, a person across a series or an edition, and what their organizers do on them.
-// Answering with JSON.
-// The page asks GET /api/series-resolve?path=<address> for any address /api/resolve does not know.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { organizers, audit, notification, userDirectory, registry, eventContext } from '@zury/core';
@@ -37,7 +33,6 @@ const json = (s: unknown, d: unknown) => { try { return JSON.parse(String(s || '
 const prizesOf = (s: unknown) => { const a = json(s, []); return Array.isArray(a) ? a : []; };
 const prizesText = (s: unknown) => prizesOf(s).map((p: Loose) => (p.place ? `${p.place} | ${p.prize}` : p.prize)).join('\n');
 
-// What lists of events need of each event: its source (Feather, Fountain), its groups, its numbers.
 function cardOf(c: Loose, extra: Loose = {}): Loose {
   const groups = organizers.withLevels(c.organizingCommunity, c.editionOf && c.editionOf.organizingCommunity, (c.editionOf && c.editionOf.series && c.editionOf.series.organizingCommunity) || (c.series && c.series.organizingCommunity));
   return { ...c, groups, proj: eventProject(c), _umb: (c.editionOf && c.editionOf.featherCode) || '', ...extra };
@@ -48,7 +43,6 @@ async function names(req: FastifyRequest, dbs: (string | null | undefined)[]) {
   return Object.fromEntries([...new Set(dbs.filter(Boolean) as string[])].map((d) => [d, wl(d)]));
 }
 
-// The team strip: this level's roles (and for an edition the series' that reach it), each person once.
 async function teamOf(level: { seriesId?: number; editionId?: number }) {
   const inc = { user: { select: { id: true, username: true, avatarUrl: true } } };
   let rows: Loose[] = await prisma.scopeRole.findMany({ where: level, include: inc, orderBy: [{ role: 'asc' }, { assignedAt: 'asc' }] });
@@ -65,7 +59,6 @@ async function teamOf(level: { seriesId?: number; editionId?: number }) {
   return team;
 }
 
-// Settings and people of a level (its settings page).
 async function settingsOf(level: { seriesId?: number; editionId?: number }) {
   const U = { user: { select: { id: true, username: true, avatarUrl: true, lastLoginAt: true, homeWiki: true } } };
   const inside = await S.impact(level);
@@ -86,13 +79,11 @@ async function settingsOf(level: { seriesId?: number; editionId?: number }) {
   return { inside, people, inherited, ROLES: L.ROLES, rules: rules.map(ruleView), history, KEYS: LEVEL_KEYS, levelEvents: await levelEvents(level) };
 }
 
-// ── The series page (/wam, /wam/statistics, /wam/settings) ───────────────────────────────────────
 async function seriesPage(req: Req, slug: string, tab0: 'overview' | 'statistics' | 'settings'): Promise<Loose | null> {
   if (L.RESERVED.has(slug)) return null;
   const found: Loose | null = await prisma.eventSeries.findUnique({ where: { slug } });
   if (!found || found.deletedAt) return null;
   if (tab0 === 'statistics' && (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: found.id, slug: 'statistics' } } }))) return null;
-  // A draft series with a published event in it shows as active.
   if (found.status === 'draft' && (await prisma.contest.count({ where: { deletedAt: null, status: { notIn: ['draft'] }, OR: [{ seriesId: found.id }, { editionOf: { seriesId: found.id } }] } }))) found.status = 'active';
   const canRun = await L.canRunSeries(req, found.id);
   if (!canRun && (found.status === 'draft' || found.visibility === 'private')) return null;
@@ -130,7 +121,6 @@ async function seriesPage(req: Req, slug: string, tab0: 'overview' | 'statistics
   return { ...view, totals, rows, wikiRows, wikiMatrix: { wikis: wikiRows.map((w) => w.wiki), cells: Object.fromEntries(cells) }, insights, fountainCount, trackers };
 }
 
-// ── The edition page (/wam/2026, /series/wam/2026, …/statistics, …/settings) ─────────────────────
 async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overview' | 'statistics' | 'settings' | 'report', underSeries: boolean): Promise<Loose | null> {
   if (L.RESERVED.has(sSlug)) return null;
   const sr: Loose | null = await prisma.eventSeries.findUnique({ where: { slug: sSlug } });
@@ -140,7 +130,6 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
   const edition: Loose | null = await prisma.edition.findFirst({ where: { id: entry.editionId, deletedAt: null } });
   if (!edition) return null;
   if (edition.status === 'draft' && (await prisma.contest.count({ where: { deletedAt: null, editionId: edition.id, status: { notIn: ['draft'] } } }))) edition.status = 'active';
-  // Its event, when it has one, is at this address; the edition's own tabs are under /series.
   if (!underSeries && (await prisma.contest.findFirst({ where: { path: `/${sr.slug}/${edition.slug}`, deletedAt: null }, select: { id: true } }))) return null;
   const canRun = await L.canRunEdition(req, edition);
   const canSee = canRun || (await L.canSeeEdition(req, edition));
@@ -177,7 +166,6 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
   const view: Loose = {
     kind: 'edition', tab, canRun, canRunSeries: canRunSeriesHere, seriesType, ownStatus: edition.status, totals, nav,
     sr: { ...sr, prizesList: prizesOf(sr.prizes), orgs: organizers.entriesOf(sr.organizingCommunity) }, edition: shown, events,
-    // The groups running it, with the series'.
     groups: organizers.withLevels(edition.organizingCommunity, null, sr.organizingCommunity),
     importable: req.permissions.has('importEvents'),
     wikiNames: await names(req, events.flatMap((c) => [c.primaryWiki, ...c.wikis.map((w: Loose) => w.wiki)])),
@@ -186,7 +174,6 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
   if (tab === 'settings') Object.assign(view, await settingsOf({ editionId: edition.id }));
   if (tab !== 'statistics') return view;
 
-  // The statistics page: who came back from the edition before, by wiki, top people.
   const [wikiRows, topPeople, fountainCount] = await Promise.all([
     L.byWiki(ids), L.topPeople(ids), canRun ? prisma.contestWiki.count({ where: { contestId: { in: ids }, fountainCode: { not: '' } } }) : 0,
   ]);
@@ -204,14 +191,12 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
     carry = { before: before.length, back: backIds.length, now: nowSet.size, backNames, avatars: Object.fromEntries(backUsers.filter((u) => u.avatarUrl).map((u) => [u.username, u.avatarUrl as string])) };
   }
   const trackers = await withNumbers(await prisma.tracker.findMany({ where: { level: 'edition', levelId: edition.id }, orderBy: { id: 'asc' } }));
-  // Once it has ended, its runners get advice for the next edition from its numbers.
   const tips = canRun && advice.finished(edition, eventsRaw) ? await advice.forEdition({ ids, wikiRows, carry }) : null;
   Object.assign(view.wikiNames, await names(req, wikiRows.map((w) => w.wiki)));
   const rows = events.map((c) => ({ label: c.title, href: c.path, status: c.status, stats: c.stats }));
   return { ...view, wikiRows, topPeople, fountainCount, carry, trackers, rows, advice: tips };
 }
 
-// The edition's end report (/series/wam/2026/report): a page of its own, to print or copy as wikitext.
 const siteOf = (req: FastifyRequest) => {
   if (env.siteUrl) return env.siteUrl.replace(/\/$/, '');
   const host = req.headers['x-forwarded-host'] || req.headers.host || '';
@@ -232,15 +217,12 @@ async function reportOf(req: Req, sr: Loose, edition: Loose, ids: number[]) {
   };
 }
 
-/** A page that needs a sign-in: the login comes back to it. */
 function signedIn(req: Req, path: string) {
   if (req.user) return;
   if (path.startsWith('/') && !path.startsWith('//')) req.session.returnTo = path;
   throw new HttpError(401, 'Log in first.');
 }
 
-// A new event's address (the create form's live check; an event's own form asks its event):
-// under an edition it is named by the wiki's code, one event per wiki; else its own, with a suggestion when taken.
 async function eventAddress(q: Loose, slug: string, bad: boolean): Promise<Loose> {
   const excludeId = Number(q.exclude) || null;
   const parent: { seriesId: number | null; editionId: number | null } = { seriesId: null, editionId: null };
@@ -248,7 +230,6 @@ async function eventAddress(q: Loose, slug: string, bad: boolean): Promise<Loose
   if (seriesSlug) {
     const sr = await prisma.eventSeries.findUnique({ where: { slug: seriesSlug }, select: { id: true } });
     if (!sr) {
-      // A new series: its name must be free at the top, and anything under it is.
       const taken = L.RESERVED.has(seriesSlug) || !!(await prisma.contest.findFirst({ where: { path: `/${seriesSlug}` }, select: { id: true } }));
       return { free: !taken, path: `/${seriesSlug}/${slug}`, reason: taken ? 'series' : '' };
     }
@@ -257,7 +238,6 @@ async function eventAddress(q: Loose, slug: string, bad: boolean): Promise<Loose
     else parent.seriesId = sr.id;
   }
   if (parent.editionId) {
-    // Named by its wiki's code (/wam/2026/bn); until a wiki is chosen, only the edition's part is known.
     if (!q.wiki) return { free: true, path: await eventsLib.pathFor('…', parent) };
     const code = await eventsLib.defaultCode(String(q.wiki));
     const free = await eventsLib.slugFree(code, parent, { excludeId });
@@ -270,7 +250,6 @@ async function eventAddress(q: Loose, slug: string, bad: boolean): Promise<Loose
   return { free, path: await eventsLib.pathFor(slug, parent), reason: free ? '' : 'taken', suggestion };
 }
 
-// ── What an address under a series is ────────────────────────────────────────────────────────────
 async function resolveLevel(req: Req, reply: FastifyReply, path: string): Promise<Loose | null> {
   const segs = path.split('?')[0].split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   if (!segs.length) return null;
@@ -302,7 +281,6 @@ async function resolveLevel(req: Req, reply: FastifyReply, path: string): Promis
   return editionPage(req, s, a, 'overview', false);
 }
 
-// One person across a series or an edition (/series/wam/user/Name, /series/wam/2026/user/Name).
 async function personPage(req: Req, sSlug: string, eSlug: string | null, username: string): Promise<Loose | null> {
   const series = await prisma.eventSeries.findUnique({ where: { slug: sSlug } });
   if (!series || series.deletedAt) return null;
@@ -314,7 +292,6 @@ async function personPage(req: Req, sSlug: string, eSlug: string | null, usernam
   return { kind: 'person', series: { slug: series.slug, title: series.title }, edition: edition ? { slug: edition.slug, title: edition.title } : null, ...data };
 }
 
-// ── Organizers' actions ─────────────────────────────────────────────────────────────────────────
 async function seriesFor(req: Req, reply: FastifyReply): Promise<Loose> {
   await requireAuth(req, reply);
   const found = SLUG.test(String(req.params.series || '')) ? await prisma.eventSeries.findUnique({ where: { slug: req.params.series } }) : null;
@@ -325,7 +302,6 @@ const fail = (err: unknown) => {
   if (err instanceof L.LevelError || err instanceof S.StructureError || err instanceof InheritError) return { ok: false, danger: say(err.message, err instanceof S.StructureError ? err.params : {}) };
   throw err;
 };
-// The series and, when the address names one, its edition; 404 when either is missing, 403 when not theirs to run.
 async function levelFor(req: Req, reply: FastifyReply) {
   const sr = await seriesFor(req, reply);
   if (sr.deletedAt) throw notFound();
@@ -336,7 +312,6 @@ async function levelFor(req: Req, reply: FastifyReply) {
 }
 
 export default async function seriesRoutes(app: FastifyInstance) {
-  // An edition's impact card: what its accepted articles did afterwards (read from the wikis, after the page).
   app.get<{ Params: Loose }>('/series/:series/:edition/statistics/impact', async (req, reply) => {
     const ed = await prisma.edition.findFirst({ where: { slug: String(req.params.edition), deletedAt: null, visibility: { not: 'private' }, series: { slug: String(req.params.series), deletedAt: null, visibility: { not: 'private' } } }, select: { id: true, startDate: true } });
     if (!ed) throw notFound();
@@ -346,7 +321,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return evs.length ? impactFor(evs.map((e) => e.id), since) : { articles: 0 };
   });
 
-  // The numbers of what a series or an edition tracks, for its sources panel (asked after the page is up).
   const trackNumbers = async (req: Req, reply: FastifyReply) => {
     await requireAuth(req, reply);
     const sr = await prisma.eventSeries.findFirst({ where: { slug: String(req.params.series), deletedAt: null } });
@@ -373,12 +347,10 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return found;
   });
 
-  // /series: every series (public ones; those who may make series see all, with their tools).
   app.get('/series-list', async (req) => {
     const all = await L.listAll();
     const manager = req.permissions.has('manageAnyEvent');
     const shown = all.filter((sr) => manager || (sr.visibility === 'public' && sr.status !== 'draft'));
-    // Private editions and private or draft events stay out of the list and its numbers.
     const edIds = shown.flatMap((sr) => sr.editions.filter((e) => manager || e.visibility !== 'private').map((e) => e.id));
     const events = edIds.length ? await prisma.contest.findMany({ where: { editionId: { in: edIds }, deletedAt: null, ...(manager ? {} : { visibility: 'public', status: { not: 'draft' } }) }, select: { id: true, editionId: true, status: true, startDate: true, endDate: true } }) : [];
     const subs = events.length ? await prisma.submission.groupBy({ by: ['contestId', 'participantId'], where: { contestId: { in: events.map((c) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } }) : [];
@@ -405,7 +377,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { list, manager };
   });
 
-  // /series/:series/new-edition: the form's choices.
   app.get<{ Params: Loose; Querystring: Loose }>('/series/:series/new-edition', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -425,7 +396,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     };
   });
 
-  // A copy's choices from the new-edition form: the edition copied, the parts and events ticked, the years to move by.
   const copyArgs = async (sr: Loose, b: Loose) => {
     const list = (v: unknown) => ([] as unknown[]).concat(v ?? []);
     const source = await prisma.edition.findFirst({ where: { seriesId: sr.id, slug: String(b.from || ''), deletedAt: null } });
@@ -435,7 +405,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     const eventIds = b.eventPick ? list(b.eventIds).map(Number).filter(Number.isInteger) : null;
     return { source, args: { edition: source, slug: b.edition, title: b.title, years, parts, eventIds } };
   };
-  // A copy's summary before it is made: what will be created and every date, each to change.
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/new-edition/preview', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -449,7 +418,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     } catch (err) { return fail(err); }
   });
 
-  // A new edition: blank (copying an earlier one comes with the structure tools).
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/new-edition', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -458,7 +426,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     const b = req.body || {};
     try {
       if (b.method === 'copy') {
-        // A copy of an earlier edition: the parts ticked, its events ticked, the dates as set on its summary.
         const { source, args } = await copyArgs(sr, b);
         let dates: S.CopyDates | null = null;
         try { dates = b.dates ? JSON.parse(String(b.dates)) : null; } catch { throw new S.StructureError('A date is not valid.'); }
@@ -466,7 +433,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
         if (!req.permissions.has('approveEvents')) await prisma.edition.update({ where: { id: edition.id }, data: { approval: 'pending' } });
         return { ok: true, success: say('Edition created from {from}. Check its dates and settings before publishing.', { from: source.identifier || source.slug }), to: `/series/${sr.slug}/${edition.slug}` };
       }
-      // Blank: a completely new edition, nothing copied; the series' own events can move into it.
       const edition = await L.createEdition({ actorId: req.user!.id, series: sr, slug: b.edition, title: b.title, startDate: L.day(b.startDate), endDate: L.day(b.endDate, true) });
       if (!b.moveDirect) return { ok: true, success: say('Edition created. Add its event next.'), to: `/series/${sr.slug}/${edition.slug}` };
       const failed: string[] = [];
@@ -480,7 +446,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     } catch (err) { return fail(err); }
   });
 
-  // A new series (stewards, global sysops, local admins and superusers: importEvents).
   app.post<{ Body: Loose }>('/series', async (req, reply) => {
     await requireAuth(req, reply);
     if (!req.permissions.has('importEvents')) throw forbidden();
@@ -493,7 +458,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     }
   });
 
-  // Is this address free? ?kind=series&slug=….
   app.get<{ Querystring: Loose }>('/address', async (req, reply) => {
     await requireAuth(req, reply);
     const slug = String(req.query.slug || '').trim().toLowerCase();
@@ -504,7 +468,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { free: !bad && !taken, path: `/${slug}`, reason: bad ? 'form' : taken ? 'taken' : '' };
   });
 
-  // The series' details (settings form, or an inline edit on its page).
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/update', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -514,7 +477,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Saved.') };
   });
 
-  // An edition's details.
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/:edition/update', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -539,7 +501,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
       if (groups !== undefined) data.organizingCommunity = groups;
       if (b.visibility !== undefined) data.visibility = ['public', 'unlisted', 'private'].includes(b.visibility) ? b.visibility : 'public';
       if (b.status !== undefined && ['draft', 'planned', 'upcoming', 'active', 'completed', 'cancelled'].includes(b.status) && edition.status !== 'archived') data.status = b.status;
-      // A new address: the edition and every event in it move there (the old address stops).
       const newSlug = String(b.slug || '').trim().toLowerCase();
       let moved = '';
       if (newSlug && newSlug !== edition.slug) {
@@ -562,7 +523,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Saved.') };
   });
 
-  // An edition or a direct event moved up or down, or made the featured one.
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/order', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -592,7 +552,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // People of a series and its editions: a role on one level, optionally for everything below it.
   async function peopleScope(req: Req, reply: FastifyReply) {
     const sr = await seriesFor(req, reply);
     const eds = await prisma.edition.findMany({ where: { seriesId: sr.id, deletedAt: null }, select: { id: true, slug: true, seriesId: true } });
@@ -634,7 +593,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Role removed.') };
   });
 
-  // Tells the previous edition's participants (and reviewers) that this edition is open, by bell.
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/:edition/invite', { config: { rateLimit: { max: 5, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -658,7 +616,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { ok: true, success: say('{n} people from {edition} were told.', { n: ids.length, edition: prev.identifier || prev.slug }) };
   });
 
-  // Settings a series or an edition gives the events below (locked, default or optional).
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/settings', async (req, reply) => {
     const { sr, runsSeries, editionIds } = await peopleScope(req as Req, reply);
     const b = req.body || {};
@@ -678,7 +635,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     } catch (err) { return fail(err); }
   });
 
-  // Tracking on a series or an edition: one box per kind (code lines, a CampWiz category); a link's own site wins.
   const trackAdd = async (req: Req, reply: FastifyReply) => {
     const { sr, edition } = await levelFor(req, reply);
     const level = edition ? 'edition' : 'series';
@@ -712,7 +668,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
   app.post('/series/:series/track/:id/remove', (req, reply) => trackRemove(req as Req, reply));
   app.post('/series/:series/:edition/track/:id/remove', (req, reply) => trackRemove(req as Req, reply));
 
-  // Archive a series or an edition (with its finished events), or take it out of the archive.
   const archiving = (on: boolean) => async (req: Req, reply: FastifyReply) => {
     const { level } = await levelFor(req, reply);
     try {
@@ -726,7 +681,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
   app.post('/series/:series/:edition/archive', (req, reply) => archiving(true)(req as Req, reply));
   app.post('/series/:series/:edition/unarchive', (req, reply) => archiving(false)(req as Req, reply));
 
-  // Delete a series or an edition (Zury administrators): an empty one, or with everything inside once its address is typed.
   const deleting = async (req: Req, reply: FastifyReply) => {
     const { sr, edition, level } = await levelFor(req, reply);
     if (!req.permissions.has('deleteAnything')) throw forbidden();
@@ -740,7 +694,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
   app.post('/series/:series/delete', (req, reply) => deleting(req as Req, reply));
   app.post('/series/:series/:edition/delete', (req, reply) => deleting(req as Req, reply));
 
-  // An event out of a series or edition, keeping everything it has: directly under the series, or standalone.
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/detach', async (req, reply) => {
     const r = req as Req;
     const sr = await seriesFor(r, reply);
@@ -753,7 +706,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     } catch (err) { return fail(err); }
   });
 
-  // An edition that follows a Feather umbrella: its sync turned on or off, or the umbrella let go (its events stay).
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/:edition/feather/:what', async (req, reply) => {
     const { edition } = await levelFor(req as Req, reply);
     if (!edition) throw notFound();
@@ -774,7 +726,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     return { ok: true, success: say(on ? 'Sync with Feather is on.' : 'Sync with Feather is off. Everything brought in stays.') };
   });
 
-  // Every followed Fountain editathon of the series' or edition's events brought up to date, in the background.
   const fountainSync = async (req: Req, reply: FastifyReply) => {
     const { sr, edition } = await levelFor(req, reply);
     const r = await fountain.syncLevel({ actorId: req.user!.id, ...(edition ? { editionId: edition.id } : { seriesId: sr.id }) });
@@ -783,7 +734,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
   app.post('/series/:series/fountain-sync', (req, reply) => fountainSync(req as Req, reply));
   app.post('/series/:series/:edition/fountain-sync', (req, reply) => fountainSync(req as Req, reply));
 
-  // Events brought into an edition from Fountain or Feather: one link per line (a Feather umbrella brings all its contests).
   app.post<{ Params: Loose; Body: Loose }>('/series/:series/:edition/fountain', async (req, reply) => {
     await requireAuth(req, reply);
     if (!req.permissions.has('importEvents')) throw forbidden();
@@ -810,7 +760,6 @@ export default async function seriesRoutes(app: FastifyInstance) {
     };
   });
 
-  // A tracked Fountain editathon of a series or an edition becomes one of its events (and is no longer only tracked).
   const trackImport = async (req: Req, reply: FastifyReply) => {
     const { sr, edition } = await levelFor(req, reply);
     const level = edition ? 'edition' : 'series'; const levelId = edition ? edition.id : sr.id;

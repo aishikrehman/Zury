@@ -1,11 +1,8 @@
-// The Patrol room's article watch: an event's entered articles (and photo files) checked against their
-// wikis now — deleted, turned into a redirect, moved, much shorter or much longer since the decision — and
-// their words and revisions brought up to date where the event's rule lets them follow the wiki.
 import { prisma } from '@zury/db';
 import { wikiApi, urls, wordCount, entryMetadata, notification, participation, eventTypes, articleWatch, eventContext } from '@zury/core';
 import type { Loose } from '@zury/core';
 
-const SHRINK = 0.2; // a fall of a fifth or more in words after the decision is worth a look
+const SHRINK = 0.2;
 const DECIDED = ['approved', 'rejected', 'disqualified'];
 const WORDS_AT = ['deadline', 'event', 'reviews', 'review', 'submit', 'always'];
 const UNDECIDED = { notIn: [...DECIDED, 'withdrawn'] };
@@ -23,7 +20,6 @@ function pinTime(contest: Loose, wordsAt: string): Date | null {
   return t ? new Date(t) : null;
 }
 
-/** What the Patrol room lists for an entry: its open flags. */
 export function flagsOf(s: Loose): string[] {
   const w = parse(s.metadata).watch || {};
   const out: string[] = [];
@@ -40,7 +36,6 @@ async function pageInfo(wiki: string, ids: number[]): Promise<Map<number, Loose>
   return out;
 }
 
-// The page's last revision at or before a time, with its text.
 async function revisionAt(wiki: string, pageId: number, when: Date) {
   const data = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', pageids: String(pageId), rvstart: new Date(when).toISOString(), rvdir: 'older', rvlimit: '1', rvprop: 'ids|size|timestamp|content', rvslots: 'main' });
   const r = data.query?.pages?.[0]?.revisions?.[0];
@@ -48,7 +43,6 @@ async function revisionAt(wiki: string, pageId: number, when: Date) {
   return { revid: r.revid as number, size: r.size as number, timestamp: r.timestamp as string, text: (r.slots?.main?.content || '') as string };
 }
 
-// Words the participant added between the event's start and end, their own edits only.
 async function ownWordsDuring({ wiki, pageId, contest, participantId }: { wiki: string; pageId: number; contest: Loose; participantId: number }): Promise<number | null> {
   const user = await prisma.user.findUnique({ where: { id: participantId }, select: { username: true } });
   if (!user) return null;
@@ -74,7 +68,6 @@ async function ownWordsDuring({ wiki, pageId, contest, participantId }: { wiki: 
   return Math.max(0, total);
 }
 
-/** Checks the entries of one event (or only ids); returns how many changed. */
 export async function checkEvent(contest: Loose, settings: Loose, { force = false, ids = null as number[] | null, recount = false } = {}): Promise<number> {
   const live = articleWatch.running(contest);
   const { ownWords, wordsAt } = ruleOf(settings);
@@ -215,13 +208,9 @@ export async function checkEvent(contest: Loose, settings: Loose, { force = fals
   return changed;
 }
 
-const AFTER_END_DAYS = 60; // deletion and move checks go on this long after an event ends
+const AFTER_END_DAYS = 60;
 
 let progress: { events: number; done: number; words: number; startedAt: string; finishedAt: string | null } | null = null;
-/**
- * Every half hour: running events, events that ended in the last AFTER_END_DAYS, and older ones whose
- * reviews are not all done yet (not archived). recount: every article read again (the admin's "update now").
- */
 export async function sweep({ recount = false } = {}): Promise<number> {
   const since = new Date(Date.now() - AFTER_END_DAYS * 86400000);
   const events = await prisma.contest.findMany({
@@ -231,7 +220,6 @@ export async function sweep({ recount = false } = {}): Promise<number> {
   let total = 0;
   if (recount) progress = { events: events.length, done: 0, words: 0, startedAt: new Date().toISOString(), finishedAt: null };
   for (const { settings, ...contest } of events as Loose[]) {
-    // Older than AFTER_END_DAYS: only events whose words follow the reviews, never the others' settled counts.
     const old = contest.endDate && new Date(contest.endDate) < since;
     if (settings && (!old || ['reviews', 'review', 'always'].includes(ruleOf(settings).wordsAt))) {
       try {
@@ -247,11 +235,9 @@ export async function sweep({ recount = false } = {}): Promise<number> {
 }
 
 let recounting: Promise<unknown> | null = null;
-/** The admin's "update now": started in the background; false when one is already running. */
 export function recountAll(): boolean {
   if (recounting) return false;
   recounting = sweep({ recount: true }).catch((err) => { console.error(`Word recount failed: ${(err as Error).message}`); }).finally(() => { recounting = null; });
   return true;
 }
-/** How far the admin's recount is (null: none since the server started). */
 export const recountProgress = () => (progress ? { ...progress, running: !!recounting } : null);

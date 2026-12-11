@@ -45,7 +45,6 @@ const hub = computed(() => {
 });
 const reviewsOf = (x: any) => (me.value && x.id === me.value.id ? `${base.value}/review` : `${base.value}/patrol?view=log&kind=review&q=${encodeURIComponent(x.username)}`);
 
-// The reviewers as a CSV file (the same columns).
 function csv() {
   if (!hub.value) return;
   const cell = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
@@ -165,6 +164,5 @@ const onSubmit = submitter(async () => { await load(); });
 </template>
 
 <style>
-/* On a narrow phone the three views' tabs keep their icons (the name is the tab's tooltip). */
 @media (max-width: 419.98px) { .z-hub-tab-l { display: none; } }
 </style>

@@ -1,6 +1,3 @@
-// The jury's review window as an API: everything the window shows for one entry, the live counts, the
-// entry picker, and the actions (save a review, keep under consideration, hand over, undo, award category).
-// Answering with JSON instead of rendering and redirecting: the Vue window stays in place.
 import crypto from 'crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
@@ -20,39 +17,29 @@ export const notFound = (what = 'Submission Not Found') => new HttpError(404, wh
 
 export type Req = FastifyRequest<{ Params: { id: string; sid?: string }; Querystring: Loose; Body: Loose }>;
 
-// A finished, archived or cancelled event is over: no reviewing, appealing or patrolling (a superuser
-// may still tidy up).
 export function notOver(c: EventContext): void {
   const ev = c.effectiveContest || c.contest;
   if (['completed', 'archived', 'cancelled'].includes(ev.status) && !c.permissions.has('deleteAnything')) throw new HttpError(409, 'This event is over: it can no longer change.');
 }
 
-// The event, for someone signed in, where entries are taken.
-// { entries: false } for the routes left open to every event; { closed: true } for the ones the
-// CLOSED_POST guard covers (every POST under /review).
 export async function load(req: Req, reply: unknown, { write = false, entries = true, closed = req.method === 'POST' } = {}): Promise<EventContext> {
   await requireAuth(req, reply as never);
-  // The wiki part in view comes as ?scope=<code> (?wiki= is the window's wiki filter).
   const c = await byId(req.subject, Number(req.params.id), typeof req.query.scope === 'string' ? req.query.scope : null);
   if (!c || (entries && !eventTypes.takesEntries(c.contest.type))) throw notFound('Event Not Found');
   req.permissions = c.permissions;
   if (closed) notOver(c);
-  // An event reviewed on Feather or Fountain is not reviewed here.
   const from = c.syncFrom || c.linkedFrom;
   if (write && from) throw new HttpError(409, `This event is reviewed on ${from === 'feather' ? 'Feather' : 'Fountain'}. Turn the sync off to review here.`);
   return c;
 }
 
-// The review window's address for an entry's article preview (the wiki part kept).
 const previewPath = (c: EventContext, id: number) => `/api/events/${c.contest.id}/review/${id}/preview${c.wikiScope ? `?scope=${encodeURIComponent(c.wikiScope.code)}` : ''}`;
 
-// Text made here in the reader's language.
 export function helpersFor(req: FastifyRequest) {
   const code = languageFor(req);
   return i18n.helpers(code, dictionary(code), viewerZone(req));
 }
 
-// An HTML page as Express sends one: its type, a weak ETag, and "not modified" when the browser has it.
 function sendHtml(req: FastifyRequest, reply: FastifyReply, html: string, headers: Record<string, string> = {}) {
   for (const [k, v] of Object.entries(headers)) reply.header(k, v);
   const body = Buffer.from(html, 'utf8');
@@ -64,7 +51,6 @@ function sendHtml(req: FastifyRequest, reply: FastifyReply, html: string, header
   return reply.send(body);
 }
 
-// Wikis this person may judge in this event; null means every wiki.
 export function judgedWikis(c: EventContext): string[] | null {
   if (c.wikiScope) return c.permissions.has(REVIEW_PERMISSION) ? [c.wikiScope.wiki] : [];
   if (c.eventWikis.length <= 1 || c.scope.global.has(REVIEW_PERMISSION)) return c.permissions.has(REVIEW_PERMISSION) ? null : [];
@@ -72,7 +58,6 @@ export function judgedWikis(c: EventContext): string[] | null {
 }
 export const canJudge = (c: EventContext, submission: Loose) => { const w = judgedWikis(c); return w === null || w.includes(submission.wiki); };
 
-// The window's filters, from the address (and, on a verdict, from the form's "filters").
 export function reviewFilters(query: Loose, body: Loose | null = null) {
   const src: Loose = { ...query, ...(body && typeof body.filters === 'string' ? Object.fromEntries(new URLSearchParams(body.filters)) : {}) };
   return {
@@ -116,7 +101,6 @@ export function filterQuery(f: Filters, extra: Record<string, string | number> =
 const anyFilter = (f: Filters) => !!(f.held || f.participantId || f.q || f.minWords || f.maxWords || f.wiki || f.status || f.reviews || f.checks || (f.by || []).length || f.from || f.to);
 
 const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
-// A queue row for the list: what the list shows of its details (a photo's thumbnail, a hold).
 export function slim(row: Loose): Loose {
   if (!row || !('metadata' in row)) return row;
   const { metadata, ...rest } = row;
@@ -125,7 +109,6 @@ export function slim(row: Loose): Loose {
   return { ...rest, source: m.source ?? (m.auto ? 'auto' : null), thumb: f.thumbUrl ? { thumbUrl: f.thumbUrl, width: f.width ?? null, url: f.url ?? null } : null, hold: m.hold && m.hold.at ? { by: m.hold.by, at: m.hold.at } : null };
 }
 
-// Has the page changed on its wiki since the entry's revision? (Only once the event is over; kept a minute.)
 const lastRevs = new Map<string, { at: number; last: number }>();
 async function revChanged(c: EventContext, entry: Loose | null): Promise<boolean> {
   const over = c.contest.endDate && new Date(c.contest.endDate) < new Date();
@@ -144,7 +127,6 @@ async function revChanged(c: EventContext, entry: Loose | null): Promise<boolean
   return !!(last && last !== entry.revId);
 }
 
-// Entries brought in with little data (e.g. from Fountain): the page's details are fetched once, in the background.
 function fillMetadata(c: EventContext, entry: Loose) {
   if (entry.entryType !== 'article') return;
   const m0 = parse(entry.metadata);
@@ -156,17 +138,13 @@ function fillMetadata(c: EventContext, entry: Loose) {
   }).catch(() => null);
 }
 
-// The settings the window reads (the whole row stays with organizers, as on the event's own API).
 const WINDOW_SETTINGS = ['reviewMethod', 'reviewAssignment', 'requiredReviews', 'passScore', 'scoreMin', 'scoreMax', 'secretBallot', 'wordCountEnabled', 'roundsOn', 'roundPaused', 'roundJurors', 'roundNote', 'currentRound', 'appealsEnabled'];
 const pickSettings = (s: Loose) => Object.fromEntries(WINDOW_SETTINGS.map((k) => [k, s[k] ?? null]));
 
-/** Everything the review window shows. */
 export async function windowData(c: EventContext, user: Loose, session: Loose, query: Loose): Promise<Loose> {
-  // A ranking round has its own board.
   if (c.settings.reviewMethod === 'rank') {
     if (!c.permissions.has('reviewEvent')) throw forbidden();
     const board = await ranking.rankBoard(c.contest, c.settings, user as { id: number });
-    // Secret judging: no file names on the board (the page calls them by number).
     const blind = eventContext.blindFor(c.permissions, c.contest, c.eventSettings);
     if (blind) board.entries.forEach((e) => { e.title = ''; });
     return { rank: true, board, blind, reviewsLocked: eventContext.reviewsLocked(c.effectiveContest || c.contest, c.eventSettings), settings: pickSettings(c.settings), roundNow: c.roundNow, permissions: [...c.permissions].sort() };
@@ -175,7 +153,6 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
   if (wikis && !wikis.length) throw forbidden();
   const after = Number(query.after) || 0;
   const filters = reviewFilters(query);
-  // "Go to": an entry by its number or title, among the ones this person may judge.
   if (typeof query.go === 'string' && query.go.trim()) {
     const go = query.go.trim().replace(/^#/, '');
     const found = await prisma.submission.findFirst({
@@ -184,7 +161,6 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     });
     return { go: found ? found.id : null, query: filterQuery(filters, found ? { entry: found.id } : {}), ...(found ? {} : { warning: { text: 'No entry matches “{q}”.', params: { q: go.slice(0, 80) } } }) };
   }
-  // Organizers may look at the queue as one reviewer sees it (read-only).
   const asId = Number(query.as) || 0;
   const canViewAs = c.permissions.has('manageEvent') || c.permissions.has('assignJury');
   const viewer = asId && canViewAs ? await prisma.user.findUnique({ where: { id: asId }, select: { id: true, username: true } }) : null;
@@ -192,26 +168,22 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
   const q = await svc.queue({ contestId: c.contest.id, settings: c.eventSettings, jurorId: viewer ? viewer.id : user.id, wikis: viewer ? null : wikis, after, filters });
   const id = Number(query.entry) || q.nextId;
   const nextIds = id ? (() => { const at = q.ids.indexOf(id); return at >= 0 ? q.ids.slice(at + 1, at + 3) : q.ids.filter((x) => x !== id).slice(0, 2); })() : [];
-  // The previews of this entry and the next few are built ahead of time.
   if (id) { const at = q.ids.indexOf(id); reviewPages.warmPreviews(c.contest.id, [id, ...(at >= 0 ? q.ids.slice(at + 1, at + 6) : q.ids.slice(0, 5)), ...(at > 0 ? [q.ids[at - 1]] : [])], c.settings); }
   const entry: Loose | null = id ? await svc.entryForReview(c.contest.id, id) : null;
   if (entry && !canJudge(c, entry)) throw notFound();
   if (entry) fillMetadata(c, entry);
   const filtered = anyFilter(filters);
-  // The entry list: the queue's first 300 (this entry kept in while nothing is filtered).
   const ids = q.ids.slice(0, 300);
   if (entry && !filtered && !ids.includes(entry.id)) ids.unshift(entry.id);
   const rowSelect = { id: true, title: true, wiki: true, wordCount: true, submittedAt: true, status: true, metadata: true, participant: { select: { username: true } }, _count: { select: { reviews: true } } };
   const rows = ids.length ? await prisma.submission.findMany({ where: { id: { in: ids } }, select: rowSelect }) : [];
   const rowById = new Map(rows.map((r) => [r.id, r]));
   const pickList: Loose[] = ids.map((x) => rowById.get(x)).filter(Boolean) as Loose[];
-  // Entries a reviewer is considering leave the queue, but stay in sight at its foot.
   if (!filtered) {
     const heldRows = await prisma.submission.findMany({ where: { contestId: c.contest.id, status: { in: OPEN }, metadata: { contains: '"hold":{' }, id: { notIn: pickList.map((r) => r.id) }, ...(wikis && { wiki: { in: wikis } }) }, select: rowSelect, orderBy: { id: 'asc' }, take: 100 }).catch(() => []);
     pickList.push(...heldRows.filter((r) => svc.holdOf(r)));
   }
   const pickLocks = await svc.locksAmong(ids, user.id).catch(() => new Map<number, string>());
-  // Open appeals this person can settle.
   const openAp = c.settings.appealsEnabled || (await prisma.appeal.count({ where: { contestId: c.contest.id, status: 'open' } }).catch(() => 0)) ? (await svc.appeals(c.contest.id).catch(() => [] as Loose[])).filter((a: Loose) => a.status === 'open') : [];
   const mineAp: { a: Loose; r: Loose }[] = [];
   for (const a of openAp) {
@@ -226,7 +198,6 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     prisma.reviewAssignment.findMany({ where: { contestId: c.contest.id, jurorId: meId, submission: { status: { notIn: ['withdrawn'] } } }, orderBy: { createdAt: 'asc' }, take: 500, select: { createdAt: true, submission: { select: { id: true, title: true, status: true, wiki: true, metadata: true, participant: { select: { username: true } }, reviews: { where: { jurorId: meId }, select: { decision: true } } } } } }).catch(() => []),
     prisma.review.groupBy({ by: ['decision'], where: { contestId: c.contest.id, jurorId: meId }, _count: { _all: true } }).catch(() => []),
   ]);
-  // Each assigned entry's due time (the event's "due within N days" rule): when, and whether it is past.
   const dueN = assignment.dueDays(c.eventSettings);
   const assignedList: Loose[] = asg.filter((a) => !a.submission.reviews.length && OPEN.includes(a.submission.status))
     .map((a) => ({ ...a.submission, due: assignment.dueAt(a.createdAt, dueN), late: assignment.overdue(a.createdAt, dueN) }));
@@ -264,7 +235,6 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
   const rules = participation.read(c.eventSettings || {}).rules;
   const org = c.scope.permissions.has('manageEvent');
   const showActivity = !hidden && (org ? true : rules.stats === 'anyone' || rules.stats === 'reviewers');
-  // The entry's final value: organizers always; reviewers when an organizer set it by hand (with the jury's beside it).
   const ov = entry ? svc.overrideOf(entry) : null;
   const finalBox = entry && (org || (ov && !hidden)) ? {
     status: entry.status,
@@ -304,13 +274,11 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     blocked,
     entry,
     final: finalBox,
-    // Why it was submitted for someone else is for the organizers only.
     meta: entry ? (({ behalf, ...m }: Loose) => (behalf && org ? { ...m, behalf } : m))(parse(entry.metadata)) : null,
     preview: entry && !['file', 'item', 'property', 'lexeme'].includes(entry.entryType) && urls.dbnameToHost(entry.wiki) ? previewPath(c, entry.id) : null,
     nextPreviews: nextIds.map((n) => previewPath(c, n)),
     validation: entry ? parse(entry.validation) : null,
     mine: entry ? entry.reviews.find((r: Loose) => r.jurorId === user.id) || null : null,
-    // Secret ballot: other reviews stay hidden from reviewers until the entry is decided.
     others: entry && !hidden && !(c.eventSettings.secretBallot && OPEN.includes(entry.status) && !c.scope.permissions.has('manageEvent')) ? entry.reviews.filter((r: Loose) => r.jurorId !== user.id) : [],
     scheme: svc.markScheme(c.eventSettings),
     required: Math.max(1, c.eventSettings.requiredReviews || 1),
@@ -333,13 +301,11 @@ export const say = (text: string, params: Loose = {}) => ({ text, params });
 export default async function reviewRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/review', async (req, reply) => {
     const c = await load(req as Req, reply);
-    // Reviewed on Feather or Fountain: the window does not open; the entries page instead.
     const from = c.syncFrom || c.linkedFrom;
     if (from) return { redirect: `${c.base}/submissions`, warning: { text: 'This event is reviewed on {name}. Turn the sync off to review here.', params: { name: from === 'feather' ? 'Feather' : 'Fountain' } } };
     return windowData(c, req.user!, req.session, req.query);
   });
 
-  // Live: the window asks every few seconds how things stand (counts, this entry).
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/review/live', async (req, reply) => {
     const c = await load(req as Req, reply);
     const wikis = judgedWikis(c);
@@ -363,7 +329,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return out;
   });
 
-  // The entry picker: the queue in its order, searched by title, a page at a time (kept 30 s per person and filter).
   const pickerQueues = new Map<string, { at: number; q: Loose }>();
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/review/entries', async (req, reply) => {
     const c = await load(req as Req, reply);
@@ -387,7 +352,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     };
   });
 
-  // A verdict: the review is saved and the entry decided once it has the reviews it needs.
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     const id = sid(req as Req);
@@ -398,7 +362,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     const marks: Loose = {};
     for (const [k, v] of Object.entries(body)) if (k.startsWith('mark:')) marks[k.slice(5)] = v;
     svc.releaseLock(id, req.user!.id).catch(() => null);
-    // For "Undo": what this reviewer's review of the entry was before (none, or its fields).
     const before = entry.reviews.find((r) => r.jurorId === req.user!.id) || null;
     let result;
     try {
@@ -420,7 +383,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, status: result.status, decision: body.decision, query: filterQuery(filters, { after: id }) };
   });
 
-  // Under consideration (on hold): kept by one reviewer for a few days, or let go.
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/hold', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     const id = sid(req as Req);
@@ -429,7 +391,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     const entry = await svc.entryForReview(c.contest.id, id);
     if (!entry || !canJudge(c, entry)) throw notFound();
     const m = parse(entry.metadata);
-    // Someone else's hold that has lapsed counts as none.
     if (m.hold && !svc.holdOf(entry) && m.hold.byId !== user.id) delete m.hold;
     const release = !!m.hold;
     const organizer = c.permissions.has('manageEvent') || c.permissions.has('manageAppeals');
@@ -470,7 +431,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Handed over; they have been told.'), query: `after=${id}` };
   });
 
-  // A ranking round: this reviewer's order of all the round's photos (order: the entries' numbers, best first).
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/rank', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     if (!c.permissions.has('reviewEvent') || c.settings.reviewMethod !== 'rank') throw forbidden();
@@ -483,7 +443,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     }
   });
 
-  // Undo the last decision (within 30 seconds): the earlier review comes back, or none.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/undo', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     const last = req.session.lastReview as Loose | undefined;
@@ -497,14 +456,12 @@ export default async function reviewRoutes(app: FastifyInstance) {
     }
     const s = await prisma.submission.findUnique({ where: { id: last.id } });
     const left = await prisma.review.findMany({ where: { submissionId: last.id }, orderBy: { createdAt: 'asc' } });
-    // No review left: the entry goes back to exactly how it was (e.g. validated).
     const nextState = left.length ? svc.decide(left, c.eventSettings) : { status: last.status || 'pending', score: null };
     if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: svc.settled(s, nextState, c.eventSettings) });
     await audit.record({ actorId: req.user!.id, contestId: c.contest.id, action: 'review.undone', entityType: 'Submission', entityId: last.id, details: { title: last.title } });
     return { ok: true, success: say('Undone.'), query: `entry=${last.id}` };
   });
 
-  // A reviewer declares a conflict of interest with the entry's participant (with a reason); their queue moves on.
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/conflict', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     const id = sid(req as Req);
@@ -524,7 +481,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Conflict of interest noted; the entry goes to another reviewer.'), query: filterQuery(filters, { after: id }) };
   });
 
-  // Organizers: the entry's final score and/or decision set by hand, with a reason; or taken back to the jury's.
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/override', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     if (!c.permissions.has('manageEvent')) throw forbidden();
@@ -546,7 +502,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, success: say(remove ? 'Back to the jury’s value.' : 'Set by hand.') };
   });
 
-  // Photo events: a reviewer moves an entry to another award category (or back to none).
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/award', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     const id = sid(req as Req);
@@ -562,7 +517,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, award: chosen };
   });
 
-  // What the window shows beside an entry, made from its wiki. The article and the wikitext are whole pages for the window's frame.
   type R = { Params: { id: string; sid: string }; Querystring: Loose };
   const entryOf = async (c: EventContext, req: Req) => prisma.submission.findFirst({ where: { id: sid(req), contestId: c.contest.id } });
 
@@ -602,13 +556,11 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return data;
   });
 
-  // Many entries at once (the list's ticked lines, or one line's own button with ?one=): one decision, comment and marks.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/bulk', async (req, reply) => {
     const c = await load(req as Req, reply, { write: true });
     const body = { ...(req.body || {}) };
     const t = helpersFor(req).t;
     if (req.query.one) body.ids = [req.query.one];
-    // A rejection from the list needs a reason; the chosen one is used, else a plain one.
     if (body.decision === 'reject' && !String(body.comment || '').trim()) body.comment = t('Not accepted in quick review.');
     const marks: Loose = {};
     for (const [k, v] of Object.entries(body)) if (k.startsWith('mark:')) marks[k.slice(5)] = v;
@@ -619,7 +571,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: !problems.length, saved, message, ...(message && { [kind]: say(message) }) };
   });
 
-  // Photo events: a reviewer's favourites.
   app.post<R & { Body: Loose }>('/events/:id/review/:sid/fave', async (req, reply) => {
     const c = await load(req as Req, reply);
     const id = sid(req as Req);
@@ -630,7 +581,6 @@ export default async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, on };
   });
 
-  // A reviewer reports a problem with an entry (copyright, not the photographer's, out of scope…) to the organizers.
   app.post<R & { Body: Loose }>('/events/:id/review/:sid/flag', async (req, reply) => {
     const c = await load(req as Req, reply);
     const id = sid(req as Req);

@@ -14,7 +14,6 @@ import { text } from '@/lib/shell';
 const { data: d, error, go, onClick } = useAdmin((route) => `/api/admin/activity?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
 setTitle(`${t('Activity')} — ${t('Administration')} — Zury`);
 
-// What each kind of thing looks like.
 const ICON: Record<string, string> = {
   contest: 'calendar-event', event: 'calendar-event', submission: 'file-text', review: 'eye-check', reminder: 'bell', user: 'user', series: 'stack-2',
   edition: 'calendar-stats', session: 'presentation', message: 'mail', site: 'settings', scopeRole: 'shield', assignments: 'arrows-shuffle', rounds: 'list-numbers',
@@ -22,7 +21,6 @@ const ICON: Record<string, string> = {
 };
 const kindOf = (a: string) => a.split('.')[0];
 const iconOf = (a: string) => ICON[kindOf(a)] || 'point';
-// The filter: every kind (submission.…), then each action, with how many.
 const options = computed<[string, string][]>(() => {
   const kinds = new Map<string, number>();
   for (const [a, n] of (d.value?.kinds || []) as [string, number][]) kinds.set(kindOf(a) + '.', (kinds.get(kindOf(a) + '.') || 0) + n);
@@ -30,7 +28,6 @@ const options = computed<[string, string][]>(() => {
     ...[...kinds].map(([k, n]) => [k, `${k}… (${fmt(n)})`] as [string, string]),
     ...((d.value?.kinds || []) as [string, number][]).map(([a, n]) => [a, `${a} (${fmt(n)})`] as [string, string])];
 });
-// A few words from the details: titles, notes, counts.
 function gist(x: unknown): string {
   if (x == null) return '';
   if (typeof x !== 'object') return String(x).slice(0, 120);

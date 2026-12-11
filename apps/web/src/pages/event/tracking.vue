@@ -21,7 +21,6 @@ const on = computed<string[]>(() => (d.value ? [d.value.tracking.participants &&
 const tiles = computed(() => (d.value ? [['Contributions', d.value.summary.total, 'edit'], ['New pages', d.value.summary.newPages, 'file-plus'], ['Bytes added', d.value.summary.added ?? d.value.summary.bytes, 'plus'], ['Contributors', d.value.summary.contributors, 'users']] as [string, number, string][] : []));
 const csvUrl = computed(() => apiFor(props.event as any, '/tracking/contributions.csv'));
 
-// The whole ranking, a page at a time: sorted by a column (again: the other way), searched by name, one wiki or all.
 const rk = ref<any | null>(null);
 const rq = ref({ sort: 'edits', dir: 'desc', page: 1, q: '', wiki: '' });
 const COLS: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['net', 'Net bytes'], ['newPages', 'New pages']];
@@ -29,7 +28,7 @@ let asked = 0;
 async function loadRanking() {
   const mine = ++asked;
   const qs = new URLSearchParams(Object.entries(rq.value).filter(([, v]) => v !== '' && v !== 1).map(([k, v]) => [k, String(v)]));
-  try { const r = await api(apiFor(props.event as any, `/org/tracking/people${qs.toString() ? '?' + qs : ''}`)); if (mine === asked) rk.value = r; } catch { /* the list stays as it was */ }
+  try { const r = await api(apiFor(props.event as any, `/org/tracking/people${qs.toString() ? '?' + qs : ''}`)); if (mine === asked) rk.value = r; } catch {}
 }
 function sortBy(k: string) {
   rq.value = { ...rq.value, sort: k, dir: rq.value.sort === k ? (rq.value.dir === 'desc' ? 'asc' : 'desc') : k === 'username' ? 'asc' : 'desc', page: 1 };

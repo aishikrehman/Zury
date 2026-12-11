@@ -31,8 +31,7 @@ function linkFor(k: string): string {
 }
 const svgHref = computed(() => (d.value ? `${d.value.src}${d.value.src.includes('?') ? '&' : '?'}download=1` : ''));
 
-// ---- Downloads, drawn in the browser: the SVG at print quality, saved as a PDF (A4, one page) or a PNG.
-const WIDTH = 3508; // A4 at 300 dpi
+const WIDTH = 3508;
 function draw(): Promise<HTMLCanvasElement> {
   return new Promise((ok, fail) => {
     const el = img.value;
@@ -60,7 +59,6 @@ function save(blob: Blob, name: string) {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
-// A PDF with one page the size of the certificate (A4 wide side 842 pt) showing one JPEG.
 function pdf(jpeg: Uint8Array, pxW: number, pxH: number): Blob {
   const W = 842;
   const H = Math.round(((W * pxH) / pxW) * 100) / 100;
@@ -97,7 +95,6 @@ async function run(kind: 'pdf' | 'png') {
       save(pdf(jpeg, c.width, c.height), name + '.pdf');
     }
   } catch {
-    // The browser would not draw it (very old ones): fall back to its own print to PDF.
     window.print();
   } finally {
     busy.value = '';
@@ -157,7 +154,6 @@ onMounted(async () => {
 .cert-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; margin: 1.25rem auto 2rem; padding: 0 1rem; }
 .cert-id { font-size: .8rem; color: var(--zury-secondary); }
 @page { size: A4 landscape; margin: 0; }
-/* Printed: the certificate alone (the site's frame around it stays off the page). */
 @media print {
   body:has(.cert-wrap) { background: #fff; }
   body:has(.cert-wrap) * { visibility: hidden; }

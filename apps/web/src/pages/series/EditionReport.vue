@@ -8,7 +8,6 @@ import { computed, onMounted, onUnmounted } from 'vue';
 import { t, tn, fmt, fd } from './srcKit';
 
 const props = defineProps<{ v: any }>();
-// Without the site's frame, as a layout-less page.
 onMounted(() => document.documentElement.classList.add('z-bare'));
 onUnmounted(() => document.documentElement.classList.remove('z-bare'));
 

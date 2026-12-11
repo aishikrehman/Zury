@@ -1,4 +1,3 @@
-// Series and editions: who runs them, their editions with numbers, and the numbers themselves.
 import type { FastifyRequest } from 'fastify';
 import { prisma, Prisma } from '@zury/db';
 import { organizers, audit, eventContext } from '@zury/core';
@@ -15,10 +14,8 @@ export const CARD_SELECT = {
   wikis: { where: { status: { not: 'pending' } }, select: { wiki: true, code: true, fountainCode: true, fountainAuto: true, fountainTrackOnly: true, featherCode: true, featherAuto: true, featherTrackOnly: true }, orderBy: { code: 'asc' as const } },
 } as const;
 
-// Names that can't be a series.
 export const RESERVED = eventContext.RESERVED;
 
-// ── Who runs a series or an edition ─────────────────────────────────────────────────────────────
 
 export const ROLES = ['organizer', 'member'];
 export class LevelError extends Error {
@@ -56,9 +53,7 @@ export async function canSeeEdition(req: FastifyRequest, edition: Loose): Promis
   return byGroup(req.user.id, { edition: (await groupsOf(edition)) as Loose });
 }
 
-// ── Editions ────────────────────────────────────────────────────────────────────────────────────
 
-/** The status an edition shows: with one event, that event's; with several, from theirs. Archived stays archived. */
 export function editionStatus(e: Loose, events: Loose[] | null | undefined): string {
   if (e.status === 'archived' || !events || !events.length) return e.status;
   if (events.length === 1) return events[0].status;
@@ -73,7 +68,6 @@ export function editionStatus(e: Loose, events: Loose[] | null | undefined): str
 
 export const when = (e: Loose): number => (e.startDate ? new Date(e.startDate).getTime() : 0) || (e.year ? Date.UTC(e.year, 0, 1) : 0) || Number.parseInt(e.slug, 10) || 0;
 
-/** A series' editions (its order, else newest first) with their events and, unless totals is false, their numbers. */
 export async function summary(seriesId: number, { drafts = false, totals = true } = {}): Promise<Loose[]> {
   const shown = drafts ? {} : { status: { not: 'draft' }, visibility: 'public' };
   const editions = await prisma.edition.findMany({
@@ -90,7 +84,6 @@ export async function summary(seriesId: number, { drafts = false, totals = true 
   return listed.map((e) => ({ ...e, status: statusOf(e), edition: e.slug, ...(sums.get(e.id) || {}) }));
 }
 
-/** The edition to open now: the featured one, else a running one, else the next coming, else the newest. */
 export function currentOf(editions: Loose[]): Loose | null {
   const chrono = [...editions].sort((a, b) => when(b) - when(a));
   return editions.find((e) => e.featured)
@@ -99,14 +92,12 @@ export function currentOf(editions: Loose[]): Loose | null {
     || chrono[0] || null;
 }
 
-/** The type of a series' events (its first live event's), or null when it has none yet. */
 export async function seriesType(seriesId: number): Promise<string | null> {
   const c = await prisma.contest.findFirst({ where: { deletedAt: null, OR: [{ seriesId }, { editionOf: { seriesId } }] }, orderBy: { id: 'asc' }, select: { type: true } });
   return c ? c.type : null;
 }
 
 const FINISHED = ['completed', 'archived', 'under_review', 'submission_closed'];
-/** Across a series' editions: who was new and who came back, everyone's totals, each finished edition's top three. */
 export async function insights(editions: Loose[], { leaders = 50 } = {}) {
   const chrono = [...editions].sort((a, b) => when(a) - when(b));
   const edOf = new Map<number, number>();
@@ -130,7 +121,6 @@ export async function insights(editions: Loose[], { leaders = 50 } = {}) {
     const t = m.get(ed) || { entries: 0, accepted: 0, words: 0 };
     t.entries += Number(r.entries); t.accepted += Number(r.accepted); t.words += Number(r.words);
     m.set(ed, t);
-    // The lists of names count only events whose entrants may be named.
     if (rules.unnamed.has(Number(r.cid))) continue;
     if (!named.has(uid)) named.set(uid, new Map());
     const nm = named.get(uid)!;
@@ -166,7 +156,6 @@ export async function insights(editions: Loose[], { leaders = 50 } = {}) {
   return { trend, people, repeaters, leaders: all.sort(byWords).slice(0, leaders), fame, chrono: chrono.map((e) => ({ id: e.id, label: e.identifier || e.slug, slug: e.slug })) };
 }
 
-/** Every series with its editions (newest first) and direct events. */
 export async function listAll() {
   const series = await prisma.eventSeries.findMany({
     where: { deletedAt: null },
@@ -179,12 +168,9 @@ export async function listAll() {
   return series.map(({ editionRecords, editions, ...sr }) => ({ ...sr, editions: editionRecords.map((e) => ({ ...e, edition: e.slug, events: e._count.events })), directEvents: editions }));
 }
 
-// ── Numbers ─────────────────────────────────────────────────────────────────────────────────────
 
 const ints = (list: unknown[]) => [...new Set(list)].map(Number).filter(Number.isInteger);
 const num = (v: unknown) => Number(v || 0);
-// Hidden until results: an event's decisions stay out of every number until its results are published.
-// Anonymous or blind (before the results are open): its entrants stay out of every list of names.
 export async function figureRules(contestIds: number[]): Promise<{ hidden: number[]; unnamed: Set<number> }> {
   const ids = ints(contestIds);
   if (!ids.length) return { hidden: [], unnamed: new Set() };
@@ -197,8 +183,6 @@ const notHidden = (hidden: number[], col = 'contestId') => (hidden.length ? Pris
 
 const blank = () => ({ eventCount: 0, entries: 0, words: 0, approved: 0, approvedWords: 0, participants: 0, wikis: [] as Loose[] });
 
-/** Tracked contributions of groups of events: group index → { edits, added (bytes), newPages, contributors (each person
- *  once across the group's events) }. A group is left out when none of its events tracks contributions or has any. */
 export async function contributionGroups(groupOf: Map<number, number>): Promise<Map<number, Loose>> {
   const out = new Map<number, Loose>();
   const ids = [...groupOf.keys()];
@@ -235,7 +219,6 @@ export async function survival(contestIds: number[], wiki: string | null = null)
   return out;
 }
 
-/** The events' numbers together: each page and each person once. */
 export async function rollup(contestIds: number[]) {
   const ids = ints(contestIds);
   if (!ids.length) return { ...blank(), survival: await survival([]), contributions: null };
@@ -258,7 +241,6 @@ export async function rollup(contestIds: number[]) {
   };
 }
 
-/** Each event's numbers on its own: contestId → numbers. */
 export async function rollupEach(contestIds: number[]) {
   const ids = ints(contestIds);
   const out = new Map<number, Loose>(ids.map((id) => [id, { entries: 0, words: 0, approved: 0, approvedWords: 0, participants: 0, wikis: [] }]));
@@ -284,7 +266,6 @@ export async function rollupEach(contestIds: number[]) {
   return out;
 }
 
-/** Groups of events (an edition each) counted without doubles: key → numbers. */
 export async function rollupGroups(groups: { key: number; ids: number[] }[]) {
   const out = new Map<number, Loose>(groups.map((g) => [g.key, { ...blank(), eventCount: g.ids.length }]));
   const keyOf = new Map<number, number>();
@@ -311,7 +292,6 @@ export async function rollupGroups(groups: { key: number; ids: number[] }[]) {
   totals.forEach((r) => { const o = at(r.g); if (o) Object.assign(o, { entries: num(r.entries), words: num(r.words), approved: num(r.approved), approvedWords: num(r.approvedWords) }); });
   people.forEach((r) => { const o = at(r.g); if (o) o.participants = num(r.n); });
   wikis.forEach((w) => { const o = at(keyOf.get(w.contestId)); if (o && !o.wikis.some((x: Loose) => x.wiki === w.wiki)) o.wikis.push({ wiki: w.wiki, code: w.code }); });
-  // Tracked contributions, when any of the group's events tracks them.
   (await contributionGroups(new Map(ids.map((id) => [id, keyOf.get(id) as number])))).forEach((v, g) => { const o = at(g); if (o) o.contributions = v; });
   return out;
 }
@@ -353,7 +333,6 @@ export async function topPeople(contestIds: number[], take = 25) {
   return rows.map((r) => ({ username: r.username as string, entries: num(r.entries), accepted: num(r.accepted), words: num(r.words), wikis: num(r.wikis) }));
 }
 
-// ── Changes ─────────────────────────────────────────────────────────────────────────────────────
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -387,10 +366,8 @@ function parseLinks(text: unknown) {
   if (out.length > 20) throw new LevelError('At most 20 links.', 'externalLinks');
   return out;
 }
-// Prizes, one per line: "place | prize" or the prize alone.
 export const parsePrizes = (text: unknown) => String(text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
 
-/** The series' details; fields not sent stay as they were. */
 export async function updateSeries({ actorId, series, body }: { actorId: number; series: Loose; body: Loose }) {
   const title = String(body.title || '').trim();
   if (!title) throw new LevelError('Give the series a name.', 'title');
@@ -412,14 +389,12 @@ export async function updateSeries({ actorId, series, body }: { actorId: number;
   return updated;
 }
 
-/** An empty edition of a series (events are added to it afterwards). */
 export async function createEdition({ actorId, series, slug, title = '', startDate = null, endDate = null }: { actorId: number; series: Loose; slug: unknown; title?: unknown; startDate?: Date | null; endDate?: Date | null }) {
   const s = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,19}$/.test(s)) throw new LevelError('Give the edition a short name, such as 2026.', 'edition');
   if (eventContext.SERIES_RESERVED.has(s)) throw new LevelError('That address is reserved.', 'edition');
   if (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: series.id, slug: s } } })) throw new LevelError(`/${series.slug}/${s} already exists.`, 'edition');
   if (startDate && endDate && endDate < startDate) throw new LevelError('The end date must be after the start date.', 'endDate');
-  // A deleted edition still holding the name gives it up (it keeps it for a restore).
   const found = await prisma.edition.findUnique({ where: { seriesId_slug: { seriesId: series.id, slug: s } } });
   if (found) await prisma.edition.update({ where: { id: found.id }, data: { originalSlug: found.originalSlug || found.slug, slug: `~${found.id}-${found.slug}`.slice(0, 190) } });
   const edition = await prisma.edition.create({ data: { seriesId: series.id, slug: s, identifier: s, title: String(title || '').trim() || `${series.title} ${s}`, year: /^\d{4}$/.test(s) ? Number(s) : null, startDate, endDate, createdById: actorId || null } });
@@ -429,5 +404,4 @@ export async function createEdition({ actorId, series, slug, title = '', startDa
   return edition;
 }
 
-/** YYYY-MM-DD as the start (00:00) or end (23:59:59) of that day in UTC; anything else is no date. */
 export const day = (v: unknown, end = false) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? new Date(`${v}T${end ? '23:59:59' : '00:00:00'}Z`) : null);

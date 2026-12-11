@@ -1,7 +1,3 @@
-// Is this account barred on Wikimedia? Checks a global lock, a global block, and
-// a sitewide block on the given wiki. Partial blocks (single pages or namespaces)
-// don't count. If a wiki can't be reached the person is not held up; the check
-// runs again on every join and submission.
 import * as wikiApi from './api';
 import type { Loose } from '../types';
 

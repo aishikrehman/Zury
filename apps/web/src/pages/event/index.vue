@@ -23,11 +23,9 @@ const contest = computed(() => props.event.contest as any);
 const base = computed(() => props.event.base as string);
 const me = computed(() => shell.user || null);
 watch(() => contest.value.title, (title) => setTitle(`${title} — Zury`), { immediate: true });
-// The overview's reviewers' progress.
 const juryPct = computed(() => { const p = d.value && d.value.jury && d.value.jury.progress; const n = p ? p.waiting + p.decided : 0; return n ? Math.round((p.decided / n) * 100) : 0; });
 const juryAssigned = computed(() => !!(d.value && d.value.jury && d.value.jury.activity.some((j: any) => j.assigned)));
 
-// One stop per day on the timeline: things that happen the same day share it.
 const tl = computed(() => {
   const now = Date.now();
   const stops: { day: string; at: string; labels: string[] }[] = [];
@@ -56,7 +54,6 @@ const joinSteps = computed(() => {
   ];
 });
 
-// Organizers post an announcement; it shows at once.
 const announceText = ref('');
 const posting = ref(false);
 async function announce() {
@@ -249,7 +246,6 @@ async function announce() {
 </div>
 </div>
 
-  <!-- The overview (show.ejs): activity events and events without entries. -->
   <div v-else-if="d && d.view === 'show'" class="page-body"><div class="container-xl">
     <EvInviteCard :event="event" />
 

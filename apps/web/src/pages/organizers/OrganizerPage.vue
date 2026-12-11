@@ -45,7 +45,6 @@ const p = computed<any>(() => (H.value && H.value.profile) || {});
 const tabs = computed(() => [['overview', 'layout-dashboard', t('Overview')], ['statistics', 'chart-bar', t('Statistics')], ...(d.value && d.value.editable ? [['settings', 'settings', t('Settings')]] : [])]);
 const site = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
 
-// ---- Overview
 const ROLE: Record<string, string> = { organizer: 'Organizer', partner: 'Partners', sponsor: 'Sponsors', supporter: 'Supported by' };
 const events = computed<any[]>(() => (d.value && d.value.events) || []);
 const roleSet = computed(() => [...new Set(events.value.flatMap((e) => e.roles as string[]))]);
@@ -61,14 +60,12 @@ function view(v: 'cards' | 'table') { setView(v); asTable.value = v === 'table';
 const figs = computed(() => { const T = (d.value && d.value.totals) || {}; return [[t('Events'), T.events, 'calendar-event'], [t('Participants'), T.participants, 'users'], [t('Entries'), T.entries, 'files'], [t('Accepted'), T.approved, 'circle-check'], [t('Accepted words'), T.words, 'abc'], [t('Wikis'), T.wikis, 'world']]; });
 const evHeads = computed(() => [[t('Language'), '', ''], [t('Project'), '', '-'], [t('Event'), '', 'calendar-event'], [t('Source'), '', '-'], [t('Dates'), '', 'calendar'], [t('Participants'), 'text-end', 'users'], [t('Entries'), 'text-end', 'files'], [t('Accepted'), 'text-end', 'circle-check'], [t('Status'), 'text-end', '-']]);
 
-// ---- Statistics
 const pc = (a: number, b: number) => (b ? fmt(Math.round((a / b) * 100)) + '%' : '—');
 const Y = computed<any[]>(() => ((d.value && d.value.years) || []).filter((y: any) => y.y));
 const statFigs = computed(() => { const T = (d.value && d.value.totals) || {}; return [[t('Events'), T.events, 'calendar-event', ''], [t('Participants'), T.participants, 'users', ''], [t('Entries'), T.entries, 'files', ''], [t('Accepted'), T.approved, 'circle-check', pc(T.approved, T.entries)], [t('Accepted words'), T.words, 'abc', ''], [t('Wikis'), T.wikis, 'world', '']]; });
 const yearSpec = computed(() => ({ type: 'line', steps: true, height: 240, legend: true, series: [{ name: t('Participants'), data: Y.value.map((y) => y.people) }, { name: t('Entries'), data: Y.value.map((y) => y.entries) }, { name: t('Accepted'), data: Y.value.map((y) => y.approved) }], labels: Y.value.map((y) => digits(String(y.y))), colors: ['purple', 'primary', 'green'] }));
 const yearOf = (e: any) => (e.startDate ? new Date(e.startDate).getUTCFullYear() : 0);
 
-// ---- Settings
 const fileOf = (u: unknown) => { const m = String(u || '').match(/Special:FilePath\/([^?]+)/); return m ? 'File:' + decodeURIComponent(m[1]).replace(/_/g, ' ') : String(u || ''); };
 const logoInput = ref('');
 const logoShown = ref('');
@@ -95,7 +92,6 @@ const teamRoles = computed(() => ([['admin', 'Administrator', 'purple', 'shield-
 const team = ref<InstanceType<typeof TeamTable> | null>(null);
 const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   if (r.ok === false) return;
-  // A new profile gets its address when first saved: the page moves there.
   if (r.base && r.base !== base.value) { await router.replace(r.base + '/settings#details'); return; }
   if (form.querySelector('[name="username"]:not([type="hidden"])')) team.value?.clear();
   await load();
@@ -121,7 +117,6 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   </div>
 </div>
 
-<!-- Overview -->
 <div v-if="tab === 'overview'" class="page-body"><div class="container-xl">
   <p v-if="p.description" class="text-secondary z-org-about mb-3">{{ p.description }}</p>
   <div class="z-ss-figs mb-3">
@@ -159,7 +154,6 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   </template>
 </div></div>
 
-<!-- Statistics -->
 <div v-else-if="tab === 'statistics'" class="page-body"><div class="container-xl">
   <div v-if="!d.totals.entries && !d.totals.participants" class="card"><div class="empty"><div class="empty-img"><SpotArt kind="contest" /></div><p class="empty-title">{{ t('No numbers yet') }}</p></div></div>
   <template v-else>
@@ -191,7 +185,6 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   </template>
 </div></div>
 
-<!-- Settings -->
 <div v-else-if="tab === 'settings'" class="page-body"><div class="container-xl">
   <div class="card z-config z-side-tabs z-lvl-card">
     <div class="card-header">

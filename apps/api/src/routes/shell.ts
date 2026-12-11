@@ -1,5 +1,3 @@
-// What every page's frame needs: the language, the
-// display choices, the site's features, who is signed in and what they may do, the bell, and the form token.
 import fs from 'fs';
 import path from 'path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -11,7 +9,6 @@ import { ensureCsrfToken } from '../csrf';
 import * as features from '../features';
 import { resolve, publicView } from '../event';
 
-// Dictionaries for text made here (the bell's lines), read once.
 const dicts: Record<string, i18n.Dictionary> = {};
 export function dictionary(code: string): i18n.Dictionary {
   if (!dicts[code]) {
@@ -23,14 +20,12 @@ export function dictionary(code: string): i18n.Dictionary {
 
 const cookieOf = (req: FastifyRequest, name: string) => decodeURIComponent((String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`)) || [])[1] || '');
 
-// The person's choice when signed in or saved in the session, else the browser's.
 export function languageFor(req: FastifyRequest): string {
   const chosen = (req.user as { preferredLanguage?: string } | null)?.preferredLanguage || (req.session.lang as string | undefined);
   if (chosen && i18n.LANGUAGES[chosen]) return chosen;
   return i18n.fromAcceptLanguage(req.headers['accept-language']) || i18n.DEFAULT_LANGUAGE;
 }
 
-// The viewer's time zone, as their browser reported it (only a zone Intl knows).
 const zoneOk = new Map<string, boolean>();
 export function viewerZone(req: FastifyRequest): string | null {
   const tz = cookieOf(req, 'zury_tz').trim();
@@ -39,7 +34,6 @@ export function viewerZone(req: FastifyRequest): string | null {
   return zoneOk.get(tz) ? tz : null;
 }
 
-// Events, series and editions waiting for this administrator's approval (kept 30 seconds).
 const counted = new Map<string, { n: number; at: number }>();
 async function approvalsWaiting(req: FastifyRequest): Promise<number> {
   const global = req.permissions.has('approveEvents');
@@ -57,7 +51,6 @@ async function approvalsWaiting(req: FastifyRequest): Promise<number> {
   return a + b + c;
 }
 
-/** The frame's data for whoever is asking. */
 export async function shellFor(req: FastifyRequest) {
   const code = languageFor(req);
   const h = i18n.helpers(code, dictionary(code), viewerZone(req));
@@ -93,10 +86,8 @@ export async function shellFor(req: FastifyRequest) {
   };
 }
 
-// Addresses whose first part is a section of the site, never an event or a series.
 const SECTIONS = /^\/(|dashboard|home|events|series|organizers|review|notifications|inbox|chat|verify|user|users|tools|create|admin|api|preferences)(\/|$)/;
 
-/** What a page needs before it can draw anything, in one answer: the frame's data and, at an event's address, the event. */
 export async function bootFor(req: FastifyRequest, at: string) {
   const pathname = ('/' + String(at || '').split(/[?#]/)[0].replace(/^\/+/, '')).slice(0, 300);
   const section = SECTIONS.test(pathname);
@@ -104,7 +95,6 @@ export async function bootFor(req: FastifyRequest, at: string) {
     shellFor(req),
     section ? null : resolve(req.subject, pathname).then((f) => f || false).catch(() => null),
   ]);
-  // The event there; `data: null` says "looked, and there is none" (a series' or an edition's address); nothing when not looked.
   const event = found && found.context ? { path: pathname, data: { ...publicView(found.context), page: found.rest } } : found === false || (found && !found.context) ? { path: pathname, data: null } : null;
   return { shell, event };
 }

@@ -36,7 +36,6 @@ const nOf = (k: string) => rowsA.value.filter((r) => r.chips.includes(k)).length
 const CHIPS: [string, string, string][] = [['event', 'calendar-event', 'Events'], ['series', 'stack-2', 'Series'], ['edition', 'calendar-stats', 'Editions'], ['new', 'user-plus', 'New organizer'], ['old', 'clock-exclamation', 'Waiting 3+ days']];
 
 const onSubmit = submitter(async (r, form) => {
-  // A typed confirmation is asked again next time; ticked requests are cleared once decided.
   form.querySelectorAll<HTMLInputElement>('input[name="confirm"]').forEach((i) => { i.value = ''; });
   if (r.ok !== false && form.id === 'appr-bulk') document.querySelectorAll<HTMLInputElement>('input[form="appr-bulk"]').forEach((b) => { b.checked = false; });
   await load();

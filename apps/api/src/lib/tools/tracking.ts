@@ -1,4 +1,3 @@
-// The tracking tool's reading of other sites. Nothing is saved.
 import { config, urls } from '@zury/core';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -6,13 +5,12 @@ const UA = { 'User-Agent': config.userAgent };
 
 export class ReadError extends Error {}
 
-// ---- Fountain
 const FOUNTAIN = 'https://fountain.toolforge.org/api/editathons';
 export function fountainCode(input: unknown): string {
   const s = String(input || '').trim();
   const m = s.match(/editathons\/([^/?#\s]+)/);
   let code = m ? m[1] : s;
-  try { code = decodeURIComponent(code); } catch { /* as typed */ }
+  try { code = decodeURIComponent(code); } catch {}
   return /^[\w.-]{1,100}$/.test(code) ? code : '';
 }
 export async function fetchEditathon(code: string): Promise<Loose> {
@@ -40,13 +38,12 @@ export function decision(article: Loose, marksConfig: Loose = {}): { status: str
   return { status: rejected ? 'rejected' : 'approved', score: points.reduce((a: number, b: number) => a + b, 0) / points.length };
 }
 
-// ---- Feather
 const FEATHER = 'https://feather.toolforge.org/api/contests';
 export function featherCode(input: unknown): string {
   const s = String(input || '').trim();
   const m = s.match(/contests\/([^/?#\s]+)/);
   let code = m ? m[1] : s;
-  try { code = decodeURIComponent(code); } catch { /* as typed */ }
+  try { code = decodeURIComponent(code); } catch {}
   return /^[A-Za-z0-9_-]{2,40}$/.test(code) ? code : '';
 }
 const contestUrl = (code: string) => `https://feather.toolforge.org/contests/${encodeURIComponent(code)}`;
@@ -80,7 +77,6 @@ export async function fetchArticles(code: string): Promise<Loose[]> {
 
 export const parseCode = (kind: string, input: unknown) => (kind === 'feather' ? featherCode(input) : fountainCode(input));
 
-// ---- The numbers shown in a tracked editathon's header (kept ten minutes).
 const tracked = new Map<string, { at: number; data: Loose }>();
 export async function trackedStats(kind: string, code: string): Promise<Loose> {
   const key = kind + ':' + code;
@@ -105,7 +101,6 @@ export async function trackedStats(kind: string, code: string): Promise<Loose> {
   return data;
 }
 
-// ---- CampWiz: a campaign's id and its Commons category; its name and dates from the public list (30 minutes).
 export function campaignId(url: unknown): string {
   const s = String(url || '').trim();
   const m = s.match(/campaign\/([A-Za-z0-9_-]+)/) || s.match(/^([A-Za-z0-9_-]{2,40})$/);
@@ -124,7 +119,6 @@ export async function campaign(id: string): Promise<Loose | null> {
   return c ? { name: (c.name || '').trim(), start: c.startDate, end: c.endDate } : null;
 }
 
-/** Each tracker with its numbers; waits at most 4 seconds. */
 export function withNumbers(trackers: Loose[]): Promise<Loose[]> {
   const read = (t: Loose): Promise<Loose> => (t.kind === 'fountain' || t.kind === 'feather' ? trackedStats(t.kind, t.code)
     : t.kind === 'dashboard' ? Promise.resolve({})
@@ -135,7 +129,6 @@ export function withNumbers(trackers: Loose[]): Promise<Loose[]> {
   ])));
 }
 
-// ---- Addresses: a link or code → its page.
 export const TRACK_KIND: Record<string, string> = { fountain: 'fountain', ftn: 'fountain', feather: 'feather', ftr: 'feather' };
 export const trackHref = (t: Loose): string => (t.kind === 'dashboard' ? '/tools/tracking/dashboard/' + String(t.code).split('/').map(encodeURIComponent).join('/')
   : ['fountain', 'feather'].includes(t.kind) ? `/tools/tracking/${t.kind}/${encodeURIComponent(t.code)}` : '/tools/tracking/' + t.id);
@@ -147,7 +140,6 @@ export function trackOf(text: unknown): { kind: string; code: string } | null {
   const code = fountainCode(s);
   return code ? { kind: 'fountain', code } : null;
 }
-/** A Dashboard course's name and dates, for the page's header (its articles are read in the browser). */
 export async function dashboardInfo(code: string): Promise<Loose | null> {
   const url = 'https://outreachdashboard.wmflabs.org/courses/' + code.split('/').map(encodeURIComponent).join('/') + '/course.json';
   const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10000) }).catch(() => null);

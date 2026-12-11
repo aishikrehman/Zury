@@ -1,4 +1,3 @@
-// Home, account and people.
 import type { RouteRecordRaw } from 'vue-router';
 
 const routes: RouteRecordRaw[] = [

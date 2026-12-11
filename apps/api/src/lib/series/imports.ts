@@ -1,5 +1,3 @@
-// Bringing events in from Fountain or Feather into Zury, on its own or into a series or an edition: the services are
-// lib/event-org/fountain.ts and feather.ts; what is new waits for approval unless its maker may approve it.
 import type { FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import * as fountain from '../event-org/fountain';
@@ -12,20 +10,14 @@ import { canApproveWiki } from '../admin/service';
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 export type Placement = { slug: string; edition: string | null; title: string } | null;
 
-/** The services' own mistakes (shown to the person); anything else is a fault. */
 export const isImportError = (e: unknown) => e instanceof fountain.FountainError || e instanceof feather.FeatherError || e instanceof EventWikiError || e instanceof EventError;
 
-/** Holds the new events for approval; how many were held. */
 async function holdNew(req: FastifyRequest, ids: number[]) {
   let held = 0;
   for (const id of ids) if (await approvals.hold(id, (w) => canApproveWiki(req, w))) held += 1;
   return held;
 }
 
-/**
- * One link or code: a Feather contest (or umbrella, into an edition) or a Fountain editathon becomes an event.
- * Answers what to say and where the new event is: { text, params, held, path, umbrella }.
- */
 export async function importLink(req: FastifyRequest, { source, input, type, placement, kind = '' }: { source: 'fountain' | 'feather'; input: string; type: string; placement: Placement; kind?: string }) {
   const actorId = (req.user as Loose).id as number;
   if (source === 'feather') {

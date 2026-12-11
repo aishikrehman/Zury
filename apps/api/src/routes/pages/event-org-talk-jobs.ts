@@ -1,5 +1,3 @@
-// The talk-page template queue of an event with entries: GET /api/events/:id/org/talk-jobs (?dry=1 adds the dry
-// run), POST /api/events/:id/talk-jobs/queue, /run (the counts after a few posts) and /retry.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { eventTypes, urls } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -15,7 +13,6 @@ const say = (text: string, params: Loose = {}) => ({ text, params });
 
 async function entriesEvent(req: Req, reply: FastifyReply) {
   const c = await orgEvent(req, reply, 'manageEvent');
-  // The queue covers every wiki's entries: organizers of the whole event only.
   eventWide(c, 'manageEvent');
   if (eventTypes.EVENT_TYPES[c.contest.type]?.entries === false) throw new HttpError(404, 'Not Found');
   return c;
@@ -40,7 +37,6 @@ export default async function orgTalkJobsRoutes(app: FastifyInstance) {
     return { ok: true, success: say('{n} pages queued.', { n }) };
   });
 
-  // A few posts with the organizer's login; the page asks again until nothing waits.
   app.post<{ Params: { id: string }; Body: Loose }>('/events/:id/talk-jobs/run', async (req, reply) => {
     const c = await entriesEvent(req as Req, reply);
     return { ok: true, ...(await T.run({ contest: c.contest, settings: c.settings, token: req.session.wikimediaToken, url: `${env.siteUrl ? env.siteUrl.replace(/\/$/, '') : `${req.protocol}://${req.host}`}${c.base}` })) };

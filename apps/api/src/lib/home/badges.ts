@@ -1,6 +1,3 @@
-// Badges and levels across all events: milestones in accepted articles,
-// accepted words, reviews, events taken part in and events organized. Each track has steps; one's level is the
-// number of steps reached, plus one. A reached badge also comes as wikitext (a small medal box) for one's user page.
 
 export const TRACKS = [
   { key: 'accepted', icon: 'circle-check', color: 'green', label: 'Accepted articles', steps: [1, 10, 50, 100, 250, 500, 1000] },
@@ -12,7 +9,6 @@ export const TRACKS = [
 
 export type Badge = (typeof TRACKS)[number] & { n: number; step: number; of: number; at: number; next: number | null; pct: number };
 
-/** numbers: { accepted, words, reviews, events, organized } */
 export function of(numbers: Record<string, number>) {
   const badges: Badge[] = TRACKS.map((tr) => {
     const n = Number(numbers[tr.key]) || 0;
@@ -23,12 +19,10 @@ export function of(numbers: Record<string, number>) {
   });
   const steps = badges.reduce((a, b) => a + b.step, 0);
   const all = TRACKS.reduce((a, t) => a + t.steps.length, 0);
-  // The badge nearest to its next step, as a gentle "next goal".
   const goal = badges.filter((b) => b.next).sort((a, b) => b.pct - a.pct)[0] || null;
   return { level: steps + 1, steps, all, badges, goal };
 }
 
-/** A medal box in plain wikitext (no local templates needed), for one's own user page. */
 export function wikitext(badge: Badge, { username, t = (s: string) => s, fmt = (n: number) => String(n), site = 'https://zury.toolforge.org' }: { username: string; t?: (s: string, v?: Record<string, unknown>) => string; fmt?: (n: number) => string; site?: string }) {
   const line = t('{n} {what}', { n: fmt(badge.at), what: t(badge.label).toLowerCase() });
   return [

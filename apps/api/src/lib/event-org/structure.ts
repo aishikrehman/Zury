@@ -1,6 +1,3 @@
-// Moving an event to another parent (a series, an edition, or none: standalone), or copying it into one as a
-// draft.
-// Who may do it is checked by the caller; these keep the data right. Old addresses are not redirected.
 import { prisma } from '@zury/db';
 import { audit } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -16,14 +13,12 @@ export type Target = { seriesId?: number | null; editionId?: number | null };
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const rec = (entry: Loose, tx?: Loose) => audit.record(entry as never, tx as never);
 
-/** target: { seriesId } | { editionId } | {} (no parent). */
 export function parentOf(target: Target): Parent {
   if (target.editionId) return { seriesId: null, editionId: Number(target.editionId) };
   if (target.seriesId) return { seriesId: Number(target.seriesId), editionId: null };
   return { seriesId: null, editionId: null };
 }
 
-/** The settings page's "s:12" / "e:34" / "none". */
 export function targetOf(value: unknown): Target | null {
   const v = String(value || '');
   if (v === 'none' || v === '') return {};
@@ -33,7 +28,6 @@ export function targetOf(value: unknown): Target | null {
 }
 
 async function freeName(tx: Loose, wanted: string, parent: Parent, excludeId: number | null, type: string | null = null): Promise<string> {
-  // A series may hold events of different types, so any event may move into it.
   if (!SLUG.test(wanted)) throw new StructureError('Use lowercase letters, numbers and hyphens for the name.');
   if (await slugFree(wanted, parent, { excludeId }, tx)) return wanted;
   for (let i = 2; i < 100; i += 1) {
@@ -43,7 +37,6 @@ async function freeName(tx: Loose, wanted: string, parent: Parent, excludeId: nu
   throw new StructureError('Could not find a free name there; choose one.');
 }
 
-// An event under an edition is named by its wiki's code; one event per wiki there.
 async function editionName(tx: Loose, ev: Loose, parent: Parent, excludeId: number | null): Promise<string> {
   const code = await defaultCode(ev.primaryWiki, tx);
   const got = await freeName(tx, code, parent, excludeId, ev.type);
@@ -51,18 +44,15 @@ async function editionName(tx: Loose, ev: Loose, parent: Parent, excludeId: numb
   return code;
 }
 
-/** Moves the event (or detaches it, with an empty target); keeps its name when free under the new parent. */
 export async function moveEvent({ actorId, contest, target, slug = '' }: { actorId: number | null; contest: Loose; target: Target; slug?: string }): Promise<Loose> {
   const parent = parentOf(target);
   if (parent.seriesId === (contest.seriesId ?? null) && parent.editionId === (contest.editionId ?? null)) throw new StructureError('The event is already there.');
   return prisma.$transaction(async (tx) => {
-    // Out of an edition its name was the wiki's code; elsewhere it is named from its title.
     const fromTitle = () => String(contest.title || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || contest.slug;
     const wanted = slug || (contest.editionId ? fromTitle() : contest.slug);
     const name = parent.editionId ? await editionName(tx, contest, parent, contest.id) : await freeName(tx, wanted, parent, contest.id, contest.type);
     await tx.contest.update({ where: { id: contest.id }, data: { ...parent, slug: name } });
     await syncPath(contest.id, tx);
-    // Under a new parent it takes that parent's locks, and defaults where it had no value of its own.
     await applyToEvent(contest.id, { actorId, adopt: true }, tx as never);
     const moved = await tx.contest.findUnique({ where: { id: contest.id } });
     await rec({ actorId, contestId: contest.id, action: parent.seriesId || parent.editionId ? 'contest.moved' : 'contest.detached', entityType: 'Contest', entityId: contest.id, details: { from: contest.path, to: moved!.path } }, tx);
@@ -70,7 +60,6 @@ export async function moveEvent({ actorId, contest, target, slug = '' }: { actor
   }, { timeout: 20000 });
 }
 
-/** The event copied as a draft under the target: settings, wikis, organizers and reviewers. */
 export async function copyEvent({ actorId, contest, target, slug = '' }: { actorId: number; contest: Loose; target: Target; slug?: string }): Promise<Loose> {
   const ev = await prisma.contest.findUnique({ where: { id: contest.id }, include: { settings: true, wikis: true, memberships: true } });
   if (!ev) throw new StructureError('No such event.');

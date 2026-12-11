@@ -64,7 +64,6 @@ function build(spec: Record<string, any>): Record<string, any> {
     config.xaxis = { categories: spec.labels, labels: { padding: 0, formatter: (v: any) => digits(v) }, tooltip: { enabled: false }, axisBorder: { show: false } };
     config.yaxis = { min: 0, forceNiceScale: true, labels: { padding: 4, formatter: (v: number) => (Number.isInteger(v) ? num(v) : '') } };
     if (spec.distributed) config.legend.show = false;
-    // Horizontal bars: the names on the left axis as they are; numbers along the bottom.
     if (spec.horizontal) {
       config.yaxis = { labels: { maxWidth: 150, style: { fontSize: '13px' }, formatter: (v: any) => { const s = digits(v); return s.length > 14 ? s.slice(0, 13) + '…' : s; } } };
       config.grid = { ...(config.grid || {}), padding: { left: 8, right: 8 } };
@@ -93,8 +92,6 @@ async function draw() {
     console.error(err);
   }
 }
-// Drawn once the page is on screen and the chart comes near it, when the browser is free: drawing a chart is
-// slow, and a page that waits for it feels stuck.
 let seen: IntersectionObserver | null = null;
 const later = (fn: () => void) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 60));
 onMounted(() => {

@@ -11,7 +11,6 @@ import { presence } from '@/lib/presence';
 import { chat, dayLabel, pieces, presenceLine, roomGotMessage, roomRead, sameDay, timeOf, isDirect, type Info, type Message, type Person, type Room } from '@/lib/chat';
 import ChatAvatar from './ChatAvatar.vue';
 
-// bare: without its header (in an event page's chat card, which has its own).
 const props = defineProps<{ channel: string; room?: Room; info: Info | null; infoOpen: boolean; bare?: boolean }>();
 const emit = defineEmits<{ info: [] }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
@@ -24,7 +23,6 @@ const peer = computed<Person | undefined>(() => props.room?.peer || (direct.valu
 const title = computed(() => props.room?.title || props.info?.title || peer.value?.username || '');
 const avatar = computed(() => props.room?.avatarUrl || props.info?.avatarUrl || peer.value?.avatarUrl || null);
 const kind = computed(() => (direct.value ? 'direct' : props.room?.kind || props.info?.kind || ''));
-// An event, series or edition room: its page, one click away from the head.
 const pageHref = computed(() => (direct.value ? '' : props.info?.href || props.room?.href || ''));
 const status = computed(() => {
   if (peer.value) return presenceLine(presence[peer.value.id]);
@@ -32,8 +30,6 @@ const status = computed(() => {
   return n != null ? tn('{n} member', '{n} members', n) : '';
 });
 
-// ---------------------------------------------------------------------------------------------------------
-// The messages.
 const items = ref<Message[]>([]);
 const more = ref(false);
 const canWrite = ref(false);
@@ -41,13 +37,12 @@ const canModerate = ref(false);
 const readUpTo = ref(0);
 const loading = ref(true);
 const failed = ref(false);
-// The room is not for this person (an event's chat is for its own people): said plainly, no "try again".
 const closed = ref(false);
 const loadingOlder = ref(false);
 const scroller = ref<HTMLElement | null>(null);
 const top = ref<HTMLElement | null>(null);
-const stuck = ref(true); // the reader is at the bottom
-const fresh = ref(0); // new messages below while the reader is up
+const stuck = ref(true);
+const fresh = ref(0);
 const base = computed(() => `/api/chat/c/${encodeURIComponent(props.channel)}`);
 const lastId = () => { for (let i = items.value.length - 1; i >= 0; i--) if (items.value[i].id > 0) return items.value[i].id; return 0; };
 
@@ -92,7 +87,6 @@ async function first() {
   watchTop();
 }
 
-// Older messages: at most one request at a time, only when the top comes into view; the place is kept.
 let io: IntersectionObserver | null = null;
 function watchTop() {
   io?.disconnect();
@@ -118,10 +112,9 @@ async function older() {
     await nextTick();
     el.scrollTop = y + (el.scrollHeight - h);
   } catch {
-    more.value = false; // no storm: a failed load waits for the next visit
+    more.value = false;
   } finally {
     loadingOlder.value = false;
-    // Still at the top (a short page): look again, once, now that this load is done.
     if (more.value && top.value && io) { io.unobserve(top.value); io.observe(top.value); }
   }
 }
@@ -133,9 +126,7 @@ function onScroll() {
   if (stuck.value) { fresh.value = 0; markRead(); }
 }
 
-// Size changes (the keyboard, the box growing, a narrower window): the bottom stays in view if it was.
 let ro: ResizeObserver | null = null;
-// "Mention here" from the members list (ChatInfo.vue): @name goes into this conversation's write box.
 function onMention(e: Event) {
   const d = (e as CustomEvent<{ channel: string; username: string }>).detail;
   if (!d || d.channel !== props.channel) return;
@@ -152,7 +143,6 @@ onMounted(() => {
   }
 });
 
-// Read: told once per new last message, when it is seen.
 let readSent = 0;
 let reading = false;
 async function markRead() {
@@ -165,12 +155,9 @@ async function markRead() {
 }
 const onVisible = () => { if (document.visibilityState === 'visible') markRead(); };
 
-// ---------------------------------------------------------------------------------------------------------
-// Live news for this conversation.
 async function arrived(item: Message) {
   const el = scroller.value;
   const wasStuck = stuck.value || (el ? el.scrollHeight - el.scrollTop - el.clientHeight < 48 : true);
-  // The viewer's own message sent from here: the waiting copy gives way.
   if (item.userId === me.value) {
     const i = items.value.findIndex((m) => m.pending && m.body === item.body);
     if (i >= 0) items.value.splice(i, 1);
@@ -191,7 +178,6 @@ onMounted(() => {
     onLive('read', (d: { channel: string; userId: number; lastId: number }) => {
       if (d?.channel === props.channel && d.userId !== me.value && d.lastId > readUpTo.value) readUpTo.value = d.lastId;
     }),
-    // Back after a break: only what came meanwhile.
     onLive('open', async () => {
       const after = lastId();
       if (!after) return;
@@ -200,7 +186,7 @@ onMounted(() => {
         const add = merge(d.items || []);
         if (d.readUpTo > readUpTo.value) readUpTo.value = d.readUpTo;
         if (add) { await nextTick(); if (stuck.value) { toBottom(); markRead(); } else fresh.value += add; }
-      } catch { /* the next break tries again */ }
+      } catch {}
     }),
   );
   document.addEventListener('visibilitychange', onVisible);
@@ -214,8 +200,6 @@ onBeforeUnmount(() => {
 
 watch(() => props.channel, () => { items.value = []; readSent = 0; fresh.value = 0; stuck.value = true; first(); }, { immediate: true });
 
-// ---------------------------------------------------------------------------------------------------------
-// Rows: day separators, and messages grouped by sender (a new group after five quiet minutes).
 interface Row { key: string; day?: string; m?: Message; mine?: boolean; head?: boolean; tail?: boolean }
 const rows = computed<Row[]>(() => {
   const out: Row[] = [];
@@ -249,23 +233,18 @@ async function remove(m: Message) {
   } catch { say('error', t('Could not do that.')); }
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Writing.
 const draft = ref('');
 const box = ref<HTMLTextAreaElement | null>(null);
 let tempId = -1;
 function grow() {
   const el = box.value;
   if (!el) return;
-  // The text's height and the border (the box counts it): no scroll bar until it is as tall as it may be.
   el.style.height = 'auto';
   const full = el.scrollHeight + el.offsetHeight - el.clientHeight;
   el.style.height = `${Math.min(full, 160)}px`;
   el.style.overflowY = full > 160 ? 'auto' : 'hidden';
 }
 watch(draft, () => nextTick(grow));
-// @ in the write box: names to pick from, this conversation's people first, then anyone by name.
-// A name goes in as @User_name (spaces as _), as the server reads mentions.
 const sugg = ref<Person[]>([]);
 const sel = ref(0);
 let atFrom = -1;
@@ -288,7 +267,7 @@ async function suggest() {
     const d = await api<{ people: Person[] }>(`/api/chat/people?q=${encodeURIComponent(term)}`);
     if (n !== askSeq || atFrom < 0) return;
     sugg.value = [...mine, ...(d.people || []).filter((p) => p.id !== me.value && !seen.has(p.id))].slice(0, 6);
-  } catch { /* the names near at hand stay */ }
+  } catch {}
 }
 function pick(p: Person) {
   const el = box.value;
@@ -340,7 +319,6 @@ async function send() {
   <section class="zc-thread" :aria-label="title">
     <header v-if="!bare" class="zc-head zc-thread-head">
       <RouterLink to="/chat" class="zc-ib zc-only-phone" :title="t('Back')" :aria-label="t('Back')"><i class="ti ti-arrow-left"></i></RouterLink>
-      <!-- The name leads to the event's (or room's) page when there is one; in a direct chat it opens the details. -->
       <component :is="pageHref ? 'a' : 'button'" v-bind="pageHref ? { href: pageHref } : { type: 'button', 'aria-label': t('Details') }" class="zc-who" :title="pageHref ? title : undefined" @click="pageHref ? undefined : emit('info')">
         <ChatAvatar :name="title" :url="avatar" :kind="kind" :size="40" :online="peer ? presence[peer.id]?.online || null : null" />
         <span class="zc-who-text">
@@ -377,7 +355,6 @@ async function send() {
                 </div>
               </div>
             </div>
-            <!-- The time (and the read mark) under the last bubble of a run; the others show it when pointed at. -->
             <span v-if="r.tail || r.m.pending" class="zc-msg-meta">
               <i v-if="r.m.hidden" class="ti ti-eye-off" :title="t('Hidden')"></i>
               <time :datetime="r.m.createdAt">{{ timeOf(r.m.createdAt) }}</time>
@@ -400,7 +377,6 @@ async function send() {
       <ul v-if="sugg.length" class="zc-mention" role="listbox" :aria-label="t('Mention')">
         <li v-for="(p, i) in sugg" :key="p.id" role="option" :aria-selected="i === sel" :class="{ on: i === sel }" @mousedown.prevent="pick(p)" @mouseenter="sel = i"><ChatAvatar :name="p.username" :url="p.avatarUrl" kind="direct" :size="28" /><span>{{ p.username }}</span></li>
       </ul>
-      <!-- Before the write box: what the page puts there (an event's lock switch, components/event/EvChatBox.vue). -->
       <slot name="compose-start"></slot>
       <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey" @input="suggest" @click="suggest" @blur="sugg = []"></textarea>
       <button type="submit" class="zc-send" :disabled="!draft.trim()" :title="t('Send')" :aria-label="t('Send')" @mousedown.prevent @touchstart.prevent="send"><i class="ti ti-send"></i></button>

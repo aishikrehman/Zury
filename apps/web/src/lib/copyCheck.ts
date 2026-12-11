@@ -1,8 +1,3 @@
-// Copy check, in the browser (the part the review window
-// uses): Earwig's Copyvio Detector (copyvios.toolforge.org) for the web, and the wiki's own search for
-// its other articles (a few whole sentences, word for word). Run only when asked; each result is kept on
-// this device for a week (localStorage "zury.copy.*").
-// The copy tool page's own form (/tools/copy: recent checks, many articles at once) is not here.
 import { text } from './shell';
 import { escapeHtml as esc } from './html';
 
@@ -24,17 +19,14 @@ interface Earwig {
 interface WikiHits { checked: number; host: string; pages: { title: string; n: number }[]; at?: number; error?: string }
 export interface CopyQuery { db: string; title?: string; oldid?: string; mode: 'search' | 'compare'; url?: string; engine?: boolean; links?: boolean; noskip?: boolean; fresh?: boolean; full?: boolean; text?: string }
 interface State { W: (Omit<Earwig, 'error'> & { error?: string }) | null; K: WikiHits | null; Wdone: boolean; Kdone: boolean }
-/** The short answer the review page's problem list shows on its copy button. */
 export interface CopyVerdict { web: { tone: string; pct: number; url: string; host: string } | null; wiki: { title: string; n: number }[]; checked: number | undefined; failed: boolean }
 
 const kept = <T>(k: string): (T & { at: number }) | null => {
   try { const v = JSON.parse(localStorage.getItem(KEY + k) || 'null'); return v && Date.now() - v.at < WEEK ? v : null; } catch { return null; }
 };
-const keep = (k: string, v: object): void => { try { localStorage.setItem(KEY + k, JSON.stringify({ ...v, at: Date.now() })); } catch { /* full: not kept */ } };
-// A link as people read it: no scheme or www, letters instead of %-codes.
-const show = (u: unknown): string => { let x = String(u || '').replace(/^https?:\/\/(www\.)?/, ''); try { x = decodeURI(x); } catch { /* as is */ } return x; };
+const keep = (k: string, v: object): void => { try { localStorage.setItem(KEY + k, JSON.stringify({ ...v, at: Date.now() })); } catch {} };
+const show = (u: unknown): string => { let x = String(u || '').replace(/^https?:\/\/(www\.)?/, ''); try { x = decodeURI(x); } catch {} return x; };
 
-// Earwig's marked text holds only line breaks and its highlight spans: everything else stays text.
 function marked(s: unknown): string {
   const src = new DOMParser().parseFromString(`<div>${String(s || '')}</div>`, 'text/html').body.firstChild;
   const copy = (from: Node, to: Element): void => from.childNodes.forEach((n) => {
@@ -48,7 +40,6 @@ function marked(s: unknown): string {
   return out.innerHTML;
 }
 
-// bnwiki → { host: bn.wikipedia.org, lang: bn, project: wikipedia }
 const PROJ = ['wiktionary', 'wikibooks', 'wikinews', 'wikiquote', 'wikisource', 'wikiversity', 'wikivoyage'];
 export function site(dbIn: string) {
   const db = String(dbIn || '');
@@ -65,7 +56,6 @@ async function api(host: string, params: Record<string, string>): Promise<any> {
   return r.json();
 }
 
-// --- Earwig ---------------------------------------------------------------------------------
 const pageOf = (q: CopyQuery): Record<string, string> => (q.oldid ? { oldid: q.oldid } : { title: q.title || '' });
 async function earwig(params: Record<string, string>, k: string, fresh?: boolean): Promise<Earwig> {
   const hit = !fresh && kept<Earwig>(k);
@@ -92,7 +82,6 @@ const reportUrl = (q: CopyQuery, url: string): string => {
   return 'https://copyvios.toolforge.org/?' + p;
 };
 
-// --- the same wiki's other articles ---------------------------------------------------------
 function sentences(t: string): string[] {
   const all = String(t || '').replace(/\[\d+\]/g, '').split(/(?<=[।.!?])\s+/).map((x) => x.trim()).filter((x) => x.length >= 40 && x.length <= 400);
   if (all.length <= 5) return all;
@@ -133,7 +122,6 @@ async function textOf(q: CopyQuery): Promise<{ title: string; text: string }> {
   return { title: p.title, text: p.extract || '' };
 }
 
-// --- drawing ----------------------------------------------------------------------------------
 const tone = (lvl?: string): string => (lvl === 'suspected' ? 'red' : lvl === 'possible' ? 'yellow' : 'green');
 const verdict = (lvl: string): string => zt(lvl === 'suspected' ? 'Likely copied' : lvl === 'possible' ? 'Possibly copied' : 'Probably fine');
 const pct = (c?: number): number => Math.round((c || 0) * 100);
@@ -235,7 +223,6 @@ export async function verdictOf(q: CopyQuery): Promise<CopyVerdict> {
 }
 
 const queries = new WeakMap<Element, CopyQuery>();
-/** Runs a check into a result box; `done` gets the short answer when a page (not pasted text) was checked. */
 export async function run(box: HTMLElement, q: CopyQuery, done?: (q: CopyQuery, v: CopyVerdict) => void): Promise<State> {
   box.hidden = false;
   queries.set(box, q);
@@ -252,7 +239,6 @@ export async function run(box: HTMLElement, q: CopyQuery, done?: (q: CopyQuery, 
   if (page && done) done(q, summary(st));
   return st;
 }
-// A source's side-by-side view, under its line.
 async function side(btn: HTMLElement): Promise<void> {
   const box = btn.closest('[data-copy-res], [data-copy-out]');
   const q = box && queries.get(box);
@@ -267,11 +253,6 @@ async function side(btn: HTMLElement): Promise<void> {
   try { const W = await compare({ ...q, fresh: false }, btn.dataset.copyCmp || ''); row.innerHTML = W.detail ? sideHtml(W) : esc(zt('Could not check.')); } catch (e) { row.textContent = errText(e); }
 }
 
-/**
- * The review page's copy check: [data-copycheck] (data-wiki, data-title) runs a check of the entry's
- * article into [data-copy-res]; the same button again closes it. `onDone` hears each answer (the
- * problem list shows it on its copy button). Listeners go with the signal.
- */
 export function installCopyCheck(root: HTMLElement, signal: AbortSignal, onDone: (q: CopyQuery, v: CopyVerdict) => void): void {
   document.addEventListener('click', (e) => {
     const t = e.target as Element | null;

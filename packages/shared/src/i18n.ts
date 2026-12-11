@@ -1,7 +1,3 @@
-// Interface languages.
-// Text is written in English; each other language has a dictionary from that English text to its own
-// (packages/shared/i18n/<code>.json). Anything missing shows in English. The dictionary is
-// passed in, so the same code runs in the API (read from disk) and the browser (loaded with the page).
 
 export interface Language { code: string; name: string; native: string; locale: string; dir: 'ltr' | 'rtl' }
 export const LANGUAGES: Record<string, Language> = {
@@ -16,7 +12,6 @@ export const DEFAULT_LANGUAGE = 'en';
 export type Dictionary = Record<string, string>;
 export type Values = Record<string, unknown>;
 
-// English messages with figures, and the dictionary key that translates each.
 const PATTERN_KEYS = [
   'Article has {a} words; at least {b} needed.',
   'Article is {a} bytes; at least {b} needed.',
@@ -46,7 +41,6 @@ const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 const PATTERNS: [RegExp, string][] = PATTERN_KEYS.map((key) => [new RegExp('^' + key.split(/\{[a-d]\}/).map(escapeRe).join('(.+?)') + '$'), key]);
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
-/** t('Step {n} of {total}', { n: 2, total: 5 }) → "ধাপ ২ / ৫" in Bangla; numbers in the values in the language's digits. */
 export function translator(code: string, dict: Dictionary) {
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const number = new Intl.NumberFormat(lang.locale);
@@ -54,7 +48,6 @@ export function translator(code: string, dict: Dictionary) {
     if (text == null) return '';
     const source = String(text);
     let out = has(dict, source) ? dict[source] : null;
-    // Messages built with figures in them ("Article has 223 words; …"): matched to a pattern with {a}, {b}.
     if (out == null) {
       out = source;
       for (const [re, key] of PATTERNS) {
@@ -77,7 +70,6 @@ export function translator(code: string, dict: Dictionary) {
   };
 }
 
-/** The first supported language in an Accept-Language header. */
 export function fromAcceptLanguage(header: unknown): string | null {
   for (const part of String(header || '').split(',')) {
     const code = part.trim().split(';')[0].toLowerCase().split('-')[0];
@@ -86,12 +78,10 @@ export function fromAcceptLanguage(header: unknown): string | null {
   return null;
 }
 
-/** Everything a page writes text and figures with. own: the viewer's time zone, when known. */
 export function helpers(code: string, dict: Dictionary, own: string | null = null) {
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const t = translator(lang.code, dict);
   const numbers = new Intl.NumberFormat(lang.locale);
-  // Dates and times in the viewer's own zone once known (stored in UTC); until then the zone passed (the event's).
   const dateFormat = (options: Intl.DateTimeFormatOptions) => (date: unknown, timeZone = 'UTC'): string => {
     if (!date) return '';
     try {
@@ -104,13 +94,11 @@ export function helpers(code: string, dict: Dictionary, own: string | null = nul
   return {
     lang,
     t,
-    // tn('{n} event', '{n} events', 3): English needs both; Bangla uses one form for both.
     tn: (one: string, other: string, n: number, values: Values = {}) => t(n === 1 ? one : other, { n, ...values }),
     formatDate: dateFormat({ dateStyle: 'medium' }),
     formatDateTime: dateFormat({ dateStyle: 'medium', timeStyle: 'short' }),
     formatDay: dateFormat({ day: 'numeric', month: 'short' }),
     formatNumber: (n: unknown) => numbers.format(Number(n) || 0),
-    // Digits inside names (an edition called 2026) in the page's digits.
     digits: (s: unknown) => { const zero = numbers.format(0).charCodeAt(0) - 48; const str = String(s == null ? '' : s); return zero ? str.replace(/[0-9]/g, (d) => String.fromCharCode(d.charCodeAt(0) + zero)) : str; },
   };
 }

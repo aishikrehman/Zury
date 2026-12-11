@@ -1,9 +1,3 @@
-// Who is on Zury now, kept in Redis only (no table): an open, visible tab pings every minute, which keeps
-// presence:<id> alive for a little longer than that and sets lastseen:<id>. Coming online and going offline
-// are told to the people one shares a direct conversation with. Going offline is found by a sweep over a
-// sorted set of "online until" times (each process sweeps; an atomic script lets only one of them tell it),
-// so it needs no keyspace notifications, which a shared Redis may not allow. Redis away: everyone is
-// offline, and "last seen" is the last login.
 import { prisma } from '@zury/db';
 import * as live from './live';
 
@@ -16,7 +10,6 @@ const K = {
   until: () => live.key('presence:until'),
 };
 
-/** The people one shares a direct conversation with (they hear when one comes and goes). */
 export async function peers(userId: number): Promise<number[]> {
   const rows = await prisma.$queryRawUnsafe<{ channel: string }[]>('SELECT DISTINCT channel FROM ChatMessage WHERE channel LIKE ? OR channel LIKE ? LIMIT 500', `d${userId}.%`, `d%.${userId}`);
   const out = new Set<number>();
@@ -34,7 +27,6 @@ async function tell(userId: number, online: boolean, lastSeen: string | null) {
   if (to.length) await live.publish({ type: 'presence', userId, online, lastSeen, to });
 }
 
-/** A visible tab is open. Answers whether the person just came online. */
 export async function ping(userId: number): Promise<{ online: boolean; came: boolean }> {
   const r = live.redis();
   if (!live.ready(r)) return { online: false, came: false };
@@ -54,18 +46,15 @@ export async function ping(userId: number): Promise<{ online: boolean; came: boo
   }
 }
 
-// Takes out everyone whose time has run out, atomically: two processes never both tell the same one.
 const SWEEP = `local ids = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, 500)
 for _, id in ipairs(ids) do redis.call('ZREM', KEYS[1], id) end
 return ids`;
-/** Those whose tabs stopped pinging are now offline; their peers hear it. Answers who went. */
 export async function sweep(): Promise<number[]> {
   const r = live.redis();
   if (!live.ready(r)) return [];
   try {
     const ids = ((await r.eval(SWEEP, 1, K.until(), String(Date.now()))) as string[]).map(Number).filter(Boolean);
     for (const id of ids) {
-      // Pinged again in between (the key is back): still online.
       if (await r.exists(K.on(id))) { await r.zadd(K.until(), Date.now() + ttlSeconds * 1000, String(id)); continue; }
       await tell(id, false, await r.get(K.seen(id)));
     }
@@ -76,7 +65,6 @@ export async function sweep(): Promise<number[]> {
 }
 
 let timer: NodeJS.Timeout | null = null;
-/** Each API process sweeps now and then; stop() ends it. */
 export function start(): () => void {
   if (!timer) {
     timer = setInterval(() => { sweep().catch(() => undefined); }, sweepEveryMs);
@@ -85,7 +73,6 @@ export function start(): () => void {
   return () => { if (timer) clearInterval(timer); timer = null; };
 }
 
-/** Online, and when last seen (Redis, else the last login). */
 export async function status(ids: number[]): Promise<Record<number, { online: boolean; lastSeen: string | null }>> {
   ids = [...new Set(ids.filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, 200);
   const out: Record<number, { online: boolean; lastSeen: string | null }> = {};

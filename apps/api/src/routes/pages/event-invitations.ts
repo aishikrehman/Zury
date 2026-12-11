@@ -1,7 +1,3 @@
-// Invitations to an event (lib/event-public/invitations.ts).
-// The team: GET /events/:id/people/invitations (the list and the roles one may invite to),
-// POST /events/:id/people/invitations (send), POST /events/:id/people/invitations/:uid/withdraw.
-// The invited person: GET /events/:id/invitation, POST /events/:id/invitation/accept|decline.
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { prisma } from '@zury/db';
 import { membership, registry, userDirectory } from '@zury/core';
@@ -77,7 +73,6 @@ export default async function eventInvitationRoutes(app: FastifyInstance) {
     return act(async () => { await inv.withdraw(c, req.user!.id, found); return { ok: true, success: say('Invitation withdrawn.') }; });
   });
 
-  // The signed-in person's own invitation to this event, if one is waiting.
   app.get('/events/:id/invitation', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await eventFor(req as PReq);

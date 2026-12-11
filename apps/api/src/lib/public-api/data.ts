@@ -1,6 +1,3 @@
-// The public, read-only API: what anyone can already see on Zury's pages, as JSON. Private and draft events never appear; unlisted ones
-// only by their own address. Participant names follow the event's "anonymous participants" setting; results
-// appear only once they are open to everyone under the event's results rule.
 import { prisma } from '@zury/db';
 import { eventContext, urls } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -10,10 +7,9 @@ import { publishedBoard } from '../event-public/resultsCopy';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** The site's own address in the links the API gives. */
 export const SITE = (() => {
   for (const u of [env.siteUrl, env.oauth1.callbackUrl, env.oauth2.callbackUrl]) {
-    try { if (u) return new URL(u).origin; } catch { /* the next one */ }
+    try { if (u) return new URL(u).origin; } catch {}
   }
   return 'https://zury.toolforge.org';
 })();
@@ -28,19 +24,16 @@ export const STATUS_GROUPS: Record<string, string[]> = {
   completed: ['completed', 'archived'],
 };
 
-/** Private and draft events are never given out, not even to their own people. */
 export const hiddenEvent = (contest: Loose) => contest.visibility === 'private' || contest.status === 'draft';
 
 export interface Totals { participants: number; entries: number; accepted: number; notAccepted: number; pending: number; wordsAccepted: number }
 
-// The events here that are hidden until results right now.
 async function hiddenIds(contestIds: number[]): Promise<number[]> {
   if (!contestIds.length) return [];
   const rows = await prisma.contest.findMany({ where: { id: { in: contestIds }, resultsPublishedAt: null }, select: { id: true, settings: { select: { participation: true } } } });
   return rows.filter((c) => eventContext.hiddenMode(c.settings)).map((c) => c.id);
 }
 
-/** Each event's totals: participants, entries, accepted, not accepted, waiting, words accepted. */
 export async function totals(contestIds: number[], wiki: string | null = null): Promise<Map<number, Totals>> {
   const out = new Map<number, Totals>(contestIds.map((id) => [id, { participants: 0, entries: 0, accepted: 0, notAccepted: 0, pending: 0, wordsAccepted: 0 }]));
   if (!contestIds.length) return out;
@@ -57,7 +50,6 @@ export async function totals(contestIds: number[], wiki: string | null = null): 
   }
   for (const r of people) out.get(r.contestId)!.participants += 1;
   for (const r of words) out.get(r.contestId)!.wordsAccepted = r._sum.wordCount || 0;
-  // Hidden until results: no accepted or not-accepted figures until the results are published.
   for (const id of await hiddenIds(contestIds)) { const t = out.get(id)!; t.pending = t.entries; t.accepted = 0; t.notAccepted = 0; t.wordsAccepted = 0; }
   return out;
 }
@@ -80,7 +72,6 @@ function eventSummary(c: Loose, t?: Totals) {
 
 const scopeWiki = (c: EventContext): string | null => (c.wikiScope ? c.wikiScope.wiki : null);
 
-/** One event (or one wiki of it). */
 export async function event(c: EventContext) {
   const ev = c.contest; const wiki = scopeWiki(c);
   const t = (await totals([ev.id], wiki)).get(ev.id);
@@ -97,7 +88,6 @@ export async function event(c: EventContext) {
   };
 }
 
-/** The entries: article, wiki, participant (unless anonymous), status, words, when. */
 export async function entries(c: EventContext, { page = 1, perPage = 500 }: { page?: number; perPage?: number } = {}) {
   const ev = c.contest; const wiki = scopeWiki(c);
   const blind = !ev.resultsPublishedAt && eventContext.blindOn(ev, c.settings);
@@ -133,7 +123,6 @@ export async function entries(c: EventContext, { page = 1, perPage = 500 }: { pa
   };
 }
 
-/** The ranking, only once results are open to everyone. */
 export async function results(c: EventContext) {
   const ev = c.contest; const wiki = scopeWiki(c);
   if (!eventContext.resultsOpen(ev, c.settings)) return { event: { title: ev.title, path: ev.path }, resultsOpen: false, results: [] };
@@ -157,7 +146,6 @@ export async function results(c: EventContext) {
 const LISTED = { deletedAt: null, visibility: 'public', status: { not: 'draft' } };
 const EVENT_SELECT = { id: true, title: true, path: true, type: true, status: true, startDate: true, endDate: true, primaryWiki: true, wikis: { select: { wiki: true, status: true } } };
 
-/** A series, or one of its editions: its details, editions and events with their totals. null: no such one to show. */
 export async function level(seriesSlug: string, editionSlug: string | null = null) {
   const series = await prisma.eventSeries.findUnique({ where: { slug: seriesSlug } });
   if (!series || series.deletedAt || series.visibility === 'private' || series.status === 'draft') return null;
@@ -184,7 +172,6 @@ export async function level(seriesSlug: string, editionSlug: string | null = nul
   };
 }
 
-/** Listed events, newest first, filtered by status group, wiki or type. */
 export async function events({ status, wiki, type, page = 1, perPage = 100 }: { status?: string; wiki?: string; type?: string; page?: number; perPage?: number }) {
   const group = status && Object.prototype.hasOwnProperty.call(STATUS_GROUPS, status) ? STATUS_GROUPS[status] : null;
   const where = { ...LISTED, ...(group && { status: { in: group } }), ...(wiki ? { wikis: { some: { wiki } } } : {}), ...(type ? { type } : {}) };
@@ -195,7 +182,6 @@ export async function events({ status, wiki, type, page = 1, perPage = 100 }: { 
   return { total: count, page, perPage, pages: Math.max(1, Math.ceil(count / perPage)), events: rows.map((e) => ({ ...eventSummary(e), api: `${SITE}${e.path}/api.json` })) };
 }
 
-/** What the API offers. */
 export const index = () => ({
   name: 'Zury public API',
   version: 1,

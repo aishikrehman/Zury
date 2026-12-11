@@ -22,7 +22,6 @@ const router = useRouter();
 const base = computed(() => props.event.base as string);
 const tid = 'pt' + Math.random().toString(36).slice(2, 7);
 
-// The table's data: on the People tab with the address's filter, search and page; elsewhere the first page.
 const d = shallowRef<any>(null);
 async function load() {
   const own = props.only === 'staff' ? { only: 'staff' } : { ...(route.query as Record<string, unknown>), ...(props.only ? { only: props.only } : {}) };
@@ -30,7 +29,6 @@ async function load() {
 }
 watch(() => (props.only === 'staff' ? '' : route.fullPath), load, { immediate: true });
 
-// Filter and search: the address's query (?show=&q=&page=).
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '');
 watch(() => route.query.q, (v) => { if (document.activeElement?.id !== `${tid}-q`) q.value = typeof v === 'string' ? v : ''; });
 function go(next: { show?: string; via?: string; q?: string; page?: number }) {
@@ -51,11 +49,9 @@ function searchNow() { clearTimeout(timer); void router.replace(go({ q: q.value 
 const pageHref = (n: number) => router.resolve(go({ page: n }) as any).fullPath;
 const filtered = computed(() => !!(d.value && (d.value.filter.show || d.value.filter.via || d.value.filter.q)));
 
-// How each person came in: the filter's list doubles as the badges' look-up.
 const busyTitle = (b: any) => (b && b.until ? t('Busy until {when}', { when: fd(b.until) }) : t('Busy now'));
 const srcOf = (k: string) => (d.value && k ? (d.value.sources || []).find((x: any) => x.key === k) : null);
 
-// Ticked people (kept across pages and filters until the action is done); the team only, in the table.
 const ticked = ref<number[]>([]);
 const pageIds = computed<number[]>(() => (d.value ? d.value.rows.filter((p: any) => !p.section).map((p: any) => p.user.id) : []));
 const bulkOn = computed(() => !!(d.value && d.value.team && !cards.value));
@@ -67,12 +63,10 @@ const bulkResult = ref<any>(null);
 const bulkAsk = computed(() => tn('Do this for {n} person?', 'Do this for {n} people?', ticked.value.length, { n: fmt(ticked.value.length) }));
 const bulkReady = computed(() => !!bulkAction.value && ticked.value.length > 0);
 
-// The team's notes: one open at a time, saved in place (the row changes, nothing else is read again).
 const noteFor = ref(0);
 const noteText = ref('');
 function openNote(p: any) { noteFor.value = p.user.id; noteText.value = p.note ? p.note.text : ''; }
 
-// Forms: sent to the API in place; a dropdown closes, the note shows, the table is read again.
 const act = (p: string) => evApi(props.event, `people/${p}`).replace(/^\/api/, '');
 const who = ref('');
 const found = ref<string[]>([]);
@@ -85,10 +79,8 @@ function suggest() {
       .then((items: { value: string }[]) => { found.value = (Array.isArray(items) ? items : []).slice(0, 50).map((x) => String(x.value)); });
   }, 200);
 }
-// The People tab: as a table (with the team's tools) or as cards; remembered on this device.
 const cards = ref(props.only === '' && loadPref('zury.people.view') === 'cards');
 function setCards(v: boolean) { cards.value = v; store('zury.people.view', v ? 'cards' : 'table'); }
-// The rows in their role sections, for the cards.
 const groups = computed(() => {
   const out: { key: string; head: any; items: any[] }[] = [];
   for (const p of (d.value ? d.value.rows : [])) {
@@ -109,7 +101,6 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   if (r.ok !== false && form.classList.contains('z-add-form')) who.value = '';
   if (form.classList.contains('z-bulk-form')) {
     bulkResult.value = r;
-    // Done ones are let go; those that failed stay ticked, to try again.
     const failed = new Set(((r.failed || []) as any[]).map((x) => x.username));
     const name = new Map<number, string>(d.value ? d.value.rows.filter((p: any) => !p.section).map((p: any) => [p.user.id, p.user.username]) : []);
     ticked.value = r.ok === false && !r.done ? ticked.value : ticked.value.filter((id) => failed.has(name.get(id) || ''));

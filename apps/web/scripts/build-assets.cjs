@@ -1,8 +1,3 @@
-// Builds the one stylesheet, public/css/style.css, and the icon font. Runs before every web build
-// (npm run build); run alone after changing src/styles/zury.css: npm run build:assets
-//   style.css = fonts (Google Sans, Noto Serif Bengali) + Zury's base styles (vendor/zury-base.css) trimmed to the classes the code
-//               uses + src/styles/zury.css (its unused rules dropped too)
-//   public/icons/icons.css + zury-icons.woff2 = only the icons the code names
 const fs = require('fs');
 const path = require('path');
 
@@ -11,7 +6,6 @@ const REPO = path.join(ROOT, '..', '..');
 const pkg = (p) => path.join(path.dirname(require.resolve(p.split('/').slice(0, 2).join('/') + '/package.json', { paths: [ROOT] })), p.split('/').slice(2).join('/'));
 const read = (p) => fs.readFileSync(p.startsWith('node_modules/') ? pkg(p.slice(13)) : path.isAbsolute(p) ? p : path.join(ROOT, p), 'utf8');
 
-// ── Words used in the code: views, scripts and server code (class names are built there too) ──
 function sourceFiles(dir, exts) {
   const out = [];
   for (const e of fs.readdirSync(path.isAbsolute(dir) ? dir : path.join(ROOT, dir), { withFileTypes: true })) {
@@ -21,13 +15,10 @@ function sourceFiles(dir, exts) {
   }
   return out;
 }
-// The web app, and the server code that builds classes and names icons for it.
 const SOURCES = ['src', path.join(REPO, 'apps/api/src'), path.join(REPO, 'packages/core/src'), path.join(REPO, 'packages/shared/src')].flatMap((d) => sourceFiles(d, ['.vue', '.ts', '.js'])).concat('index.html');
 const text = SOURCES.map(read).join('\n');
 const words = new Set(text.match(/[A-Za-z0-9_-]+/g));
-// Classes made from pieces, e.g. bg-<%= color %>-lt or `btn-${kind}`: keep every class with that start.
 const dynamicPrefixes = [...new Set([...text.matchAll(/([a-z][a-z0-9-]*-)(?:<%[=-]|\$\{|'\s*\+|"\s*\+)/g)].map((m) => m[1]))];
-// Classes that Bootstrap's and Zury's base scripts add or need at run time.
 const RUNTIME = ['show', 'showing', 'hiding', 'collapsing', 'collapse', 'fade', 'active', 'disabled', 'dropdown-menu-end', 'dropdown-menu-start', 'dropstart', 'dropend', 'dropup',
   'modal', 'modal-open', 'modal-backdrop', 'modal-static', 'offcanvas', 'offcanvas-backdrop', 'tooltip', 'tooltip-inner', 'tooltip-arrow', 'bs-tooltip-auto', 'popover', 'is-invalid', 'is-valid', 'was-validated',
   'focus', 'form-select', 'form-control', 'tab-pane', 'nav-link'];
@@ -35,7 +26,6 @@ const runtimePrefixes = ['bs-', 'apexcharts', 'tooltip', 'popover', 'offcanvas',
 const used = (cls) => (/^bg-(pattern|gradient)/.test(cls) ? words.has(cls) : true) && usedAny(cls);
 const usedAny = (cls) => words.has(cls) || RUNTIME.includes(cls) || dynamicPrefixes.some((p) => cls.startsWith(p)) || runtimePrefixes.some((p) => cls.startsWith(p));
 
-// ── A small CSS reader: rules and at-rules, nested as written ──
 function parse(css) {
   let i = 0;
   const skipComment = () => {
@@ -66,7 +56,6 @@ function parse(css) {
         buf = '';
         if (/^@(media|supports|layer|container|document)\b/.test(head)) nodes.push({ type: 'group', head, children: block() });
         else {
-          // A declaration block (keep it as written), possibly with nested blocks (@keyframes).
           let depth = 1;
           const start = i;
           while (i < css.length && depth) {
@@ -97,7 +86,6 @@ function parse(css) {
   return block();
 }
 
-// Splits "a, b:is(c, d)" at top-level commas only.
 function splitSelectors(sel) {
   const parts = [];
   let depth = 0;
@@ -116,7 +104,6 @@ function splitSelectors(sel) {
 
 const classesIn = (sel) => [...sel.replace(/:(not|where|is|has)\([^)]*\)/g, '').matchAll(/\.((?:\\.|[A-Za-z0-9_-])+)/g)].map((m) => m[1].replace(/\\/g, ''));
 
-// Keeps the rules whose classes all appear in the code; counts what it keeps and drops.
 function trim(nodes, stats) {
   let out = '';
   for (const n of nodes) {
@@ -151,7 +138,6 @@ function build(file, label) {
   return out;
 }
 
-// Self-hosted fonts; their files are served from /vendor/<name>/files, Google Sans from /fonts/google-sans.
 function fonts() {
   return [['noto-bengali', 'noto-serif-bengali', 'wght.css']]
     .map(([at, pkg, file]) => squeeze(read(`node_modules/@fontsource-variable/${pkg}/${file}`).replace(/url\(\.\/files\//g, `url(/vendor/${at}/files/`))
@@ -159,7 +145,6 @@ function fonts() {
     .join('') + squeeze(read('src/styles/google-sans.css'));
 }
 
-// ── Icons: only the ones named in the code, in a small font of their own ──
 async function icons() {
   const subsetFont = require('subset-font');
   const dist = path.join(ROOT, 'vendor/icons');
@@ -176,13 +161,10 @@ async function icons() {
 }
 
 async function main() {
-  // Only the short licence notice that the MIT and OFL licences require in copies; never shown on a page.
   const banner = '/*! Built from src/styles/zury.css by apps/web/scripts/build-assets.cjs; edit that, not this. Contains MIT-licensed code and OFL-licensed fonts. */\n';
   const style = banner + fonts() + build('vendor/zury-base.css', 'base') + build('src/styles/zury.css', 'zury');
-  // Icons keep a stylesheet of their own next to their font.
   fs.writeFileSync(path.join(ROOT, 'public/icons/icons.css'), `/*! Zury icons. Built by apps/web/scripts/build-assets.cjs. */\n${await icons()}`);
   fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), dropOverridden(dropUnusedVars(style)));
-  // A built site already there (a server running on it): it gets the new files at once, without a full rebuild.
   const dist = path.join(ROOT, 'dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
     for (const rel of ['css/style.css', 'icons/icons.css', 'icons/zury-icons.woff2']) {
@@ -193,8 +175,6 @@ async function main() {
   console.log(`style.css: ${Math.round(style.length / 1024)} KB`);
 }
 
-// Custom properties no rule (and no code) reads are left out; repeated until nothing more goes.
-// Read by the vendor scripts (Bootstrap places "end" menus by --bs-position), which are not scanned.
 const VENDOR_READ = ['--bs-position'];
 function dropUnusedVars(css) {
   for (;;) {
@@ -205,9 +185,6 @@ function dropUnusedVars(css) {
   }
 }
 
-// A declaration that a later rule with the very same selector, in the same @media/@supports, sets again
-// (and no weaker: a later !important beats anything, a later plain one only a plain one) never shows: it goes,
-// and so does a rule left with nothing. Same selector, same place in the cascade, so nothing on a page changes.
 function dropOverridden(css) {
   const postcss = require(require.resolve('postcss', { paths: [ROOT] }));
   const root = postcss.parse(css);
@@ -221,8 +198,6 @@ function dropOverridden(css) {
   for (let i = decls.length - 1; i >= 0; i -= 1) {
     const [key, d] = decls[i];
     const seen = later.get(key);
-    // Kept: a value repeated inside one rule (a fallback for older browsers: 100vh then 100dvh), vendor-prefixed
-    // values and custom properties.
     if (seen && (seen.important || !d.important) && seen.rule !== d.parent && !/^--/.test(d.prop) && !/^-[a-z]+-/.test(String(d.value))) d.remove();
     else if (!seen || (d.important && !seen.important)) later.set(key, { important: d.important || !!(seen && seen.important), rule: d.parent });
   }

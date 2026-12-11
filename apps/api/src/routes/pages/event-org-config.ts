@@ -1,6 +1,3 @@
-// An event's settings page (/wam/2026/bn/config): what the form shows, saving it, and taking a series'
-// value again. The page (pages/event/config.vue) draws
-// the form, and a save answers in JSON instead of a flash and a redirect.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { eventTypes, permission, effective, participation, time, audit, eventContext } from '@zury/core';
@@ -15,7 +12,6 @@ import * as events from '../../lib/event-org/events';
 type Req = FastifyRequest<{ Params: { id: string }; Querystring: Loose; Body: Loose }>;
 const say = (text: string, params: Loose = {}) => ({ text, params });
 
-/** The event for an organizer page: signed in, the event found, its permissions in force (any of `perms`). */
 export async function orgEvent(req: Req, reply: FastifyReply, ...perms: string[]): Promise<EventContext> {
   const c = await byId(req.subject, Number(req.params.id), typeof req.query.scope === 'string' && req.query.scope ? req.query.scope : null);
   if (!c) throw new HttpError(404, 'Event Not Found');
@@ -25,7 +21,6 @@ export async function orgEvent(req: Req, reply: FastifyReply, ...perms: string[]
   return c;
 }
 
-/** For actions on the whole event: in a multi-wiki event only event-wide roles count. */
 export function eventWide(c: EventContext, ...perms: string[]): void {
   const set = c.wikiScope || c.eventWikis.length > 1 ? c.scope.global : c.permissions;
   if (!perms.some((p) => set.has(p))) throw forbidden();
@@ -33,7 +28,6 @@ export function eventWide(c: EventContext, ...perms: string[]): void {
 
 const whoOf = (req: Req): events.Who => ({ user: req.user as Loose | null, permissions: permission.globalPermissions(req.subject) });
 
-// Events this one could move into: same type, run by this person as a global controller.
 export async function moveTargets(req: Req, c: EventContext): Promise<Loose[]> {
   if (c.wikiScope || c.contest.editionId || c.eventWikis.length !== 1 || !c.scope.global.has('deleteAnything')) return [];
   const candidates = await prisma.contest.findMany({
@@ -50,7 +44,6 @@ export async function moveTargets(req: Req, c: EventContext): Promise<Loose[]> {
   return allowed;
 }
 
-// Wiki names: English and the wiki's own.
 async function wikiNames(dbs: string[]): Promise<Record<string, { name: string; localName: string }>> {
   const rows = dbs.length ? await prisma.wikiSite.findMany({ where: { dbname: { in: [...new Set(dbs)] } }, select: { dbname: true, name: true, localName: true } }) : [];
   const out: Record<string, { name: string; localName: string }> = {};
@@ -61,7 +54,6 @@ async function wikiNames(dbs: string[]): Promise<Record<string, { name: string; 
   return out;
 }
 
-// What the type list and each type's own fields need.
 function typesView(): Loose {
   return Object.fromEntries(Object.entries(eventTypes.EVENT_TYPES).map(([key, td]) => {
     const d = form.defaultSettings(key);
@@ -100,7 +92,6 @@ async function pageData(req: Req, c: EventContext, shown: { form: Loose; errors?
     if (m) m.zone = tzNow; else dayOpts.push({ offset: off, zone: tzNow });
     dayOpts.sort((x, y) => x.offset - y.offset);
   }
-  // The draft's checklist (config.ejs).
   let todo: [string, string][] | null = null;
   if (can('editEvent') && !wikiMode && contest.status === 'draft') {
     const jury = await prisma.contestMembership.count({ where: { contestId: contest.id, role: 'jury', status: 'active' } });
@@ -141,13 +132,11 @@ async function pageData(req: Req, c: EventContext, shown: { form: Loose; errors?
   };
 }
 
-// The form for this page: a wiki part shows its own values.
 function formFor(c: EventContext): Loose {
   const shown = c.wikiScope ? c.effectiveContest : c.contest;
   return form.toForm({ ...shown, series: c.edition ? null : c.series, editionOf: c.edition ? { ...c.edition, series: c.series } : null }, c.settings);
 }
 
-// Fields a wiki part always takes from the event.
 const EVENT_ONLY = ['title', 'slug', 'seriesSlug', 'edition', 'organizingCommunity', 'primaryWiki', 'language', 'visibility', 'logoUrl', 'bannerUrl'];
 const same = (a: unknown, b: unknown) => (a instanceof Date || b instanceof Date ? (a && (a as Date).getTime()) === (b && (b as Date).getTime()) : JSON.stringify(a) === JSON.stringify(b));
 
@@ -187,7 +176,6 @@ async function saveConfig(req: Req, c: EventContext): Promise<Loose> {
   const body = req.body || {};
   const type = c.contest.status === 'draft' && eventTypes.EVENT_TYPES[body.type] ? body.type : c.contest.type;
   const loaded = await events.catalog();
-  // An event may keep its primary wiki even if that wiki has since closed.
   const catalog = { ...loaded, open: (w: string) => w === c.contest.primaryWiki || loaded.open(w) };
   const wikiAllowed = (w: string) => w === c.contest.primaryWiki || permission.canUseWikiForEvents(req.subject, w);
   const parsed = form.parse({ ...body, type, extras_previous: c.settings.extras || '{}' }, { type, wikiAllowed, catalog });
@@ -201,7 +189,6 @@ async function saveConfig(req: Req, c: EventContext): Promise<Loose> {
     if (err instanceof events.EventError) return { ok: false, errors: { [err.field || 'title']: err.message }, form: parsed.form };
     throw err;
   }
-  // After saving: the fixed list joins and the eligible articles are fetched; says how it went.
   const notes: Loose[] = [{ kind: 'success', ...say('Event settings saved.') }];
   const r: Loose = await participation.afterSave({ actorId: req.user!.id, contest: c.contest }).catch((err: Error) => ({ eligibleError: err.message }));
   if (r.imported && r.imported.added) notes.push({ kind: 'success', ...say('{n} participants added from the list.', { n: r.imported.added }) });
@@ -209,7 +196,6 @@ async function saveConfig(req: Req, c: EventContext): Promise<Loose> {
   if (r.eligible) notes.push({ kind: 'success', ...say('{n} eligible articles.', { n: r.eligible }) });
   if (r.eligibleError) notes.push({ kind: 'warning', ...say('The eligible articles could not be fetched: {error}', { error: r.eligibleError }) });
   if (parsed.lockedRefused && parsed.lockedRefused.length) notes.push({ kind: 'warning', text: 'Some settings are locked by the series or edition and were kept: {list}.', params: { list: parsed.lockedRefused.map((k) => inherit.KEYS[k].label) }, translate: ['list'] });
-  // The address may have changed (a new slug, another series): the page goes there.
   const fresh = await prisma.contest.findUnique({ where: { id: c.contest.id }, select: { path: true } });
   const path = fresh?.path || c.eventBase;
   return { ok: true, notes, ...(path !== c.eventBase && { redirect: `${path}/config` }) };
@@ -225,12 +211,10 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/config', async (req, reply) => {
     const c = await orgEvent(req as Req, reply, 'editEvent');
     const out = await saveConfig(req as Req, c);
-    // Problems: the form comes back as it was sent, with them marked.
     if (!out.ok && out.errors) return { ...out, page: await pageData(req as Req, c, { form: out.form, errors: out.errors }) };
     return out;
   });
 
-  // Is this address free? The live check under the form's address.
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/org/address', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await orgEvent(req as Req, reply, 'editEvent');
@@ -243,7 +227,6 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
     if (seriesSlug) {
       const sr = await prisma.eventSeries.findUnique({ where: { slug: seriesSlug }, select: { id: true } });
       if (!sr) {
-        // A new series: its name must be free at the top, and anything under it is.
         const taken = eventContext.RESERVED.has(seriesSlug) || !!(await prisma.contest.findFirst({ where: { path: `/${seriesSlug}` }, select: { id: true } }));
         return { free: !taken, path: `/${seriesSlug}/${slug}`, reason: taken ? 'series' : '' };
       }
@@ -252,7 +235,6 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
       else parent.seriesId = sr.id;
     }
     if (parent.editionId) {
-      // Under an edition: named by the wiki's code (/wam/2026/bn), one event per wiki.
       const code = q.wiki ? await events.defaultCode(String(q.wiki)) : slug;
       const free = await events.slugFree(code, parent, { excludeId });
       return { free, path: await events.pathFor(code, parent), reason: free ? '' : 'edition' };
@@ -264,10 +246,8 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
     return { free, path: await events.pathFor(slug, parent), reason: free ? '' : 'taken', suggestion };
   });
 
-  // Take the series' or edition's value again for one setting.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/config/follow', async (req, reply) => {
     const c = await orgEvent(req as Req, reply, 'editEvent');
-    // The event's own settings change, not one wiki's part.
     eventWide(c, 'editEvent');
     try {
       await inherit.follow({ actorId: req.user!.id, contest: c.contest, key: String((req.body || {}).key || '') });
@@ -278,7 +258,6 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
     }
   });
 
-  // Refuse the series' or edition's update for one setting: the event keeps its current value as its own.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/config/keep', async (req, reply) => {
     const c = await orgEvent(req as Req, reply, 'editEvent');
     eventWide(c, 'editEvent');

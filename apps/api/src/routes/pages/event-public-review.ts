@@ -1,5 +1,3 @@
-// An event's review statistics (agent 3): GET /review-stats and POST /assignments/rebalance, answered with JSON. Here under
-// /api/events/:id/review-stats and /api/events/:id/review-stats/rebalance; GET /api/events/:id/review/others (other reviewers' decisions).
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { requireAuth, forbidden } from '../../auth';
@@ -19,8 +17,6 @@ export default async function eventReviewStatsRoutes(app: FastifyInstance) {
     return { jury: hub ? hub.jury : null, canRebalance: hub ? hub.canRebalance : false, canReviewHere: hub ? hub.canReviewHere : false };
   });
 
-  // Other reviewers: their decisions, newest first (read-only), for organizers and those who assign reviewers.
-  // ?reviewer=<id>: one of them (else everyone but oneself).
   app.get('/events/:id/review/others', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await eventFor(req as PReq);
@@ -38,7 +34,6 @@ export default async function eventReviewStatsRoutes(app: FastifyInstance) {
     return { reviews, reviewers: people.map((p) => ({ id: p.jurorId, username: names.get(p.jurorId) || '?', n: p._count._all })).sort((a, b) => b.n - a.n), jurorId };
   });
 
-  // Every waiting entry shared out again: proportionally (whoever has reviewed more gets fewer) or equally.
   app.post('/events/:id/review-stats/rebalance', async (req, reply) => {
     const c = await eventFor(req as PReq);
     await requireAuth(req, reply);

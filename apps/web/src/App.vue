@@ -12,16 +12,11 @@ import { shell, text } from '@/lib/shell';
 import { pageLoading, pageFresh, pageFailed, arrived } from '@/lib/api';
 import { useRoute } from 'vue-router';
 
-// A page is made anew when its address changes (another person, another organizer), except the pages that
-// follow the address themselves: the chat, and an event's or series' pages (EventPage resolves the address).
-// A page shown from remembered answers that turned out old is made anew too (pageFresh).
 const pageKey = (r: RouteLocationNormalizedLoaded): string => `${r.path === '/chat' || r.path.startsWith('/chat/') ? 'chat' : r.matched[0]?.path === '/:path(.*)*' ? 'event' : r.path}:${pageFresh.value}`;
 
-// The shapes: only after a moment (a quick answer shows no flicker), and only while the page is nearly empty.
 const main = ref<HTMLElement | null>(null);
 const skel = ref(false);
 let timer = 0;
-// How much of the page is drawn, below an event's header (the header alone is not the page).
 const drawn = (): number => {
   const el = main.value;
   if (!el) return 0;
@@ -37,15 +32,12 @@ watch(pageLoading, (n) => {
 });
 onBeforeUnmount(() => clearInterval(timer));
 
-// "Could not load · Try again": the page's answers did not come and it is nearly empty. Trying again makes
-// the page anew (its questions are asked again).
 const route = useRoute();
 const failed = ref(false);
 watch([pageFailed, pageLoading], () => { setTimeout(() => { failed.value = pageFailed.value > 0 && pageLoading.value === 0 && drawn() < 160; }, 50); });
 watch(() => route.path, () => { failed.value = false; });
 function again() { failed.value = false; arrived(route.path); pageFresh.value += 1; }
 
-// No connection: a small mark at the foot of the screen.
 const offline = ref(typeof navigator !== 'undefined' && navigator.onLine === false);
 const onNet = () => { offline.value = navigator.onLine === false; };
 onMounted(() => { window.addEventListener('online', onNet); window.addEventListener('offline', onNet); });

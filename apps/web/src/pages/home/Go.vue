@@ -16,7 +16,6 @@ onMounted(async () => {
   if (props.note || props.inPlace) {
     const n = props.note ? (shell.bellNotes || []).find((x) => x.id === props.note) : null;
     if (n && n.unread) { n.unread = false; shell.unreadNotifications = Math.max(0, (shell.unreadNotifications || 0) - 1); }
-    // A page of this site: in place. Anything the server answers itself (a file, the login): a real load.
     if (go.startsWith('/') && !go.startsWith('//') && !/^\/(api|login|logout|auth|calendar|preferences)(\/|$)|\.[a-z0-9]{2,5}$|\/export\//i.test(go)) {
       await router.replace(go);
       return;

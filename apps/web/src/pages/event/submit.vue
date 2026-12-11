@@ -33,7 +33,6 @@ const perms = computed(() => new Set<string>(props.event.permissions || []));
 const can = (p: string) => perms.value.has(p);
 const me = computed(() => (shell.user ? shell.user.username : ''));
 
-// ---- The form's data.
 const d = ref<Any | null>(null);
 const typeConfig = computed<Any>(() => (d.value && d.value.typeConfig) || {});
 const canOthers = computed(() => !!(d.value && d.value.canOthers));
@@ -69,13 +68,11 @@ const rules = computed<string[]>(() => {
 });
 const S = computed<Record<string, string>>(() => ({ new: t('New'), improved: t('Improved'), entered: t('Already submitted'), none: t('Nothing found in the event’s dates.'), fail: t('Could not load.'), bytes: t('{n} bytes added'), edits: t('{n} edits'), mine: t('Yours'), other: t('Someone else’s'), written: t('Added by hand'), remove: t('Remove') }));
 
-// ---- Whose entries (organizers): empty means oneself.
 const participant = ref('');
 const whoName = ref('');
 const bypassOn = ref(false);
 const errors = ref<string[]>([]);
 
-// ---- Written titles: links (also diff and old-revision links) become titles.
 const lines = ref('');
 const addEl = ref<HTMLInputElement | null>(null);
 const q = ref('');
@@ -87,9 +84,8 @@ const toTitle = (raw: string): string => {
     const wiki = Object.keys(hosts.value).find((w) => hosts.value[w] === u.hostname);
     let title = u.searchParams.get('title');
     if (!title && u.pathname.startsWith('/wiki/')) title = decodeURIComponent(u.pathname.slice(6));
-    if (!title) return s; // a diff link without a title: the server looks it up by page or revision
+    if (!title) return s;
     title = title.replace(/_/g, ' ');
-    // One wiki: the title alone; several: a clean link to the page (no diff, no oldid).
     return Object.keys(hosts.value).length > 1 || !wiki ? `https://${u.hostname}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}` : title;
   } catch { return s; }
 };
@@ -100,7 +96,6 @@ function linesBlur() { const w = written.value; if (w.join('\n') !== lines.value
 function addLine(raw?: string) {
   const vs = String(raw ?? (addEl.value ? addEl.value.value : '')).split(/\r?\n/).map(toTitle).filter(Boolean);
   if (!vs.length) return;
-  // A title that is in the found list is ticked there instead of added again.
   const rest = vs.filter((v) => {
     const row = items.value.find((x) => !x.entered && x.title.toLowerCase() === v.toLowerCase());
     if (row) { picked.add(urlOf(row)); return false; }
@@ -114,12 +109,10 @@ function addKey(e: KeyboardEvent) {
   const list = addEl.value && addEl.value.parentElement ? addEl.value.parentElement.querySelector('.z-suggest-list') as HTMLElement | null : null;
   if (e.key === 'Enter' && (!list || list.hidden || !list.querySelector('.active'))) { e.preventDefault(); addLine(); }
 }
-// Several lines pasted at once: each becomes an entry.
 function addPaste(e: ClipboardEvent) {
   const txt = (e.clipboardData && e.clipboardData.getData('text')) || '';
   if (/\n/.test(txt.trim())) { e.preventDefault(); addLine(txt); }
 }
-// A suggestion picked with the mouse is added at once.
 const suggestPicked = () => { setTimeout(() => addLine(), 0); };
 const addInput = () => { q.value = addEl.value ? addEl.value.value : ''; };
 const bulkOpen = ref(false);
@@ -128,7 +121,6 @@ const bulkEl = ref<HTMLTextAreaElement | null>(null);
 function showBulk(on: boolean) { bulkOpen.value = on; if (on) nextTick(() => bulkEl.value?.focus()); }
 function bulkAdd() { if (!bulkText.value.trim()) { bulkEl.value?.focus(); return; } addLine(bulkText.value); bulkText.value = ''; showBulk(false); }
 
-// ---- Found automatically.
 interface Found { wiki: string; title: string; kind: string; created: string; bytes: number; edits: number; entered: { status: string; mine: boolean } | null }
 const items = ref<Found[]>([]);
 const autoState = ref<'loading' | 'ready' | 'error' | 'start'>('start');
@@ -137,7 +129,7 @@ const desc = ref(true);
 const store = {
   key: () => 'zury.submit.' + location.pathname,
   get(): Any { try { return JSON.parse(sessionStorage.getItem(this.key()) || '{}'); } catch { return {}; } },
-  set(v: Any) { try { sessionStorage.setItem(this.key(), JSON.stringify(v)); } catch { /* private window */ } },
+  set(v: Any) { try { sessionStorage.setItem(this.key(), JSON.stringify(v)); } catch {} },
 };
 const picked = reactive(new Set<string>(store.get().picked || []));
 const lang = () => document.documentElement.lang || undefined;
@@ -155,7 +147,6 @@ const groups = computed(() => [
 ].filter((g) => g.list.length));
 const groupSel = (list: Found[]) => { const k = list.filter((x) => !x.entered && picked.has(urlOf(x))).length; return k ? '✓ ' + nf(k) : ''; };
 function togglePick(x: Found, on: boolean) { if (on) picked.add(urlOf(x)); else picked.delete(urlOf(x)); }
-// Select all: every free row now shown (the box may have narrowed the list); again to clear them.
 const freeShown = computed(() => free.value.filter(shownRow));
 const allK = computed(() => freeShown.value.filter((x) => picked.has(urlOf(x))).length);
 const allOn = computed(() => !!freeShown.value.length && allK.value === freeShown.value.length);
@@ -172,7 +163,6 @@ async function loadFound() {
     const j = await api<Any>(apiUrl('/mine', 'all=1' + (u ? '&user=' + encodeURIComponent(u) : '')));
     if (my !== loadSeq) return;
     items.value = j.items || [];
-    // What was ticked before (this tab, this page) stays ticked.
     const urls = new Set(items.value.filter((x) => !x.entered).map(urlOf));
     [...picked].forEach((p) => { if (!urls.has(p)) picked.delete(p); });
     autoState.value = 'ready';
@@ -185,7 +175,6 @@ async function loadFound() {
 watch(() => [...picked], (v) => { if (autoState.value === 'ready') store.set({ picked: v }); });
 const autoWho = computed(() => whoName.value || me.value);
 
-// ---- Counts and the Check button.
 const picks = computed(() => free.value.filter((x) => picked.has(urlOf(x))).map(urlOf));
 const n = computed(() => picks.value.length + written.value.length);
 const max = computed(() => (d.value && d.value.maxBatch) || 50);
@@ -198,7 +187,6 @@ watch(checkLabel, (now, before) => {
   b.classList.remove('is-bump'); void b.offsetWidth; b.classList.add('is-bump');
 });
 
-// ---- Check: the result comes back into the right column; the left stays as it is.
 const checking = ref(false);
 const steps = ref<{ text: string; done: boolean }[]>([]);
 const result = ref<Any | null>(null);
@@ -211,8 +199,6 @@ const stateOf = (i: Any) => (i.ok ? (i.warnings.length ? 'warn' : 'ok') : 'bad')
 const askAuthor = (i: Any) => i.ok && kindOf(i) !== 'improved' && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== (result.value.participant || me.value);
 const msg = (m: Any) => (typeof m === 'string' ? t(m) : m ? t(m.text, m.params || {}) : '');
 
-// Submitting for others allowed, "for someone else" not on, and every article typed created by one other person:
-// that person goes into the box above and the check runs again for them (once).
 function creatorOfAll(items: Any[]): string {
   const arts = items.filter((i) => i.meta && i.meta.entryType === 'article' && i.meta.creator);
   if (!arts.length) return '';
@@ -238,7 +224,6 @@ async function check(again = false) {
   await new Promise((ok) => setTimeout(ok, Math.max(0, 350 * (ruleTexts.length + 1) - (Date.now() - started))));
   checking.value = false;
   if (r && r.redirect) { follow(r); return; }
-  // Errors (wrong user, closed window…) appear above the form.
   errors.value = r && r.error ? [msg(r.error)] : [];
   if (r && r.items) {
     result.value = r;
@@ -252,13 +237,9 @@ async function check(again = false) {
   }
 }
 
-// ---- Submit: saved, then the entries page (one's own entries when they are one's own).
 const sending = ref(false);
-// For someone else (the box above, or an article credited to its creator): why, kept with the entry for the
-// organizers and told to the person. Recommended; the event may require it.
 const reason = ref('');
 const forOtherBox = computed(() => !!(result.value && participant.value && participant.value !== me.value));
-// Only those the event lets submit for others are asked (from anyone else the server keeps no reason).
 const forOther = computed(() => canOthers.value && (forOtherBox.value || okItems.value.some((i) => askAuthor(i) && claims[i.input] !== 'expansion')));
 const reasonNeeded = computed(() => forOther.value && !!d.value && d.value.behalfReason === 'required');
 async function confirmSubmit() {
@@ -278,13 +259,11 @@ async function confirmSubmit() {
     return;
   }
   if (r && r.redirect) { follow(r); return; }
-  // The form again, with the error above it and the titles kept.
   errors.value = r && r.error ? [msg(r.error)] : [];
   result.value = null;
   if (r && typeof r.text === 'string') lines.value = r.text;
 }
 
-// An answer that sends the page elsewhere.
 function follow(r: Any) {
   if (r.success) say('success', msg(r.success));
   if (r.warning) say('warn', msg(r.warning));
@@ -315,7 +294,6 @@ onMounted(async () => {
   lines.value = data.text || '';
   await nextTick();
   loadFound();
-  // Opened from the dashboard with a title: check it at once.
   if (data.autoCheck && lines.value.trim()) setTimeout(() => { void check(); }, 100);
 });
 </script>
@@ -455,6 +433,5 @@ onMounted(async () => {
 </template>
 
 <style>
-/* A long title stays inside the found list on a phone (the grid's one column may shrink below its rows' text). */
 .z-auto-rows { grid-template-columns: minmax(0, 1fr); }
 </style>

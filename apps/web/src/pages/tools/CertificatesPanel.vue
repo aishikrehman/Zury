@@ -56,7 +56,6 @@ onMounted(async () => {
 });
 watch(() => props.api + (props.q || ''), () => { d.value = null; void load(); });
 
-// Publishing and posting the medals: sent in place, then the page's figures again.
 async function act(e: SubmitEvent, what: 'publish' | 'medals'): Promise<void> {
   if (busy.value) return;
   const body: Record<string, string> = {};
@@ -74,7 +73,6 @@ async function act(e: SubmitEvent, what: 'publish' | 'medals'): Promise<void> {
     busy.value = '';
   }
 }
-// Links inside the page stay in the page's frame (previews open in a new tab).
 function follow(e: MouseEvent): void {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]:not([target])');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
@@ -95,7 +93,6 @@ function follow(e: MouseEvent): void {
       </div>
     </div>
 
-    <!-- Publishing: nothing goes out before; once out, certificates stay. -->
     <div v-if="S" class="card mb-3 z-recog-pub" :class="{ 'is-out': S.publishedAt }">
       <div class="card-body">
         <div class="z-recog-pub-row">
@@ -122,7 +119,6 @@ function follow(e: MouseEvent): void {
         </form>
         <div class="form-hint mt-2">{{ t('Each person’s figures are kept as they are when published.') }}</div>
         </template>
-        <!-- Every certificate given out, at once (made in the browser: certBulk.ts). -->
         <div v-if="S.given.all" class="dropdown mt-3 d-flex align-items-center gap-2" data-cert-bulk :data-src="`${api}/issued`" :data-name="bulkName" :data-none="t('No certificates given out yet.')" :data-fail="t('Could not make the files. Try again.')">
           <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-download me-1"></i>{{ t('All certificates') }} <span class="badge bg-secondary-lt ms-1">{{ num(S.given.all) }}</span></button>
           <div class="dropdown-menu">
@@ -137,7 +133,6 @@ function follow(e: MouseEvent): void {
     </div>
 
     <div class="row row-cards">
-      <!-- Certificate designs -->
       <div class="col-lg-6">
         <div class="card h-100">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-certificate me-2 text-yellow"></i>{{ t('Certificate designs') }}</h3><span class="badge bg-yellow-lt ms-auto">{{ num(certs.length) }}</span></div>
@@ -156,7 +151,6 @@ function follow(e: MouseEvent): void {
         </div>
       </div>
 
-      <!-- Wiki medal designs -->
       <div id="medals" class="col-lg-6">
         <div class="card h-100">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-medal me-2 text-orange"></i>{{ t('Wiki medals') }}</h3><span class="badge bg-orange-lt ms-auto">{{ num(medals.length) }}</span></div>
@@ -182,7 +176,6 @@ function follow(e: MouseEvent): void {
       </div>
     </div>
 
-    <!-- Where the designs come from, and the placeholders. -->
     <div class="row row-cards mt-1">
       <div v-if="d.above.length" class="col-md-5">
         <div class="card">

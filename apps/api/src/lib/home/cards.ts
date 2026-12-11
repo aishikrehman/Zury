@@ -1,6 +1,3 @@
-// Event cards.
-// The card's figures are worked out here; the page (pages/home/ContestCard.vue) only draws them, its labels
-// through the dictionary. Language-bound bits (wiki names, short dates, the Feather/Fountain pill) come ready.
 import { prisma } from '@zury/db';
 import { i18n } from '@zury/shared';
 import { CONTEST_STATUSES, CONTEST_TYPES, eventProject, wikiLocalFor } from '../../eventLook';
@@ -38,7 +35,6 @@ export const eventPath = (c: Loose) => c.path || `/contest/${c.id}`;
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NIB = '<svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg>';
 
-/** How an event is tied to Feather or Fountain. */
 export function evSync(c: Loose): { kind: string; site: string; on: boolean } {
   const ws: Loose[] = (c && c.wikis) || [];
   for (const site of ['feather', 'fountain']) {
@@ -50,7 +46,6 @@ export function evSync(c: Loose): { kind: string; site: string; on: boolean } {
   return { kind: 'zury', site: '', on: false };
 }
 
-/** The Feather / Fountain marks, as HTML. */
 export function evSrcMark(t: (s: string) => string, c: Loose, only: string | null, label: string | null = null): string {
   const ws: Loose[] = (c && c.wikis) || [];
   const mark: Record<string, string> = { feather: '<i class="ti ti-feather"></i>', fountain: NIB };
@@ -66,7 +61,6 @@ export function evSrcMark(t: (s: string) => string, c: Loose, only: string | nul
   return one('feather', 'Feather') + one('fountain', 'Fountain');
 }
 
-/** One joined pill: nothing for events made in Zury unless zury. */
 export function evSrcBadge(t: (s: string) => string, c: Loose, zury = false): string {
   const sy = evSync(c);
   if (sy.kind === 'zury') return zury ? `<span class="z-srcb is-zury"><span class="z-srcb-k"><i class="ti ti-sparkles"></i>${esc(t('Made in Zury'))}</span></span>` : '';
@@ -79,7 +73,6 @@ export interface CardOptions { photo?: string | null; roles?: string[]; sub?: st
 
 export type Card = ReturnType<typeof cardOf>;
 
-/** The card's figures for one event, in the page's language (h: i18n helpers; wikiLocal from eventLook). */
 export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null | undefined) => string, o: CardOptions = {}) {
   const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' };
   const proj = eventProject(c);
@@ -118,7 +111,6 @@ export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null 
     projLabel: proj.label,
     projLogo: proj.logo,
     logo,
-    // The chip: "sub" when given, else "Multi-wiki event" (translated on the page) or the wiki's name.
     kind: o.sub || (nWikis > 1 ? '' : wikiLocal(c.primaryWiki)),
     multiKind: !o.sub && nWikis > 1,
     srcBadge: evSrcBadge(h.t, c),
@@ -144,7 +136,6 @@ export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null 
   };
 }
 
-/** Cards for a list of events (rows with CARD_SELECT); per-event options by id. */
 export async function cardsFor(rows: Loose[], h: i18n.Helpers, options: (c: Loose) => CardOptions = () => ({})) {
   const wikiLocal = await wikiLocalFor(h.lang.code);
   return rows.map((c) => cardOf(c, h, wikiLocal, options(c)));

@@ -23,7 +23,6 @@ class MembershipError extends Error {
   }
 }
 
-// Jurors and organizers may also be participants only if the event allows it.
 function roleConflict(newRole: string, existingRoles: string[], settings: Loose): string | null {
   const has = (r: string) => existingRoles.includes(r);
   if (newRole === 'participant') {
@@ -48,11 +47,6 @@ function participantCount(contestId: number, client: Db = prisma) {
   return client.contestMembership.count({ where: { contestId, role: 'participant', status: 'active' } });
 }
 
-/**
- * Self-registration check. Pure apart from the inputs it is given.
- * Returns { eligible, reasons } where reasons explain every failed rule.
- */
-// invited: an organizer's invitation stands in for open registration (its dates and switch); every other rule applies.
 function checkEligibility({ user, contest, settings, roles, participants, blocked = false, bans = [], now = new Date(), invited = false }: Loose): { eligible: boolean; reasons: string[]; blocked?: boolean; alreadyJoined?: boolean } {
   const reasons: string[] = [];
   if (!user) return { eligible: false, reasons: ['Log in to join this event.'] };
@@ -79,8 +73,6 @@ function checkEligibility({ user, contest, settings, roles, participants, blocke
   return { eligible: reasons.length === 0, reasons };
 }
 
-// Staff roles may be limited to one wiki ("" = whole event). A participant takes part in
-// the whole event but belongs to one wiki, whose organizers look after them.
 async function upsertActive(tx: Db, { contestId, userId, role, actorId, wiki = '' }: { contestId: number; userId: number; role: string; actorId: number | null; wiki?: string }) {
   if (role === 'participant') {
     await tx.contestMembership.updateMany({ where: { contestId, userId, role, status: 'active', wiki: { not: wiki } }, data: { status: 'removed' } });
@@ -90,11 +82,9 @@ async function upsertActive(tx: Db, { contestId, userId, role, actorId, wiki = '
     update: { status: 'active', assignedAt: new Date(), assignedById: actorId },
     create: { contestId, userId, role, wiki, assignedById: actorId },
   });
-  // Two joins at once: the second insert clashes on the unique key (P2002); the row is there now, so update it.
   return write().catch((err) => { if (err && err.code === 'P2002') return write(); throw err; });
 }
 
-// source: how they came ('invited': they accepted an invitation), kept in the audit details.
 async function addMember({ actorId, contest, settings, user, role, wiki = '', source = '' }: Loose) {
   if (!EVENT_ROLES[role]) throw new MembershipError('Unknown role.');
   return prisma.$transaction(async (tx) => {
@@ -110,7 +100,6 @@ async function addMember({ actorId, contest, settings, user, role, wiki = '', so
       throw new MembershipError('The event has reached its participant limit.');
     }
     const membership = await upsertActive(tx, { contestId: contest.id, userId: user.id, role, actorId, wiki });
-    // Told when someone else adds them (not when they join themselves).
     if (actorId && actorId !== user.id) await notifications.notify(user.id, { kind: 'role.given', message: ROLE_MESSAGES[role], params: { event: contest.title }, link: contest.path || `/contest/${contest.id}`, contestId: contest.id }, tx);
     await audit.record(
       { actorId, contestId: contest.id, action: 'membership.added', entityType: 'User', entityId: user.id, details: { username: user.username, role, wiki: wiki || undefined, source: source || undefined } },
@@ -120,7 +109,6 @@ async function addMember({ actorId, contest, settings, user, role, wiki = '', so
   });
 }
 
-// Removal keeps the row (status "removed") so history is preserved.
 async function removeMember({ actorId, contest, membershipId, allowed }: Loose) {
   return prisma.$transaction(async (tx) => {
     const m = await tx.contestMembership.findFirst({
@@ -145,15 +133,12 @@ async function removeMember({ actorId, contest, membershipId, allowed }: Loose) 
   });
 }
 
-// wiki: the wiki the participant takes part from ("" for single-wiki events without one).
 async function join({ user, contest, settings, wiki = '', details = {}, team = '', source = '' }: Loose) {
   const participation = await import('./participation');
   const bans = await wikimediaBans(user, wiki || contest.primaryWiki);
   const listed = await participation.joinCheck({ user, contest, settings });
   if (listed) bans.push(listed);
   const p = participation.read(settings);
-  // The details asked when joining; each one is needed: a saved one the person agreed to share, or typed
-  // (kept on the profile only when they ask).
   const saved = p.ask.length ? participation.profileOf((await prisma.user.findUnique({ where: { id: user.id }, select: { profile: true } }))?.profile) : {};
   const { answers, toProfile, error: detailError } = participation.detailAnswers(p.ask, details || {}, saved);
   if (detailError) throw new MembershipError(detailError);
@@ -179,8 +164,6 @@ async function join({ user, contest, settings, wiki = '', details = {}, team = '
   });
 }
 
-// Joins inside a caller's transaction (used when a first submission registers someone).
-// source: 'behalf' (an entry someone else submitted for them), 'import' (a batch import), 'commons' (the photo intake).
 async function joinInTx(tx: Db, { user, contest, wiki = '', source = '' }: { user: Loose; contest: Loose; wiki?: string; source?: string }) {
   await upsertActive(tx, { contestId: contest.id, userId: user.id, role: 'participant', actorId: user.id, wiki });
   await audit.record(
@@ -204,7 +187,6 @@ async function leave({ user, contest }: Loose) {
   });
 }
 
-// --- Event blocks --------------------------------------------------------------
 
 async function isBlocked(contestId: number, userId: number, client: Db = prisma): Promise<boolean> {
   return (await client.eventBlock.count({ where: { contestId, userId, liftedAt: null } })) > 0;
@@ -218,7 +200,6 @@ function activeBlocks(contestId: number) {
   });
 }
 
-// Blocking ends every role the person holds in the event; their entries stay for the record.
 async function block({ actorId, contest, user, reason = '' }: Loose) {
   if (user.id === actorId) throw new MembershipError("You can't block yourself.");
   return prisma.$transaction(async (tx) => {

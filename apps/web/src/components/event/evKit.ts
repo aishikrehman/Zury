@@ -1,5 +1,3 @@
-// Shared by an event's public pages (pages/event/*.vue): text helpers in the event's time zone, the page's
-// API address (/api/events/:id/<page>?scope=<code>), and its data loaded again when the address's query changes.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { shallowRef, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -18,7 +16,6 @@ export function evText(event: Record<string, any>) {
   };
 }
 
-/** /api/events/:id/<page>, with the wiki part in view and any query of the page's own address. */
 export function evApi(event: Record<string, any>, page: string, query: Record<string, unknown> = {}): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== '' && k !== 'scope') q.set(k, Array.isArray(v) ? String(v[0]) : String(v));
@@ -27,7 +24,6 @@ export function evApi(event: Record<string, any>, page: string, query: Record<st
   return `/api/events/${event.contest.id}/${page}${s ? `?${s}` : ''}`;
 }
 
-// Asked for before the page's code has arrived (EventPage knows the event first): the page takes it, once.
 const early = new Map<string, Promise<unknown>>();
 onForget(() => early.clear());
 export function prefetchEv(event: Record<string, any>, page: string, query: Record<string, unknown> = {}) {
@@ -39,7 +35,6 @@ export function prefetchEv(event: Record<string, any>, page: string, query: Reco
   setTimeout(() => early.delete(url), 15000);
 }
 
-/** The page's data from its API; loaded again (quietly) when the address's query changes. missing: a 404. */
 export function useEvData<T = any>(event: Record<string, any>, page: string) {
   const route = useRoute();
   const data = shallowRef<T | null>(null);
@@ -53,7 +48,6 @@ export function useEvData<T = any>(event: Record<string, any>, page: string) {
       data.value = (await (got || api<T>(url))) as T;
       missing.value = false;
     } catch (e) {
-      // A page for the signed-in sends a visitor to log in.
       if (e instanceof ApiError && e.status === 401 && !shell.user) { window.location.href = '/login'; return; }
       if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 401)) missing.value = true;
       else error.value = e instanceof Error ? e.message : String(e);

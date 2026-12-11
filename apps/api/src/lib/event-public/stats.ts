@@ -1,5 +1,3 @@
-// An event's numbers for its statistics page, its results' breakdown and the overview's tiles
-//.
 import { prisma, Prisma } from '@zury/db';
 import { eventContext, participation } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -17,7 +15,6 @@ const dayKey = (d: Date, timeZone = 'UTC') => {
 };
 const QUARTER = 15 * 60 * 1000;
 
-/** Counts per calendar day (in timeZone) between from and to, including empty days. */
 export function dailySeries(dates: (Date | string)[], from: Date, to: Date, timeZone = 'UTC') {
   const counts = new Map<string, number>();
   const keyOf = new Map<number, string>();
@@ -45,7 +42,6 @@ export function dailySeries(dates: (Date | string)[], from: Date, to: Date, time
 
 const toMap = (rows: Loose[], key: string): Record<string, number> => Object.fromEntries(rows.map((r) => [r[key], r._count._all]));
 
-/** Accepted articles still standing on their wiki (checked by the article watch). */
 export async function survival(contestIds: number[], wiki: string | null = null) {
   const ids = [...new Set(contestIds)].map(Number).filter(Number.isInteger);
   if (!ids.length) return { accepted: 0, checked: 0, deleted: 0, redirect: 0, stand: 0 };
@@ -62,8 +58,6 @@ export async function survival(contestIds: number[], wiki: string | null = null)
   return out;
 }
 
-/** wiki: submission numbers of one wiki of a multi-wiki event (people stay event-wide). */
-/** Whose names this person may not see in the numbers: participants (anonymous or blind, before the results) and reviewers (the event's "who sees the reviewers" rule). */
 export function statsPrivacy(c: EventContext): { hideNames: boolean; hideJurors: boolean } {
   const can = (p: string) => c.permissions.has(p);
   const open = eventContext.resultsOpen(c.contest, c.settings);
@@ -116,10 +110,8 @@ export async function eventStats(contest: Loose, { wiki, now = new Date(), hideN
     wordsOn.set(key, (wordsOn.get(key) || 0) + d.wordCount);
     if (d.status === 'approved') acceptedOn.set(key, (acceptedOn.get(key) || 0) + d.wordCount);
   }
-  // How long the articles are: entries per word band, split by where they stand.
   const BANDS = [0, 250, 500, 1000, 2000, 4500];
   const lengths = BANDS.map((lo, i) => ({ from: lo, to: BANDS[i + 1] ?? null, accepted: 0, pending: 0, rejected: 0 }));
-  // When entries come in: a weekday × hour grid in the event's time zone (0 = Sunday).
   const heat: number[][] = Array.from({ length: 7 }, () => Array(24).fill(0));
   let partsOf: Intl.DateTimeFormat;
   try { partsOf = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }); } catch { partsOf = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }); }

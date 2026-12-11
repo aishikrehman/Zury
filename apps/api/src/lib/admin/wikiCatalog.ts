@@ -1,17 +1,11 @@
-// The wiki registry (WikiSite, Language) kept fresh from Wikimedia's site matrix (action=sitematrix on Meta-Wiki),
-// so new wikis can be chosen and closed ones are marked. Rows are only added or changed, never deleted (events,
-// entries and namespaces point at them): a wiki gone from the matrix is marked closed.
-// Run daily by the jobs (series/jobs.ts) and on demand from Administration › Database.
 import { prisma } from '@zury/db';
 import { wikiApi } from '@zury/core';
 
-// English names of the project families, for names like "Spanish Wikisource".
 const FAMILY_NAMES: Record<string, string> = {
   wiki: 'Wikipedia', wiktionary: 'Wiktionary', wikibooks: 'Wikibooks', wikinews: 'Wikinews', wikiquote: 'Wikiquote',
   wikisource: 'Wikisource', wikiversity: 'Wikiversity', wikivoyage: 'Wikivoyage', wikimedia: 'Wikimedia',
 };
 
-// Special wikis whose site matrix name is only "Wikipedia" or the like.
 const SPECIAL_NAMES: Record<string, string> = {
   wikidatawiki: 'Wikidata', testwikidatawiki: 'Test Wikidata', labswiki: 'Wikitech', testwiki: 'Test Wikipedia',
   test2wiki: 'Test2 Wikipedia', nostalgiawiki: 'Nostalgia Wikipedia', wikimaniawiki: 'Wikimania',
@@ -21,22 +15,18 @@ interface Site { dbname: string; url: string; family: string; sitename: string; 
 interface Lang { code: string; name: string; localName: string | null }
 type Raw = { dbname?: string; url?: string; code?: string; sitename?: string; lang?: string; closed?: unknown; private?: unknown };
 
-// formatversion=2 gives true; the old format gives "" for a set flag.
 const flag = (s: Raw, k: 'closed' | 'private') => k in s && s[k] !== false;
 
-// A special wiki's English name: a known name, else its own name when in Latin script and not generic,
-// else "Wikimedia <host>".
 function specialName(s: Raw): string {
   const db = String(s.dbname);
   if (SPECIAL_NAMES[db]) return SPECIAL_NAMES[db];
   const site = String(s.sitename || '');
   if (site && /^[\p{Script=Latin}\p{N}\p{P}\s]+$/u.test(site) && !['Wikimedia', 'Wikipedia'].includes(site)) return site;
   let host = db;
-  try { host = new URL(String(s.url)).hostname.split('.')[0]; } catch { /* the dbname then */ }
+  try { host = new URL(String(s.url)).hostname.split('.')[0]; } catch {}
   return `Wikimedia ${host.length <= 3 ? host.toUpperCase() : host.charAt(0).toUpperCase() + host.slice(1)}`;
 }
 
-// The language's name + the site's own name, unless the site's name already says the language.
 const joinName = (lang: string, site: string) => (!lang ? site : site.toLowerCase().includes(lang.toLowerCase()) ? site : `${lang} ${site}`);
 
 export function parseSitematrix(matrix: Record<string, unknown>): { sites: Site[]; languages: Lang[] } {
@@ -51,7 +41,6 @@ export function parseSitematrix(matrix: Record<string, unknown>): { sites: Site[
       }
       continue;
     }
-    // In the site matrix "localname" is the English name and "name" the language's own.
     const e = entry as { code?: string; name?: string; localname?: string; site?: Raw[] };
     if (!e.code) continue;
     const english = e.localname || e.name || e.code;
@@ -76,7 +65,6 @@ const chunks = <T>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a
 async function run(): Promise<RefreshResult> {
   const data = await wikiApi.get('metawiki', { action: 'sitematrix', smsiteprop: 'dbname|url|sitename|code|lang', smlangprop: 'code|name|localname|site' });
   const { sites, languages } = parseSitematrix((data && data.sitematrix) || {});
-  // A short or broken answer must not mark every wiki closed.
   if (sites.length < 100) throw new Error(`The site matrix listed only ${sites.length} wikis.`);
   const now = new Date();
   const existing = new Map((await prisma.wikiSite.findMany()).map((w) => [w.dbname, w]));
@@ -92,7 +80,6 @@ async function run(): Promise<RefreshResult> {
     if (Object.keys(diff).length) { await prisma.wikiSite.update({ where: { dbname: s.dbname }, data: diff }); changed += 1; }
   }
   for (const part of chunks(sites.map((s) => s.dbname), 500)) await prisma.wikiSite.updateMany({ where: { dbname: { in: part } }, data: { fetchedAt: now } });
-  // Gone from the matrix (deleted or moved): kept, since other rows may point at it, but no longer open.
   const listed = new Set(sites.map((s) => s.dbname));
   const gone = [...existing.values()].filter((w) => !listed.has(w.dbname) && !w.closed).map((w) => w.dbname);
   for (const part of chunks(gone, 500)) await prisma.wikiSite.updateMany({ where: { dbname: { in: part } }, data: { closed: true } });
@@ -105,7 +92,6 @@ async function run(): Promise<RefreshResult> {
   return { wikis: sites.length, added, changed, closed: gone.length, languages: languages.length, at: now.toISOString() };
 }
 
-/** Reads the site matrix and brings the registry up to date; one run at a time (a second call waits for it). */
 let current: Promise<RefreshResult> | null = null;
 export function refresh(): Promise<RefreshResult> {
   if (current) return current;
@@ -117,14 +103,12 @@ export function refresh(): Promise<RefreshResult> {
   return current;
 }
 
-/** Starts a refresh in the background: false when one is already running. */
 export function refreshInBackground(): boolean {
   if (current) return false;
   refresh().catch((err) => console.error('Wiki list refresh failed:', (err as Error).message));
   return true;
 }
 
-/** For the admin page: how many wikis are known, when the list was last read, and whether it is being read now. */
 export async function catalogStatus() {
   const [count, newest] = await Promise.all([
     prisma.wikiSite.count(),

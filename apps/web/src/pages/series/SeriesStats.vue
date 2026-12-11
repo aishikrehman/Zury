@@ -29,7 +29,6 @@ const summary = computed<any[]>(() => props.v.summary || []);
 const totals = computed(() => props.v.totals);
 const insights = computed(() => props.v.insights);
 const wikiName = (db: string) => (props.v.wikiNames && props.v.wikiNames[db]) || db;
-// The editions, oldest first, with their numbers and who was new or came back.
 const R = computed<Record<string, any>[]>(() => {
   const byId = new Map(summary.value.map((e) => [e.id, e]));
   const trendOf = new Map((insights.value.trend || []).map((x: any) => [x.id, x]));
@@ -49,7 +48,6 @@ const pc = (x: number | null) => (x == null ? '—' : fmt(Math.round(x * 100)) +
 const first = computed(() => R.value[0]);
 const last = computed(() => R.value[R.value.length - 1]);
 const grow = (k: string) => (R.value.length > 1 && first.value[k] ? (last.value[k] - first.value[k]) / first.value[k] : null);
-// Tracked contributions of the events below (only when one of them tracks them).
 const contrib = computed(() => { const c = totals.value.contributions; return c ? [[t('Edits'), c.edits, 'edit'], [t('Bytes added'), c.added, 'plus'], [t('New pages'), c.newPages, 'file-plus'], [t('Contributors'), c.contributors, 'user-edit']] : []; });
 const FIGS = computed(() => [[t('Editions'), R.value.length, 'calendar'], [t('Participants'), totals.value.participants, 'users'], [t('Came back'), insights.value.repeaters, 'repeat', insights.value.people ? pc(insights.value.repeaters / insights.value.people) : ''], [t('Entries'), totals.value.entries, 'files'], [t('Accepted'), totals.value.approved, 'circle-check', pc(totals.value.entries ? totals.value.approved / totals.value.entries : null)], [t('Words accepted'), totals.value.approvedWords, 'align-justified'], [t('Wikis'), totals.value.wikis.length, 'world'], ...contrib.value] as [string, number, string, string?][]);
 const GROW: [string, string, string][] = [['Participants', 'people', 'users'], ['Entries', 'entries', 'files'], ['Accepted', 'approved', 'circle-check'], ['Words accepted', 'words', 'align-justified']];

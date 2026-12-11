@@ -1,6 +1,3 @@
-// An event's list: the monuments, places or articles it asks people to cover. Organizers give a Wikidata query, or Wikidata items or article titles
-// one per line; items from Wikidata bring their name, place, article on the event's wiki, Commons category and
-// picture. The list page shows which are covered by the event's entries, on a map and in a table.
 import { prisma } from '@zury/db';
 import { wikiApi, audit, config } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -39,7 +36,6 @@ async function sparql(query: string): Promise<string[]> {
 
 const claim = (e: Loose, p: string) => { const c = e.claims && e.claims[p] && e.claims[p][0]; return c && c.mainsnak && c.mainsnak.datavalue ? c.mainsnak.datavalue.value : null; };
 
-// Wikidata items → list items, in the event's language (English when it has no label there).
 async function fromItems(ids: string[], { lang, wiki }: { lang: string; wiki: string }) {
   const out: Loose[] = [];
   for (let i = 0; i < ids.length; i += 50) {
@@ -64,7 +60,6 @@ async function fromItems(ids: string[], { lang, wiki }: { lang: string; wiki: st
   return out;
 }
 
-// The text an organizer gave → the list.
 async function resolve(contest: Loose, text: string) {
   const lang = contest.language || 'en';
   const wiki = contest.primaryWiki;
@@ -95,7 +90,6 @@ export async function save({ actor, contest, text }: { actor: Loose; contest: Lo
 
 const norm = (s: unknown) => String(s || '').replace(/^(Category|File):/i, '').replace(/_/g, ' ').trim().toLowerCase();
 
-// Each item with the event's entries that cover it: an article by its title, a photo by the item's Commons category.
 async function progress(contest: Loose, items: Loose[]) {
   const subs = await prisma.submission.findMany({ where: { contestId: contest.id, status: { notIn: ['withdrawn', 'rejected', 'disqualified'] } }, select: { id: true, title: true, status: true, metadata: true } });
   const byTitle = new Map<string, Loose>();
@@ -115,7 +109,6 @@ async function progress(contest: Loose, items: Loose[]) {
 
 export const canEditList = (c: EventContext) => c.permissions.has('manageEvent') && !c.wikiScope;
 
-/** The list page's data. null: nothing to show. */
 export async function listModel(c: EventContext, user: Loose | null): Promise<Loose | null> {
   const w = read(c.baseSettings || c.eventSettings);
   const canEdit = canEditList(c);

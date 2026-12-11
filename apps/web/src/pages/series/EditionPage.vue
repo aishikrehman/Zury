@@ -43,7 +43,6 @@ const events = computed<any[]>(() => (props.v.events || []).map((c: any) => ({ .
 const wikiName = (db: string) => (props.v.wikiNames && props.v.wikiNames[db]) || db;
 const nWikis = computed(() => new Set(events.value.map((e) => e.primaryWiki)).size);
 const totals = computed(() => props.v.totals);
-// Tracked contributions of its events (only when one of them tracks them).
 const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];
 const banner = computed(() => ed.value.bannerUrl || sr.value.bannerUrl);
 const prizeGroups = computed(() => [{ label: sr.value.title, icon: 'stack-2', prizes: sr.value.prizesList || [] }, { label: ed.value.identifier || ed.value.title, icon: 'calendar', prizes: ed.value.prizesList || [] }]);

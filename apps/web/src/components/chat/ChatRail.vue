@@ -9,11 +9,9 @@ import BellMenu from '@/components/BellMenu.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 
-// back: the review page's rail starts with a back arrow (to that address, or the page before it) instead of the logo.
 const props = defineProps<{ open: boolean; inEvent?: boolean; back?: { href: string; label: string; name?: string; go?: (e: MouseEvent) => void } }>();
 const emit = defineEmits<{ close: [] }>();
 const { t, fmt, navItems, unread } = useNav();
-// Menus open beside the rail and are never clipped by it.
 const popper = JSON.stringify({ strategy: 'fixed' });
 </script>
 

@@ -1,7 +1,5 @@
-// The audit log: who did what, when.
 import { prisma, type Prisma } from '@zury/db';
 
-/** The database, or a transaction inside it. */
 export type Db = typeof prisma | Prisma.TransactionClient;
 
 export interface AuditEntry {

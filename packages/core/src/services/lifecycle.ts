@@ -1,11 +1,8 @@
-// An event's status from its dates, and the actions that change it by hand.
 import type { Loose } from '../types';
 import { prisma } from '@zury/db';
 import * as audit from './audit';
 
-// Statuses the dates can produce once an event is published.
 export const AUTO_STATUSES = ['published', 'upcoming', 'active', 'submission_closed', 'under_review', 'completed'];
-// Statuses only a person can set; the sweep never moves an event out of them.
 export const STICKY_STATUSES = ['draft', 'paused', 'cancelled', 'archived'];
 
 export class LifecycleError extends Error {
@@ -31,7 +28,6 @@ export function computeAutoStatus(contest: Loose, settings: Loose | null | undef
   return now < endDate ? 'submission_closed' : 'completed';
 }
 
-// Returns { status, statusMode } for an action, or throws LifecycleError.
 export function applyAction(contest: Loose, settings: Loose | null | undefined, { action, status }: { action: string; status?: string }, now = new Date()): { status: string; statusMode: 'auto' | 'manual' } {
   const current = contest.status;
   switch (action) {

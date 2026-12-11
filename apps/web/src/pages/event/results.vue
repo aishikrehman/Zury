@@ -30,7 +30,6 @@ const EXPORTS = computed<[string, string, string][]>(() => [['csv', 'CSV', 'file
 const allW = (r: any) => (d.value.withWordsBy && r.wordsBy ? (r.wordsBy.approved || 0) + (r.wordsBy.pending || 0) + (r.wordsBy.rejected || 0) : r.words);
 const waitingFuture = computed(() => !!(d.value && d.value.waitUntil && new Date(d.value.waitUntil) > new Date()));
 const iso = (x: unknown) => new Date(x as string).toISOString();
-// Set by hand (organizers): a photo's final score with a reason, or back to the jury's; the page stays and reloads its data.
 const r1 = (n: unknown) => fmt(Math.round(Number(n) * 10) / 10);
 const handTitle = (h: any) => t('Set by hand by {name}: {reason}', { name: h.by, reason: h.reason });
 async function sendHand(id: number, body: Record<string, unknown>) {
@@ -51,7 +50,6 @@ async function clearHand(w: any) {
   if (!(await zDialog.confirm(t('Remove what was set by hand? The jury’s value comes back.')))) return;
   await sendHand(w.id, { remove: true });
 }
-// Wikitext for Commons: a winners gallery for the event page, and the category for the files.
 const commons = computed(() => {
   const w = d.value && d.value.winners;
   if (!w || !d.value.canManage) return null;
@@ -175,7 +173,6 @@ const commons = computed(() => {
 </template>
 
 <style>
-/* Set by hand: the jury's score beside the final one, and the organizers' buttons. */
 .z-win-hand { display: inline-flex; align-items: center; gap: .15rem; color: var(--zury-orange, #3366cc); cursor: help; font-size: .8em; }
 .z-win-handbtns { display: flex; flex-wrap: wrap; gap: .25rem; width: 100%; }
 .z-win figcaption:has(.z-win-hand, .z-win-handbtns) { flex-wrap: wrap; }

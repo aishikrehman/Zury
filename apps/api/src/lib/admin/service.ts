@@ -1,4 +1,3 @@
-// Administration's services.
 import os from 'os';
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +9,6 @@ import { SWITCHES, NUMBERS } from '../../features';
 
 const { PLATFORM_ROLES, EVENT_ROLES, PERMISSIONS } = registry;
 
-// ---- Approvals
 export function canApproveWiki(req: FastifyRequest, wiki: string): boolean {
   if (req.permissions.has('approveEvents')) return true;
   return !!(req.subject?.adminWikis && req.subject.adminWikis.has(wiki));
@@ -69,7 +67,6 @@ export async function decide(req: FastifyRequest, kind: string, id: number, acti
     const c = await prisma.contest.findUnique({ where: { id }, select: { id: true, title: true, primaryWiki: true, createdById: true, path: true } });
     if (!c || !canApproveWiki(req, c.primaryWiki)) return false;
     await prisma.contest.update({ where: { id }, data: { approval: value } });
-    // An event brought in from Feather or Fountain runs by its dates once approved.
     if (value === 'approved') {
       const ev = await prisma.contest.findUnique({ where: { id }, select: { status: true, startDate: true, endDate: true, submissionDeadline: true, wikis: { select: { featherCode: true, fountainCode: true } } } });
       if (ev && ev.status === 'draft' && ev.startDate && ev.endDate && ev.wikis.some((w) => w.featherCode || w.fountainCode)) {
@@ -91,7 +88,6 @@ export async function decide(req: FastifyRequest, kind: string, id: number, acti
   return true;
 }
 
-// ---- The figures of Overview (statsService.platformStats)
 const DAY_MS = 86400000;
 const QUARTER = 15 * 60 * 1000;
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -134,7 +130,6 @@ export async function platformStats(now = new Date(), days = 30) {
   };
 }
 
-// ---- Zury's own roles (platformRoleService)
 export class AdminError extends Error {}
 function assertAssignable(role: string) {
   const def = PLATFORM_ROLES[role];
@@ -163,8 +158,6 @@ export async function revokeRole({ actorId, userId, role }: { actorId: number; u
   });
 }
 
-// ---- What each role may do: the built-in lists plus the changes made on the Permissions page
-// (rolePermissionService). The roles' lists are changed in place, so every check sees a change at once.
 const TABLES: Record<string, Record<string, Loose>> = { platform: PLATFORM_ROLES, event: EVENT_ROLES };
 const DEFAULTS: Record<string, Record<string, string[]>> = Object.fromEntries(Object.entries(TABLES).map(([kind, roles]) => [kind, Object.fromEntries(Object.entries(roles).map(([key, r]) => [key, [...r.permissions]]))]));
 export const LOCKED = (kind: string, role: string) => kind === 'platform' && role === 'superuser';
@@ -200,7 +193,6 @@ export async function resetRolePermissions(actor: Loose) {
   return count;
 }
 
-// ---- Features (featureService.save)
 export async function saveFeatures(body: Loose) {
   const ops: [string, string][] = [];
   for (const k of Object.keys(SWITCHES)) if (body[k] === 'on' || body[k] === 'off') ops.push([k, body[k]]);
@@ -208,7 +200,6 @@ export async function saveFeatures(body: Loose) {
   for (const [key, value] of ops) await prisma.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
 
-// As saved now (the site's own copy is read again within a minute).
 export async function freshFeatures(): Promise<Record<string, boolean | number>> {
   const rows = await prisma.siteSetting.findMany({ where: { NOT: [{ key: { startsWith: 'eventDraft:' } }, { key: { startsWith: 'results:' } }] } }).catch(() => []);
   const raw: Record<string, string> = Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -218,7 +209,6 @@ export async function freshFeatures(): Promise<Record<string, boolean | number>>
   return out;
 }
 
-// ---- Upkeep (maintenanceService)
 async function databaseBytes(): Promise<number> {
   const [row] = await prisma.$queryRawUnsafe<Loose[]>('SELECT COALESCE(SUM(data_length + index_length), 0) AS bytes FROM information_schema.tables WHERE table_schema = DATABASE()');
   return Number(row.bytes);
@@ -243,7 +233,6 @@ export async function cleanUp({ actorId, task }: { actorId: number; task: string
   return removed;
 }
 
-// ---- Events (adminController.eventList, holdEvent, deleteEvent, purgeEvent)
 export async function eventList(q: Loose) {
   const text = typeof q.q === 'string' ? q.q.trim().slice(0, 100) : '';
   const st = typeof q.status === 'string' ? q.status : '';
@@ -261,7 +250,6 @@ export async function eventList(q: Loose) {
   return { list, total, page, pages: Math.max(1, Math.ceil(total / perPage)), q: text, status: st, wiki, sort, deleted, ...(deleted && { levels: await deletedLevels(text) }) };
 }
 
-// Deleted series and editions, newest first, with who deleted them (from the activity log) and their old address.
 export async function deletedLevels(text = '') {
   const match = text ? { title: { contains: text } } : {};
   const [series, editions] = await Promise.all([
@@ -287,7 +275,6 @@ export async function holdEvent(actorId: number, id: number) {
   await audit.record({ actorId, contestId: c.id, action: to === 'paused' ? 'contest.held' : 'contest.resumed', entityType: 'Contest', entityId: c.id, details: { title: c.title } });
   return to;
 }
-// Out of view, kept in the database; the event gives up its address (eventService.softDelete with editionService.sync).
 export async function softDeleteEvent(actorId: number, id: number) {
   const c = await prisma.contest.findFirst({ where: { id, deletedAt: null } });
   if (!c) return false;
@@ -298,7 +285,6 @@ export async function softDeleteEvent(actorId: number, id: number) {
   });
   return true;
 }
-// For good: the event and everything in it leave the database. The typed address confirms it.
 export async function purgeEvent(actorId: number, id: number, typed: string): Promise<'gone' | 'wrong' | 'done'> {
   const cst = await prisma.contest.findUnique({ where: { id } });
   if (!cst) return 'gone';
@@ -314,7 +300,6 @@ export async function purgeEvent(actorId: number, id: number, typed: string): Pr
   return 'done';
 }
 
-// Superusers: an account out of Zury, with its entries, reviews and roles (not one's own).
 export async function deleteUser(actorId: number, id: number) {
   const u = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true } });
   if (!u) return null;

@@ -1,6 +1,3 @@
-// The settings page's actions on an event's wikis and place.
-// Each answers { ok, success|warning|danger } for the page's corner note; a move or copy answers with the
-// event's new settings address to go to.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { permission, wikiApi } from '@zury/core';
@@ -22,7 +19,6 @@ const known = (err: unknown) => err instanceof wikis.EventWikiError || err insta
 const WIKI_ACTIONS = ['approve', 'pause', 'resume', 'remove'];
 
 export default async function orgWikisRoutes(app: FastifyInstance) {
-  // Anyone signed in may ask to bring their wiki into the event; its organizers approve.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/wikis/request', { config: { rateLimit: { max: 10, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await orgEvent(req as Req, reply);
     const wiki = String((req.body || {}).wiki || '').trim();
@@ -50,7 +46,6 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     }
   });
 
-  // Several wikis at once (wikis=a,b or wikis=a&wikis=b). With ?dry=1 nothing is kept: the codes each would get.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/wikis/bulk', { config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await orgEvent(req as Req, reply);
     eventWide(c, 'manageEvent');
@@ -69,7 +64,6 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     };
   });
 
-  // What removing a wiki would touch (entries by status, participants, its organizers and reviewers); changes nothing.
   app.get<{ Params: { id: string; wikiId: string }; Querystring: Loose }>('/events/:id/wikis/:wikiId/impact', async (req, reply) => {
     const { wikiId } = req.params;
     if (!/^\d{1,9}$/.test(wikiId)) throw new HttpError(404, 'Not Found');
@@ -83,7 +77,6 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     }
   });
 
-  // Approve a request, pause, resume (organizers), remove (those who may delete).
   app.post<{ Params: { id: string; wikiId: string; action: string }; Querystring: Loose; Body: Loose }>('/events/:id/wikis/:wikiId/:action', async (req, reply) => {
     const { wikiId, action } = req.params;
     if (!/^\d{1,9}$/.test(wikiId) || !WIKI_ACTIONS.includes(action)) throw new HttpError(404, 'Not Found');
@@ -98,7 +91,6 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Wiki updated.') };
   });
 
-  // Move the event to another series or edition (or out of one), or copy it there as a draft.
   app.post<{ Params: { id: string; action: string }; Querystring: Loose; Body: Loose }>('/events/:id/structure/:action', async (req, reply) => {
     const { action } = req.params;
     if (!['move', 'copy'].includes(action)) throw new HttpError(404, 'Not Found');
@@ -129,8 +121,6 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     }
   });
 
-  // A wiki of the event follows a Fountain editathon or a Feather contest: tracked only (numbers, nothing
-  // copied), or imported (mode=import: its entries and reviews come in now and every hour).
   for (const kind of ['fountain', 'feather'] as const) {
     app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>(`/events/:id/${kind}`, { config: { rateLimit: { max: 10, timeWindow: 60 * 1000 } } }, async (req, reply) => {
       const c = await orgEvent(req as Req, reply);
@@ -148,7 +138,6 @@ export default async function orgWikisRoutes(app: FastifyInstance) {
     });
   }
 
-  // Every wiki of the event stops following Fountain at once (entries stay).
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/fountain/unlink-all', async (req, reply) => {
     const c = await orgEvent(req as Req, reply);
     eventWide(c, 'manageEvent');

@@ -1,7 +1,3 @@
-// The review window's layout and DOM behaviours. The Vue page renders the markup and calls installReviewDom(root) on mount, refresh() after each new entry is rendered, and destroy() on unmount. Saving, keys A/R/S/U/H/1–9/F/arrows, entry swapping,
-// polling, filters, list search and tabs, undo, hand-over, award, checklist, votes, bulk and fave/flag are
-// the page's own (through the API); this file only moves, measures, shows and hides.
-// Same thresholds, breakpoints, timings and localStorage keys.
 import { text } from './shell';
 import { escapeHtml as esc } from './html';
 import { installCopyCheck, type CopyQuery, type CopyVerdict } from './copyCheck';
@@ -23,7 +19,6 @@ interface Checks {
 }
 interface Head { el: Element | null; text: string; lv: number }
 
-// Classes and CSS variables this file puts on <html>: taken off again when the window closes.
 const HTML_CLASSES = ['z-review-full', 'z-side-open', 'z-note-open', 'z-qlist-on', 'z-dock-on', 'z-qgal', 'z-side-hidden', 'z-facts-off', 'z-bdg-shut', 'z-info-away', 'z-info-float', 'z-info-hide', 'z-top-fade', 'z-viewing'];
 const HTML_VARS = ['--z-review-top', '--z-entry-top-h', '--z-mid-l', '--z-mid-w', '--z-decide-w', '--z-issues-w', '--z-dock-h', '--z-foot-l', '--z-foot-w', '--z-foot-h', '--z-sidetab-x', '--z-sidetab-y', '--z-info-top', '--z-qhead-h', '--z-mnav-h', '--z-decide-h', '--z-comment-h'];
 const FIELD = 'input, textarea, select, [contenteditable], .ts-wrapper';
@@ -36,7 +31,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const rafs = new Set<number>();
   const observers: ResizeObserver[] = [];
 
-  // --- helpers ---------------------------------------------------------------------------------
   const zt = (s: string, v?: Record<string, unknown>): string => text.value.t(s, v);
   const locale = (): string | undefined => html.dataset.locale || html.lang || undefined;
   const fmt = (n: number): string => { try { return Number(n).toLocaleString(locale()); } catch { return String(n); } };
@@ -48,14 +42,13 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const observe = (fn: () => void): ResizeObserver => { const ro = new ResizeObserver(() => { if (!signal.aborted) fn(); }); observers.push(ro); return ro; };
   const one = <T extends Element = HTMLElement>(sel: string): T | null => root.querySelector<T>(sel);
   const all = <T extends Element = HTMLElement>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
-  // Works for events from the article's frame too (its elements are of another window: no instanceof).
   const closest = <T extends Element = HTMLElement>(e: Event, sel: string): T | null => {
     const t = e.target as Element | null;
     return t && typeof t.closest === 'function' ? t.closest<T>(sel) : null;
   };
   const inField = (e: Event): boolean => !!closest(e, FIELD);
   const load = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
-  const store = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* not remembered */ } };
+  const store = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch {} };
   const homes = new WeakMap<Element, Home>();
   const homeOf = (el: Element, cls = false): Home => {
     let h = homes.get(el);
@@ -72,8 +65,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const mainFrame = (): HTMLIFrameElement | null => one<HTMLIFrameElement>('.z-review-frame iframe:not([data-wikitext-side])');
   const docOf = (f: HTMLIFrameElement | null): Document | null => { try { return f ? f.contentDocument : null; } catch { return null; } };
 
-  // The article frame: which address each frame last loaded (a frame whose address the page changed is
-  // still showing the old article until its new one loads; nothing is read from it until then).
   const loaded = new WeakMap<HTMLIFrameElement, string>();
   const frameReady = (f: HTMLIFrameElement | null): Document | null => {
     if (!f) return null;
@@ -83,9 +74,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     return d.readyState === 'complete' ? d : null;
   };
 
-  // --- full screen, by the review mode (display choices, packages/shared/src/display.ts): "full" (the default)
-  // always, and Esc with nothing else open goes back to the entries; "both" a toggle (remembered; Esc leaves it;
-  // Settings → Accessibility "always full screen"); "normal" never.
   const MODE = html.classList.contains('z-rv-normal') ? 'normal' : html.classList.contains('z-rv-both') ? 'both' : 'full';
   const FULL_KEY = 'zury.reviewFull';
   const paintFull = (isOn: boolean): void => {
@@ -112,10 +100,8 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   };
   const goBack = (): void => { (one<HTMLAnchorElement>('.z-full-lead') || one<HTMLAnchorElement>('.z-evrail a[data-tab="submissions"]'))?.click(); };
 
-  // --- phones: side sheet, note pop-up ---------------------------------------------------------------
   const closeSheet = (): void => { html.classList.remove('z-side-open'); };
 
-  // --- the article frame: its content's full height (one scrollbar: the page's) -----------------------
   const fitReviewArea = (): void => {
     const wrap = one('.z-review-wrap');
     if (!wrap) return;
@@ -126,9 +112,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       const d = f.contentDocument;
       if (!d || !d.body || !d.defaultView) return;
       const win = d.defaultView;
-      // Up to the end of the article itself (the wiki's styles give the page a minimum height).
       const c = d.querySelector('.mw-body-content') || d.body;
-      // Up to the last part that actually shows (hidden or empty trailing blocks left a gap on phones).
       const out = c.querySelector('.mw-parser-output') || c;
       let bottom = 0;
       for (const el of Array.from(out.children).reverse()) {
@@ -138,13 +122,12 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       if (!bottom) bottom = c.getBoundingClientRect().bottom;
       const h = Math.ceil(bottom + (win.scrollY || 0) + 24);
       if (h > 50) { f.style.height = h + 'px'; f.classList.add('is-sized'); }
-    } catch { /* other origin: keep the default height */ }
+    } catch {}
   };
   const regrowPreview = (): void => {
     const f = mainFrame();
     if (f) [50, 400, 1200].forEach((ms) => later(() => growPreview(f), ms));
   };
-  // A frame shows a spinner until it has loaded (ui.js); one that never reports loading loses it after 8 s.
   const frameSpin = (f: HTMLIFrameElement): void => {
     const box = f.parentElement;
     if (!box) return;
@@ -158,7 +141,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   };
   const wired = new WeakSet<HTMLIFrameElement>();
   const innerWatched = new WeakSet<Document>();
-  // Re-measure whenever the article's size changes (pictures loading, full screen, window width).
   const watchInner = (f: HTMLIFrameElement): void => {
     try {
       const d = f.contentDocument;
@@ -184,12 +166,9 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     if (frameReady(f) && f.contentDocument?.querySelector('.mw-body-content')) watchInner(f);
     growPreview(f);
   };
-  // Never leave the article hidden: show it after a moment even if it couldn't be measured.
   const showFrameSoon = (ms: number): void => { const f = mainFrame(); if (f) later(() => f.classList.add('is-sized'), ms); };
 
-  // --- where things sit -------------------------------------------------------------------------------
   const placeBar = (): void => {
-    // Phones: the one queue list moves into the Queue tab; wider screens keep it in the side column.
     const qside = one('.z-qside');
     const qslot = one('.z-mf-nav');
     if (qside) {
@@ -199,7 +178,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const slot = one('[data-bar-slot]');
     const bar = one('.z-review-bar');
     if (slot && bar && !slot.contains(bar)) slot.append(bar);
-    // The filters: beside the queue list (under its search) when that is on screen, or on phones; else under the title bar.
     const head = one('.z-entry-head');
     const filters = root.querySelector<HTMLElement>('#review-filters');
     const qtools = one('.z-qside-tools');
@@ -207,7 +185,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     if (anchor && filters && filters.previousElementSibling !== anchor) anchor.after(filters);
   };
 
-  // --- keys help ("?") ----------------------------------------------------------------------------
   const toggleKeys = (): void => {
     const was = document.getElementById('z-keys');
     if (was) { was.remove(); return; }
@@ -219,10 +196,8 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     document.body.appendChild(box);
   };
 
-  // --- wide screens: details hidden (remembered) ------------------------------------------------------
   if (load('zury.factsOff')) html.classList.add('z-facts-off');
 
-  // --- the article and its wikitext side by side (remembered) ----------------------------------------
   const SPLIT_KEY = 'zury.wikiSplit';
   let split = !!load(SPLIT_KEY);
   const applySplit = (): void => {
@@ -238,7 +213,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     } else if (side) { side.remove(); side = null; }
     box.classList.toggle('is-split', split && !!side);
   };
-  // How tall the sticky top is, so the wikitext column sits right under it.
   let topRO: ResizeObserver | null = null;
   let topSeen: Element | null = null;
   const watchTop = (): void => {
@@ -250,9 +224,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     topRO = topRO || observe(() => { if (topSeen) html.style.setProperty('--z-entry-top-h', (topSeen as HTMLElement).offsetHeight + 'px'); });
     topRO.observe(top);
   };
-  // Section by section, on a click: with the wikitext open, a click in the article brings the wikitext to
-  // that place (found by its words) and lights it up. The wikitext is cleaned of templates, references and
-  // link markup to compare.
   const key = (s: unknown): string => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
   const cleanWiki = (s: unknown): string => {
     let t = String(s || '').replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/<ref[^>]*\/>/gi, '').replace(/<ref[^>]*>[\s\S]*?(<\/ref>|$)/gi, '');
@@ -288,7 +259,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     if (!block || !base.contains(block)) return;
     const lines = Array.from(sd.querySelectorAll('.h, .l')).map((el) => ({ el, head: el.classList.contains('h'), k: key(cleanWiki(textOf(el))) }));
     if (!lines.length) return;
-    // The section clicked in: its heading in the article, then the same heading in the wikitext.
     const heads = Array.from(base.querySelectorAll('h2, h3, h4, h5, h6')).filter((h) => !h.closest('table, .toc, #toc, .navbox'));
     let mine: Element | null = null;
     for (const h of heads) { if (h === block || h.contains(block) || (h.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING)) mine = h; else break; }
@@ -304,7 +274,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const find = (probe: string, a: number, b: number) => { if (!probe || probe.length < 6) return null; for (let i = a; i < b; i++) if (!lines[i].head && lines[i].k.includes(probe)) return lines[i]; return null; };
     const near = wordsAt(ad, e.clientX, e.clientY);
     const whole = key(textOf(block));
-    // The words clicked on, then the start of the paragraph; within the section first, then anywhere.
     const probes = [near.slice(10, 40), near.slice(0, 24), whole.slice(0, 30), whole.slice(0, 16)];
     for (const [a, b] of [[from, to], [0, lines.length]]) for (const p of probes) { const hit = find(p, a, b); if (hit) { goTo(sd, hit.el); return; } }
     if (from > 0) goTo(sd, lines[from].el);
@@ -316,7 +285,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     hooked.add(ad);
     ad.addEventListener('click', (e) => onArticleClick(e as MouseEvent, ad), { signal });
   };
-  // The contents list brings the wikitext to the same heading.
   const wikiHead = (h: Element | null): void => {
     const sd = sideDoc(); if (!sd) return;
     const hk = key(h ? textOf(h) : '');
@@ -325,9 +293,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     if (hit) goTo(sd, hit);
   };
 
-  // --- discussion with the participant (a chat panel at the right) -----------------------------------
-  // The panel shows the conversation's own page (data-dm-open) in a frame; a new conversation starts with
-  // the entry named (data-dm-about).
   let dmPanel: HTMLElement | null = null;
   const closeDm = (): void => {
     all('[data-dm-open]').forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.classList.remove('is-on'); });
@@ -352,10 +317,9 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       try {
         const d = f.contentDocument;
         const ta = d && d.querySelector('textarea');
-        // A new conversation (or one about another entry): the entry is named at the start.
-        if (d && ta && !ta.value && !d.querySelector('.z-chat-msg')) { let about = btn.dataset.dmAbout || ''; try { about = decodeURI(about); } catch { /* as it is */ } ta.value = about; }
+        if (d && ta && !ta.value && !d.querySelector('.z-chat-msg')) { let about = btn.dataset.dmAbout || ''; try { about = decodeURI(about); } catch {} ta.value = about; }
         if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
-      } catch { /* another origin */ }
+      } catch {}
     }, { once: true, signal });
     f.addEventListener('error', () => { if (wait) wait.innerHTML = `<span class="text-secondary">${esc(zt('Could not open the conversation.'))}</span>`; }, { once: true, signal });
     f.src = btn.dataset.dmOpen || '';
@@ -363,7 +327,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     panel.classList.add('is-open');
   };
 
-  // --- problems in the article (the 🩺 button with its list) -----------------------------------------
   let found: Issue[] = [];
   let issuesDoc: Document | null = null;
   let issuesSeq = 0;
@@ -376,7 +339,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       if (els === true || els.length) out.push({ id, icon, label: zt(lab, { n: Array.isArray(els) ? els.length : '' }), els: Array.isArray(els) ? els : [], tone });
     };
     const q = (sel: string, from: ParentNode = base): Element[] => Array.from(from.querySelectorAll(sel));
-    // Where each block sits: the lead (before the first section) and the closing sections (sources, links out).
     const heads = q('h2').filter((h) => !h.closest('table, .toc, #toc'));
     const firstH = heads[0] || null;
     const refList = base.querySelector('.reflist, ol.references, .mw-references-wrap');
@@ -391,10 +353,8 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     else add('uncited', 'quote-off', '{n} paragraphs without a source', paras.filter((p) => txt(p).trim().length > 160 && !p.querySelector('sup.reference, .reference') && !before(p, firstH) && !after(p, tailH)));
     add('cn', 'help-circle', '{n} “citation needed” tags', q('.Template-Fact, sup.noprint.Inline-Template'));
     add('notice', 'alert-triangle', '{n} maintenance notices', q('.ambox, .mbox-small, table.metadata.plainlinks').filter((e) => !e.closest('.navbox')), 'bad');
-    // Paragraphs still in English (on a wiki whose text is mostly in another script).
     const total = paras.map(txt).join(' ');
     if (latin(total) < 0.5) add('english', 'language', '{n} paragraphs not translated', paras.filter((p) => txt(p).trim().length > 60 && latin(txt(p)) > 0.6));
-    // Red templates: a template the wiki doesn't have shows as a red link to its template page.
     const missing = wk.missingTemplates || [];
     if (missing.length) {
       const redLinks = q('a.new');
@@ -403,7 +363,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     }
     add('referr', 'book-2', '{n} errors in sources', q('.mw-ext-cite-error, .cs1-visible-error, .citation-error, span.error, strong.error, .reference-error').filter((e) => !e.closest('.navbox')), 'bad');
     add('ext', 'external-link', '{n} links out in the text', q('a.external').filter((a) => body(a) && !a.closest('.reference, cite, .citation') && !after(a, tailH)), 'info');
-    // A heading followed straight away by another of the same level or higher: an empty section.
     const hs = q('h2, h3, h4').filter((h) => !h.closest('table, .toc, #toc'));
     add('empty', 'section', '{n} empty sections', hs.filter((h) => {
       const box = h.closest('.mw-heading') || h;
@@ -415,7 +374,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const links = q('a[href*="/wiki/"]:not(.new):not(.external)').filter((a) => {
       if (!body(a)) return false;
       let t = (a.getAttribute('href') || '').split('/wiki/')[1] || '';
-      try { t = decodeURIComponent(t); } catch { /* as is */ }
+      try { t = decodeURIComponent(t); } catch {}
       return !t.includes(':');
     });
     if (paras.length && links.length < 3) add('fewlinks', 'unlink', 'Few links to other articles', true, 'info');
@@ -423,10 +382,8 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       const bare = (wikitext.match(/<ref[^>/]*>\s*\[?\s*https?:\/\/[^\s<\]]+\s*\]?\s*<\/ref>/gi) || []).length;
       if (bare) out.push({ id: 'bare', icon: 'link', label: zt('{n} bare links as sources', { n: bare }), els: q('.references a.external').slice(0, 1), tone: 'warn' });
     }
-    // From the wiki itself (works in every language).
     if (wk.wip && wk.wip.length) out.unshift({ id: 'wip', icon: 'barrier-block', label: zt('Marked as work in progress ({name})', { name: wk.wip.join(', ') }), els: q('.ambox, .mbox-small').slice(0, 1), tone: 'bad' });
     if (wk.categories === 0) add('nocat', 'category', 'No categories', true, 'info');
-    // What a good article usually has: an infobox, a picture, a Wikidata item; and the event's word minimum.
     if (!base.querySelector('.infobox, table.infobox, .infobox_v2, .infobox-full-data')) add('noinfobox', 'layout-sidebar-right', 'No infobox', true, 'info');
     if (!Array.from(base.querySelectorAll<HTMLImageElement>('img')).some((i) => (i.width || Number(i.getAttribute('width')) || 0) >= 60 && !i.closest('.navbox, .ambox, .mbox-small, .noprint'))) add('nopic', 'photo-off', 'No picture', true, 'info');
     if (wk.wikidata === false) add('nowd', 'database-off', 'No Wikidata item', true, 'info');
@@ -445,7 +402,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     later(() => el.classList.remove('z-flash'), 2200);
   };
   const issuesIcon = (box: Element): void => { const i = box.querySelector('[data-issues-ico]'); if (i) { i.classList.remove('ti-alert-triangle'); i.classList.add('ti-stethoscope'); } };
-  // One icon on the tools bar (every screen), with the number of problems; the list opens under it.
   const placeIssues = (box: HTMLElement): void => {
     const form = one('[data-review-form]');
     const bar = one('.z-entry-top > .z-mf-bar');
@@ -466,7 +422,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       return;
     }
     const addT = esc(zt('Add to the comment'));
-    // The copy check's answer stays in sight beside the 🩺 button; a tap opens the whole check.
     const copies = found.filter((f) => f.act === 'copy');
     let copyPill = '';
     if (copies.length) {
@@ -494,7 +449,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const src = btn ? btn.dataset.src || '' : '';
     let wikitext = '';
     let wk: Checks = {};
-    // The server's checks for the entry (red templates, categories, Wikidata, lint…) beside the wikitext.
     const checksUrl = src ? src.replace(/\/wikitext(\?.*)?$/, '/checks') : '';
     const wkP: Promise<Checks> = checksUrl ? fetch(checksUrl, { credentials: 'same-origin', signal }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})) : Promise.resolve({});
     if (src) {
@@ -506,9 +460,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     wk = await wkP;
     if (signal.aborted || my !== issuesSeq || box !== one('[data-issues]') || docOf(f) !== doc) return;
     if (box.dataset.words !== '' && box.dataset.words != null) wk = { ...wk, words: Number(box.dataset.words), minWords: Number(box.dataset.minWords) || 0 };
-    // A check that failed shows nothing (never a false "no problems").
     try { found = check(doc, wikitext, wk); } catch { box.hidden = true; return; }
-    // The copy check runs only when asked for (a tap on its button); until then the button just offers it.
     if (box.dataset.copyTitle) found.unshift({ id: 'copy', icon: 'copy-check', label: zt('Copy check'), els: [], tone: 'idle', act: 'copy', quiet: true });
     renderIssues(box, doc);
   };
@@ -545,7 +497,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     if (res) { res.hidden = true; res.innerHTML = ''; delete res.dataset.for; }
   };
 
-  // --- medium-wide screens (992–1199px): the comment and decision buttons in one bar under the article ---
   const MID = window.matchMedia('(min-width: 992px) and (max-width: 1199.98px)');
   const measureDock = (): void => {
     const entry = one('.z-review-entry');
@@ -571,12 +522,10 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     ['.z-review-entry', '.z-review-side .z-decide', '.z-review-side .z-review-comment'].forEach((s) => { const el = one(s); if (el) dockRO.observe(el); });
   };
 
-  // --- phones: tools that do not fit on the tools row move into the ⋯ menu (last first) -------------
   const fitTools = (): void => {
     const bar = one('.z-entry-top > .z-mf-bar');
     const menu = bar && bar.querySelector<HTMLElement>('.z-review-more .dropdown-menu');
     if (!bar || !menu) return;
-    // Put everything back first, then measure.
     menu.querySelectorAll('.z-tool-moved').forEach((el) => { const h = homes.get(el); el.classList.remove('z-tool-moved'); if (h) goHome(el, h); });
     menu.querySelectorAll('.z-tool-sep').forEach((el) => el.remove());
     if (window.matchMedia('(min-width: 992px)').matches) return;
@@ -602,7 +551,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   let toolsT = 0;
   const laterFitTools = (): void => { clearLater(toolsT); toolsT = later(fitTools, 80); };
 
-  // --- photo: zoom where clicked (or Z); low bandwidth; details beside it; gallery; swipe -------------
   const fits = new WeakMap<Element, string>();
   const togglePhoto = (x?: number, y?: number): void => {
     const box = one('[data-photo]');
@@ -629,8 +577,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const LOW_KEY = 'zury.lowbw';
   const lowOn = (): boolean => load(LOW_KEY) === '1';
   const small = (u: string, px: number): string => (u && /\/\d+px-/.test(u) ? u.replace(/\/\d+px-/, '/' + px + 'px-') : u);
-  // Each picture's full address is remembered, so turning it off needs no reload; an address the page
-  // itself changed (a new entry) counts as the new full one.
   const lowMem = new WeakMap<Element, Record<string, { full: string; set: string }>>();
   const lowSet = (el: Element, attr: string, px: number, low: boolean): void => {
     const cur = el.getAttribute(attr) || '';
@@ -673,12 +619,10 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const btn = one('[data-qside-gallery]');
     html.classList.toggle('z-qgal', !!btn && gallery);
     if (btn) { btn.classList.toggle('is-on', gallery); btn.setAttribute('aria-pressed', gallery ? 'true' : 'false'); }
-    // Bring the current row into view inside the list only (never scrolling the page).
     const cur = one('[data-qside-list] .is-current');
     const box = cur && cur.closest<HTMLElement>('[data-qside-list]');
     if (cur && box && box.scrollHeight > box.clientHeight) { const r = cur.getBoundingClientRect(); const br = box.getBoundingClientRect(); if (r.top < br.top || r.bottom > br.bottom) box.scrollTop += r.top - br.top - (box.clientHeight - r.height) / 2; }
   };
-  // Photo grids: small, medium or large pictures (ui.js; kept per browser).
   const THUMB_KEY = 'zury.thumb';
   const setThumb = (v: string): void => {
     html.classList.remove('z-th-s', 'z-th-l');
@@ -688,7 +632,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   let swipe: { b: HTMLElement; x: number; y: number; dx: number; img: HTMLImageElement | null } | null = null;
   const swipeReset = (): void => { if (!swipe) return; if (swipe.img) swipe.img.style.transform = ''; swipe.b.classList.remove('is-swipe-yes', 'is-swipe-no'); };
 
-  // --- wide screens (1200px and up): the decision desk reaches the bottom of the window ---------------
   const WIDE12 = window.matchMedia('(min-width: 1200px)');
   let deskRaf = 0;
   const setDesk = (): void => {
@@ -701,7 +644,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   };
   const deskLater = (): void => { if (!deskRaf) deskRaf = frame(setDesk); };
 
-  // --- contents (Vector-style): headings under a button; the part being read is marked ---------------
   let heads: Head[] = [];
   const tocOffset = (): number => { const t = one('.z-entry-top'); return (t ? Math.max(0, t.getBoundingClientRect().bottom) : 0) + 16; };
   const innerScroll = (doc: Document | null): boolean => { const se = doc && doc.scrollingElement; return !!se && se.scrollHeight - se.clientHeight > 200; };
@@ -756,7 +698,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     if (isOn) tocMark();
   };
 
-  // --- full screen: one icon hides the side column (remembered); it follows the column's edge ---------
   const SIDE_KEY = 'zury.sideHidden';
   let pinRaf = 0;
   const pinSideTab = (): void => {
@@ -769,7 +710,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       const s = side && side.getClientRects().length ? side.getBoundingClientRect() : null;
       const e = entry ? entry.getBoundingClientRect() : null;
       const head = one('.z-review-entry > .z-entry-top');
-      // Hidden: just inside the scrolling box, never over its scroll bar.
       const box = one('.z-review-card');
       const br = box ? box.getBoundingClientRect() : null;
       const inner = box && br ? br.left + box.clientLeft + box.clientWidth : html.clientWidth;
@@ -787,7 +727,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     pinSideTab();
   };
 
-  // --- tablets and up: the decision is a bar at the foot of the article -------------------------------
   const WIDE7 = window.matchMedia('(min-width: 768px)');
   const placeForm = (): void => {
     const form = one('[data-review-form], [data-review-foot]');
@@ -796,7 +735,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const h = homeOf(form);
     if (WIDE7.matches) { if (form.parentNode !== entry) entry.appendChild(form); form.classList.add('is-foot'); } else { goHome(form, h); form.classList.remove('is-foot'); }
   };
-  // Wide screens: the back button at the right end of the tools; phones keep it by the title.
   const WIDE9 = window.matchMedia('(min-width: 992px)');
   const placeFullBtn = (): void => {
     const btn = one('.z-full-lead');
@@ -805,8 +743,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const h = homeOf(btn);
     if (WIDE9.matches) { const side = bar.querySelector(':scope > [data-side-hide]'); if (btn.parentNode !== bar || (side && btn.nextElementSibling !== side)) bar.insertBefore(btn, side); btn.classList.add('is-end'); } else if (btn.parentNode !== h.parent) { goHome(btn, h); btn.classList.remove('is-end'); }
   };
-  // The marking bar fixed at the foot of the window, lined up with the article column; from 1200px what is
-  // in ⋯ (hold, hand over, report, remove) comes out as labelled buttons.
   const fitFoot = (): void => {
     const form = one('[data-review-form].is-foot, [data-review-foot].is-foot');
     const entry = one('.z-review-entry');
@@ -837,7 +773,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const footRO = observe(fitFoot);
   const watchFoot = (): void => { footRO.disconnect(); const en = one('.z-review-entry'); const fm = one('[data-review-form], [data-review-foot]'); if (en) footRO.observe(en); if (fm) footRO.observe(fm); };
 
-  // --- phones: the figures box folds (remembered); the info icon shows them, or floats them under the bar ---
   const BDG_KEY = 'zury.bdgShut';
   const markBdg = (): void => {
     const shut = html.classList.contains('z-bdg-shut');
@@ -869,7 +804,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     });
   };
 
-  // --- small measures for CSS --------------------------------------------------------------------------
   const setQHead = (): void => { const h = one('.z-qside > .z-qside-head'); if (h) html.style.setProperty('--z-qhead-h', h.offsetHeight + 'px'); };
   const qheadRO = observe(setQHead);
   const watchQHead = (): void => { qheadRO.disconnect(); const h = one('.z-qside > .z-qside-head'); if (h) qheadRO.observe(h); };
@@ -884,7 +818,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       html.classList.toggle('z-top-fade', !r || r.bottom <= top.getBoundingClientRect().bottom + 1);
     });
   };
-  // Phones: how tall the bottom bar, the decision bar and the comment box really are (ui.js).
   const setMnav = (): void => {
     const nav = one('.z-mnav');
     if (!nav) return;
@@ -905,7 +838,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const decideRO = observe(setDecideH);
   const watchDecideH = (): void => { decideRO.disconnect(); const dec = one('.z-decide'); const com = one('.z-review-side .z-review-comment'); if (dec) decideRO.observe(dec); if (com) decideRO.observe(com); };
 
-  // Tablets and up: the open entry's appeal and the other reviewers' decisions sit right under its row in the queue.
   const placeDetail = (): void => {
     const items = all('.z-appeal-here, .z-others-card');
     if (!items.length) { root.querySelector('.z-qs-detail')?.remove(); return; }
@@ -924,7 +856,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     items.forEach((el) => { if (el.parentNode !== w) w.appendChild(el); });
   };
 
-  // Screen readers: the entry that opens is announced.
   const announce = (): void => {
     const live = one('[data-sr-announce]') || document.querySelector<HTMLElement>('[data-sr-announce]');
     const title = one('.z-entry-title');
@@ -933,46 +864,33 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     later(() => { live.textContent = zt('Open: {title}', { title: (title.textContent || '').trim() }); }, 50);
   };
 
-  // The side-scrolling figures row: a mouse can move it too, with the wheel or by dragging (ui.js).
   const SIDE_ROW = '.z-review-entry > .z-entry-badges';
   const canSide = (el: HTMLElement): boolean => el.scrollWidth > el.clientWidth + 2;
   let drag: { el: HTMLElement; x: number; left: number; moved: boolean } | null = null;
 
-  // --- the copy check and the photo viewer ---------------------------------------------------------
   installCopyCheck(root, signal, (q, v) => copyAnswer(q, v));
   const viewer = installPhotoViewer();
 
-  // ======================================================================================================
-  // Listeners (one AbortController takes them all away).
-  // ======================================================================================================
   on(document, 'click', (e) => {
     const ev = e as MouseEvent;
     const t = ev.target as Element | null;
     if (!t || typeof t.closest !== 'function') return;
     const html2 = html;
 
-    // Full screen.
     if (closest(ev, '[data-review-full]')) { setFull(!html2.classList.contains('z-review-full')); afterFull(); }
-    // Phones: the side sheet.
     if (closest(ev, '[data-side-toggle]')) html2.classList.toggle('z-side-open');
     if (closest(ev, '[data-side-close]')) closeSheet();
-    // Phones: the note pop-up; closes only with its × (or Escape).
     if (closest(ev, '[data-open-comment]')) {
       html2.classList.toggle('z-note-open');
       if (html2.classList.contains('z-note-open')) later(() => root.querySelector<HTMLElement>('#comment')?.focus(), 50);
     } else if (closest(ev, '[data-close-note]')) html2.classList.remove('z-note-open');
     if (closest(ev, '[data-close-filters]')) root.querySelector('#review-filters')?.classList.remove('show');
-    // Keys.
     if (closest(ev, '[data-keys-open]')) toggleKeys();
-    // Wide screens: details hidden.
     if (closest(ev, '[data-facts-toggle]')) { const isOn = html2.classList.toggle('z-facts-off'); store('zury.factsOff', isOn ? '1' : ''); }
-    // Wikitext beside the article.
     if (closest(ev, '[data-wikitext-split]')) { split = !split; store(SPLIT_KEY, split ? '1' : ''); applySplit(); }
-    // Discussion.
     const dm = closest(ev, '[data-dm-open]');
     if (dm) { ev.preventDefault(); openDm(dm); } else if (dmPanel && closest(ev, '.z-dm-panel [data-dm-close]')) { ev.preventDefault(); closeDm(); }
 
-    // Problems in the article.
     if (closest(ev, '.z-issues [data-copycheck]')) copyBusy();
     const go = closest(ev, '[data-issue]');
     const plus = closest(ev, '[data-issue-add]');
@@ -996,11 +914,9 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       const folded = box.classList.toggle('is-folded');
       store('zury.issuesFolded', folded ? '1' : '');
     }
-    // The open list closes on a click elsewhere.
     { const b = one('.z-issues.is-open'); if (b && !closest(ev, '.z-issues')) b.classList.remove('is-open'); }
     if (closest(ev, '[data-review-full], [data-issues-fold], .z-issues-head')) later(measureDock, 60);
 
-    // Contents.
     {
       const b = closest(ev, '[data-toc]');
       const nav = one('[data-qside-toc]');
@@ -1009,16 +925,11 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       else if (nav && !nav.hidden && !closest(ev, '[data-qside-toc]')) tocShow(false);
     }
 
-    // Photo: zoom where clicked (not from the large-view button).
     if (closest(ev, '[data-photo]') && !closest(ev, '[data-view-open]')) togglePhoto(ev.clientX, ev.clientY);
-    // Photo details beside it.
     if (closest(ev, '[data-photo-meta]')) { metaOn = !metaOn; store(META_KEY, metaOn ? '1' : ''); void applyMeta(); }
-    // The queue as a gallery.
     if (closest(ev, '[data-qside-gallery]')) { gallery = !gallery; store(GAL_KEY, gallery ? '1' : '0'); applyGallery(); }
-    // Thumb sizes.
     const ts = closest(ev, '[data-thumb-size]');
     if (ts) { store(THUMB_KEY, ts.dataset.thumbSize || 'm'); setThumb(ts.dataset.thumbSize || 'm'); }
-    // The side panel hidden (full screen).
     if (closest(ev, '[data-side-hide]')) {
       const hidden = html2.classList.toggle('z-side-hidden');
       store(SIDE_KEY, hidden ? '1' : '');
@@ -1026,15 +937,12 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       window.dispatchEvent(new Event('resize'));
     }
     if (closest(ev, '[data-review-full], [data-side-hide]')) later(fitFoot, 80);
-    // The figures box folded (phones).
     if (closest(ev, '[data-bdg-fold]')) { const shut = html2.classList.toggle('z-bdg-shut'); store(BDG_KEY, shut ? '1' : ''); markBdg(); }
-    // Phones: the info icon.
     {
       const it = closest(ev, '[data-info-open]');
       const b = infoBox();
       if (!it) {
         if (b && !b.contains(t)) shutInfo();
-        // One tool open at a time: opening another menu folds the info away.
         if (b && PHONE_Q.matches && closest(ev, '.z-mf-bar :is([data-toc-open], .z-issues-head, [data-issues-fold], [data-bs-toggle="dropdown"], [data-dm-open])') && !html2.classList.contains('z-info-away') && !html2.classList.contains('z-info-hide')) { html2.classList.add('z-info-hide'); markInfo(); }
       } else if (b && PHONE_Q.matches) {
         if (html2.classList.contains('z-info-float')) shutInfo();
@@ -1046,9 +954,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
         }
       }
     }
-    // The list's tabs are the page's: the open entry's details follow its row once they have switched.
     if (closest(ev, '[data-qside-tab]')) later(placeDetail, 0);
-    // Copy buttons (ui.js): the link copied, the icon a tick for a moment.
     const cp = closest(ev, '[data-copy]');
     if (cp && navigator.clipboard) {
       const v = cp.dataset.copy || '';
@@ -1064,7 +970,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   on(document, 'keydown', (e) => {
     const ev = e as KeyboardEvent;
     if (ev.key === 'Escape') {
-      // Something open closes first; with nothing open, Esc leaves the review for the entries list.
       const toc0 = one('[data-qside-toc]');
       const keys = document.getElementById('z-keys');
       const open = MODE !== 'full' || !!keys || ['z-note-open', 'z-viewing', 'z-info-float', 'z-side-open'].some((c) => html.classList.contains(c)) || !!root.querySelector('.z-review-filters.show') || !!(dmPanel && dmPanel.classList.contains('is-open')) || !!one('.z-issues.is-open') || !!(toc0 && !toc0.hidden) || document.body.classList.contains('modal-open') || !!document.querySelector('dialog[open], .modal.show, .dropdown-menu.show');
@@ -1082,7 +987,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
       return;
     }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    // "?" toggles the keys help (text fields only; a held key acts once).
     if (ev.key === '?') { if (!ev.repeat && one('[data-review-form]') && !closest(ev, 'input[type="text"], textarea, select, [contenteditable]')) toggleKeys(); return; }
     if (inField(ev)) return;
     const k = ev.key.toLowerCase();
@@ -1102,11 +1006,9 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   on(document, 'change', (e) => {
     const t = e.target as HTMLInputElement | null;
     if (!t || typeof t.closest !== 'function') return;
-    // Low bandwidth.
     if (t.closest('[data-lowbw]')) { store(LOW_KEY, t.checked ? '1' : '0'); applyLow(); }
   });
 
-  // The article frame: each load (a new entry, a new address).
   on(document, 'load', (e) => {
     const f = e.target as HTMLIFrameElement | null;
     if (!f || f.tagName !== 'IFRAME' || !root.contains(f) || f.matches('[data-wikitext-side]') || !f.closest('.z-review-frame')) return;
@@ -1120,14 +1022,12 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     tocBuild();
   }, { capture: true });
 
-  // Phones: opening the filters from the queue list brings its search row (and the filters under it) into view.
   on(document, 'shown.bs.collapse', (e) => {
     const t = e.target as Element | null;
     if (!t || t.id !== 'review-filters' || !PHONE_Q.matches) return;
     one('.z-mf-nav > .z-qside')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
 
-  // Phones: a photo swiped right is accepted, left rejected (only with Yes/No buttons, not zoomed).
   on(document, 'touchstart', (e) => {
     const ev = e as TouchEvent;
     const b = closest(ev, '[data-photo]');
@@ -1153,11 +1053,9 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   });
   on(document, 'touchcancel', () => { swipeReset(); swipe = null; });
 
-  // Scrolling: contents marker, info panel, title-bar edge, side tab, desk height.
   on(document, 'scroll', () => { tocMark(); checkInfo(); checkFade(); }, { passive: true, capture: true });
   on(window, 'scroll', () => { deskLater(); pinSideTab(); }, { passive: true });
 
-  // The figures row: wheel and drag.
   on(document, 'wheel', (e) => {
     const ev = e as WheelEvent;
     const el = closest(ev, SIDE_ROW);
@@ -1188,13 +1086,11 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const d = drag; drag = null;
     d.el.classList.remove('is-dragging');
     if (!d.moved) return;
-    // A drag is not a click on what is under the mouse.
     const stop = (ev: Event): void => { ev.preventDefault(); ev.stopPropagation(); };
     document.addEventListener('click', stop, { capture: true, once: true, signal });
     later(() => document.removeEventListener('click', stop, { capture: true }), 0);
   });
 
-  // Window size.
   on(window, 'resize', () => {
     fitReviewArea();
     regrowPreview();
@@ -1218,10 +1114,6 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   on(PHONE_Q, 'change', checkInfo);
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => { if (!signal.aborted) laterFitTools(); });
 
-  // ======================================================================================================
-  // Start, and again for each new entry.
-  // ======================================================================================================
-  // The parts that follow the entry's markup (every new entry, and once at the start).
   const layout = (): void => {
     wirePreview();
     fitReviewArea();
@@ -1256,12 +1148,10 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     hookArticle(f);
   };
 
-  // Full screen: always, remembered (or Settings → Accessibility "always full screen") with both, never with normal.
   if (MODE === 'full') html.classList.add('z-review-full');
   else if (MODE === 'both' && load(FULL_KEY) === '1') setFull(true);
   else html.classList.remove('z-review-full');
   if (load(SIDE_KEY)) html.classList.add('z-side-hidden');
-  // The figures box: reads the remembered fold, marks its button, then opens it again on load.
   if (load(BDG_KEY)) html.classList.add('z-bdg-shut');
   markBdg();
   html.classList.remove('z-bdg-shut');
@@ -1276,12 +1166,10 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   return {
     refresh() {
       if (signal.aborted) return;
-      // The same entry drawn again (filters applied, a quiet reload): only the places and measures.
       const entryNow = one('.z-review-card')?.dataset.entry || '';
       const same = entryNow === lastEntry;
       lastEntry = entryNow;
       if (same) { layout(); later(measureDock, 30); later(setDesk, 30); later(placeDetail, 0); return; }
-      // What belonged to the entry before.
       closeSheet();
       html.classList.remove('z-note-open', 'z-info-float');
       closeDm();

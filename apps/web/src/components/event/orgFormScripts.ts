@@ -1,7 +1,3 @@
-// The event form's own scripts, loaded on pages that have such a form:
-// wizard.js (the side tabs, or steps when creating), eventForm.js (type fields, marks, address, the parts
-// that follow a choice, locked settings, rule switches, image previews) and pickers.js (wiki, language,
-// namespace, user, series and community pickers). Each runs once over a part of the page drawn by Vue.
 import { zt } from '@/lib/uiBase';
 import { wikiProject } from '@/lib/wikiKind';
 
@@ -9,7 +5,6 @@ import { wikiProject } from '@/lib/wikiKind';
 type Any = any;
 const json = (url: string): Promise<Any> => fetch(url, { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
 
-// ---- wizard.js
 export function initWizard(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('[data-wizard]').forEach((form) => {
     if (form.dataset.wizardOn) return;
@@ -72,14 +67,12 @@ export function initWizard(root: ParentNode): void {
   });
 }
 
-// ---- eventForm.js
 export function initEventForm(root: ParentNode): void {
   const form = root.querySelector<HTMLFormElement>('form[data-event-form]');
   if (!form || form.dataset.formOn) return;
   form.dataset.formOn = '1';
   const $ = (id: string) => document.getElementById(id) as Any;
 
-  // Type: show that type's settings.
   const typeSelect = form.querySelector<HTMLSelectElement>('[data-type-select]');
   const applyType = () => {
     if (!typeSelect) return;
@@ -88,7 +81,6 @@ export function initEventForm(root: ParentNode): void {
   };
   if (typeSelect) { typeSelect.addEventListener('change', applyType); applyType(); }
 
-  // Address: the parent's part and a name, from the title until changed by hand; checked as one types.
   const title = $('title') as HTMLInputElement | null;
   const slug = form.querySelector<HTMLInputElement>('[data-slug]');
   const series = $('seriesSlug') as Any;
@@ -119,7 +111,6 @@ export function initEventForm(root: ParentNode): void {
         const q = new URLSearchParams({ slug: slug.value.trim(), series: String(series.value || '').trim(), edition: edition.value.trim(), wiki: ($('primaryWiki') || {}).value || '', exclude: form.dataset.eventId || '' });
         const mine = ++asked;
         try {
-          // An event's own form asks its event (which knows to leave itself out); a new one, the shared check.
           const res = await fetch(`${form.dataset.eventId ? `/api/events/${form.dataset.eventId}/org/address` : '/api/address'}?${q}`, { headers: { Accept: 'application/json' } });
           if (!res.ok) { status.textContent = ''; return; }
           const r = await res.json();
@@ -171,7 +162,6 @@ export function initEventForm(root: ParentNode): void {
     series.addEventListener('change', () => fillEditions(series.value && series.tomselect?.options[series.value], null, true));
     edition.addEventListener('change', () => { showAddress(); showGroups(); });
     if (series.value) {
-      // Opening the form with a series chosen: its editions (kept as they are when the list can't be had).
       fetch(`/api/org-lookup/series?q=${encodeURIComponent(series.value)}`, { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((rows) => {
         if (Array.isArray(rows)) { const item = rows.find((r: Any) => r.value === series.value); if (item) fillEditions(item, edition.dataset.current || ''); }
       }).catch(() => {});
@@ -179,9 +169,7 @@ export function initEventForm(root: ParentNode): void {
     showAddress();
   }
 
-  // Parts that belong to one choice: data-show-when="name:a,b;other:c".
   const picked = (name: string): string | undefined => {
-    // @project: the kind of the event's wiki (wiktionary, wikipedia, commons, …), or '' before one is chosen.
     if (name === '@project') { const db = (form.querySelector<HTMLInputElement | HTMLSelectElement>('#primaryWiki') || ({} as Any)).value || ''; return wikiProject(db); }
     const sel = form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
     return sel ? sel.value : (form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`) || form.querySelector<HTMLInputElement>(`input[type=hidden][name="${name}"][data-switch-val]`) || ({} as Any)).value;
@@ -193,12 +181,10 @@ export function initEventForm(root: ParentNode): void {
   form.querySelector('#primaryWiki')?.addEventListener('change', showWhen);
   showWhen();
 
-  // Settings locked by the series or edition: shown, but not editable here.
   const box = document.querySelector<HTMLElement>('[data-locked-settings]');
   if (box) {
     for (const name of JSON.parse(box.dataset.lockedSettings || '[]')) {
       form.querySelectorAll<HTMLInputElement>(`[name="${name}"]`).forEach((el) => {
-        // Typed values (dates, lists) stay readable and are still sent, so saving does not clear them; choices are disabled.
         if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'hidden'].includes(el.type))) el.readOnly = true;
         else if (el.type !== 'hidden') el.disabled = true;
         el.title = zt('Locked by the series or edition');
@@ -208,7 +194,6 @@ export function initEventForm(root: ParentNode): void {
     }
   }
 
-  // A submission rule's switch: off sends "off" and greys its fields; on sends "on" (or "warn").
   const syncRule3 = (el: HTMLInputElement) => {
     const ctl = el.closest('.z-set-control') || el.parentElement;
     if (!ctl) return;
@@ -220,7 +205,6 @@ export function initEventForm(root: ParentNode): void {
   form.querySelectorAll<HTMLInputElement>('[data-rule3]').forEach(syncRule3);
   form.addEventListener('change', (e) => { const el = (e.target as Element).closest?.('[data-rule3]') as HTMLInputElement | null; if (el) syncRule3(el); });
 
-  // Logo and banner: a small preview beside the address.
   form.querySelectorAll<HTMLInputElement>('[data-img-url]').forEach((input) => {
     const prev = input.parentElement!.querySelector('.z-img-prev');
     if (!prev) return;
@@ -238,8 +222,6 @@ export function initEventForm(root: ParentNode): void {
   });
 }
 
-// ---- pickers.js
-// The lookups, served for these forms under /api/org-lookup.
 const ENDPOINT: Record<string, string> = { language: '/api/org-lookup/languages', user: '/api/org-lookup/users', series: '/api/org-lookup/series', community: '/api/org-lookup/communities' };
 let seq = 0;
 
@@ -351,7 +333,6 @@ function wikiPicker(el: HTMLSelectElement): void {
     if (hidden) hidden.value = code && code !== 'special' && !code.startsWith(MULTI) ? code : '';
     fill(code);
   });
-  // Until the lists come (or when they can't be had), the wiki already chosen stays chosen and is sent.
   Promise.all([json('/api/org-lookup/wiki-languages'), json('/api/org-lookup/wiki-languages/special')]).then(([list, special]: Any[]) => {
     list = Array.isArray(list) ? list : []; special = Array.isArray(special) ? special : [];
     if (!list.length && !special.length) { lang.hidden = true; return; }
@@ -426,7 +407,6 @@ export function initPickers(root: ParentNode): void {
   });
 }
 
-/** Everything the event form needs, in order (pickers, wizard, form). */
 export function initEventFormPage(root: ParentNode): void {
   initPickers(root);
   initWizard(root);

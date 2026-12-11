@@ -1,5 +1,3 @@
-// Saving an event's settings, changing its status and deleting it, with where it sits (series, edition)
-// and so its address.
 import { prisma } from '@zury/db';
 import { assignment, audit, lifecycle, eventContext, organizers } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -13,7 +11,6 @@ export class EventError extends Error {
   constructor(message: string, public field?: string) { super(message); }
 }
 
-// ---- Codes of wikis
 const SPECIAL_CODES: Record<string, string> = { commonswiki: 'commons', wikidatawiki: 'wikidata', metawiki: 'meta', specieswiki: 'species', mediawikiwiki: 'mediawiki' };
 export async function defaultCode(dbname: string, client: Db = prisma): Promise<string> {
   if (SPECIAL_CODES[dbname]) return SPECIAL_CODES[dbname];
@@ -24,7 +21,6 @@ export async function defaultCode(dbname: string, client: Db = prisma): Promise<
   return m ? m[1].replace(/_/g, '-') : dbname;
 }
 
-// ---- Addresses
 export async function pathFor(slug: string, { seriesId = null, editionId = null }: { seriesId?: number | null; editionId?: number | null } = {}, client: Db = prisma): Promise<string | null> {
   if (editionId) {
     const e = await client.edition.findUnique({ where: { id: editionId }, select: { slug: true, series: { select: { slug: true } } } });
@@ -89,7 +85,6 @@ async function uniqueSlug(tx: Db, slug: string, { auto, excludeId, parent = {} }
 async function seriesFields(tx: Db, series: Parsed['series'], title: string, actorId: number | null, selfId: number | null, type: string | null): Promise<{ seriesId: number | null; editionId: number | null }> {
   if (!series) return { seriesId: null, editionId: null };
   let row = await tx.eventSeries.findUnique({ where: { slug: series.slug } });
-  // A series may hold events of different types (a contest, an editathon, a training…).
   if (!row) {
     row = await tx.eventSeries.create({ data: { slug: series.slug, title: series.title || title.replace(/\s*(19|20)\d\d\s*/g, ' ').trim() || title } });
     if (actorId) await tx.scopeRole.create({ data: { userId: actorId, role: 'organizer', seriesId: row.id, assignedById: actorId } });
@@ -108,11 +103,6 @@ async function editionSlug(tx: Db, parent: Loose, wiki: string, excludeId: numbe
   return code;
 }
 
-/**
- * A new draft event from plain values, as the Fountain and Feather imports
- * make one: placed in a series or an edition when `series` says so, named from contest.slug (with -2, -3…
- * when autoSlug), the actor its first organizer, its primary wiki its first wiki.
- */
 export async function createEvent({ actorId, type, contest, settings = {}, series = null, autoSlug = true }: { actorId: number; type: string; contest: Loose; settings?: Loose; series?: Parsed['series']; autoSlug?: boolean }): Promise<Loose> {
   return prisma.$transaction(async (tx: Db) => {
     const parent = await seriesFields(tx, series, contest.title, actorId, null, type);
@@ -133,7 +123,6 @@ export async function createEvent({ actorId, type, contest, settings = {}, serie
     });
     await audit.record({ actorId, contestId: created.id, action: 'contest.created', entityType: 'Contest', entityId: created.id, details: { title: created.title, type } }, tx as never);
     await syncPath(created.id, tx);
-    // A new event takes its series' and edition's settings (locked ones and defaults).
     await inherit.applyToEvent(created.id, { actorId, fresh: true }, tx as never);
     return created;
   }, { timeout: 20000 });
@@ -147,13 +136,11 @@ function changedKeys(before: Loose, after: Loose): string[] {
   });
 }
 
-/** Saves the settings form. */
 export async function update({ actorId, contest, settings, parsed, autoSlug }: { actorId: number; contest: Loose; settings: Loose; parsed: Parsed; autoSlug: boolean }): Promise<Loose> {
   const same = (a: unknown, b: unknown) => !!(a && b && new Date(a as string).getTime() === new Date(b as string).getTime());
   const c = parsed.contest;
   if (c.startDate && same(contest.submissionOpensAt, contest.startDate) && same(c.submissionOpensAt, contest.startDate)) c.submissionOpensAt = c.startDate;
   if (c.endDate && same(contest.submissionDeadline, contest.endDate) && same(c.submissionDeadline, contest.endDate)) c.submissionDeadline = c.endDate;
-  // After the dates above move together, so a locked submission date is kept even then.
   parsed.lockedRefused = await inherit.guardUpdate(contest, settings, parsed.settings, parsed.contest);
   const auto = (m: unknown) => ['equal', 'fixed'].includes(String(m));
   const nowAuto = parsed.settings && auto(parsed.settings.reviewAssignment) && !auto(settings.reviewAssignment);
@@ -188,7 +175,6 @@ export async function update({ actorId, contest, settings, parsed, autoSlug }: {
   return saved;
 }
 
-/** Publish, pause, resume, cancel, archive …. */
 export async function changeStatus({ actorId, contest, settings, action, status }: { actorId: number; contest: Loose; settings: Loose; action: string; status?: string }): Promise<Loose> {
   if (action === 'publish' && contest.approval && contest.approval !== 'approved') throw new EventError(contest.approval === 'rejected' ? 'This event was not approved.' : 'This event waits for approval before it can be published.');
   if (action === 'resume' && contest.status !== 'paused') {
@@ -206,7 +192,6 @@ export async function changeStatus({ actorId, contest, settings, action, status 
   });
 }
 
-/** Soft delete: the event disappears everywhere but stays in the database. */
 export async function softDelete({ actorId, contest, confirmation }: { actorId: number; contest: Loose; confirmation: string }): Promise<void> {
   if (confirmation !== contest.slug) throw new EventError('Type the event slug exactly to confirm.', 'confirmation');
   await prisma.$transaction(async (tx: Db) => {
@@ -216,7 +201,6 @@ export async function softDelete({ actorId, contest, confirmation }: { actorId: 
   });
 }
 
-// ---- Who runs a series or an edition
 export interface Who { user: Loose | null; permissions: Set<string> }
 const platformRuns = (w: Who) => !!w.user && w.permissions.has('manageAnyEvent');
 
@@ -272,7 +256,6 @@ export async function placesFor(w: Who): Promise<Loose[]> {
   return out;
 }
 
-// ---- The wiki catalog
 const FAMILY_NAMES: Record<string, string> = { wiki: 'Wikipedia', wiktionary: 'Wiktionary', wikibooks: 'Wikibooks', wikinews: 'Wikinews', wikiquote: 'Wikiquote', wikisource: 'Wikisource', wikiversity: 'Wikiversity', wikivoyage: 'Wikivoyage', wikimedia: 'Wikimedia' };
 let memo: { at: number; wikis: Map<string, Loose>; languages: Set<string> } | null = null;
 export async function catalog(): Promise<Catalog> {

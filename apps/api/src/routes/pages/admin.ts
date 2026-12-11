@@ -1,7 +1,3 @@
-// Administration: what waits for approval with every
-// event under it, the overview's figures, users and their Zury roles, the permissions matrix, features, links,
-// and the database with upkeep. Every address needs accessAdmin, some a stronger permission.
-// The pages' forms post here and get { ok, success|warning|danger } back instead of a flash and a redirect.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fs from 'fs';
 import path from 'path';
@@ -30,7 +26,6 @@ const isSuperuser = (req: FastifyRequest) => !!req.subject?.platformRoles?.has('
 const need = (...p: string[]) => requirePermission(...p);
 const roleDefs = () => Object.fromEntries(Object.entries(PLATFORM_ROLES).map(([k, r]) => [k, { label: r.label, description: r.description, source: r.source || '', scope: r.scope || '', cliOnly: !!r.cliOnly }]));
 
-// Permissions in groups, for the matrix.
 const PERMISSION_GROUPS: [string, RegExp][] = [
   ['Events', /Event$|^createEvent$|Series|Wiki/],
   ['Entries', /Submission|Entry|Entries|Submit|Appeal|Contribution|exportData/],
@@ -39,7 +34,6 @@ const PERMISSION_GROUPS: [string, RegExp][] = [
   ['Site', /.*/],
 ];
 
-// Every address the API answers, read from Fastify's own table (Admin › Links).
 function apiRoutes(app: FastifyInstance): { path: string; methods: string[] }[] {
   const text = app.printRoutes({ commonPrefix: false });
   const stack: string[] = [];
@@ -61,10 +55,8 @@ function apiRoutes(app: FastifyInstance): { path: string; methods: string[] }[] 
 }
 
 export default async function adminRoutes(app: FastifyInstance) {
-  // The changes made on the Permissions page apply from the start.
   await svc.loadRolePermissions().catch((err) => app.log.error(err));
 
-  // Administration's first page: what waits for approval, wikis asking to join, the latest decisions, every event.
   app.get<G>('/admin', { preHandler: need('accessAdmin') }, async (req: R, reply) => {
     reply.header('Cache-Control', 'no-store');
     const global = req.permissions.has('approveEvents');
@@ -81,7 +73,6 @@ export default async function adminRoutes(app: FastifyInstance) {
     return { approvals: ap || { total: 0, events: [], series: [], editions: [], who: {} }, recent, joining, events: evs, wikiNames: names, statuses: CONTEST_STATUSES, canDelete: req.permissions.has('deleteAnything') };
   });
 
-  // The activity log: who did what, newest first; by kind of action, person or event, a page at a time.
   app.get<G>('/admin/activity', { preHandler: need('accessAdmin') }, async (req: R, reply) => {
     reply.header('Cache-Control', 'no-store');
     const qy = req.query || {};
@@ -188,14 +179,12 @@ export default async function adminRoutes(app: FastifyInstance) {
     return { ...v, status, chatCount, health, wordsRecount: maintain ? recountProgress() : null, wikiList };
   });
 
-  // ---- Actions
   const guard = (perm: string) => async (req: FastifyRequest, reply: FastifyReply) => {
     await need('accessAdmin')(req, reply);
     if (perm && !req.permissions.has(perm)) throw forbidden();
   };
   const idOf = (v: unknown) => { const s = String(v || ''); if (!/^\d{1,9}$/.test(s)) throw new HttpError(404, 'Not Found'); return Number(s); };
 
-  // One request decided (also from the dashboard): approvers everywhere, or a wiki's local admins for its events.
   app.post<G>('/approvals/:kind/:id/:action', async (req: R, reply) => {
     await requireAuth(req, reply);
     const { kind, action } = req.params;
@@ -204,7 +193,6 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (!ok) throw new HttpError(404, 'Not Found');
     return { ok: true, success: say(action === 'approve' ? 'Approved.' : 'Not approved.') };
   });
-  // Several at once: the ticked ones approved or turned down (with one reason for all).
   app.post<G>('/admin/approvals/bulk', { preHandler: guard('') }, async (req: R) => {
     const b = body(req);
     const action = b.action === 'reject' ? 'reject' : 'approve';
@@ -238,7 +226,6 @@ export default async function adminRoutes(app: FastifyInstance) {
     const done = await svc.softDeleteEvent(req.user!.id, idOf(req.params.id));
     return done ? { ok: true, success: say('Event deleted.') } : { ok: true };
   });
-  // Restore a deleted event, edition or series at its old address; refused when that is taken or its parent is deleted.
   app.post<G>('/admin/:kind/:id/restore', { preHandler: guard('deleteAnything') }, async (req: R) => {
     const kind = String(req.params.kind || '');
     const fn = kind === 'events' ? structure.restoreEvent : kind === 'editions' ? structure.restoreEdition : kind === 'series' ? structure.restoreSeries : null;
@@ -270,11 +257,9 @@ export default async function adminRoutes(app: FastifyInstance) {
     return { ok: true, success: say('Saved.') };
   });
 
-  // Every entered article's words read again from its wiki (by each event's word-count setting), in the background.
   app.post<G>('/admin/maintenance/words', { preHandler: guard('maintainSite') }, async () => (recountAll()
     ? { ok: true, success: say('Word counts are being updated.') }
     : { ok: true, info: say('Word counts are already being updated.') }));
-  // The wiki list read again from Wikimedia's site matrix, in the background.
   app.post<G>('/admin/maintenance/wikis', { preHandler: guard('maintainSite') }, async () => (wikiCatalog.refreshInBackground()
     ? { ok: true, success: say('The wiki list is being updated.') }
     : { ok: true, info: say('The wiki list is already being updated.') }));
@@ -297,7 +282,6 @@ export default async function adminRoutes(app: FastifyInstance) {
     const removed = await svc.cleanUp({ actorId: req.user!.id, task: req.params.task });
     return { ok: true, success: say('{n} rows removed.', { n: removed }) };
   });
-  // Upkeep: run the Commons intake now, retry or clear failed jobs, remove old read notifications.
   app.post<G>('/admin/maintenance/upkeep/:task', { preHandler: guard('maintainSite') }, async (req: R) => {
     if (!['intake', 'retry', 'clear-failed', 'notes'].includes(req.params.task)) throw new HttpError(404, 'Not Found');
     try {
@@ -305,7 +289,6 @@ export default async function adminRoutes(app: FastifyInstance) {
       return { ok: true, success: say(req.params.task === 'intake' ? 'Started.' : '{n} done.', { n }) };
     } catch (e) { return { ok: false, danger: say((e as Error).message) }; }
   });
-  // Superusers: every chat message on Zury deleted.
   app.post<G>('/admin/chat/clear', { preHandler: guard('') }, async (req: R) => {
     if (!isSuperuser(req)) throw forbidden();
     const { count } = await prisma.chatMessage.deleteMany({});

@@ -1,10 +1,3 @@
-// Active editors of a wiki over a period (bots left out), for mass messages and lists.
-// On Toolforge the wiki's database replica answers for any period; elsewhere (no
-// replica credentials) the API's list of active users is used, which only knows the last 30 days. For local
-// work the query can run on Toolforge over SSH (REPLICA_SSH=user@dev.toolforge.org), or a tunnel to the
-// replica can be named with TOOL_REPLICA_HOST and TOOL_REPLICA_PORT.
-// The direct replica way uses the mysql2 package; when it cannot connect, that way falls back to SSH when
-// REPLICA_SSH is set, else says the database could not be read.
 import { spawn } from 'child_process';
 import { wikiApi } from '@zury/core';
 
@@ -13,8 +6,6 @@ export interface Editor { username: string; edits: number; why: string | null }
 export interface ActiveEditors { people: Editor[]; left: Editor[]; days: number; source: 'replica' | 'api' }
 
 const MAX = 5000;
-// Names that look like bots, flagged or not: "bot" not followed by a letter ("AishikBot", "Bot X",
-// "Cyberbot II", "JhsBot2", "x_bot"), or "বট". "Botanist", "Abbott" and "RobotLab" are kept.
 const BOT_NAME = /bot(?![a-z])|বট/i;
 const DBNAME = /^[a-z0-9_]{2,40}$/;
 
@@ -23,7 +14,6 @@ export function replicaReady(): boolean {
 }
 
 const sinceOf = (days: number) => new Date(Date.now() - days * 86400000).toISOString().replace(/[-:T]/g, '').slice(0, 14);
-// The SQL, shared by both ways in. The wiki is checked against DBNAME; the numbers are numbers.
 const SQL = (since: string, minEdits: number, max: number) => `SELECT x.name, x.edits,
         x.uid IN (SELECT ug_user FROM user_groups WHERE ug_group = 'bot') AS bot,
         x.uid IN (SELECT ufg_user FROM user_former_groups WHERE ufg_group = 'bot') AS formerBot
@@ -37,7 +27,6 @@ const toRow = (name: unknown, edits: unknown, bot: unknown, formerBot: unknown):
   why: Number(bot) ? 'Bot flag' : Number(formerBot) ? 'Was a bot' : BOT_NAME.test(String(name)) ? 'Bot-like name' : null,
 });
 
-// The same replica, reached by running the query on Toolforge over SSH (the tool's own replica.my.cnf).
 function fromSsh(wiki: string, days: number, minEdits: number): Promise<Editor[]> {
   const sql = 'SET SESSION max_statement_time = 120; ' + SQL(sinceOf(days), minEdits, MAX).replace(/\s+/g, ' ');
   const cmd = `mariadb --defaults-file=$HOME/replica.my.cnf -h ${wiki}.analytics.db.svc.wikimedia.cloud ${wiki}_p -B -N -e "${sql}"\n`;
@@ -82,7 +71,6 @@ async function fromReplica(wiki: string, days: number, minEdits: number): Promis
   });
   try {
     await conn.query('SET SESSION max_statement_time = 120');
-    // Counted per person first; the bot checks then run once per person, not once per edit.
     const [rows] = await conn.query(SQL(sinceOf(days), minEdits, MAX));
     return (rows as Loose[]).map((r) => toRow(r.name, r.edits, r.bot, r.formerBot));
   } finally {
@@ -113,7 +101,6 @@ async function fresh({ wiki, days, minEdits }: { wiki: string; days?: unknown; m
   return { people: all.filter((p) => !p.why), left: all.filter((p) => p.why), days: d, source: replicaReady() ? 'replica' : 'api' };
 }
 
-// Kept 30 minutes, so moving between the steps of /tools/mass does not ask again.
 const kept = new Map<string, { at: number; value: ActiveEditors }>();
 export async function activeEditors(opts: { wiki: string; days?: unknown; minEdits?: unknown }): Promise<ActiveEditors> {
   const key = JSON.stringify(opts);

@@ -1,6 +1,3 @@
-// What the review window shows beside an entry, made from its wiki: the article as reviewers see it
-// (parsed by the wiki once, then kept), its wikitext, a photo's metadata from Commons, and the wiki's
-// own findings about the page (red templates, work-in-progress templates, tracking categories, lint).
 import { prisma } from '@zury/db';
 import { config } from '../config';
 import { dbnameToHost } from '../wiki/urls';
@@ -10,7 +7,6 @@ import type { Loose } from '../types';
 
 type T = (s: string, params?: Loose) => string;
 
-// The article as reviewers see it: a pinned revision kept 6 hours, the latest version 5 minutes.
 const previews = new Map<string, { at: number; html: Promise<string> }>();
 const PREVIEW_MAX = 300;
 export function previewKey(entry: Loose, settings: Loose): { pinned: boolean; key: string } {
@@ -18,7 +14,6 @@ export function previewKey(entry: Loose, settings: Loose): { pinned: boolean; ke
   return { pinned, key: `${entry.wiki}|${pinned ? 'r' + entry.revId : 'p' + entry.title}` };
 }
 
-/** The article's page (content only, styled like the wiki's articles), or null for a wiki we don't know. */
 export function previewHtml(entry: Loose, settings: Loose): Promise<string | null> {
   const host = dbnameToHost(entry.wiki);
   if (!host) return Promise.resolve(null);
@@ -29,7 +24,6 @@ export function previewHtml(entry: Loose, settings: Loose): Promise<string | nul
     const q = new URLSearchParams({ action: 'parse', format: 'json', formatversion: '2', prop: 'text|displaytitle', disableeditsection: '1', disabletoc: '1', redirects: '1', ...(pinned ? { oldid: String(entry.revId) } : { page: entry.title }) });
     const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(20000) });
     const data: Loose = await r.json();
-    // Pictures past the first few load as they come into view, so the article shows before all of them are in.
     let n = 0;
     const html = (data && data.parse ? data.parse.text : '<p>—</p>').replace(/(src|srcset|href)="\/\//g, '$1="https://').replace(/, \/\//g, ', https://').replace(/<img /g, () => (++n > 3 ? '<img loading="lazy" decoding="async" ' : '<img decoding="async" '));
     const styles = `https://${host}/w/load.php?lang=${encodeURIComponent(host.split('.')[0])}&modules=${encodeURIComponent('skins.vector.styles|ext.cite.styles|ext.tmh.player.styles|mediawiki.page.gallery.styles|wikibase.client.init')}&only=styles&skin=vector`;
@@ -41,20 +35,17 @@ export function previewHtml(entry: Loose, settings: Loose): Promise<string | nul
   return html;
 }
 
-/** Starts building the previews of these entries (no waiting). */
 export async function warmPreviews(contestId: number, ids: number[], settings: Loose): Promise<void> {
   const list = await prisma.submission.findMany({ where: { contestId, id: { in: ids.filter(Boolean) }, entryType: 'article' }, select: { id: true, wiki: true, title: true, revId: true } }).catch(() => []);
   for (const e of list) previewHtml(e, settings).catch(() => null);
 }
 
-/** The headers the preview page is sent with (only the wiki's styles; framed by Zury only). */
 export const previewHeaders = (host: string) => ({
   'Content-Security-Policy': `default-src 'none'; style-src https://${host} 'unsafe-inline'; img-src https: data:; media-src https:; font-src https:; frame-ancestors 'self'; base-uri https://${host}`,
   'X-Frame-Options': 'SAMEORIGIN',
   'Cache-Control': 'private, max-age=300',
 });
 
-/** The page's wikitext as a plain page for the preview frame; section headings marked, each with a pencil to the wiki's editor. */
 export async function wikitextHtml(entry: Loose, settings: Loose, t: T): Promise<string> {
   const host = dbnameToHost(entry.wiki) as string;
   const { pinned } = previewKey(entry, settings);
@@ -76,7 +67,6 @@ export const wikitextHeaders = {
   'Cache-Control': 'private, max-age=300',
 };
 
-/** A photo's details and metadata (EXIF and the file page's information), live from Commons, as a panel; kept only when found. */
 export async function photoMetadataHtml(entry: Loose, { t, formatNumber, formatDateTime, timezone, blind }: { t: T; formatNumber?: (n: number) => string; formatDateTime?: (d: unknown, tz?: string) => string; timezone?: string; blind: boolean }): Promise<{ html: string; found: boolean }> {
   const data = await wikiApi.get('commonswiki', { action: 'query', prop: 'imageinfo|categories', titles: entry.title, iiprop: 'size|mime|user|timestamp|extmetadata|commonmetadata', iimetadataversion: 'latest', cllimit: 'max', clshow: '!hidden' });
   const page = data.query?.pages?.[0] || {};
@@ -133,10 +123,8 @@ export async function photoMetadataHtml(entry: Loose, { t, formatNumber, formatD
   return { html, found: true };
 }
 
-// The wiki's own findings about an entry's page, for the review window's problem list (any language).
-// Kept 10 minutes per page and language.
 const checksCache = new Map<string, { at: number; data: Loose }>();
-let wipItems: Set<string> | null = null; // Wikidata items of the "in use" / "under construction" templates
+let wipItems: Set<string> | null = null;
 async function wikiGet(host: string, params: Record<string, string>): Promise<Loose> {
   const q = new URLSearchParams({ format: 'json', formatversion: '2', ...params });
   const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(8000) });
@@ -152,7 +140,6 @@ async function wipTemplateItems(): Promise<Set<string>> {
 }
 const TRACKING = ['cite-tracking-category-cite-error', 'broken-file-category', 'duplicate-args-category', 'template-loop-category', 'post-expand-template-inclusion-category', 'expansion-depth-exceeded-category', 'node-count-exceeded-category'];
 
-/** { data: { categories, wikidata, tracked, missingTemplates, wip, lint }, fresh } for the entry's page; fresh when just asked of the wiki. */
 export async function entryChecks(entry: Loose, lang = ''): Promise<{ data: Loose; fresh: boolean }> {
   const host = dbnameToHost(entry.wiki);
   if (!host) return { data: {}, fresh: false };
@@ -170,7 +157,6 @@ export async function entryChecks(entry: Loose, lang = ''): Promise<{ data: Loos
   const plain = (t: unknown) => String(t || '').replace(/^[^:]+:/, '');
   const tracking = new Map<string, string>(((msgs.query || {}).allmessages || []).filter((m: Loose) => m.content && !m.missing).map((m: Loose) => [m.content.replace(/_/g, ' ').trim(), m.name]));
   const tpages: Loose[] = (tpls.query || {}).pages || [];
-  // The cached Set of "work in progress" items, or an empty answer when it could not be asked.
   const wipSet: Set<string> = wip instanceof Set ? wip : new Set();
   const data: Loose = {
     categories: all.filter((c) => !c.hidden).length,
@@ -180,11 +166,9 @@ export async function entryChecks(entry: Loose, lang = ''): Promise<{ data: Loos
     wip: tpages.filter((p) => p.pageprops && wipSet.has(p.pageprops.wikibase_item)).map((p) => plain(p.title)),
     lint: [],
   };
-  // The wiki's lint errors on this page, grouped, with the wiki's own name for each kind.
   if (page.pageid) {
     const li = await wikiGet(host, { action: 'query', list: 'linterrors', lnpageid: String(page.pageid), lnlimit: 'max' }).catch((): Loose => ({}));
     const counts: Record<string, number> = {};
-    // Only what the writer did: not errors inside templates, nor kinds that are about the wiki's own styling.
     const SKIP = ['obsolete-tag', 'night-mode-unaware-background-color', 'large-tables', 'missing-image-alt-text', 'duplicate-ids'];
     for (const e of ((li.query || {}).linterrors || [])) if (!SKIP.includes(e.category) && !(e.templateInfo && (e.templateInfo.name || e.templateInfo.multiPartTemplateBlock))) counts[e.category] = (counts[e.category] || 0) + 1;
     const kinds = Object.keys(counts);

@@ -1,6 +1,3 @@
-// The event settings form, (the tabs Participation, Submissions, Review and results, Advanced features, and the Database tab). Same markup and classes; built as HTML because the form is a plain form whose behaviour
-// (tabs, choices that show parts, pickers) is the site's own scripts' (orgFormScripts.ts).
-// `d` is the page model from /api/events/:id/org/config.
 import { text, shell } from '@/lib/shell';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -65,7 +62,6 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
   if (!creating && !wikiMode) h += `<input type="hidden" name="type" value="${esc(type)}">`;
   h += `\n        <div class="card-body" data-form-body>\n\n`;
 
-  // ── 1. Basics
   h += `          <section class="wizard-pane" id="step-basics" data-step="0">\n`;
   if (d.project && !wikiMode) h += `<input type="hidden" name="project" value="${esc(d.project)}">`;
   h += `            <div class="z-set-list mb-3">\n              <div class="z-set-head"><i class="ti ti-info-circle me-1"></i>${esc(t('Event'))}</div>\n`;
@@ -96,7 +92,6 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
     h += `              <div class="z-set-row"><label class="z-set-label" for="edition">${esc(t('Edition'))}</label><div class="z-set-control is-stack">\n                <select class="form-select${inv('edition')}" id="edition" name="edition" data-current="${esc(v('edition'))}" data-none-label="${esc(t('Directly under the series'))}">\n                  <option value="">${v('seriesSlug') ? esc(t('Directly under the series')) : '—'}</option>\n                  ${v('edition') ? `<option value="${esc(v('edition'))}" selected>${esc(v('edition'))}</option>` : ''}\n                </select>\n                ${err('edition')}\n              </div></div>\n`;
     h += `              <div class="z-set-row"><label class="z-set-label" for="previousEditionUrl">${esc(t('Previous edition'))}</label><div class="z-set-control is-stack"><input class="form-control${inv('previousEditionUrl')}" id="previousEditionUrl" name="previousEditionUrl" value="${esc(v('previousEditionUrl'))}" placeholder="${esc(t('https://…'))}">${err('previousEditionUrl')}</div></div>\n            </div>\n`;
   }
-  // Dates: when the event's day starts, one choice per UTC offset.
   const tzNow = v('timezone');
   const tmFmt = new Intl.DateTimeFormat(text.value.lang.locale, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'UTC' });
   const two = new Intl.NumberFormat(text.value.lang.locale, { minimumIntegerDigits: 2 });
@@ -121,7 +116,6 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
   h += panesHtml({ d, form, errors, type, typeDef, judged, eventBase: creating ? '' : eventBase, contestId: creating ? null : d.contest && d.contest.id, featuresStep: steps.findIndex(([k]) => k === 'features'), v, on, inv, err, listVal, t });
 
   if (!creating) {
-    // Prizes: a row per place (place, prize); kept as "place | prize" lines.
     const prizeRows = String(form.extras_prizes || '').split(/\r?\n/).filter((l) => l.trim()).map((l) => { const i = l.indexOf('|'); return i >= 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : ['', l.trim()]; });
     h += `\n          \n          <section class="wizard-pane d-none" id="step-prizes" data-step="${steps.findIndex(([k]) => k === 'prizes')}">\n            \n            <textarea name="extras_prizes" id="extras_prizes" hidden>${esc(form.extras_prizes || '')}</textarea>\n            <div class="z-set-list">\n              <div class="z-set-head" title="${esc(t('Shown on the event’s About page, in this order.'))}"><i class="ti ti-trophy me-1"></i>${esc(t('Prizes'))}</div>\n              <div class="z-prize-rows" data-prize-rows>\n`;
     (prizeRows.length ? prizeRows : [['', '']]).forEach(([place, prize], i) => {
@@ -133,7 +127,6 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
     h += `              <div class="z-set-row z-set-go"><span class="z-set-label">${esc(t('Wiki medals'))}</span><div class="z-set-control"><a class="btn btn-icon" href="${esc(base)}/certificates#medals" title="${esc(t('Wiki medals'))}"><i class="ti ti-arrow-right"></i></a></div></div>\n            </div>\n          </section>\n`;
   }
 
-  // ── Other: access, organizers, contact
   h += `\n          <section class="wizard-pane d-none" id="step-access" data-step="${steps.findIndex(([k]) => k === 'access')}">\n            \n            <input type="hidden" name="extras_present" value="1">\n            <input type="hidden" name="extras_topicsPage" value="${esc(form.extras_topicsPage || '')}">\n            <textarea name="extras_topics" hidden>${esc(form.extras_topics || '')}</textarea>\n            <textarea name="extras_faq" hidden>${esc(form.extras_faq || '')}</textarea>\n`;
   if (!wikiMode) {
     h += `            <div class="z-set-list mb-3">\n              <div class="z-set-head"><i class="ti ti-lock me-1"></i>${esc(t('User access levels'))}</div>\n`;
@@ -172,7 +165,6 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
   return h;
 }
 
-// views/partials/eventPanes.ejs
 function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type: string; typeDef: Any; judged: boolean; eventBase: string; contestId: number | null; featuresStep: number; v: (k: string) => Any; on: (k: string) => boolean; inv: (k: string) => string; err: (k: string) => string; listVal: (k: string) => string[]; t: (s: string, v?: Record<string, unknown>) => string }): string {
   const { d, form, type, typeDef, judged, eventBase, contestId, featuresStep, v, on, inv, err, listVal, t } = x;
   const hasPage = !!(eventBase && contestId);
@@ -218,7 +210,6 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
   const WHO_SHOW = 'participation_who:anyone,members,onwiki,campaign';
   let h = '';
 
-  // ── 2. Participation
   h += `          \n          <section class="wizard-pane d-none" id="step-participation" data-step="1">\n            <div class="z-set-list mb-3">\n              <div class="z-set-head"><i class="ti ti-users me-1"></i>${esc(t('Who can take part'))}</div>\n`;
   h += `              ${row('Participants', sel('participation_who', [['anyone', 'Anyone'], ['members', 'Chosen members'], ['onwiki', 'Listed on a wiki page'], ['campaign', 'Registered for the Wikimedia event'], ['hashtag', 'Anyone who uses the hashtag']], pv('who', 'anyone')))}\n`;
   h += `              <div class="z-set-row" data-show-when="participation_who:onwiki"><span class="z-set-label">${esc(t('Sign-up page'))}</span><div class="z-set-control"><input class="form-control${inv('participation_page')}" name="participation_page" maxlength="255" value="${esc(v('participation_page') || '')}" placeholder="${esc(t('e.g. Wikipedia:Event/Participants'))}">${err('participation_page')}</div></div>\n`;
@@ -234,12 +225,10 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
   h += `              <div class="z-set-head"><i class="ti ti-user-check me-1"></i>${esc(t('Extra conditions'))}</div>\n`;
   h += `              <div class="z-set-row"><span class="z-set-label">${esc(t('Account created'))}</span><div class="z-set-control d-flex gap-2"><input type="date" class="form-control" id="participation_createdAfter" name="participation_createdAfter" value="${esc(pv('createdAfter', ''))}" aria-label="${esc(t('Account created after'))}" title="${esc(t('Account created after'))}"><input type="date" class="form-control" id="participation_createdBefore" name="participation_createdBefore" value="${esc(pv('createdBefore', ''))}" aria-label="${esc(t('Account created before'))}" title="${esc(t('Account created before'))}"></div></div>\n`;
   h += `              ${row('Has the right', sel('participation_group', [['', '—'], ['autoconfirmed', 'Autoconfirmed'], ['extendedconfirmed', 'Extended confirmed'], ['autopatrolled', 'Autopatrolled'], ['patroller', 'Patroller'], ['rollbacker', 'Rollbacker'], ['reviewer', 'Reviewer'], ['sysop', 'Administrator']], pv('group', '')))}\n            </div>\n`;
-  // Disqualifying by themselves (off unless set); organizers undo it with Unblock on the People page.
   h += `            <div class="z-set-list mb-3">\n              <div class="z-set-head"><i class="ti ti-user-x me-1"></i>${esc(t('Disqualify by themselves'))}</div>\n`;
   h += `              ${row('Disqualify participants blocked on the wiki', sel('rule_wikiBlocked', [['off', 'Off'], ['on', 'On']], ruleOf('wikiBlocked', 'off')))}\n`;
   h += `              <div class="z-set-row"><label class="z-set-label" for="rule_rejectStreak">${esc(t('Disqualify after rejected entries in a row'))}</label><div class="z-set-control is-stack"><input type="number" class="form-control" id="rule_rejectStreak" name="rule_rejectStreak" min="2" max="50" value="${esc(ruleOf('rejectStreak', ''))}" placeholder="${esc(t('Off'))}"><div class="form-hint">${esc(t('Empty: off. Their entries stay; organizers can unblock them on the People page.'))}</div></div></div>\n            </div>\n          </section>\n\n`;
 
-  // ── 3. Submissions
   h += `          \n          <section class="wizard-pane d-none" id="step-submission" data-step="2">\n`;
   if (hasEntries) {
     const viaNow = ruleOf('submitVia', 'zury');
@@ -308,7 +297,6 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
   h += `            <div class="z-set-list">\n              <div class="z-set-head"><i class="ti ti-hash me-1"></i>${esc(t('Tracking'))}</div>\n`;
   h += `              <div class="z-set-row" data-show-when="${WHO_SHOW}"><label class="z-set-label" for="trackHashtags">${esc(t('Hashtags'))}</label><div class="z-set-control is-stack"><input class="form-control${inv('trackHashtags')}" id="trackHashtags" name="trackHashtags" maxlength="600" value="${esc(v('trackHashtags') || '')}" placeholder="#wam2026">${err('trackHashtags')}</div></div>\n`;
   h += `              <div class="z-set-row"><label class="z-set-label" for="trackCategories">${esc(t('Categories'))}</label><div class="z-set-control is-stack"><textarea class="form-control${inv('trackCategories')}" id="trackCategories" name="trackCategories" rows="2" placeholder="${esc(t('One category per line, without the prefix'))}">${esc(v('trackCategories') || '')}</textarea>${err('trackCategories')}</div></div>\n`;
-  // Article events: entries made by themselves from the hashtag or the categories above (off by default).
   if (isText && hasEntries) h += `              <div class="z-set-row"><span class="z-set-label">${esc(t('Entries by themselves'))}<small class="d-block text-secondary">${esc(t('A participant’s article edited with the hashtag, or put in one of the categories, comes in as their entry, checked by the rules above.'))}</small></span><div class="z-set-control"><label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" name="type_autoEntries"${tOn('autoEntries') ? ' checked' : ''} aria-label="${esc(t('Entries by themselves'))}"><span class="form-check-label">${esc(t('Turned on'))}</span></label></div></div>\n`;
   h += `              <div class="z-set-row is-wide"><label class="z-set-label" for="editSummary">${esc(t('Edit summary'))}</label><div class="z-set-control is-stack"><textarea class="form-control" rows="2" id="editSummary" name="editSummary" maxlength="1000" placeholder="${esc(t('Left empty: the event name and its link'))}">${esc(v('editSummary') || '')}</textarea><div class="form-hint">${esc(t('Said by the edits Zury makes when an entry is submitted.'))}</div></div></div>\n`;
   if (type === 'writing') {
@@ -319,14 +307,12 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
   }
   h += `            </div>\n          </section>\n\n`;
 
-  // ── 4. Review and results
   if (judged) {
     const reviewersNow: string[] = Array.isArray(form.reviewers) ? form.reviewers : ['jury'];
     const whoReviews = reviewersNow.includes('participants') ? 'anyone' : reviewersNow.includes('localAdmins') && !reviewersNow.includes('jury') ? 'admins' : 'jury';
     const method = v('reviewMethod') === 'number' ? (v('scoreMin') === '' && v('scoreMax') === '' ? 'anynumber' : 'number') : (v('reviewMethod') || 'yesno');
     const n10 = Array.from({ length: 10 }, (_, i) => i + 1);
     h += `          \n          <section class="wizard-pane d-none" id="step-judging" data-step="3">\n            \n            <div class="z-set-list mb-3">\n              <div class="z-set-head">${esc(t('Reviewing'))}</div>\n`;
-    // Criteria (marks): kept as they are (imported or inherited), each with a short guidance text for the reviewers.
     let crit: Any[] = [];
     try { crit = JSON.parse(String(form.marks || '[]')) || []; } catch { crit = []; }
     if (!Array.isArray(crit)) crit = [];
@@ -338,7 +324,6 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
     h += `              <div class="z-set-row" data-show-when="reviewMethodChoice:number"><span class="z-set-label">${esc(t('Range'))}</span><div class="z-set-control d-flex gap-2"><input type="number" step="any" class="form-control" name="scoreMin" value="${esc(v('scoreMin'))}" aria-label="${esc(t('Lowest'))}"><input type="number" step="any" class="form-control${inv('scoreMax')}" name="scoreMax" value="${esc(v('scoreMax'))}" aria-label="${esc(t('Highest'))}"></div></div>\n`;
     h += `              ${row('Reviewers', sel('reviewersChoice', [['jury', 'Organizers and reviewers'], ['admins', 'Administrators of the wiki'], ['anyone', 'Anyone']], whoReviews))}\n`;
     h += `              ${row('Who reviews which entry', sel('reviewAssignment', [['open', 'Off: any reviewer'], ['equal', 'Automatic: shared out equally'], ['assigned', 'Manual: handed out by organizers']], v('reviewAssignment') === 'fixed' ? 'equal' : (v('reviewAssignment') || 'open')) + (hasPage ? `<a class="btn btn-icon ms-2" href="${esc(eventBase)}/assignments" title="${esc(t('Assignments'))}" aria-label="${esc(t('Assignments'))}"><i class="ti ti-arrows-split"></i></a>` : ''), 'reviewersChoice:jury')}\n`;
-    // Each assigned entry is due within N days of being given; empty: no due time.
     h += `              <div class="z-set-row" data-show-when="reviewAssignment:assigned,equal"><label class="z-set-label" for="rule_dueDays">${esc(t('Each assigned entry is due within'))}</label><div class="z-set-control is-stack"><div class="input-group"><input type="number" min="1" max="365" class="form-control${inv('rule_dueDays')}" id="rule_dueDays" name="rule_dueDays" value="${esc(ruleOf('dueDays', ''))}" placeholder="${esc(t('No due time'))}"><span class="input-group-text">${esc(t('days'))}</span></div>${err('rule_dueDays')}</div></div>
 `;
     h += `              <div class="z-set-row"><span class="z-set-label">${esc(t('Reviews per entry'))}</span><div class="z-set-control d-flex gap-2"><select class="form-select" name="requiredReviews" aria-label="${esc(t('At least'))}">${n10.map((n) => `<option value="${n}"${String(v('requiredReviews') || 1) === String(n) ? ' selected' : ''}>${esc(t('At least {n}', { n }))}</option>`).join('')}</select><select class="form-select" name="rule_maxReviews" aria-label="${esc(t('At most'))}"><option value="">${esc(t('No upper limit'))}</option>${n10.map((n) => `<option value="${n}"${String(ruleOf('maxReviews', '')) === String(n) ? ' selected' : ''}>${esc(t('At most {n}', { n }))}</option>`).join('')}</select></div></div>\n`;
@@ -356,7 +341,6 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
     h += `              <div class="z-set-head">${esc(t('Settings'))}</div>\n              ${row('Who can change the settings', sel('rule_editors', [['organizers', 'Organizers'], ['staff', 'Organizers and reviewers']], ruleOf('editors', 'organizers')))}\n            </div>\n          </section>\n`;
   }
 
-  // ── Features and tools
   h += `\n          \n          <section class="wizard-pane d-none" id="step-features" data-step="${featuresStep}">\n`;
   if (judged) {
     h += `            ${featHead('grid-scan', 'Reviewing')}\n            <div class="z-feats">\n`;
@@ -384,7 +368,6 @@ function panesHtml(x: { d: Any; form: Any; errors: Record<string, string>; type:
   return h;
 }
 
-// views/partials/configDatabase.ejs (with exportMenu.ejs): the Database tab.
 export function databasePane(d: Any, base: string, eventBase: string): string {
   const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
   const can = (p: string) => !!(d.can && d.can[p]);
@@ -400,7 +383,6 @@ export function databasePane(d: Any, base: string, eventBase: string): string {
     h += `          <div class="col-6 col-md-2"><button class="btn w-100" type="submit" data-confirm="${esc(t('Move this event? Its address changes and the old one stops working.'))}"><i class="ti ti-arrows-move me-1"></i>${esc(t('Move'))}</button></div>\n          <div class="col-6 col-md-2"><button class="btn w-100" type="submit" formaction="${esc(eventBase)}/structure/copy"><i class="ti ti-copy me-1"></i>${esc(t('Copy'))}</button></div>\n        </div>\n        \n      </div>\n    </form>\n`;
   }
   const all: Any[] = d.allWikis || [];
-  // A wiki can be added to an event with only one too (a series or standalone event; an edition event is one wiki).
   const leaf = !!c.editionId;
   h += `\n\n  \n  \n`;
   if (!leaf && !d.wikiMode && (d.canManageWikis || can('manageEvent'))) {

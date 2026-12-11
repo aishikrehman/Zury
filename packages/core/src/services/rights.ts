@@ -1,4 +1,3 @@
-// Wikimedia rights (stewards, global sysops, local admins), checked on Meta.
 import { prisma } from '@zury/db';
 import * as wikimediaApi from './wikimediaApi';
 import type { GlobalUser } from './wikimediaApi';

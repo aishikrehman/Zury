@@ -1,5 +1,3 @@
-// Maps between Wikimedia URLs, hostnames and wiki database names, and turns
-// user input (a URL, a title, or a Wikidata ID) into { wiki, title }.
 
 const FAMILIES: Record<string, string> = {
   wikipedia: 'wiki',
@@ -33,7 +31,6 @@ export function hostToDbname(host: string): string | null {
 
 export function dbnameToHost(dbname: unknown): string | null {
   if (typeof dbname === 'string' && Object.prototype.hasOwnProperty.call(SPECIAL_DBNAMES, dbname)) return SPECIAL_DBNAMES[dbname];
-  // Only plain wiki names (letters, digits, _): nothing else may turn into a host to fetch from.
   if (typeof dbname !== 'string' || !/^[a-z0-9_]+$/.test(dbname)) return null;
   for (const [family, suffix] of Object.entries(FAMILIES).sort((a, b) => b[1].length - a[1].length)) {
     if (dbname.endsWith(suffix) && dbname.length > suffix.length) {
@@ -55,7 +52,6 @@ export function pageUrl(wiki: string, title: string): string | null {
 
 const ENTITY_ID = /^(?:(?:Property|Lexeme):)?([QPL][1-9]\d*)$/i;
 
-// Wikidata entity IDs live at Q42, Property:P31 and Lexeme:L1.
 function entityTitle(id: string): string {
   const up = id.toUpperCase();
   if (up.startsWith('P')) return `Property:${up}`;
@@ -63,7 +59,6 @@ function entityTitle(id: string): string {
   return up;
 }
 
-/** A line of input read as a page: by title, by page id, or why it can't be. */
 export interface EntryRef {
   wiki?: string;
   title?: string;
@@ -71,10 +66,6 @@ export interface EntryRef {
   error?: string;
 }
 
-/**
- * Returns { wiki, title } or { error }. Plain titles belong to defaultWiki.
- * Only Wikimedia hosts are accepted; anything else is rejected.
- */
 export function parseEntry(input: unknown, defaultWiki?: string | null): EntryRef {
   const raw = String(input || '').trim();
   if (!raw) return { error: 'Empty line.' };
@@ -113,8 +104,6 @@ export function parseEntry(input: unknown, defaultWiki?: string | null): EntryRe
   return { wiki: defaultWiki, title: normalizeTitle(raw) };
 }
 
-// Opens the editor of an entry's page (or its talk page) with the event's template added at
-// the end, ready to save. Only for articles (main namespace); null otherwise.
 export function templateEditUrl({ wiki, title, namespace = 0 }: { wiki: string; title: string; namespace?: number }, template: string, onTalk = true): string | null {
   const host = dbnameToHost(wiki);
   if (!host || !template || namespace !== 0) return null;

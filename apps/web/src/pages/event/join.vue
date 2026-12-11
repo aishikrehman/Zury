@@ -28,7 +28,6 @@ const url = (q = '', path = '') => `/api/events/${contest.value.id}/join${path}$
 
 const d = ref<Any | null>(null);
 const values = ref<Record<string, string>>({});
-// Per detail: use the saved one (and the share box ticked), or type one (and maybe save it too).
 const useSaved = ref<Record<string, boolean>>({});
 const share = ref<Record<string, boolean>>({});
 const saveToo = ref<Record<string, boolean>>({});
@@ -84,7 +83,6 @@ onMounted(async () => {
   d.value = data;
   setTitle(`${title.value} — ${contest.value.title}`);
   values.value = { ...data.values };
-  // Joining: a saved detail is offered first. Changing: what the registration has is shown to edit.
   for (const k of data.ask as string[]) useSaved.value[k] = !!data.saved[k] && !data.edit;
   if (data.joinWikis.length) wiki.value = data.joinWikis[0].wiki;
 });

@@ -20,7 +20,6 @@ const sync = computed(() => {
   }
   return { kind: 'zury', site: '', on: false };
 });
-// The site's own mark (evSrcMark with only that site): its name, linked or not.
 const mark = computed(() => {
   const s = sync.value;
   const had = (props.c.wikis || []).filter((w: any) => w[s.site + 'Code']);

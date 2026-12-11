@@ -1,8 +1,3 @@
-// Photo viewer: a picture fills the screen; wheel or +/− zooms where
-// the pointer is, drag moves it, double-click zooms in or out; ←/→ go through the other pictures of the page;
-// C pins the one shown on the left to compare it, side by side, with the next ones (zoom and move together).
-// Opened by [data-view-open] inside an element carrying data-view="<large picture>" (and data-view-title);
-// the pictures of its [data-view-set] (else of the page) are the ones gone through.
 import { text } from './shell';
 
 export interface PhotoViewer { open(item: HTMLElement): void; destroy(): void }

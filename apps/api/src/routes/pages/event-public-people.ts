@@ -1,7 +1,3 @@
-// An event's people page and the team's tools on it (agent 3): GET /participants and the POSTs
-// /members, /members/:id/remove, /blocks, /blocks/:id/lift, /overrides, /overrides/:id/remove and
-// /participants/import, /notes (the team's private note on a person) and /bulk (one action for many people),
-// answered with JSON instead of a flash and a redirect. Here under /api/events/:id/people/….
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { prisma } from '@zury/db';
 import { membership, registry, userDirectory, participation, review, audit } from '@zury/core';
@@ -31,7 +27,6 @@ async function resolveUser(body: Loose) {
   if (!user) throw new membership.MembershipError(`No Wikimedia user named “${String(body.username || '').trim()}” was found.`);
   return user;
 }
-// Expected failures (membership errors) become a message; anything else is a real error.
 async function act(fn: () => Promise<Loose>): Promise<Loose> {
   try { return await fn(); } catch (err) {
     if (err instanceof membership.MembershipError) return { ok: false, danger: say(err.message) };
@@ -39,7 +34,6 @@ async function act(fn: () => Promise<Loose>): Promise<Loose> {
   }
 }
 
-// Takes one role away: a reviewer's unfinished assignments go back; their reviews stay or go, by the event's rule.
 const removalAllowed = (c: EventContext) => (p: string, wiki: string) => (wiki ? c.scope.forWiki(wiki) : c.eventWikis.length > 1 && !p.includes('Participants') ? c.scope.global : c.permissions).has(p);
 async function removeOne(c: EventContext, actorId: number, membershipId: number) {
   await membership.removeMember({ actorId, contest: c.contest, membershipId, allowed: removalAllowed(c) });
@@ -66,12 +60,10 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
     reply.header('Cache-Control', 'no-store');
     const c = await eventFor(req as PReq);
     const q = (req.query || {}) as Loose;
-    // ?only=staff: the organizers and reviewers alone (the front page's team card); ?only=participants likewise.
     const only = q.only === 'staff' || q.only === 'participants' ? q.only : '';
     return peopleModel(c, { only, query: q, user: (req.user as Loose) || null, features: await features.all(), wikiLocal: await wikiNames(req) });
   });
 
-  // Add someone to the event with a role.
   app.post('/events/:id/people/members', async (req, reply) => {
     const c = await signedIn(req as PReq, reply, { closed: true });
     anyOf(c, 'manageParticipants', 'manageJury', 'manageEvent');
@@ -86,7 +78,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
     });
   });
 
-  // Take a role away (a reviewer's unfinished assignments go back; their reviews stay or go, by the event's rule).
   app.post<{ Params: { id: string; mid: string } }>('/events/:id/people/members/:mid/remove', async (req, reply) => {
     const c = await signedIn(req as unknown as PReq, reply);
     anyOf(c, 'manageParticipants', 'manageJury', 'manageEvent');
@@ -131,7 +122,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
     return act(async () => { await membership.removeOverride({ actorId: req.user!.id, contest: c.contest, overrideId }); return { ok: true, success: say('Override removed.') }; });
   });
 
-  // The team's private note on a person (organizers only; empty deletes it). The words stay out of the history.
   app.post('/events/:id/people/notes', async (req, reply) => {
     const c = await signedIn(req as PReq, reply);
     anyOf(c, 'manageParticipants', 'manageEvent');
@@ -147,8 +137,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
     return { ok: true, note, success: say(note ? 'Note saved.' : 'Note deleted.') };
   });
 
-  // The same action for many people at once: remove (every role the team member may take away), block, give a
-  // role, or message. Each one is checked and written down as the single action is; the answer counts them.
   app.post('/events/:id/people/bulk', { config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await signedIn(req as PReq, reply);
     const body = (req.body || {}) as Loose;
@@ -163,7 +151,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
       if (!registry.EVENT_ROLES[role] || !c.permissions.has(registry.ROLE_MANAGEMENT_PERMISSION[role])) return { ok: false, danger: say("You can't add people with that role.") };
     } else if (action === 'message') anyOf(c, 'sendNotifications');
     else return { ok: false, danger: say('Choose what to do.') };
-    // Only people of this event (in this wiki's part, when one is open).
     const wiki = c.wikiScope?.wiki;
     const userSel = { select: { id: true, username: true, homeWiki: true, uiPrefs: true } };
     const mems = await prisma.contestMembership.findMany({ where: { contestId: c.contest.id, userId: { in: ids }, status: 'active' }, include: { user: userSel } });
@@ -191,7 +178,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
         const notSent = new Set(r.failed.map((f) => f.username));
         failed.push(...r.failed);
         const sent = to.filter((u) => !notSent.has(u.username)).map((u) => u.username);
-        // Left out by the sender: they asked for no mass messages.
         done.push(...sent.slice(0, r.sent));
         failed.push(...sent.slice(r.sent).map((username) => ({ username, error: 'Asked not to get mass messages.' })));
       } catch (err) {
@@ -227,7 +213,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
     return { ok: !failed.length, done: done.length, failed: failed.slice(0, 200), ...(failed.length ? (done.length ? { warning: summary } : { danger: summary }) : { success: summary }) };
   });
 
-  // Everyone on the on-wiki sign-up page (or the fixed list) becomes a participant.
   app.post('/events/:id/people/import', async (req, reply) => {
     const c = await signedIn(req as PReq, reply, { closed: true });
     anyOf(c, 'manageParticipants');

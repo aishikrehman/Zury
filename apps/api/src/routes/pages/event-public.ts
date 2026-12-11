@@ -1,4 +1,3 @@
-// An event's public pages (agent 3): the front page (About, or the overview) and its announcement form.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { notification } from '@zury/core';
@@ -15,7 +14,6 @@ export default async function eventPublicRoutes(app: FastifyInstance) {
     return frontModel(c, { user: (req.user as Record<string, unknown> | null) || null, features: await features.all(), h: helpersFor(req), wikiLocal: await wikiNames(req) });
   });
 
-  // Organizers post a short announcement on the About page; participants get a bell notification.
   app.post('/events/:id/announce', async (req, reply) => {
     const c = await eventFor(req as PReq);
     await requireAuth(req, reply);

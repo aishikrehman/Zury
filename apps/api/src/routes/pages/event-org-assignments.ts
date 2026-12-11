@@ -1,5 +1,3 @@
-// The assignments page (/wam/2026/bn/assignments): who reviews which entry. Turning assignment on or off
-// is in event-org-controls.ts (the header's menu sends it too).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { eventTypes, review } from '@zury/core';
@@ -21,7 +19,6 @@ async function assignEvent(req: Req, reply: FastifyReply) {
   return c;
 }
 
-// Inside one wiki's page, an organizer works on that wiki's entries only.
 async function entryInScope(c: Loose, submissionId: number) {
   if (!Number.isSafeInteger(submissionId) || submissionId < 1) throw new A.AssignError('That entry is not part of this event.');
   const entry = await prisma.submission.findFirst({ where: { id: submissionId, contestId: c.contest.id }, select: { wiki: true } });
@@ -46,16 +43,13 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
       conflicts: await A.conflicts(c.contest.id),
       assignedMode: review.assignedMode(c.settings),
       assignMode: c.settings.reviewAssignment || 'open',
-      // Assignments still open (not reviewed) on entries waiting for the jury.
       openAssignments: await prisma.reviewAssignment.count({ where: { contestId: c.contest.id, submission: { status: { in: review.REVIEWABLE as string[] } } } }),
       wikiScope: !!c.wikiScope,
       many,
-      // The People / Assignments tabs.
       peopleTabs: !!c.settings.juryReviewEnabled && (can('assignJury') || can('manageAssignments')),
     };
   });
 
-  // Every action answers with its note; the page reads itself again.
   const act = (path: string, fn: (req: Req, c: Loose, t: (s: string, v?: Loose) => string) => Promise<string>) =>
     app.post<{ Params: Loose & { id: string }; Querystring: Loose; Body: Loose }>(`/events/:id/assignments${path}`, async (req, reply) => {
       const c = await assignEvent(req as Req, reply);
@@ -69,9 +63,6 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
       }
     });
 
-  // Sharing out, rebalancing and the inactive's entries: sent without a token, the answer is a preview (nothing
-  // saved); sent again with the preview's token, the same plan is saved. If the plan has come out differently
-  // since (entries, reviewers or conflicts changed), nothing is saved and the new preview comes back instead.
   const planned = (path: string, toJob: (body: Loose) => A.Job, done: (r: Awaited<ReturnType<typeof A.run>>, t: (s: string, v?: Loose) => string) => string) =>
     app.post<{ Params: Loose & { id: string }; Querystring: Loose; Body: Loose }>(`/events/:id/assignments${path}`, async (req, reply) => {
       const c = await assignEvent(req as Req, reply);
@@ -80,7 +71,6 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
       const body = (req.body || {}) as Loose;
       const job = toJob(body);
       const wiki = c.wikiScope ? c.wikiScope.wiki : null;
-      // Entries handed out bind the reviewers: in "anyone of them" mode, sharing out turns assignment on first.
       const turnOn = job.kind === 'distribute' && !review.assignedMode(c.settings) && !c.wikiScope;
       const settings = { ...c.eventSettings, ...(turnOn && { reviewAssignment: 'equal' }) };
       const prepared = await A.prepare({ contest: c.contest, settings, wiki, job });
@@ -128,7 +118,6 @@ export default async function orgAssignmentsRoutes(app: FastifyInstance) {
     return t('Assigned.');
   });
 
-  // One unreviewed entry handed from its reviewer to another.
   act('/:assignmentId/move', async (req, c, t) => {
     const a = await prisma.reviewAssignment.findFirst({ where: { id: Number(req.params.assignmentId) || 0, contestId: c.contest.id }, select: { submissionId: true } });
     if (a) await entryInScope(c, a.submissionId);

@@ -28,8 +28,6 @@ export interface EventTypeDef {
   guide?: { rules: string; judging: string };
 }
 
-// Event types: their defaults and the type-specific options organizers can set.
-// Field types: int, bool, string, list (one item per line or comma), choices (multi-select).
 
 export const EVENT_TYPES: Record<string, EventTypeDef> = {
   photo: {
@@ -37,7 +35,6 @@ export const EVENT_TYPES: Record<string, EventTypeDef> = {
     description: 'Photographers submit their Wikimedia Commons uploads, e.g. Wiki Loves Monuments.',
     defaultWiki: 'commonswiki',
     defaultNamespaces: [6],
-    // Photo juries usually share the photos out and want several votes on each.
     defaults: { juryReviewEnabled: true, secretBallot: true, reviewAssignment: 'equal', requiredReviews: 3, decisionRule: 'majority' },
     fields: [
       { key: 'maxEntriesPerParticipant', label: 'Maximum entries per participant', type: 'int', min: 0, max: 10000, default: 0, help: '0 means no limit.' },
@@ -127,7 +124,6 @@ export const EVENT_TYPES: Record<string, EventTypeDef> = {
   },
 };
 
-// Activities: people register for sessions and organizers record attendance.
 const CERTIFICATE: FieldDef = { key: 'minSessionsForCertificate', label: 'Sessions to attend for a certificate', type: 'int', min: 0, max: 100, default: 1, help: '0 means no certificate.' };
 
 Object.assign(EVENT_TYPES, {
@@ -183,7 +179,6 @@ Object.assign(EVENT_TYPES, {
     label: 'Proofread-a-thon',
     description: 'Proofread and validate pages of scanned books on Wikisource.',
     defaultWiki: null,
-    // The Page: namespace on most Wikisources.
     defaultNamespaces: [104],
     entries: true,
     defaults: { juryReviewEnabled: false, contributionDiscoveryEnabled: true },
@@ -229,7 +224,6 @@ Object.assign(EVENT_TYPES, {
   },
 });
 
-// A line for each wizard step, saying what that step means for this type of event.
 const GUIDES: Record<string, { rules: string; judging: string }> = {
   photo: { rules: 'Set what a photo needs: resolution, the contest category and when it was uploaded.', judging: 'Reviewers rate photos, often in rounds; results list the winners per award.' },
   writing: { rules: 'Set what an article needs: size, words, and whether it must be new or may be expanded.', judging: 'Reviewers mark each article; points from marks make the leaderboard.' },
@@ -245,7 +239,6 @@ const GUIDES: Record<string, { rules: string; judging: string }> = {
 };
 for (const [type, guide] of Object.entries(GUIDES)) EVENT_TYPES[type].guide = guide;
 
-// Rules each type can be told to only warn about instead of blocking.
 const WARN_ONLY: Record<string, Record<string, string>> = {
   photo: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date', licence: 'Licence', ownWork: 'Own work', duplicate: 'Same photo twice', team: 'Jury or organizer' },
   photowalk: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date' },
@@ -268,7 +261,6 @@ for (const [type, choices] of Object.entries(WARN_ONLY)) {
   });
 }
 
-// Whether people submit entries to this type of event.
 export const takesEntries = (type: string): boolean => EVENT_TYPES[type].entries !== false;
 
 export function typeDefaults(type: string): Loose {
@@ -280,7 +272,6 @@ const splitList = (v: unknown): string[] =>
     .map((s) => String(s).trim())
     .filter(Boolean);
 
-// Returns { values, errors }. Unknown keys are dropped.
 export function parseTypeConfig(type: string, input: Loose = {}): { values: Loose; errors: Record<string, string> } {
   const values: Loose = {};
   const errors: Record<string, string> = {};
@@ -313,7 +304,6 @@ export function parseTypeConfig(type: string, input: Loose = {}): { values: Loos
   return { values, errors };
 }
 
-// Stored configs are re-read through the current field list so new fields get defaults.
 export function readTypeConfig(type: string, json?: string | null): Loose {
   let stored: Loose = {};
   try {

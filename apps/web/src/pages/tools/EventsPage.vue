@@ -30,7 +30,6 @@ const STATUSES: Record<string, { label: string; badge: string }> = {
 };
 const STATUS_GROUPS: Record<string, string[]> = { active: ['active', 'submission_closed', 'under_review'], upcoming: ['published', 'upcoming'], completed: ['completed', 'archived'] };
 const GROUP_LABELS: Record<string, string> = { active: 'Active', upcoming: 'Upcoming', completed: 'Completed' };
-// Where the events come from: key, icon (nib: Fountain's pen), label.
 const SRC_KINDS: [string, string, string][] = [['all', 'list', 'All'], ['umbrella', 'feather', 'Feather bundle'], ['feather', 'feather', 'Feather'], ['fountain', 'nib', 'Fountain'], ['track', 'radar', 'Tracked'], ['zury', 'sparkles', 'Made in Zury']];
 
 const d = shallowRef<any | null>(null);
@@ -42,7 +41,6 @@ const filtered = computed(() => !!(F.value.type || F.value.wiki || F.value.q || 
 const qText = ref('');
 const searchEl = ref<HTMLInputElement | null>(null);
 
-// ---- Addresses within the list (the EJS's qs()).
 function qs(extra: Record<string, unknown>): string {
   const f = F.value;
   const p = new URLSearchParams();
@@ -62,7 +60,6 @@ const seriesHref = computed(() => base.value + qs({ view: 'series' }).replace('v
 const srcHref = (k: string) => base.value + (k === 'all' ? qs({}).replace(/([?&])src=[^&]*&?/, '$1').replace(/[?&]$/, '') : qs({ src: k, page: '' }).replace(/&?page=(&|$)/, '$1').replace(/[?&]$/, ''));
 const srcShown = computed(() => (d.value && d.value.srcCounts && Object.keys(d.value.srcCounts).filter((k) => k !== 'all').length > 1 ? SRC_KINDS.filter(([k]) => d.value.srcCounts[k]) : []));
 
-// ---- Loading: the list for the address (the old one turns grey only if the answer takes a moment).
 let seq = 0;
 async function load() {
   const my = ++seq;
@@ -84,7 +81,6 @@ async function load() {
 }
 watch(() => route.fullPath, () => { if (route.path === '/events' || /^\/events\/(active|upcoming|completed)$/.test(route.path)) void load(); }, { immediate: true });
 
-// ---- Filters: the form's fields, without the empty ones (as ui.js's zuryLiveSubmit), in place of the address.
 const formEl = ref<HTMLFormElement | null>(null);
 function submit() {
   if (!formEl.value) return;
@@ -96,9 +92,7 @@ let timer = 0;
 function typed() { clearTimeout(timer); timer = window.setTimeout(submit, 400); }
 function onSubmit() { clearTimeout(timer); submit(); }
 onBeforeUnmount(() => clearTimeout(timer));
-// The status choice is an address (data-nav-select): go there without leaving the page.
 function navSelect(e: Event) { e.stopPropagation(); const v = (e.target as HTMLSelectElement).value; if (v) void router.push(v); }
-// Links that only change the list (pages, the view switch, source chips, reset, "only these") load it in place.
 const rootEl = ref<HTMLElement | null>(null);
 function onClick(e: MouseEvent) {
   const a = (e.target as Element).closest && (e.target as Element).closest<HTMLAnchorElement>('a[href]');
@@ -112,7 +106,6 @@ function onClick(e: MouseEvent) {
   });
 }
 
-// ---- All events: in sections — running first, then upcoming (cards), then finished (compact rows).
 const sectionOf = (c: any) => (STATUS_GROUPS.active.includes(c.status) || c.status === 'paused' ? 'active' : STATUS_GROUPS.upcoming.includes(c.status) || c.status === 'draft' ? 'upcoming' : 'completed');
 const sections = computed(() => {
   const defs: [string, string, string, string][] = [['active', t('Running'), 'player-play', t('Join and submit now')], ['upcoming', t('Upcoming'), 'calendar-event', t('Not started yet')], ['completed', t('Finished'), 'flag-check', t('See results and statistics')]];
@@ -122,8 +115,6 @@ const projOf = (c: any) => c.proj || {};
 const rowLogo = (c: any) => c.logoUrl || (c.editionOf && (c.editionOf.logoUrl || (c.editionOf.series && c.editionOf.series.logoUrl))) || (c.series && c.series.logoUrl) || projOf(c).logo;
 const wikisLine = (c: any) => (c.wikis && c.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', c.wikis.length) : wikiName(c.primaryWiki));
 
-// Grouped by series (a tree: series → its events, by language); events outside a series last. A series is one
-// card holding its events; other events are their own cards beside them.
 interface Group { sr: any; ed: any; items: any[] }
 function groupsOf(list: any[]): any[] {
   const sOf = (c: any) => (c.editionOf && c.editionOf.series) || c.series || null;

@@ -38,12 +38,8 @@ const wikiLocal = (db: string) => wikiName(db, text.value.lang.locale, (s) => t(
 const parse = (s: unknown): Any => { if (s && typeof s === 'object') return s; try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
 const shortTitle = (s: string) => String(s || '').replace(/^[^:]+:/, '');
 
-// ---- The page's data: the model of the entries page.
 const d = shallowRef<Any | null>(null);
-// Each list loaded by a filter, a page or a view is drawn fresh; a quiet
-// refresh or an action keeps the same elements, so open people and the reader's order stay.
 const gen = ref(0);
-// By participant: each person's entries, fetched when they are opened.
 const extra = shallowRef<Record<string, Any[]>>({});
 
 const contest = computed(() => props.event.contest as Any);
@@ -53,7 +49,6 @@ const scopeQ = computed(() => { const c = props.event.wikiScope && props.event.w
 const me = computed(() => shell.user || null);
 const perms = computed(() => new Set<string>((d.value && d.value.permissions) || props.event.permissions || []));
 const can = (p: string) => perms.value.has(p);
-// The event's settings the page reads: the API sends them as rules (the settings themselves stay on the server).
 const S = computed<Any>(() => (d.value && d.value.rules) || {});
 const wc = computed(() => !!S.value.wordCountEnabled);
 const allowExpTop = computed(() => !!S.value.allowExpansions);
@@ -74,11 +69,9 @@ const onePerson = computed<Any>(() => (d.value && d.value.personPage) || null);
 const perChoices = computed<number[]>(() => (d.value && d.value.perChoices) || []);
 
 const canManage = computed(() => can('manageEvent'));
-// A finished, archived or cancelled event is over: no reviewing, ticking or re-checking here.
 const closed = computed(() => ['completed', 'archived', 'cancelled'].includes(contest.value.status));
 const tickMgr = computed(() => canManage.value && !closed.value);
 const canReview = (s: Any) => !closed.value && (reviewWikis.value === null || (reviewWikis.value || []).includes(s.wiki));
-// Linked to Fountain or Feather: entries are reviewed there, never here.
 const linkedKind = computed<string | null>(() => (d.value && d.value.linkedFrom) || props.event.linkedFrom || null);
 const linkedName = computed(() => (linkedKind.value === 'feather' ? 'Feather' : linkedKind.value === 'fountain' ? 'Fountain' : ''));
 const reviewable = (s: Any) => !linkedName.value && !!me.value && canReview(s) && ['pending', 'validated', 'under_review'].includes(s.status);
@@ -91,12 +84,10 @@ const QUICK_ICON: Record<string, string> = {
   fountain: '<svg class="z-rv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5M2 13h6M4 17h4"/><path d="M15.5 4.5l4 5.5-4 9.5-4-9.5z"/><path d="M15.5 13v6.5"/><circle cx="15.5" cy="11" r=".6" fill="currentColor"/></svg>',
   feather: '<svg class="z-rv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4M2 13h4M4 17h3"/><path d="M10.5 19.5l9-9M19.5 10.5c.8 3.6-2 7.4-6.3 8M19.5 10.5c-3.6-.8-7.4 2-8 6.3M12.6 17.4h3M12.6 17.4v-3"/></svg>',
 };
-// Reviewers accept, reject or clear many entries right here.
 const bulk = computed(() => !closed.value && !!me.value && reviewWikis.value !== undefined && (reviewWikis.value === null || reviewWikis.value.length > 0));
 const showTick = computed(() => !linkedName.value && (bulk.value || tickMgr.value) && (lazyRows.value || items.value.some((s) => tickMgr.value || (bulk.value && reviewable(s)))));
 const tickable = (s: Any) => tickMgr.value || (bulk.value && reviewable(s));
 
-// What each entry shows, worked out once per list.
 const infos = new WeakMap<object, Any>();
 function I(s: Any): Any {
   const hit = infos.get(s);
@@ -137,7 +128,6 @@ const rvColor = (rv: Any) => (rv.decision === 'accept' ? 'green' : rv.decision =
 const copyHref = (s: Any) => `/tools/copy?${new URLSearchParams({ wiki: s.wiki, title: s.title }).toString()}`;
 const wordsUnit = computed(() => t('{n} words', { n: '' }).trim());
 
-// ---- Addresses within the list: the filters as they are, with some changed.
 function qs(extraQ: Record<string, unknown>): string {
   const f = F.value;
   const p = new URLSearchParams();
@@ -169,7 +159,6 @@ const heads = computed(() => {
   return list.map((h) => ({ ...h, ...sortHead(h.key) }));
 });
 
-// ---- Header pieces.
 const keyBoxes = computed(() => {
   const k = d.value && d.value.keyStats;
   if (!k || !k.total) return null;
@@ -199,7 +188,6 @@ const personNums = computed(() => {
 });
 const personWikiUrl = (title: string) => entryUrl({ wiki: onePerson.value.homeWiki || contest.value.primaryWiki, url: '', title });
 
-// ---- The filters row.
 const statusOpts = computed(() => ['pending', 'approved', 'rejected', 'withdrawn'].filter((s) => R.value.counts[s] || F.value.status === s));
 const stN = computed(() => (F.value.status ? (R.value.counts[F.value.status] || 0) : totalAll.value));
 const pv = computed(() => (F.value.mine ? 'me' : F.value.others ? 'others' : String(F.value.participant || '')));
@@ -218,7 +206,6 @@ const pager = computed(() => {
 });
 const emptyText = computed(() => (F.value.mine ? t('You have no entries here') : (F.value.status || F.value.q || F.value.participant) ? t('No entries') : t('No submissions yet')));
 
-// ---- Photo views.
 const mapData = computed(() => {
   const pts: Any[] = []; let noPlace = 0;
   if (!d.value || F.value.view !== 'map') return { pts, noPlace, json: '[]' };
@@ -236,7 +223,6 @@ const strips = computed(() => {
   return people.map((g) => ({ ...g, named: showNames.value || (!!me.value && me.value.id === g.s.participantId), ok: g.items.filter((x) => x.status === 'approved').length }));
 });
 
-// ---- The table's rows, one flat list (no fragments: lib/uiPeople.ts moves rows when people are sorted).
 interface Row { k: string; kind: 'rg' | 'pg' | 'e'; s: Any; attrs: Record<string, unknown>; group?: string; count?: number; pp?: Any; named?: boolean }
 const personOf = computed<Record<string, Any>>(() => Object.fromEntries((R.value.participants || []).map((pp: Any) => [pp.id, pp])));
 const flat = computed<Row[]>(() => {
@@ -269,7 +255,6 @@ const flat = computed<Row[]>(() => {
   items.value.forEach((s) => out.push({ k: `e:${s.id}`, kind: 'e', s, attrs: {} }));
   return out;
 });
-// A direct chat with a person opens in the chat window at the foot of the screen (the link still works on its own).
 const chatWith = (e: MouseEvent, p: Any) => {
   const me = chat.me || (shell.user as Any)?.id || 0;
   if (!me || !p || !p.id || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -282,6 +267,16 @@ const pcells = (pp: Any) => {
   return ([['', pp.entries || 0, pp.words || 0], ['is-ok', cb.approved || 0, wbp.approved || 0], ['is-bad', cb.rejected || 0, wbp.rejected || 0], ['is-wait', cb.pending || 0, wbp.pending || 0]] as [string, number, number][])
     .map(([cls, n, w], i) => ({ cls, n, w, label: labels[i] }));
 };
+const prk = (pp: Any) => {
+  const by = wc.value ? (pp.wordsBy || {}) : (pp.countsBy || {});
+  const a = by.approved || 0; const b = by.rejected || 0; const c = by.pending || 0; const tot = a + b + c;
+  const dom = !tot ? '' : a >= b && a >= c ? 'is-ok' : c >= b ? 'is-wait' : 'is-bad';
+  const parts = ([[a, 'ok'], [b, 'bad'], [c, 'wait']] as [number, string][]).filter(([n]) => n > 0);
+  const gap = parts.length > 1 ? 1.6 : 0;
+  let at = 0;
+  const segs = parts.map(([n, k]) => { const len = (n / tot) * 100; const seg = { k, dash: `${Math.max(len - gap, .6).toFixed(2)} ${(100 - Math.max(len - gap, .6)).toFixed(2)}`, off: (-(at + gap / 2)).toFixed(2) }; at += len; return seg; });
+  return { dom, empty: !tot, segs };
+};
 const pring = (pp: Any) => {
   const cb = pp.countsBy || {}; const wbp = pp.wordsBy || {};
   const nT = (cb.approved || 0) + (cb.rejected || 0) + (cb.pending || 0); const wT = (wbp.approved || 0) + (wbp.rejected || 0) + (wbp.pending || 0);
@@ -289,7 +284,6 @@ const pring = (pp: Any) => {
   return { style: `--an: ${pc(cb.approved || 0, nT)}%; --bn: ${pc((cb.approved || 0) + (cb.rejected || 0), nT)}%; --aw: ${pc(wbp.approved || 0, wT)}%; --bw: ${pc((wbp.approved || 0) + (wbp.rejected || 0), wT)}%`, n: Math.round(pc(cb.approved || 0, nT)), w: Math.round(pc(wbp.approved || 0, wT)) };
 };
 
-// ---- Loading.
 const rootEl = ref<HTMLElement | null>(null);
 const cardEl = ref<HTMLElement | null>(null);
 const filtersForm = ref<HTMLFormElement | null>(null);
@@ -327,7 +321,6 @@ async function reload(mode: Mode, { push = false } = {}) {
   const json = JSON.stringify(data);
   if (mode === 'quiet' && json === lastJson) return;
   lastJson = json;
-  // Lists redrawn in place keep who is open; their entries are read again below.
   const openIds = mode === 'nav' ? [] : openPeople();
   if (mode === 'nav') { extra.value = {}; gen.value += 1; } else {
     const keep: Record<string, Any[]> = {};
@@ -343,23 +336,19 @@ async function reload(mode: Mode, { push = false } = {}) {
   afterDraw();
   if (openIds.length) void loadRows(openIds);
   refreshed(cardEl.value || document.body);
-  // A new page of the list: its top comes into view if it was scrolled away.
   if (push && cardEl.value) { const top = cardEl.value.getBoundingClientRect().top; if (top < 0) window.scrollBy({ top: top - 70, behavior: 'smooth' }); }
 }
 
-// The list's own address changed (a filter, a page, a view): read it again.
 watch(() => route.fullPath, (to, from) => {
   if (!from || route.path !== (router.resolve(from).path)) return;
   void reload('nav', { push: true });
 });
 
-// ---- In-place links and filters.
 const navTo = (href: string, replace = false) => {
   const u = new URL(href, location.href);
   const to = { path: decodeURI(u.pathname), query: Object.fromEntries(u.searchParams.entries()) };
   if (replace) void router.replace(to); else void router.push(to);
 };
-// Links to this list (sorting, pages, views, reset) or to the review window open in place.
 function onLink(e: MouseEvent) {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
@@ -379,10 +368,8 @@ function submitFilters() {
   navTo(`${route.path}?${p}`, true);
 }
 function typed() { clearTimeout(typeTimer); typeTimer = window.setTimeout(submitFilters, 400); }
-// The per-page choice: its options are addresses (ui.ts would load the whole page; this list loads in place).
 function perPick(e: Event) { e.stopPropagation(); const v = (e.target as HTMLSelectElement).value; if (v) navTo(`${route.path}${v}`); }
 
-// ---- Actions: answered with { ok, success|warning|danger|message }; the list is read again in place.
 type Msg = string | { text: string; params?: Record<string, unknown> };
 const msgText = (m: Msg) => (typeof m === 'string' ? t(m) : t(m.text, m.params || {}));
 function sayReply(r: Any) {
@@ -405,16 +392,13 @@ function formBody(form: HTMLFormElement, by?: HTMLElement | null): Record<string
     if (k === 'ids') (out.ids = (out.ids as unknown[] || [])).push(String(v));
     else out[k] = String(v);
   }
-  // What was asked for (an appeal's reason, a rejection's comment) is asked again next time.
   form.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="reason"], input[type="hidden"][name="comment"]').forEach((i) => { i.value = ''; });
   return out;
 }
-// One entry's menu: appeal, withdraw, delete, remove.
 function rowForm(e: Event, path: string) {
   const form = e.target as HTMLFormElement;
   void act(path, formBody(form));
 }
-// The bulk bar: accept, reject, delete reviews, remove (the pressed button's formaction says which).
 function bulkForm(e: Event) {
   const form = e.target as HTMLFormElement;
   const by = (e as SubmitEvent).submitter as HTMLElement | null;
@@ -423,7 +407,6 @@ function bulkForm(e: Event) {
   const path = to.endsWith('/submissions/remove') ? '/submissions/remove' : to.endsWith('/review/bulk-delete') ? '/review/bulk-delete' : '/review/bulk';
   void act(path, body);
 }
-// "Review": the first ticked entry opens in the review window (in place; ui.ts would load the page).
 function reviewSelected(e: MouseEvent) {
   e.stopPropagation();
   const ids = [...document.querySelectorAll<HTMLInputElement>('[data-check="bulk-ids"]:checked')].map((c) => c.value).filter(Boolean);
@@ -434,13 +417,10 @@ function clearTicks() {
   document.querySelectorAll<HTMLElement>('[data-bulk-bar="bulk-ids"]').forEach((b) => { b.hidden = true; });
 }
 
-// ---- By participant: a person's entries come from the API when they are opened.
 const tbodyEl = () => cardEl.value && cardEl.value.querySelector<HTMLElement>('.z-subs-table.is-people tbody');
 const peopleHeads = () => [...(tbodyEl()?.querySelectorAll<HTMLElement>('tr.z-group-row[data-group-toggle]') || [])];
 const openPeople = () => peopleHeads().filter((h) => !h.classList.contains('is-folded')).map((h) => h.dataset.groupToggle || '');
 const placed = new WeakSet<Element>();
-// New rows are shown or hidden as their person is, and every person's rows stand right under them
-// (people may have been sorted, which moves rows Vue drew).
 function afterDraw() {
   const body = tbodyEl();
   if (!body) return;
@@ -476,7 +456,6 @@ async function loadRows(ids: string[] | null) {
   }
 }
 
-// ---- Set up on the page: the photo viewer, thumb sizes, people's rows, the quick look, quiet refreshes.
 const ac = new AbortController();
 let viewer: PhotoViewer | null = null;
 let ql: QuickLook | null = null;
@@ -494,8 +473,6 @@ function setThumb(v: string) {
 }
 watch(gen, () => nextTick(() => setThumb(loadKey(THUMB_KEY) || 'm')));
 
-// A quiet look at the list again: when the reader comes back to the tab, and every 20 s with Live updates on;
-// not while something is ticked or a field is being typed in.
 function quiet() {
   const card = cardEl.value;
   if (!card || document.hidden) return;
@@ -516,8 +493,7 @@ onMounted(() => {
     const tgt = e.target as Element | null;
     if (!tgt || typeof tgt.closest !== 'function' || !rootEl.value || !rootEl.value.contains(tgt)) return;
     const ts = tgt.closest<HTMLElement>('[data-thumb-size]');
-    if (ts) { try { localStorage.setItem(THUMB_KEY, ts.dataset.thumbSize || 'm'); } catch { /* not kept */ } setThumb(ts.dataset.thumbSize || 'm'); }
-    // After uiPeople.ts has opened or folded: open people get their entries.
+    if (ts) { try { localStorage.setItem(THUMB_KEY, ts.dataset.thumbSize || 'm'); } catch {} setThumb(ts.dataset.thumbSize || 'm'); }
     const ex = tgt.closest<HTMLElement>('[data-pexpand]');
     const head = tgt.closest<HTMLElement>('tr.z-group-row[data-group-toggle]');
     if (!ex && !head) return;
@@ -709,10 +685,10 @@ onBeforeUnmount(() => {
         <p v-if="!strips.length" class="text-secondary p-3 m-0">{{ t('No entries yet.') }}</p>
       </div>
       <div v-else :key="`table-${gen}`" class="table-responsive">
-        <table :class="['table table-vcenter card-table z-subs-table', F.view === 'people' && 'is-people']" :data-show="F.view === 'people' ? (wc ? 'b' : 'n') : undefined">
+        <table id="zpv" :class="['table table-vcenter card-table z-subs-table', F.view === 'people' && 'is-people']" :data-show="F.view === 'people' ? (wc ? 'b' : 'n') : undefined">
           <thead><tr><th v-if="showTick" class="w-1 z-c-tick"></th><th v-for="h in heads" :key="h.key" :class="h.cls" :aria-sort="h.aria"><a :class="['z-sort', h.on && 'active']" :href="h.href">{{ h.label }} <i :class="`ti ti-${h.icon}`"></i></a></th><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
           <tbody>
-            <tr v-if="F.view === 'people' && flat.length" class="z-group-head"><td colspan="20"><div :class="['z-pgrid z-pgrid2', wc && 'has-words']">
+            <tr v-if="F.view === 'people' && flat.length" class="z-group-head"><td colspan="20"><div :class="['z-pgrid z-pgrid2', wc && 'has-words']" :data-sort="t('Sort')">
 
                 <button type="button" class="z-psort" data-psort="1" data-kind="num">{{ t('Rank') }}<i class="ti ti-selector"></i></button>
                 <button type="button" class="z-psort" data-psort="0" data-kind="text">{{ t('Participant') }}<i class="ti ti-selector"></i></button>
@@ -721,7 +697,7 @@ onBeforeUnmount(() => {
             <tr v-for="r in flat" :key="r.k" v-bind="r.attrs">
               <td v-if="r.kind === 'rg'" colspan="20"><i class="ti ti-chevron-down z-group-caret"></i><span class="fw-bold">{{ r.group || t('Not reviewed yet') }}</span><span class="text-secondary small ms-2">{{ tn('{n} entry', '{n} entries', r.count || 0) }}</span></td>
               <td v-else-if="r.kind === 'pg'" colspan="20"><div :class="['z-pgrid z-pgrid2', wc && 'has-words']">
-                  <span class="z-pg-name" :data-rank="r.pp.rank ? fmt(r.pp.rank) : ''" :data-top="r.pp.rank && r.pp.rank <= 3 ? r.pp.rank : ''"><i class="ti ti-chevron-down z-group-caret" aria-hidden="true"></i><span class="z-pg-user">{{ r.named ? r.s.participant.username : t('Anonymous') }}</span><span class="dropdown z-pmore"><button class="z-pname" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :title="t('Profile')" :aria-label="t('Profile')"><i class="ti ti-users-heart" aria-hidden="true"></i></button><span class="dropdown-menu z-picons"><template v-if="r.named"><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Wiki page')" :aria-label="t('Wiki page')"><i class="ti ti-brand-wikipedia" aria-hidden="true"></i></a><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User talk:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Talk page')" :aria-label="t('Talk page')"><i class="ti ti-message-circle" aria-hidden="true"></i></a><span class="z-picons-sep" aria-hidden="true"></span><a class="dropdown-item z-pi-zury" :href="`/users/${encodeURIComponent(r.s.participant.username)}`" :title="t('Zury user page')" :aria-label="t('Zury user page')"><i class="ti ti-user" aria-hidden="true"></i></a><a class="dropdown-item z-pi-zury" :href="personChat(r.s.participant.username)" @click="chatWith($event, { id: r.s.participantId, username: r.s.participant.username, avatarUrl: r.s.participant.avatarUrl })" :title="t('Zury chat')" :aria-label="t('Zury chat')"><i class="ti ti-messages" aria-hidden="true"></i></a></template><a class="dropdown-item z-pi-zury" :href="qs({ view: 'list', participant: r.s.participantId, page: null })" :title="t('Entries')" :aria-label="t('Entries')"><i class="ti ti-list" aria-hidden="true"></i></a></span></span><span v-if="r.pp.rank" class="z-pg-sub" :title="t('Rank')">{{ fmt(r.pp.rank) }}</span></span>
+                  <span class="z-pg-name" :data-rank="r.pp.rank ? fmt(r.pp.rank) : ''" :data-top="r.pp.rank && r.pp.rank <= 3 ? r.pp.rank : ''"><i class="ti ti-chevron-down z-group-caret" aria-hidden="true"></i><span class="z-pg-user"><i class="ti ti-chevron-right z-pu-cv" aria-hidden="true"></i>{{ r.named ? r.s.participant.username : t('Anonymous') }}</span><span class="dropdown z-pmore"><button class="z-pname" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :title="t('Profile')" :aria-label="t('Profile')"><i class="ti ti-user" aria-hidden="true"></i></button><span class="dropdown-menu z-picons"><template v-if="r.named"><a class="dropdown-item z-pi-zury" :href="`/users/${encodeURIComponent(r.s.participant.username)}`" :title="t('Zury user page')" :aria-label="t('Zury user page')"><i class="ti ti-user" aria-hidden="true"></i><span class="z-pi-l">{{ t('Profile') }}</span></a><a class="dropdown-item z-pi-zury" :href="personChat(r.s.participant.username)" @click="chatWith($event, { id: r.s.participantId, username: r.s.participant.username, avatarUrl: r.s.participant.avatarUrl })" :title="t('Zury chat')" :aria-label="t('Zury chat')"><i class="ti ti-messages" aria-hidden="true"></i><span class="z-pi-l">{{ t('Zury chat') }}</span></a></template><a class="dropdown-item z-pi-zury" :href="qs({ view: 'list', participant: r.s.participantId, page: null })" :title="t('Entries')" :aria-label="t('Entries')"><i class="ti ti-list" aria-hidden="true"></i><span class="z-pi-l">{{ t('Entries') }}</span></a><template v-if="r.named"><span class="z-picons-sep" aria-hidden="true"></span><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Wiki page')" :aria-label="t('Wiki page')"><i class="ti ti-brand-wikipedia" aria-hidden="true"></i><span class="z-pi-l">{{ t('Wiki page') }}</span></a><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User talk:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Talk page')" :aria-label="t('Talk page')"><i class="ti ti-message-circle" aria-hidden="true"></i><span class="z-pi-l">{{ t('Talk page') }}</span></a></template></span></span><i :class="['z-prk', prk(r.pp).dom, prk(r.pp).empty && 'is-empty']" :title="t('Rank')"><svg class="z-prk-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100" class="is-track" /><circle v-for="(g, k) in prk(r.pp).segs" :key="k" cx="18" cy="18" r="16.5" pathLength="100" :class="'is-' + g.k" :stroke-dasharray="g.dash" :stroke-dashoffset="g.off" /></svg><b>{{ r.pp.rank ? fmt(r.pp.rank) : '–' }}</b><i v-if="r.pp.rank && r.pp.rank <= 3" class="ti ti-medal z-prk-md" aria-hidden="true"></i></i></span>
                   <span class="z-pring" aria-hidden="true" :style="pring(r.pp).style"><b class="z-pr-n">{{ fmt(pring(r.pp).n) }}%</b><b class="z-pr-w">{{ fmt(pring(r.pp).w) }}%</b></span><span class="text-secondary z-pg-rank" :data-v="r.pp.rank || 99999" :data-label="t('Rank')"><b v-if="r.pp.rank" :data-top="r.pp.rank <= 3 ? r.pp.rank : ''">{{ fmt(r.pp.rank) }}</b><template v-else>—</template></span>
                   <span class="z-pbreak" aria-hidden="true"></span><button type="button" class="z-ptab-all">{{ t('All') }} <b>{{ fmt(r.pp.entries || 0) }}</b><small v-if="wc">{{ fmt(r.pp.words || 0) }}</small></button>
                     <span v-for="c in pcells(r.pp)" :key="c.cls" :class="['z-pcell', c.cls]" :data-n="c.n" :data-w="c.w" :style="`--vn: ${c.n}; --vw: ${c.w}`" :data-label="c.label"><b><template v-if="c.n">{{ fmt(c.n) }}<span class="z-unit-n">{{ ' ' + t('Articles') }}</span></template><template v-else>—</template></b><small v-if="wc"><template v-if="c.w">{{ fmt(c.w) }}<span class="z-unit">{{ ' ' + wordsUnit }}</span></template><template v-else>—</template></small></span>

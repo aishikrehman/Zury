@@ -47,8 +47,6 @@ onMounted(async () => {
   }
 });
 
-// Saved at the chosen place; a certificate needs an SVG
-// (lib/certTool.ts says so beside the preview).
 async function save(): Promise<void> {
   const form = formEl.value;
   if (!form || saving.value) return;
@@ -71,7 +69,6 @@ async function save(): Promise<void> {
     saving.value = false;
   }
 }
-// Links inside the page stay in the page's frame.
 function follow(e: MouseEvent): void {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]:not([target])');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;

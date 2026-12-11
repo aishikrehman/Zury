@@ -17,7 +17,6 @@ const { t, fmt, fdt } = evText(props.event);
 const diff = computed(() => props.copy.diff as any);
 const current = computed(() => (props.copy.versions as any[]).find((x) => x.current) || null);
 const r1 = (n: unknown) => (n == null ? '–' : fmt(Math.round(Number(n) * 10) / 10));
-// The changes, one line per kind, each kept short.
 const lines = computed(() => {
   const d = diff.value;
   if (!d || !d.count) return [] as { icon: string; label: string; text: string }[];
@@ -41,7 +40,6 @@ async function publishAgain() {
   if (r && r.ok !== false) await props.reload();
 }
 
-// The older copies, opened one at a time in place.
 const open = reactive<Record<number, any>>({});
 async function toggle(v: number) {
   if (open[v]) { delete open[v]; return; }

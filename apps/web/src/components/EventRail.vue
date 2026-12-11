@@ -13,8 +13,6 @@ import '@/components/chat/chat.css';
 const props = defineProps<{ event: Record<string, any> }>(); // eslint-disable-line @typescript-eslint/no-explicit-any
 const { head } = useEventHead(() => props.event, () => 'review');
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
-// The back arrow at the top: to the page the reviewer came from in this event (not another review page);
-// otherwise, or when they came from elsewhere, the event's entries.
 const router = useRouter();
 const back = computed(() => {
   const base = String(props.event.base || '').replace(/\/+$/, '');
@@ -31,15 +29,12 @@ const back = computed(() => {
     },
   };
 });
-// Phones: the bar is not shown; the menu button before the entry's title (data-evmenu) opens the tabs as a
-// list on top (html.z-evmenu); a tap on a tab, outside the list or on the button again closes it.
 const html = () => document.documentElement;
 const close = () => html().classList.remove('z-evmenu');
 function onDoc(e: MouseEvent) {
   const el = e.target as HTMLElement;
   const btn = el.closest('[data-evmenu]');
   if (btn) {
-    // The list opens just under the button, from its start edge.
     const r = btn.getBoundingClientRect();
     html().style.setProperty('--z-evmenu-top', `${Math.round(r.bottom + 6)}px`);
     html().style.setProperty('--z-evmenu-x', `${Math.round(getComputedStyle(btn).direction === 'rtl' ? window.innerWidth - r.right : r.left)}px`);

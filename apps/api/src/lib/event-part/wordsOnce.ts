@@ -1,6 +1,3 @@
-// Run once per site (kept in SiteSetting): every event counts words until its reviews are done ("reviews",
-// now the default), and the running events' articles are read once more so their words are today's.
-// Events that are over keep their settled counts; locked results never change (articleWatch.resultsFinal).
 import { prisma } from '@zury/db';
 import { articleWatch } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -11,7 +8,6 @@ const KEY = 'once:wordsAt-reviews';
 export async function wordsOnce(): Promise<void> {
   const done = await prisma.siteSetting.findUnique({ where: { key: KEY } });
   if (done) return;
-  // Claimed first, so a second copy of the server never runs it too.
   const claimed = await prisma.siteSetting.create({ data: { key: KEY, value: JSON.stringify({ startedAt: new Date().toISOString() }) } }).catch(() => null);
   if (!claimed) return;
   const all = await prisma.contestSettings.findMany({ select: { contestId: true, participation: true } });
@@ -34,9 +30,6 @@ export async function wordsOnce(): Promise<void> {
   console.log(`Words once: ${changed} events set to count until the reviews are done; ${words} entries brought up to today.`);
 }
 
-// Run once per site after a fix to the word count (here: a reused reference, <ref name="x" />, used to swallow
-// the text up to the next </ref>): the running events' articles are counted again. Events that are over keep
-// their settled counts; locked results never change.
 export async function recountOnce(key: string): Promise<void> {
   if (await prisma.siteSetting.findUnique({ where: { key } })) return;
   const claimed = await prisma.siteSetting.create({ data: { key, value: JSON.stringify({ startedAt: new Date().toISOString() }) } }).catch(() => null);

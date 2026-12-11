@@ -19,7 +19,6 @@ const rowId = (r: any[]) => r[d.value.view.columns.indexOf(d.value.idField)];
 const onSubmit = submitter(async () => { await load(); });
 const JOB_STATES: [string, string, string][] = [['waiting', 'clock', 'Waiting'], ['active', 'player-play', 'Running'], ['delayed', 'clock-pause', 'Later'], ['failed', 'alert-circle', 'Failed'], ['completed', 'circle-check', 'Done']];
 
-// The backup comes back as a file: saved by the browser.
 async function backup(e: Event) {
   e.preventDefault();
   e.stopPropagation();

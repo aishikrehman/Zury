@@ -1,14 +1,10 @@
-// The app: the service worker registered once for every page; the browser's offer
-// to install, kept for the footer's and Settings' install buttons; and this device's push subscription.
 import { reactive } from 'vue';
 import { api } from '@/lib/api';
 
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<unknown> }
 
 export const pwa = reactive({
-  /** The browser offers to install Zury now. */
   canInstall: false,
-  /** Zury is open as an installed app. */
   installed: false,
 });
 
@@ -41,14 +37,12 @@ const fromB64u = (s: string) => {
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
 };
 
-/** Whether this device gets Zury's notifications now. */
 export async function pushOn(): Promise<boolean> {
   if (!pushable()) return false;
   const r = await reg;
   return !!(r && await r.pushManager.getSubscription().catch(() => null));
 }
 
-/** Turns this device's notifications on or off; throws when it could not. */
 export async function setPush(on: boolean): Promise<void> {
   const r = (await reg) || await navigator.serviceWorker.ready;
   if (on) {

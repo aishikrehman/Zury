@@ -1,4 +1,3 @@
-// The Manage window's and the header's actions on an event, and its downloads (the Data export menu on the settings page).
 import { prisma } from '@zury/db';
 import { assignment, audit, review, urls } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -8,13 +7,11 @@ import { rollup } from '../series/levels';
 
 export class ControlError extends Error {}
 
-// ---- Results and assignment
 export async function setResultsPublished({ actorId, contest, published }: { actorId: number; contest: Loose; published: boolean }): Promise<void> {
   await prisma.contest.update({ where: { id: contest.id }, data: { resultsPublishedAt: published ? new Date() : null } });
   await audit.record({ actorId, contestId: contest.id, action: published ? 'results.published' : 'results.unpublished', entityType: 'Contest', entityId: contest.id, details: { title: contest.title } });
 }
 
-/** Reviews reopened after the results are out (open), or locked again; kept in settings.extras.reviewsReopenedAt. */
 export async function setReviewsOpen({ actorId, contest, open }: { actorId: number; contest: Loose; open: boolean }): Promise<void> {
   const row = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { extras: true } });
   let x: Loose = {};
@@ -24,7 +21,6 @@ export async function setReviewsOpen({ actorId, contest, open }: { actorId: numb
   await audit.record({ actorId, contestId: contest.id, action: open ? 'reviews.reopened' : 'reviews.locked', entityType: 'Contest', entityId: contest.id, details: { title: contest.title } });
 }
 
-/** Assignment on ('assigned', 'equal', 'fixed') or off ('open'): off takes back what nobody reviewed yet. */
 export async function setAssignment({ actorId, contest, mode }: { actorId: number; contest: Loose; mode: string }): Promise<{ mode: string; cancelled: number }> {
   if (!['open', 'assigned', 'equal', 'fixed'].includes(mode)) throw new ControlError('Unknown way of assigning.');
   let cancelled = 0;
@@ -42,7 +38,6 @@ export async function setAssignment({ actorId, contest, mode }: { actorId: numbe
   return { mode, cancelled };
 }
 
-// ---- Feather and Fountain: hourly on or off, and unlinking (entries already brought in stay).
 export async function setAuto({ contest, wikiId, kind, on }: { contest: Loose; wikiId: number; kind: 'fountain' | 'feather'; on: boolean }): Promise<void> {
   await prisma.contestWiki.updateMany({ where: { id: wikiId, contestId: contest.id }, data: kind === 'feather' ? { featherAuto: on } : { fountainAuto: on } });
 }
@@ -52,22 +47,18 @@ export async function unlink({ actorId, contest, wikiId, kind }: { actorId: numb
   if (!w) return;
   if (kind === 'feather') {
     if (!w.featherCode) return;
-    // Tracking only goes entirely (nothing was copied).
     if (w.featherTrackOnly) await prisma.contestWiki.update({ where: { id: w.id }, data: { featherCode: '', featherTrackOnly: false, featherSyncedAt: null } });
     else await prisma.contestWiki.update({ where: { id: w.id }, data: { featherAuto: false } });
     await audit.record({ actorId, contestId: contest.id, action: 'feather.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.featherCode } });
     return;
   }
-  // The code stays so the organizers can still update by hand.
   if (w.fountainTrackOnly) await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainCode: '', fountainTrackOnly: false, fountainSyncedAt: null } });
   else await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainAuto: false } });
   await audit.record({ actorId, contestId: contest.id, action: 'fountain.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.fountainCode } });
 }
 
-// ---- The event's dates for one's calendar app.
 const icsEsc = (s: unknown) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const stamp = (d: Date | string) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-// Lines longer than 75 octets fold (RFC 5545), never inside a character.
 function fold(line: string): string {
   const out: string[] = [];
   let buf = Buffer.from(line, 'utf8');
@@ -101,7 +92,6 @@ export function eventFile(c: Loose, { site, t = (s: string) => s }: { site: stri
   return lines.join('\r\n') + '\r\n';
 }
 
-// ---- The event's data out.
 export const DATASETS: Record<string, string> = { entries: 'Entries', results: 'Results', people: 'People', reviews: 'Reviews', summary: 'Summary report' };
 export const FORMATS: Record<string, string> = { csv: 'CSV', xls: 'Excel', wiki: 'Wikitext', md: 'Markdown', txt: 'Text', json: 'JSON' };
 type Table = { columns: unknown[]; rows: unknown[][] };
@@ -113,7 +103,6 @@ export async function table(contest: Loose, settings: Loose, dataset: string, { 
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   if (dataset === 'entries') {
     const items = await prisma.submission.findMany({ where, orderBy: { submittedAt: 'asc' }, include: { participant: { select: { username: true } } } });
-    // Status and score are the final ones; where an organizer set them by hand, the jury's and the reason follow.
     const hand = (s: Loose) => review.overrideOf(s);
     return {
       columns: ['Title', 'Wiki', 'Participant', 'Status', 'Words', 'Score', 'Jury status', 'Jury score', 'Set by hand', 'Submitted', 'URL'],
@@ -121,7 +110,6 @@ export async function table(contest: Loose, settings: Loose, dataset: string, { 
     };
   }
   if (dataset === 'results') {
-    // Once published, the results as published (the kept copy), else as they stand.
     const rows = (await publishedBoard(contest, settings, wiki)) || await leaderboard({ contest, settings, wiki });
     return { columns: ['Rank', 'Participant', 'Submitted', 'Accepted', 'Points', 'Words'], rows: rows.map((r) => [r.rank, r.username, r.submitted ?? r.entries, r.entries, r.points, r.words]) };
   }
@@ -136,7 +124,6 @@ export async function table(contest: Loose, settings: Loose, dataset: string, { 
   throw new ControlError('Unknown dataset.');
 }
 
-// A cell that starts like a formula (= + - @) is written as text, so a spreadsheet never runs it.
 const noFormula = (v: unknown) => (typeof v === 'string' && /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v) ? `'${v}` : v);
 const esc = {
   csv: (v0: unknown) => { const v = String(noFormula(v0) ?? ''); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; },
@@ -147,11 +134,9 @@ const esc = {
 
 export function render({ columns, rows }: Table, format: string, title: string): File {
   if (format === 'csv') {
-    // The byte-order mark makes Excel read Bangla and other scripts correctly.
     return { body: '\uFEFF' + [columns, ...rows].map((r) => r.map(esc.csv).join(',')).join('\r\n'), type: 'text/csv; charset=utf-8', ext: 'csv' };
   }
   if (format === 'xls') {
-    // Excel's own XML spreadsheet: opens directly in Excel and LibreOffice.
     const cell = (v: unknown) => `<Cell><Data ss:Type="${typeof v === 'number' ? 'Number' : 'String'}">${esc.xml(v)}</Data></Cell>`;
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="${esc.xml(title.slice(0, 30))}"><Table>`
       + [columns, ...rows].map((r) => `<Row>${r.map(cell).join('')}</Row>`).join('') + '</Table></Worksheet></Workbook>';
@@ -166,7 +151,6 @@ export function render({ columns, rows }: Table, format: string, title: string):
     return { body, type: 'text/markdown; charset=utf-8', ext: 'md' };
   }
   if (format === 'txt') {
-    // Plain text: columns padded to line up (wide scripts count as one each; close enough for a text file).
     const cells = [columns, ...rows].map((r) => r.map((v) => String(v ?? '').replace(/\s+/g, ' ')));
     const width = columns.map((_, i) => Math.max(...cells.map((r) => [...(r[i] || '')].length)));
     const line = (r: string[]) => r.map((v, i) => v + ' '.repeat(Math.max(0, width[i] - [...v].length))).join('  ').trimEnd();
@@ -174,14 +158,12 @@ export function render({ columns, rows }: Table, format: string, title: string):
     return { body, type: 'text/plain; charset=utf-8', ext: 'txt' };
   }
   if (format === 'json') {
-    // One object per row, keyed by the column names.
     const keys = columns.map((c) => String(c).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'value');
     return { body: JSON.stringify({ title, rows: rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i] ?? null]))) }, null, 2) + '\n', type: 'application/json; charset=utf-8', ext: 'json' };
   }
   throw new ControlError('Unknown format.');
 }
 
-// The event's report once it's over: key figures, the winners and the longest accepted articles.
 export async function summary(contest: Loose, settings: Loose, format: string, { wiki, t = (x: string) => x }: { wiki?: string | null; t?: (x: string) => string } = {}): Promise<File> {
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   const [roll, board, longest] = await Promise.all([
@@ -221,10 +203,8 @@ export async function summary(contest: Loose, settings: Loose, format: string, {
       + (longest.length ? `## ${t('Longest accepted articles')}\n\n` + tbl(longCols, longest.map((x) => [x.title, x.participant.username, x.wordCount ?? ''])) : '');
     return { body, type: 'text/markdown; charset=utf-8', ext: 'md' };
   }
-  // CSV and Excel: one sheet, the sections one under another.
   const rows = [...figures, [], [t('Winners')], winCols, ...winners, [], [t('Longest accepted articles')], longCols, ...longest.map((x) => [x.title, x.participant.username, x.wordCount ?? ''])];
   return render({ columns: [t('Summary report'), contest.title], rows }, format, title);
 }
 
-/** A download's file name, safe in a header. */
 export const fileName = (s: string) => s.replace(/[^\w.-]/g, '_');

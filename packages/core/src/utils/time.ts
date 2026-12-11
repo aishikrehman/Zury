@@ -1,5 +1,3 @@
-// Converts between UTC instants and wall-clock times in an IANA timezone,
-// for <input type="datetime-local"> values ("2026-09-01T09:30").
 
 const LOCAL_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
@@ -22,8 +20,6 @@ function offsetMs(date: Date, timeZone: string): number {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(date.getTime() / 1000) * 1000;
 }
 
-// Returns a Date, or null for an empty/invalid value. Times that don't exist
-// (skipped by a DST change) resolve to the instant just after the gap.
 function zonedLocalToUtc(local: unknown, timeZone: string): Date | null {
   const m = LOCAL_PATTERN.exec(String(local || '').trim());
   if (!m) return null;
@@ -56,8 +52,6 @@ function isValidTimezone(tz: string | null | undefined): boolean {
 
 const TIMEZONES = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 
-// The choice of when an event's day starts: one zone for each UTC offset in use now (a short list
-// instead of every zone), each with its offset in minutes. The organizer's own zone is picked in the browser.
 const PREFERRED = ['UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Kathmandu', 'Asia/Karachi', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Asia/Dubai', 'Asia/Tokyo', 'Australia/Sydney'];
 let dayStartCache: { at: number; list: { offset: number; zone: string }[] } = { at: 0, list: [] };
 function dayStartOptions(now = new Date()) {

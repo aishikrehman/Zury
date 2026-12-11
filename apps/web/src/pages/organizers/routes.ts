@@ -1,4 +1,3 @@
-// Organizers: the list, and one group's three tabs.
 import type { RouteRecordRaw } from 'vue-router';
 
 const routes: RouteRecordRaw[] = [

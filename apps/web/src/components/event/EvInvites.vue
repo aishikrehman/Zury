@@ -29,7 +29,6 @@ async function load() {
 }
 onMounted(load);
 
-// The username field suggests Wikimedia users as one types (as on the Add person form).
 let sTimer = 0;
 function suggest() {
   clearTimeout(sTimer);

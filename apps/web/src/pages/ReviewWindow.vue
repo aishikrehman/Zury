@@ -22,13 +22,9 @@ type Any = any;
 const props = defineProps<{ event: Record<string, Any> }>();
 const route = useRoute();
 const router = useRouter();
-// The review mode (display choices): "full" (the default) is full screen only, on from the first paint (reviewDom
-// takes it off when the page goes), with the event's tabs as a rail and a way back to the entries; "both" has the
-// full-screen toggle; "normal" never goes full screen.
 const reviewMode = String(shell.ui?.reviewMode || 'full');
 if (reviewMode === 'full' && typeof document !== 'undefined') document.documentElement.classList.add('z-review-full');
 
-// The text helpers.
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const fmt = (n: unknown) => text.value.formatNumber(n);
@@ -44,13 +40,11 @@ const apiBase = computed(() => `/api/events/${props.event.contest.id}`);
 const OPEN = ['pending', 'validated', 'under_review'];
 const PHOTO = ['photo', 'photowalk'];
 
-// The window's data (the EJS locals) and its permissions in this event.
 const w = ref<Any>(null);
 const can = (p: string) => ((w.value && w.value.permissions) || props.event.permissions || []).includes(p);
 const root = ref<HTMLElement | null>(null);
 const keysTpl = ref<HTMLTemplateElement | null>(null);
 
-// ---- Addresses: the route's ?query is the place; the API is asked with it (and the wiki the event is seen for).
 const qsOf = (q: LocationQuery) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) for (const x of ([] as unknown[]).concat(v)) if (x != null) p.append(k, String(x));
@@ -64,12 +58,10 @@ const toQuery = (qs: string) => {
 const withScope = (qs: string) => {
   const p = new URLSearchParams(qs);
   const code = props.event.wikiScope && props.event.wikiScope.code;
-  // The event's wiki (its address) goes as scope=; wiki= is the window's own filter.
   if (code) p.set('scope', code);
   const s = p.toString();
   return s ? `?${s}` : '';
 };
-/** The filters' query with some places set (entry, after). */
 const merge = (filters: string, extra: string | Record<string, string | number>) => {
   const p = new URLSearchParams(filters || '');
   p.delete('entry'); p.delete('after');
@@ -78,7 +70,6 @@ const merge = (filters: string, extra: string | Record<string, string | number>)
 };
 const fq = (extra: Record<string, string | number> = {}) => merge(w.value ? w.value.filterQuery : '', extra);
 
-// ---- Loading a window (only the latest load counts).
 interface LoadOpts { keepForm?: boolean; filterOnly?: boolean }
 let seq = 0;
 let shown: string | null = null;
@@ -93,13 +84,11 @@ async function load(qs: string, opts: LoadOpts = {}) {
   try {
     const d = await api(`${apiBase.value}/review${withScope(qs)}`);
     if (my !== seq) return;
-    // Reviewed on Feather or Fountain: not here; the entries page says why.
     if (d && d.redirect) {
       if (d.warning) sayMsg('warn', d.warning);
       router.replace(d.redirect);
       return;
     }
-    // "Go to": the entry found (or a word that none matched), then its place.
     if (d && 'go' in d && !('entry' in d)) {
       if (d.warning) sayMsg('warn', d.warning);
       navigate(d.query || '', 'replace');
@@ -108,7 +97,6 @@ async function load(qs: string, opts: LoadOpts = {}) {
     const before = w.value && w.value.entry ? w.value.entry.id : null;
     w.value = d;
     afterLoad(d, before, opts);
-    // The address names the entry open (reload and back keep the place).
     if (d && !d.rank) {
       const p = new URLSearchParams(d.filterQuery || '');
       const as = new URLSearchParams(qs).get('as');
@@ -124,7 +112,6 @@ async function load(qs: string, opts: LoadOpts = {}) {
   }
 }
 
-/** Move to another place: the address changes (a new step in history unless replaced) and the window follows. */
 function navigate(qs: string, how: 'push' | 'replace' = 'push', opts: LoadOpts = {}) {
   if (qs === qsOf(route.query)) { load(qs, opts); return; }
   pending = opts;
@@ -139,10 +126,8 @@ watch(() => route.fullPath, () => {
   load(qs, o || {});
 });
 const reload = (opts: LoadOpts = { keepForm: true }) => load(qsOf(route.query), opts);
-// A ranking round's order saved (or refused): what the server says, then the board as saved.
 function onRanked(r: Any) { sayReply(r); if (r && r.ok) void reload(); }
 
-// Messages from the API: { text, params } or a plain sentence.
 type Msg = string | { text: string; params?: Record<string, unknown> };
 const msgText = (m: Msg) => (typeof m === 'string' ? t(m) : t(m.text, m.params || {}));
 function sayMsg(kind: 'success' | 'warn' | 'error', m: Msg) { say(kind, msgText(m)); }
@@ -162,7 +147,6 @@ async function post(path: string, body: Record<string, unknown> = {}, { quiet = 
   }
 }
 
-// ---- The form of the open entry.
 const form = reactive({ decision: '', comment: '', notify: 'auto', marks: {} as Record<string, string>, score: '' as string | number, checks: {} as Record<number, string>, to: '', appeal: '', rev: '' });
 const commentInvalid = ref(false);
 const handoverShown = ref(false);
@@ -188,10 +172,8 @@ function resetForm() {
   autoComment = '';
 }
 
-// ---- What the page shows, worked out once per window.
 const noNames = computed(() => !!(w.value && w.value.hideNames));
 const nm = (x: Any, short = false) => (noNames.value ? t('Photo #{n}', { n: digits(String(x.id)) }) : (short ? String(x.title).replace(/^[^:]+:/, '') : x.title));
-// A queue row's title: the "assigned to me" mark, where it came from, its name (HTML).
 const rowTitle = (s: Any) => ((w.value.assignedIds || []).includes(s.id) && !qAssigned.value ? `<i class="ti ti-user-check z-qsrow-asg" title="${escapeHtml(t('Assigned to me'))}"></i>` : '') + srcMark(s) + escapeHtml(nm(s));
 const findOf = (s: Any) =>(nm(s) + ' ' + (s.participant ? s.participant.username : '')).toLowerCase();
 const isPhoto = computed(() => PHOTO.includes(contest.value.type));
@@ -208,7 +190,6 @@ const scored = computed(() => method.value === 'stars' || method.value === 'numb
 const qAssigned = computed(() => ['assigned', 'equal', 'fixed'].includes(settings.value.reviewAssignment));
 const viewingAs = computed(() => (w.value && w.value.viewingAs) || null);
 const qPick = computed(() => !viewingAs.value && !scored.value);
-// Entries wait, but the event hands entries out and none is handed to this reviewer: say so, not "all caught up".
 const notHanded = computed(() => (qAssigned.value && !(w.value?.myStats?.assignedLeft) && Number(w.value?.progress?.waiting) > 0 ? Number(w.value.progress.waiting) : 0));
 const orgTools = computed(() => !!(w.value && w.value.entry) && (can('manageEvent') || can('deleteAnything')) && !['completed', 'archived', 'cancelled'].includes(contest.value.status));
 const roundJurors = computed<number[]>(() => {
@@ -283,7 +264,6 @@ const holdTitle = computed(() => {
   return (x.held ? t('Release from hold') : t('Under consideration by me: others cannot review it for up to {n} days; {max} at most at once', { n: fmt(x.hl.days), max: fmt(x.hl.max) })) + ' (H)';
 });
 
-// ---- The checklist: a failing answer marks its row, and the entry can only be rejected.
 const checkState = (c: Any, i: number) => (form.checks[i] ? (form.checks[i] === String(c.reject) ? 'is-fail' : 'is-pass') : '');
 const failing = computed(() => ((w.value && w.value.reviewChecklist) || []).some((c: Any, i: number) => form.checks[i] && form.checks[i] === String(c.reject)));
 function onCheck() {
@@ -292,7 +272,6 @@ function onCheck() {
   if (!form.comment.trim() || form.comment === autoComment) { form.comment = auto; autoComment = auto; }
 }
 
-// ---- Comment: ready reasons toggle in it; rejecting needs it.
 const commentBox = ref<HTMLTextAreaElement | null>(null);
 const commentDetails = ref<HTMLDetailsElement | null>(null);
 const reasonOn = (r: string) => form.comment.split(/;\s*/).map((x) => x.trim()).includes(r);
@@ -314,7 +293,6 @@ function askComment() {
   setTimeout(() => box.focus(), 250);
 }
 
-// ---- Saving a verdict (and the hold button, which shares the form).
 function onDecide(e: MouseEvent, decision: string) {
   if (decision === 'reject' && !form.comment.trim()) { e.preventDefault(); askComment(); return; }
   form.decision = decision;
@@ -337,7 +315,7 @@ async function save() {
   busy.value = false;
   if (!r) return;
   if (!r.ok) { if (r.message) sayMsg('error', r.message); if (r.needReason) askComment(); return; }
-  try { sessionStorage.setItem('zReviewLast', String(sid)); } catch { /* private window */ }
+  try { sessionStorage.setItem('zReviewLast', String(sid)); } catch {}
   navigate(r.query || fq({ after: sid }));
 }
 async function hold() {
@@ -358,7 +336,6 @@ async function handOver() {
 }
 function skip() { const d = w.value; if (d && d.entry) navigate(fq({ after: d.entry.id })); }
 
-// ---- Undo: for a few seconds after a decision (key U).
 const undoShown = ref(false);
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 let undoKey = '';
@@ -370,7 +347,6 @@ async function undo() {
   if (r.query) navigate(merge(w.value ? w.value.filterQuery : '', r.query));
 }
 
-// ---- Photo events: the award category saves at once; a favourite (♥ or F); a problem reported.
 async function setAward(ev: Event) {
   const d = w.value;
   const value = (ev.target as HTMLSelectElement).value;
@@ -392,14 +368,12 @@ async function toggleFave() {
 }
 async function flag() {
   const d = w.value;
-  // Zury's own question box (three letters at least), and its answer in a box too.
   const why = await zDialog.prompt(t('What is wrong with this photo? The organizers will be told.'), { min: 3 });
   if (!why || why.trim().length < 3) return;
   const r = await post(`/review/${d.entry.id}/flag`, { note: why.trim() }, { quiet: true });
   zDialog.alert(r && r.ok ? t('Reported to the organizers.') : (r && r.message ? msgText(r.message) : t('Not sent.')));
 }
 
-// ---- Organizers' and settling actions (their own small forms in the page).
 async function act(path: string, body: Record<string, unknown> = {}, ask = '', then: () => void = () => reload()) {
   if (ask && !(await zDialog.confirm(ask))) return;
   const r = await post(path, body);
@@ -416,7 +390,6 @@ function settleAppeal(ev: SubmitEvent, ap: Any) {
 const reopen = () => act(`/patrol/${w.value.entry.id}/reopen`, {}, t('Clear its reviews and send it back to the reviewers?'));
 const deleteReview = (r: Any) => act(`/submissions/${w.value.entry.id}/reviews/${r.id}/delete`, {}, t('Delete this review? The entry is re-decided from the others.'));
 const removeEntry = () => { const sid = w.value.entry.id; act('/submissions/remove', { ids: [sid] }, t('Remove this entry from the event? It can be brought back from the entries list.'), () => navigate(fq({ after: sid }))); };
-// ---- Set by hand (organizers): the entry's final score and/or decision, with a reason; or back to the jury's.
 const ov = reactive({ score: '' as string | number, decision: '', reason: '' });
 const ovOpen = ref(false);
 const round2 = (n: unknown) => Math.round(Number(n) * 100) / 100;
@@ -439,7 +412,6 @@ function resetOverride() {
 watch(() => w.value && w.value.entry && w.value.entry.id, resetOverride);
 const saveOverride = () => act(`/review/${w.value.entry.id}/override`, { score: ov.score === '' ? '' : String(ov.score), decision: ov.decision, reason: ov.reason.trim() }, '', () => { void reload().then(resetOverride); });
 const removeOverride = () => act(`/review/${w.value.entry.id}/override`, { remove: true }, t('Remove what was set by hand? The jury’s value comes back.'), () => { void reload().then(resetOverride); });
-// A conflict of interest with the entry's participant, declared by this reviewer (with a short reason); the queue moves on.
 async function declareConflict() {
   const sid = w.value.entry.id;
   const why = await zDialog.prompt(t('Conflict of interest: why can’t you review this participant’s entries? (e.g. friend, relative, same team)'), { min: 3 });
@@ -453,7 +425,6 @@ async function declareConflict() {
 const useLatest = () => act(`/submissions/${w.value.entry.id}/latest`);
 const useRevision = () => act(`/submissions/${w.value.entry.id}/revision`, { rev: form.rev });
 
-// ---- The entry list: tabs, search, my reviews' votes, select many.
 const startTab = ref<string | null>(null);
 const sideTab = computed(() => {
   const d = w.value;
@@ -466,7 +437,6 @@ watch(sideTab, (tab) => document.dispatchEvent(new CustomEvent('zury:qside-tab',
 const qfind = ref('');
 const shows = (find: string) => { const q = qfind.value.trim().toLowerCase(); return q === '' || find.includes(q); };
 
-// Phones: the queue / review tabs at the bottom.
 const phoneTab = ref<'list' | 'article'>('article');
 function pickPhoneTab(tab: 'list' | 'article') {
   phoneTab.value = tab;
@@ -475,7 +445,6 @@ function pickPhoneTab(tab: 'list' | 'article') {
   if (tab === 'list') nextTick(() => { const c = root.value && root.value.querySelector('.z-mf-nav > .z-qside .is-current'); if (c) c.scrollIntoView({ block: 'nearest' }); });
 }
 
-// My reviews (photo events): a vote changes right in the list; a failure puts it back.
 interface MvState { decision?: string | null; points?: number | null; reason?: boolean; why?: string; comment?: string; busy?: boolean; saved?: boolean }
 const mv = reactive<Record<number, MvState>>({});
 const mvOf = (sid: number) => (mv[sid] ||= {});
@@ -518,14 +487,11 @@ async function mvReasonGo(r: Any) {
   if (await mvSend(r, { decision: 'reject', comment: why })) st.reason = false;
 }
 
-// Select many: ticked rows get one verdict together.
 const picking = ref(false);
 const picked = ref<Set<number>>(new Set());
 const bulkMarks = reactive<Record<string, string>>({});
 function setPicking(on: boolean) { picking.value = on; if (!on) picked.value = new Set(); }
-// Re-renders that rewrite classes reviewDom may have added (score button, fave, award, hold): let it set them again.
 watch([failing, faves, awardState, handoverShown, phoneTab], () => nextTick(() => { if (dom) dom.refresh(); }));
-// reviewDom adds its own classes to the list's box: "picking" goes on by hand, never by re-writing its class.
 watch(picking, (on) => { const q = root.value && root.value.querySelector('[data-qside]'); if (q) q.classList.toggle('is-picking', on); });
 function togglePick(sid: number) { const s = new Set(picked.value); if (s.has(sid)) s.delete(sid); else s.add(sid); picked.value = s; }
 function pickAll() {
@@ -556,7 +522,6 @@ async function bulk(ev: SubmitEvent) {
   if (ids.includes(cur)) navigate(fq()); else reload();
 }
 
-// ---- Filters apply on their own: only the list follows; the entry open stays as it is.
 const flt = reactive({ held: false, by: [] as string[], participant: '', status: '', reviews: '', checks: '', wiki: '', sort: '', minWords: '' as string | number, maxWords: '' as string | number });
 const filtersShow = ref<boolean | null>(null);
 function fillFilters(f: Any) {
@@ -589,7 +554,6 @@ function clearFilters() {
   applyFilters();
 }
 
-// ---- Live: every 8 seconds while the tab is in view, the counts and news about the open entry.
 const live = reactive({ remaining: null as number | null, done: null as number | null, prev: null as number | null, msg: '', lockedBy: '' });
 let liveTimer: ReturnType<typeof setInterval> | undefined;
 async function tick() {
@@ -617,7 +581,6 @@ function startLive() {
 }
 const onVisible = () => { if (!document.hidden) tick(); };
 
-// ---- After each window arrives.
 let dom: { refresh(): void; destroy(): void } | null = null;
 function afterLoad(d: Any, before: number | null, opts: LoadOpts) {
   if (!d || d.rank) return;
@@ -633,7 +596,6 @@ function afterLoad(d: Any, before: number | null, opts: LoadOpts) {
     phoneTab.value = 'article';
     document.documentElement.classList.remove('z-qlist-on');
   }
-  // The undo bar: shown for 6 seconds (the server allows 30).
   const uk = d.undoable ? `${d.undoable.id}|${d.undoable.decision}` : '';
   if (uk && uk !== undoKey) { undoShown.value = true; clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoShown.value = false; }, 6000); }
   if (!uk) undoShown.value = false;
@@ -642,14 +604,12 @@ function afterLoad(d: Any, before: number | null, opts: LoadOpts) {
   nextTick(() => {
     if (keysTpl.value) keysTpl.value.innerHTML = keysHtml.value;
     if (dom) dom.refresh();
-    // The list keeps the open entry in sight.
     const list = root.value && root.value.querySelector<HTMLElement>('[data-qside-list]');
     const cur = list && list.querySelector<HTMLElement>('.is-current');
     if (cur && list) { const r = cur.offsetTop - list.offsetTop; if (r < list.scrollTop || r > list.scrollTop + list.clientHeight - cur.offsetHeight) list.scrollTop = r - list.clientHeight / 3; }
   });
 }
 
-// The keys of the window, shown with ? (reviewDom reads the template).
 const keysHtml = computed(() => {
   const meta = (w.value && w.value.meta) || null;
   const rows: [string, string][] = [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ...((meta && meta.file && meta.file.thumbUrl ? [['Z', t('Zoom the photo')]] : []) as [string, string][]), ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ['?', t('These keys')]];
@@ -657,7 +617,6 @@ const keysHtml = computed(() => {
     + `<div class="card-body"><table class="table table-sm m-0"><tbody>${rows.map(([k, l]) => `<tr><td><kbd>${escapeHtml(k)}</kbd></td><td>${escapeHtml(l)}</td></tr>`).join('')}</tbody></table></div>`;
 });
 
-// ---- Clicks: links to other entries open in place; ticking rows while selecting many.
 function onRootClick(e: MouseEvent) {
   if (e.defaultPrevented) return;
   const el = e.target as Element;
@@ -674,7 +633,6 @@ function onRootClick(e: MouseEvent) {
   navigate(u.search.slice(1));
 }
 
-// ---- Keys: A, R, S/→/↓, U/←/↑, H, F, 1–9, Ctrl+Enter.
 function onKey(e: KeyboardEvent) {
   const d = w.value;
   if (!d || !d.entry || !root.value) return;
@@ -686,7 +644,6 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  // A held key acts once (a leaned-on A must not accept a dozen entries); only the arrows repeat.
   if (e.repeat && !e.key.startsWith('Arrow')) { e.preventDefault(); return; }
   const key = e.key.toLowerCase();
   if (key === 'a' || key === 'r') {
@@ -1131,19 +1088,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-/* Why it was submitted for someone else: one line, the whole text in its tooltip. */
 .z-bdg-why { max-width: min(100%, 24rem); min-width: 0; }
 .z-bdg-why > .text-truncate { min-width: 0; }
-/* The entry's final value; "set by hand" with the jury's beside it and the reason. */
 .z-final-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
 .z-final-hand { display: inline-flex; align-items: center; gap: .2rem; cursor: help; color: var(--zury-orange, #3366cc); }
 .z-final-why { font-size: .75rem; margin-top: .2rem; overflow-wrap: anywhere; }
 .z-final-set > summary { cursor: pointer; font-size: .78rem; margin-top: .35rem; }
 .z-final-form { display: grid; gap: .35rem; margin-top: .35rem; min-width: 0; }
 .z-final-btns { display: flex; flex-wrap: wrap; gap: .35rem; }
-/* An assigned entry's due time in the queue: small, red once past. */
 .z-due { flex: none; font-size: .7rem; color: var(--zury-secondary, #767676); white-space: nowrap; margin-left: .25rem; }
 .z-due.is-late { color: var(--zury-red, #bb5454); font-weight: 600; }
-/* A criterion's guidance for reviewers, under its name (phone and PC alike). */
 .z-mark-guide { display: flex; gap: .25rem; align-items: baseline; font-weight: 400; color: var(--zury-secondary, #767676); overflow-wrap: anywhere; margin-top: .1rem; }
 </style>

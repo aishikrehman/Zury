@@ -15,18 +15,16 @@ const t = (s: string) => text.value.t(s);
 const router = useRouter();
 const root = ref<HTMLElement | null>(null);
 function toggle(e: MouseEvent) {
-  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // the chat page, in a new tab
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
   dock.listOpen = !dock.listOpen;
   if (dock.listOpen && !chat.loaded) loadRooms();
 }
 function pick(channel: string, title: string) {
   dock.listOpen = false;
-  // On the chat page itself the conversation opens there; elsewhere in a chat box over the page (phones too).
   if (location.pathname === '/chat' || location.pathname.startsWith('/chat/')) { void router.push(chatPath(itemOf(channel, { title }))); return; }
   openWindow(itemOf(channel, { title }));
 }
-// New messages as the device's own notifications (push): offered here while they are off on this device.
 const push = ref<'off' | 'on' | 'busy' | 'blocked' | 'none'>('none');
 async function checkPush() {
   if (!pushable()) { push.value = 'none'; return; }

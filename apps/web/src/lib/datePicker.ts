@@ -1,8 +1,3 @@
-// Date picker: every date and date-time field opens Zury's own calendar
-// panel instead of the browser's. The field itself stays and carries the value (it is only hidden); a button in
-// its place shows the date in the page's language and opens the panel. A start and an end field side by side are
-// a pair: the panel shades the days between them, an end can't fall before its start, and the end's panel
-// offers lengths from the start (+7, +15, +30 days) and says how long the event runs.
 import { escapeHtml as esc } from './html';
 import { appear, zt, REFRESHED } from './uiBase';
 
@@ -19,7 +14,6 @@ const parse = (v: string | null | undefined): Date | null => {
 };
 const dayOnly = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
-// The other field of a start/end pair, and whether this one is the end.
 function pairOf(input: DateInput): { other: DateInput | null; isEnd: boolean } {
   const form: ParentNode = input.form || input.closest('form') || document;
   const name = input.name || '';
@@ -50,7 +44,7 @@ export function installDatePicker(): void {
     const wi = new Intl.Locale(loc) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
     const info = wi.getWeekInfo ? wi.getWeekInfo() : wi.weekInfo;
     if (info) weekStart = info.firstDay % 7;
-  } catch { /* Sunday */ }
+  } catch {}
   const dayNames = [...Array(7)].map((_, i) => new Intl.DateTimeFormat(loc, { weekday: 'narrow' }).format(new Date(2026, 1, 1 + ((i + weekStart) % 7))));
 
   function label(input: DateInput): string {
@@ -90,7 +84,6 @@ export function installDatePicker(): void {
     refresh(input);
   }
 
-  // The panel: one at a time, made fresh on each opening.
   let panel: HTMLDivElement | null = null;
   let state: { input: DateInput; year: number; month: number; focus: Date } | null = null;
 
@@ -295,9 +288,7 @@ export function installDatePicker(): void {
   addEventListener('resize', place);
   addEventListener('scroll', place, true);
 
-  // Every such field, also those a page draws later.
   appear(SELECTOR, (el) => enhance(el as DateInput));
   document.addEventListener(REFRESHED, () => { close(); document.querySelectorAll<DateInput>(SELECTOR).forEach(enhance); });
-  // A value set by a script (copying dates, a form reset) shows on the button too.
   document.addEventListener('reset', (e) => setTimeout(() => (e.target as Element).querySelectorAll<DateInput>(SELECTOR).forEach(refresh)));
 }

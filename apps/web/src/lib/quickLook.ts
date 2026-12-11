@@ -1,18 +1,10 @@
-// The quick look: [data-qlook-item] elements (with data-id,
-// data-title, data-url, data-preview) open in the [data-qlook] pop-up; accept / reject send that entry and go
-// to the next; next skips; keys a, r, n, Esc. installQuickLook(dialog, options) on mount, destroy() on unmount.
-// The API's review/bulk takes the entry as JSON.
 import { api } from './api';
 import { zDialog } from './dialog';
 
 export interface QuickLookOptions {
-  /** Where one entry's decision goes (the API's review/bulk with ?one=<id>). */
   sendUrl(id: string): string;
-  /** After each entry decided here (the page may read its list again). */
   onDecided?(id: string, reply: Record<string, unknown>): void;
-  /** When the pop-up closes, with how many entries were decided in it. */
   onClose?(decided: number): void;
-  /** A reply's message in the page's words. */
   message?(m: unknown): string;
 }
 

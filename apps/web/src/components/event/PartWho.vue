@@ -13,14 +13,11 @@ const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const other = ref(!!(props.initial && props.initial !== props.me));
 const name = ref(other.value ? props.initial : '');
 const box = ref<HTMLInputElement | null>(null);
-// What the form sends: the name typed, when the box is on (an empty or switched-off box means oneself).
 const who = computed(() => (other.value ? name.value.trim() : ''));
 let lastWho = who.value;
-// The page may fill the box itself (an article typed that someone else created): it opens with that name.
 watch(() => props.initial, (v) => { if (v && v !== props.me && v !== name.value) { other.value = true; name.value = v; lastWho = v; } });
 const whoChanged = () => { emit('who', who.value); const v = who.value; if (v === lastWho) return; lastWho = v; emit('pick', v); };
 
-// Usernames that start with what is typed, in a list under the box; arrows and Enter to pick.
 const ours = ref<[string, number][]>([]);
 const wiki = ref<string[]>([]);
 const open = ref(false);
@@ -66,7 +63,6 @@ function onKey(e: KeyboardEvent) {
     if (act.value >= 0 && all[act.value]) pick(all[act.value]); else { hideW(); whoChanged(); }
   }
 }
-// "For someone else": on opens the name box for a username; off goes back to one's own entries.
 function toggle() {
   other.value = !other.value;
   emit('who', who.value);

@@ -1,5 +1,3 @@
-// The dashboard's data. Dates and texts in the page's language are made
-// by the page; here are the facts.
 import type { FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { submission, participation } from '@zury/core';
@@ -9,7 +7,6 @@ import { eventProject } from '../../eventLook';
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const DAY = 86400000;
 
-/** A person's events with all their roles in each, newest first. */
 export async function listForUser(userId: number, { publicOnly = false } = {}) {
   const memberships = await prisma.contestMembership.findMany({
     where: { userId, status: 'active', contest: publicOnly ? { visibility: 'public', status: { not: 'draft' }, deletedAt: null } : { deletedAt: null } },
@@ -25,7 +22,6 @@ export async function listForUser(userId: number, { publicOnly = false } = {}) {
   return [...by.values()];
 }
 
-/** Events hidden until their results. */
 export async function hiddenEventIds(): Promise<number[]> {
   const rows = await prisma.contest.findMany({ where: { resultsPublishedAt: null, deletedAt: null, settings: { participation: { contains: '"hidden":"on"' } } }, select: { id: true } });
   return rows.map((r) => r.id);
@@ -35,7 +31,6 @@ const HIDDEN_AS_WAITING = ['approved', 'rejected', 'disqualified', 'under_review
 const maskStatus = (st: string) => (HIDDEN_AS_WAITING.includes(st) ? 'pending' : st);
 export const MINE_SORTS: Record<string, Loose> = { newest: { submittedAt: 'desc' }, oldest: { submittedAt: 'asc' }, title: { title: 'asc' }, words: { wordCount: { sort: 'desc', nulls: 'last' } } };
 
-/** One's entries. */
 export async function listMine(userId: number, { status = '', contestId = null as number | null, q = '', sort = 'newest' } = {}) {
   const base: Loose = { participantId: userId, contest: { deletedAt: null } };
   const hiddenIds = await hiddenEventIds();
@@ -70,7 +65,6 @@ export async function listMine(userId: number, { status = '', contestId = null a
   return { items: items as Loose[], counts, total: Object.values(counts).reduce((a, b) => a + b, 0), approvedWords: words._sum.wordCount || 0 };
 }
 
-// Patrol marks (deleted, redirected, moved, much shorter articles).
 export function flagsOf(s: { metadata?: string | null }): string[] {
   let m: Loose = {};
   try { m = JSON.parse(s.metadata || '{}') || {}; } catch { m = {}; }
@@ -84,7 +78,6 @@ export function flagsOf(s: { metadata?: string | null }): string[] {
 
 const brief = (c: Loose) => ({ id: c.id, title: c.title, path: c.path || `/contest/${c.id}`, status: c.status, timezone: c.timezone, primaryWiki: c.primaryWiki });
 
-// Ready to submit, deadlines, my numbers, appeals I can make, my streak, certificates and my goal.
 async function extras(user: Loose, myEvents: { contest: Loose; roles: string[] }[]) {
   const uid = user.id;
   const now = Date.now();
@@ -244,7 +237,6 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
     return { contest: brief(c), endDate: c.endDate, roles: e.roles, tags, today: countOf(todayRows as Loose[], c.id), waiting, people: countOf(peopleRows as Loose[], c.id) };
   }).filter((r) => r.tags.length && r.contest.status !== 'completed')
     .sort((a, b) => Math.min(...a.tags.map((x) => ORDER.indexOf(x)), 9) - Math.min(...b.tags.map((x) => ORDER.indexOf(x)), 9) || new Date(b.endDate || 0).getTime() - new Date(a.endDate || 0).getTime());
-  // Entries one may still take back: the event allows it and their review has not started (submission.reviewStartedIds).
   const open = mine.items.filter((s) => submission.WITHDRAWABLE.includes(s.status) && !['completed', 'archived', 'cancelled'].includes(s.contest.status)
     && ['participant', 'both'].includes(String((participation.read(s.contest.settings || {}) as Loose).rules?.withdraw)));
   const openIds = open.map((s) => s.id);

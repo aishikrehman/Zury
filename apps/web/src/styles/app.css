@@ -1,5 +1,3 @@
-/* Vue mounts into #app; it takes no box, so main and the foot lay out directly in body. */
 #app { display: contents; }
 
-/* A page that is a sheet of its own (an event's report): the site's bars step aside. */
 html.z-bare .z-topbar, html.z-bare .z-navbar, html.z-bare .gh-footer, html.z-bare .skip-link { display: none !important; }

@@ -1,6 +1,3 @@
-// Photo events that take their entries from a Commons category by themselves: a photo put in the
-// event's category (through the Upload Wizard or any other way) comes in as its uploader's entry,
-// with the event's own checks. Running events are looked at every 15 minutes (by the worker, on BullMQ).
 import { prisma } from '@zury/db';
 import * as wikiApi from '../wiki/api';
 import { readTypeConfig } from '../events/eventTypes';
@@ -30,17 +27,13 @@ export interface IntakeOptions {
   progress?: (step: IntakeStep) => void;
   onEvent?: (e: { done: number; total: number; contestId: number | null }) => void;
 }
-// "Now, please" for one event: a SiteSetting with this key and the event's id, left by the web side.
 export const REQUEST_KEY = 'intake.now.';
 
 const PHOTO = ['photo', 'photowalk'];
 const PER_RUN = 200;
-// Per event: where the last look stopped (files added to the category after it), and the files
-// that were checked and did not pass (not tried again for 30 days): kept in the IntakeStore.
 
 const catName = (c: unknown): string => String(c || '').trim().replace(/^https?:\/\/[^/]+\/wiki\//, '').replace(/^(Category|বিষয়শ্রেণী|বিষয়শ্রেণি)\s*:\s*/i, '').replace(/_/g, ' ').trim();
 
-// Files added to the category from `from` on, oldest first: [{ title, at }].
 async function added(category: string, from: Date | null, skip: Set<string>): Promise<{ title: string; at: string }[]> {
   const out: { title: string; at: string }[] = [];
   let cont: Loose = {};
@@ -53,7 +46,6 @@ async function added(category: string, from: Date | null, skip: Set<string>): Pr
   return out.slice(0, PER_RUN);
 }
 
-// File title → its uploader (the first version's author).
 async function uploaders(titles: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (let i = 0; i < titles.length; i += 50) {
@@ -63,7 +55,6 @@ async function uploaders(titles: string[]): Promise<Map<string, string>> {
   return out;
 }
 
-// Files refused during a look are kept even when it stops half way.
 async function runOne(contest: Loose, settings: Loose, wikis: Loose[], opts: IntakeOptions): Promise<number> {
   const no = await opts.store.getRefused(contest.id);
   const before = new Set(no);
@@ -88,7 +79,6 @@ async function look(contest: Loose, settings: Loose, wikis: Loose[], opts: Intak
   if (!files.length) return 0;
   opts.progress?.({ stage: 'uploaders', contestId: contest.id, files: files.length, created: 0 });
   const who = await uploaders(files.map((f) => f.title));
-  // The event's team is the one bringing the photos in (shown as who submitted them).
   const actor = contest.createdById ? await prisma.user.findUnique({ where: { id: contest.createdById } }) : null;
   const effective = overlay(contest, settings);
   const byPerson = new Map<string, string[]>();
@@ -122,7 +112,6 @@ async function look(contest: Loose, settings: Loose, wikis: Loose[], opts: Intak
       opts.progress?.({ stage: 'saving', contestId: contest.id, files: files.length, created });
     }
   }
-  // Next time, from the newest file looked at (a little before, in case two share the second).
   const last = files[files.length - 1].at;
   if (last) await opts.store.setSince(contest.id, new Date(new Date(last).getTime() - 1000));
   if (created) await audit.record({ actorId: actor ? actor.id : null, contestId: contest.id, action: 'entries.imported', entityType: 'Contest', entityId: contest.id, details: { source: 'commons', category, created } }).catch(() => null);
@@ -143,7 +132,6 @@ async function sweep(opts: IntakeOptions): Promise<number> {
   return n;
 }
 
-// One event, now (after its settings change).
 async function runNow(contestId: number, opts: IntakeOptions): Promise<number> {
   const e = await prisma.contest.findUnique({ where: { id: contestId }, include: { settings: true, wikis: true } });
   if (!e || !e.settings || e.deletedAt || e.status !== 'active' || !PHOTO.includes(e.type)) return 0;

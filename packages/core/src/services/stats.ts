@@ -1,4 +1,3 @@
-// An event's numbers.
 import { prisma } from '@zury/db';
 import type { Loose } from '../types';
 
@@ -6,7 +5,6 @@ const DECIDED = ['approved', 'rejected', 'disqualified'];
 const INACTIVE = ['withdrawn'];
 const toMap = (rows: Loose[], key: string): Record<string, number> => Object.fromEntries(rows.map((r) => [r[key], r._count._all]));
 
-/** Entries by status, how far reviewing has got, people by role, and words by outcome (when words count). */
 export async function keyStats(contest: Loose, { wiki }: { wiki?: string | null } = {}) {
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   const [byStatus, memberships, rankRow] = await Promise.all([

@@ -1,17 +1,10 @@
-// Finds contributions for an event straight from the wikis:
-// - participants: every edit by registered participants during the event,
-// - hashtags: edits whose summary contains one of the event's hashtags (recent changes reach back ~30 days),
-// - categories: pages added to one of the event's categories during the event.
 import { prisma, Prisma } from '@zury/db';
 import { wikiApi, effective, participation, userDirectory, membership } from '@zury/core';
 import type { Loose } from '@zury/core';
 
 export const SOURCES: Record<string, string> = { participant: 'Participants', hashtag: 'Hashtag', category: 'Category' };
-// Requests per source and wiki in one read (500 records each). Reaching it is reported, never silent.
 const MAX_PAGES = 100;
-// A read from the last check starts this much earlier, so edits saved while it ran are not missed.
 const OVERLAP = 30 * 60 * 1000;
-// How far back the wikis' recent changes (used for hashtags) reach.
 const RC_DAYS = 30;
 
 export const jsonList = (v: unknown): string[] => {
@@ -23,10 +16,7 @@ export const jsonList = (v: unknown): string[] => {
   }
 };
 
-// Follows the API's "continue" until done or MAX_PAGES requests.
 class TooMany extends Error {}
-// Put among the errors when a read was cut short (or failed): the last check then stays where it was, so the gap is
-// read again next time. Not shown (refresh leaves it out of what it returns).
 const CUT = '~cut~';
 async function* pages(wiki: string, params: Loose): AsyncGenerator<Loose> {
   let cont: Loose = {};
@@ -39,7 +29,6 @@ async function* pages(wiki: string, params: Loose): AsyncGenerator<Loose> {
   throw new TooMany(`more than ${MAX_PAGES * 500} records; only the newest were read`);
 }
 
-// Too many records: what was read is kept and the limit reported; other errors go up as before.
 async function keep(wiki: string, what: string, errors: string[], fn: () => Promise<void>) {
   try { await fn(); } catch (e) { if (e instanceof TooMany) errors.push(`${wiki}: ${what}: ${e.message}`, CUT); else throw e; }
 }
@@ -47,8 +36,6 @@ async function keep(wiki: string, what: string, errors: string[], fn: () => Prom
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 type Found = { wiki: string; key: string; source: string; username: string; pageTitle: string; ns: number; revId: number | null; isNew: boolean; sizeDiff: number; comment: string; timestamp: Date; excluded: boolean; excludedWhy: string };
 
-// Whether an edit as a wiki lists it still counts: not when it was reverted (MediaWiki tags reverted edits
-// "mw-reverted") or its text was deleted (revision deletion or suppression).
 function notCounted(r: Loose): string {
   if (r.texthidden || r.sha1hidden || r.suppressed) return 'hidden';
   if (Array.isArray(r.tags) && r.tags.includes('mw-reverted')) return 'reverted';
@@ -127,8 +114,6 @@ export function enabledFor(settings: Loose) {
   };
 }
 
-/** Looks for new contributions on every active wiki of the event, each with its own settings and dates. */
-/** since: read only what is newer than the last check (with some overlap); without it, the whole event. */
 export async function refresh({ contest, settings, eventWikis = [], now = new Date(), since = null }: { contest: Loose; settings: Loose; eventWikis?: Loose[]; now?: Date; since?: Date | null }): Promise<{ added: number; errors: string[] }> {
   const wikis = eventWikis.filter((w) => w.status === 'active');
   const parts: (Loose | null)[] = wikis.length ? wikis : [null];
@@ -138,8 +123,6 @@ export async function refresh({ contest, settings, eventWikis = [], now = new Da
     where: { contestId: contest.id, role: 'participant', status: 'active' },
     include: { user: { select: { id: true, username: true, wikimediaId: true, nameCheckedAt: true } } },
   });
-  // Edits are listed by username, so a renamed participant's name is brought up to date (matched by their
-  // permanent Wikimedia id) before it is read; their row, and the edits found before, stay theirs.
   const nameWiki: string = wikis[0]?.wiki || contest.primaryWiki;
   if (participants.length && nameWiki) {
     try {
@@ -158,7 +141,6 @@ export async function refresh({ contest, settings, eventWikis = [], now = new Da
     const until = eff.contest.endDate && new Date(eff.contest.endDate) < now ? new Date(eff.contest.endDate) : now;
     const t = enabledFor(eff.settings);
     const here = participants.filter((m) => !m.wiki || m.wiki === wiki || parts.length === 1);
-    // Someone who joined after the last check: all of their edits since the start, not only the newest.
     const joined = (m: Loose) => from > start && m.assignedAt && new Date(m.assignedAt).getTime() > from.getTime();
     const users = here.filter((m) => !joined(m)).map((m) => m.user.username);
     const newcomers = here.filter(joined).map((m) => m.user.username);
@@ -174,24 +156,19 @@ export async function refresh({ contest, settings, eventWikis = [], now = new Da
     }
   }
 
-  // A participant's edit that also carries the hashtag is kept once, as theirs.
   const byKey = new Map<string, Found>();
   for (const c of found) if (!byKey.has(c.key) || c.source === 'participant') byKey.set(c.key, c);
   const stored = new Map((await prisma.contribution.findMany({ where: { contestId: contest.id }, select: { id: true, key: true, excluded: true, excludedWhy: true } })).map((c) => [c.key, c]));
   const fresh = [...byKey.values()].filter((c) => !stored.has(c.key));
-  // People behind the names the wikis list (current names): participants are known; anyone else by name, and a
-  // name Zury does not know may be a Zury person renamed since (matched by their central id).
   const idOf = new Map<string, number>(participantId);
   for (const w of new Set(fresh.map((c) => c.wiki))) {
     const names = [...new Set(fresh.filter((c) => c.wiki === w && c.username && !idOf.has(c.username)).map((c) => c.username))];
     if (!names.length) continue;
-    try { for (const [n, id] of await userDirectory.resolveNames(w, names)) idOf.set(n, id); } catch { /* left unlinked; linked by name later */ }
+    try { for (const [n, id] of await userDirectory.resolveNames(w, names)) idOf.set(n, id); } catch {}
   }
   if (fresh.length) {
     await prisma.contribution.createMany({ data: fresh.map((c) => ({ ...c, contestId: contest.id, userId: idOf.get(c.username) ?? null, checkedAt: now })), skipDuplicates: true });
   }
-  // Edits read again (the overlap): what the listing says now about reverts. A listed edit is not deleted, so a
-  // "deleted" mark goes; a "hidden" one stays for the re-check (recent changes do not say it).
   for (const c of byKey.values()) {
     const had = stored.get(c.key);
     if (!had || c.source === 'category') continue;
@@ -200,20 +177,16 @@ export async function refresh({ contest, settings, eventWikis = [], now = new Da
   }
   await linkNames(contest.id).catch(() => null);
   await recheck(contest.id, now).catch((e: Error) => console.error(`tracking re-check for event ${contest.id}: ${e.message}`));
-  // A hashtag-only event (such as #WPWP): whoever used the hashtag is a participant.
   if ((participation.read(settings) as Loose).mode === 'hashtag') {
     const taggers = [...new Set(fresh.filter((c) => c.source === 'hashtag' && c.username).map((c) => c.username))];
     if (taggers.length) await joinTaggers({ contest, settings, names: taggers }).catch((e: Error) => errors.push(e.message));
   }
-  // A read that failed or was cut short leaves the last check where it was.
   if (!errors.includes(CUT)) await prisma.contestSettings.updateMany({ where: { contestId: contest.id }, data: { trackedAt: now } });
   else failedAt.set(contest.id, Date.now());
-  // Article events that make their entries by themselves: from what tracking has found (in the background).
   import('./autoEntries').then((A) => { if (A.isOn(contest, settings)) void A.run({ contest, settings, eventWikis }); }).catch(() => null);
   return { added: fresh.length, errors: errors.filter((e) => e !== CUT) };
 }
 
-// Found edits not yet tied to a person (found before they came to Zury): tied by the name they were found under.
 async function linkNames(contestId: number) {
   const loose = await prisma.contribution.groupBy({ by: ['username'], where: { contestId, userId: null, username: { not: '' } }, orderBy: { username: 'asc' }, take: 5000 });
   if (!loose.length) return;
@@ -221,9 +194,6 @@ async function linkNames(contestId: number) {
   for (const u of users) await prisma.contribution.updateMany({ where: { contestId, userId: null, username: u.username }, data: { userId: u.id } });
 }
 
-// Edits of the last RECHECK_DAYS are asked again whether they still count (at most RECHECK_MAX rows a read, each
-// at most every RECHECK_EVERY): reverted (tag "mw-reverted"), text deleted, or the revision or its page deleted.
-// One found restored counts again. Pages found by category: whether the page still exists.
 const RECHECK_DAYS = 30;
 const RECHECK_EVERY = 6 * 60 * 60 * 1000;
 const RECHECK_MAX = 1000;
@@ -234,13 +204,13 @@ async function recheck(contestId: number, now: Date) {
     take: RECHECK_MAX,
     select: { id: true, wiki: true, key: true, revId: true, excluded: true, excludedWhy: true },
   });
-  const verdict = new Map<number, string>(); // row id → why it does not count ('' = counts)
+  const verdict = new Map<number, string>();
   for (const wiki of new Set(rows.map((r) => r.wiki))) {
     const revs = rows.filter((r) => r.wiki === wiki && r.revId);
     for (let i = 0; i < revs.length; i += 50) {
       const part = revs.slice(i, i + 50);
       let data: Loose;
-      try { data = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', revids: part.map((r) => r.revId).join('|'), rvprop: 'ids|tags|sha1' }); } catch { continue; } // next time
+      try { data = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', revids: part.map((r) => r.revId).join('|'), rvprop: 'ids|tags|sha1' }); } catch { continue; }
       const seen = new Map<number, Loose>();
       for (const pg of (data.query?.pages || []) as Loose[]) for (const r of (pg.revisions || []) as Loose[]) seen.set(Number(r.revid), r);
       const bad = new Set(Object.keys(data.query?.badrevids || {}).map(Number));
@@ -280,11 +250,9 @@ async function joinTaggers({ contest, settings, names }: { contest: Loose; setti
   }
 }
 
-// Which found contributions count in totals and rankings (here and in series/edition totals): not reverted or deleted.
 export const COUNTED = { excluded: false };
 export const COUNTED_SQL = Prisma.sql` AND excluded = 0`;
 
-// Totals for the tracking page; wiki limits to one wiki of the event.
 export async function summary(contestId: number, { wiki }: { wiki?: string | null } = {}) {
   const where = { contestId, ...COUNTED, ...(wiki && { wiki }) };
   const [totals, newPages, bySource, byWiki, recent, [people]] = await Promise.all([
@@ -309,8 +277,6 @@ export async function summary(contestId: number, { wiki }: { wiki?: string | nul
   };
 }
 
-// The whole ranking of contributors, a page at a time: edits, bytes added (positive changes), net bytes, new pages.
-// place is the rank by the chosen measure (edits when sorted by name), the same with or without a name search.
 export const RANK_SORTS: Record<string, string> = { edits: 'edits', added: 'added', net: 'net', newPages: 'newPages', username: 'username' };
 export const RANK_PER = 50;
 export async function ranking(contestId: number, { wiki = null, sort = 'edits', dir = '', page = 1, q = '' }: { wiki?: string | null; sort?: string; dir?: string; page?: number; q?: string } = {}) {
@@ -340,8 +306,6 @@ export async function ranking(contestId: number, { wiki = null, sort = 'edits', 
   };
 }
 
-// Every contribution found for the event (or one wiki of it), counted or not, in the order found, read in batches so
-// a big event never sits in memory at once.
 export async function* allContributions(contestId: number, { wiki = null, batch = 2000 }: { wiki?: string | null; batch?: number } = {}) {
   let after = 0;
   for (;;) {
@@ -356,10 +320,7 @@ export async function* allContributions(contestId: number, { wiki = null, batch 
   }
 }
 
-// Opening the tracking page brings it up to now: what is new since the last check is read first (at most once a
-// minute per event; two people opening it at once share one read).
 const reading = new Map<number, Promise<{ added: number; errors: string[] }>>();
-// A read that failed is tried again on opening the page only after a while (not by every visitor).
 const failedAt = new Map<number, number>();
 export function upToNow({ contest, settings, eventWikis }: { contest: Loose; settings: Loose; eventWikis: Loose[] }) {
   const t = enabledFor(settings);

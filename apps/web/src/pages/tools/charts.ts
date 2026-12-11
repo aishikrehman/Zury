@@ -1,5 +1,3 @@
-// Charts put in as HTML ([data-chart] with its spec as JSON), drawn with ApexCharts and Zury's defaults
-//. drawCharts(root) draws those in root not drawn yet; ApexCharts is fetched once.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { text } from '@/lib/shell';
 

@@ -1,7 +1,3 @@
-// One's own certificate in an event:
-// GET /api/events/:id/certificate (?as=reviewer|organizer|sessions, ?user=Name for superusers and Zury
-// administrators) is the page's data, or { redirect, warning } when there is none yet;
-// GET /api/events/:id/certificate.svg is the certificate itself, served so that nothing in it can run.
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { prisma } from '@zury/db';
 import { HttpError, forbidden } from '../../auth';
@@ -13,7 +9,6 @@ import { helpersFor } from '../review';
 const KIND_OF: Record<string, string> = { reviewer: 'j', organizer: 'o', sessions: 's' };
 const AS_OF: Record<string, string> = { j: 'reviewer', o: 'organizer', s: 'sessions' };
 
-// A certificate opens only for its owner, superusers and Zury administrators (they add ?user=Name).
 const staff = (req: PReq) => ((req.subject && req.subject.user && req.subject.user.globalRoles) || []).some((r: Loose) => ['superuser', 'platform-admin'].includes(r.role));
 async function whose(req: PReq): Promise<Loose | null | undefined> {
   const name = String(req.query.user || '').trim();
@@ -21,7 +16,6 @@ async function whose(req: PReq): Promise<Loose | null | undefined> {
   if (!staff(req)) return null;
   return (await prisma.user.findUnique({ where: { username: name }, select: { id: true, username: true } })) || undefined;
 }
-// The certificate's own address part: ?as= for other kinds, ?user= when it is someone else's, the wiki part.
 function query(kind: string, person: Loose, req: PReq, c: EventContext): string {
   const q = new URLSearchParams();
   if (AS_OF[kind]) q.set('as', AS_OF[kind]);

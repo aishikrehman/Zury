@@ -1,6 +1,3 @@
-// Recognition for the organizers: who qualifies (earned, holders), publishing, posting the wiki medals, the wiki-medal text,
-// sample details for previews, and the placeholders the tool lists. The rest (IDs, designs, filling and drawing
-// a design) is lib/event-part/certificate.ts, used as it is.
 import { prisma } from '@zury/db';
 import { audit, eventTypes } from '@zury/core';
 import * as base from '../event-part/certificate';
@@ -16,7 +13,6 @@ export const TYPES: string[] = b.TYPES;
 export const FILTERS: string[] = b.FILTERS;
 export const { idFor, verifyUrl, origin, loadContest, issued, designFor, values, render, defaultSvg, sanitize, list } = b;
 
-// Grouped for the tool's chips: the person, the event, the results, the certificate.
 export const PLACEHOLDER_GROUPS: Record<string, string[]> = {
   person: ['NAME', 'NAME_EN', 'USERNAME', 'ROLE', 'AVATAR', 'USER_PAGE_URL', 'HOME_WIKI', 'WIKI_SINCE', 'WIKI_YEARS', 'GLOBAL_EDITS'],
   event: ['EVENT', 'EDITION', 'SERIES', 'COMMUNITY', 'EVENT_DATES', 'START_DATE', 'END_DATE', 'YEAR', 'DAYS', 'WIKI', 'EVENT_LANGUAGE', 'TIMEZONE', 'EVENT_URL', 'EVENT_LOGO', 'EVENT_BANNER'],
@@ -25,7 +21,6 @@ export const PLACEHOLDER_GROUPS: Record<string, string[]> = {
 };
 export const PLACEHOLDERS = Object.values(PLACEHOLDER_GROUPS).flat();
 
-// Medal wikitext is kept as it is, only limited in size.
 export function cleanWiki(text: unknown): string {
   const s = String(text || '').replace(/\r\n/g, '\n').trim();
   if (!s) throw new Error('Write the medal text.');
@@ -33,7 +28,6 @@ export function cleanWiki(text: unknown): string {
   return s;
 }
 
-// A wiki medal: the wikitext with the details in it (each kept as plain text, never as markup).
 export function renderWiki(text: string, vals: Loose): string {
   const plain = (v: unknown) => {
     const x = String(v == null ? '' : v);
@@ -42,7 +36,6 @@ export function renderWiki(text: string, vals: Loose): string {
   return b.fill(text, vals, { wrap: plain, keepUnknown: true });
 }
 
-// Sample details for previewing a design.
 export function sample(contest: Loose, user: Loose | null, audience: string): Loose {
   const letter = ({ reviewer: 'j', organizer: 'o' } as Record<string, string>)[audience] || 'p';
   return {
@@ -54,17 +47,13 @@ export function sample(contest: Loose, user: Loose | null, audience: string): Lo
   };
 }
 
-// ── Who qualifies, and giving certificates out ──────────────────────────────
 
 function details(m: Loose | undefined): Loose {
   try { return JSON.parse((m && m.details) || '{}'); } catch { return {}; }
 }
 
-// One's place in the event by accepted words or accepted entries (as the event counts results); people with
-// the same figure share a place. Kept a few seconds per event while publishing.
 const boards = new Map<number, { at: number; rows: { id: number; s: number }[] }>();
 async function placeOf(contest: Loose, userId: number): Promise<number | null> {
-  // Once the results are published with a kept copy, one's place is the published one.
   const pub = await publishedBoard(contest, contest.settings || null, null).catch(() => null);
   if (pub) {
     boards.set(contest.id, { at: 0, rows: pub.map((r) => ({ id: r.participantId, s: -r.rank })) });
@@ -84,7 +73,6 @@ async function placeOf(contest: Loose, userId: number): Promise<number | null> {
 }
 const minSessions = (contest: Loose) => Number(eventTypes.readTypeConfig(contest.type, contest.settings && contest.settings.typeConfig).minSessionsForCertificate) || 0;
 
-/** Whether one person qualifies today for a certificate of one kind, with the figures. */
 export async function earned(contest: Loose, user: Loose, kind: string): Promise<Loose> {
   const out = { kind: KINDS[kind], letter: kind, contest, user };
   if (!contest || contest.deletedAt || !user) return { ...out, ok: false, reason: 'gone' };
@@ -106,7 +94,6 @@ export async function earned(contest: Loose, user: Loose, kind: string): Promise
     if (!member.some((m) => m.role === 'organizer')) return { ...out, ok: false, reason: 'notEarned' };
     return { ...out, ok: true, facts };
   }
-  // Participants: the event's minimum of accepted entries.
   const need = contest.settings ? contest.settings.certificateMin : 1;
   const rows = await prisma.submission.groupBy({ by: ['kind'], where: { contestId: contest.id, participantId: user.id, status: 'approved' }, _count: { _all: true }, _sum: { wordCount: true } });
   const accepted = rows.reduce((a, r) => a + r._count._all, 0);
@@ -129,7 +116,6 @@ export async function earned(contest: Loose, user: Loose, kind: string): Promise
 }
 
 export interface Holder { kind: string; user: { id: number; username: string; uiPrefs: string | null }; facts: Loose }
-/** Everyone who qualifies today, by kind. */
 export async function holders(contest: Loose): Promise<Holder[]> {
   const out: Holder[] = [];
   const users = new Map<number, Holder['user']>();
@@ -158,7 +144,6 @@ export async function holders(contest: Loose): Promise<Holder[]> {
   return out;
 }
 
-/** Publishing: everyone who qualifies now gets a certificate (those who have one keep theirs). Returns the new ones. */
 export async function publish({ contest, actor }: { contest: Loose; actor: Loose }): Promise<Holder[]> {
   const all = await holders(contest);
   const have = new Set((await prisma.certificateIssue.findMany({ where: { contestId: contest.id }, select: { userId: true, kind: true } })).map((r) => r.userId + ':' + r.kind));
@@ -171,8 +156,6 @@ export async function publish({ contest, actor }: { contest: Loose; actor: Loose
   return fresh;
 }
 
-// Posts the medal on each certificate holder's talk page with the organizer's login, a batch at a time; each
-// certificate remembers whether its medal went out (or why not). One run per event at a time.
 const medalsBusy = new Set<number>();
 export interface MedalsResult { sent: number; failed: { username: string; error: string }[]; none: number; left: number }
 export async function sendMedals(opts: { contest: Loose; actor: Loose; accessToken: unknown; site: string; t?: (s: string, v?: Loose) => string; limit?: number }): Promise<MedalsResult> {

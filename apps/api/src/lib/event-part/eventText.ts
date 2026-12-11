@@ -1,5 +1,3 @@
-// On submit: the event's texts go on the wiki with the participant's own login.
-// Talk page: at the very top. Article: above the first category (or at the end).
 import { prisma } from '@zury/db';
 import { userApi } from '../../oauth';
 
@@ -28,8 +26,6 @@ async function categoryNames(wiki: string, token: Token): Promise<string[]> {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// What Zury itself put on the wiki for an entry, kept with it (metadata "placed"): only that text, exactly,
-// may be taken off again later.
 async function recordPlaced(id: number | undefined, key: 'talk' | 'article', text: string, rev: unknown): Promise<void> {
   if (!id) return;
   const row = await prisma.submission.findUnique({ where: { id }, select: { metadata: true } });
@@ -69,8 +65,6 @@ export async function addTexts({ token, submission, talkText, articleText, summa
   }
 }
 
-// The text cut out where it stands on line(s) of its own (the top of the page included), never from
-// inside other content; null when it stands nowhere like that.
 export function cutOwnLines(text: string, needle: string): string | null {
   if (!needle) return null;
   for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
@@ -83,9 +77,6 @@ export function cutOwnLines(text: string, needle: string): string | null {
   return null;
 }
 
-// When the entry leaves the event: what Zury recorded putting there comes off again (only that exact text,
-// only where it stands on its own lines), with the login of whoever took the entry out. Which of the two
-// to take is the caller's (a text another entry still needs stays). Text changed since, or a subst:, stays.
 export async function removeTexts({ token, submission, talk, article, summary }: { token: unknown; submission: Loose; talk?: string; article?: string; summary: string }): Promise<void> {
   if (!token || submission.entryType !== 'article') return;
   const tk = token as Token;
@@ -104,7 +95,6 @@ export async function removeTexts({ token, submission, talk, article, summary }:
   }
 }
 
-// The summary: what organizers wrote in "Edit summary", else the event's name and link.
 export function summaryFor({ settings, contest, url }: { settings: Loose; contest: Loose; url: string }): string {
   const own = String(settings.editSummary || '').trim() || jsonList(settings.trackHashtags).map((h) => `#${h}`).join(' ').trim();
   return own || `${contest.title} — ${url}`;

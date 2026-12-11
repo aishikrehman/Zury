@@ -1,7 +1,3 @@
-// Mass messages from organizers to people chosen by a list (participants, those with no entries, reviewers
-// with work waiting, last edition's people who did not come back, …), sent as a Zury notification, a
-// talk-page section or Special:EmailUser with the organizer's own login, or a MassMessage list page.
-// People who asked for no mass messages are left out of wiki messages.
 import { prisma } from '@zury/db';
 import { audit, notification, wikiApi, urls } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -11,21 +7,18 @@ import { compareWithPrevious } from '../event-public/statistics';
 
 export const METHODS: Record<string, string> = { massmessage: 'MassMessage bot', bell: 'Zury notification', talk: 'Talk page', email: 'Email' };
 export const AUDIENCES: Record<string, string> = { participant: 'Participants', nosubmit: 'Participants with no entries', waiting: 'Reviewers with entries waiting', lapsed: 'Took part last time, not this time', jury: 'Reviewers', organizer: 'Organizers' };
-export const MAX_RECIPIENTS = 200; // one by one with the organizer's login
-const MAX_LIST = 5000; // notifications and MassMessage lists
+export const MAX_RECIPIENTS = 200;
+const MAX_LIST = 5000;
 const optedOut = (u: Loose) => { try { return !!JSON.parse(u.uiPrefs || '{}').noMass; } catch { return false; } };
 
 export class MessageError extends Error {}
 
-// id is null for someone who never signed in to Zury (the mass-message tool lists them too).
 export interface Person { id: number | null; username: string; homeWiki: string | null; uiPrefs: string | null; wiki: string }
 
-/** People to message: wiki limits to that wiki's participants and staff; usernames narrows further. */
 export async function recipients({ contestId, audience, wiki, usernames = [] }: { contestId: number; audience: string; wiki?: string | null; usernames?: string[] }): Promise<Person[]> {
   if (!AUDIENCES[audience]) throw new MessageError('Choose who to message.');
   const wanted = new Set(usernames.map((u) => u.trim().toLowerCase()).filter(Boolean));
   if (audience === 'lapsed') {
-    // Last time's people are the whole event's, not one wiki's.
     if (wiki) throw new MessageError('Only the whole event’s organizers can message last time’s participants.');
     const contest = await prisma.contest.findUnique({ where: { id: contestId } });
     const cmp: Loose | null = contest ? await compareWithPrevious(contest) : null;
@@ -47,7 +40,7 @@ export async function recipients({ contestId, audience, wiki, usernames = [] }: 
     include: { user: { select: { id: true, username: true, homeWiki: true, uiPrefs: true } } },
     orderBy: { user: { username: 'asc' } },
   });
-  const seen = new Map<number, Person>(); // by user id
+  const seen = new Map<number, Person>();
   for (const m of rows) {
     if (wanted.size && !wanted.has(m.user.username.toLowerCase())) continue;
     if (!seen.has(m.user.id)) seen.set(m.user.id, { ...m.user, wiki: m.wiki });
@@ -64,7 +57,6 @@ async function csrfToken(wiki: string, token: Token): Promise<string> {
   return value;
 }
 
-// The person's rights on that wiki, read from the wiki (kept 10 minutes).
 const rightsKept = new Map<string, { at: number; ok: boolean }>();
 export async function canMassMessage(username: string | null | undefined, wiki: string | null | undefined): Promise<boolean> {
   if (!username || !wiki) return false;
@@ -79,7 +71,6 @@ export async function canMassMessage(username: string | null | undefined, wiki: 
 
 export interface Result { sent: number; failed: { username: string; error: string }[]; bot?: boolean; list?: { title: string; people: number; pageUrl: string; sendUrl: string; why: string } | null }
 
-// One run per event at a time: a second click while posts are going out posts nothing.
 const busy = new Set<string>();
 export async function send(opts: { actor: Loose; accessToken: Token | null | undefined; contest: Loose; method: string; subject: string; body: string; people: Person[]; fallbackWiki: string }): Promise<Result> {
   const key = opts.contest ? 'c' + opts.contest.id : 'u' + (opts.actor && opts.actor.id);
@@ -132,8 +123,6 @@ async function sendNow({ actor, accessToken, contest, method, subject, body, peo
   return { sent, failed };
 }
 
-// MassMessage only sends to a list page: the recipients are written to one fixed page and sent at once.
-// If the API refuses, the Special:MassMessage link is given.
 const MASS_LIST_PAGE = 'Project:Zury/MassMessage';
 async function massList({ actor, accessToken, contest, subject, body, people, wiki }: { actor: Loose; accessToken: Token; contest: Loose; subject: string; body: string; people: Person[]; wiki: string }): Promise<Result> {
   if (people.length > MAX_LIST) throw new MessageError('At most 5000 people at a time.');

@@ -1,10 +1,3 @@
-// A confirmed import runs in the background, in this API process (the importer's services live here, not in
-// the worker), one per event at a time. Each part of STEP rows goes through the same check and save as the
-// preview (import.ts), and the progress is kept in SiteSetting so the page can show it after leaving and
-// coming back:
-//   import:c<id>        the run: { status, total, done, added, skipped, failed, reviewed, … }
-//   import:c<id>:f<n>   the rows that did not come in, with why, in parts that fit a TEXT column.
-// A run that stops with the process (a restart) is shown as interrupted; what it saved stays saved.
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@zury/db';
 import { audit, submission as subSvc, wikiApi } from '@zury/core';
@@ -12,10 +5,10 @@ import type { Loose } from '@zury/core';
 import * as I from './import';
 import { ReadError } from '../tools/tracking';
 
-const STEP = 50; // the entry checker's own batch
-const PART_BYTES = 60000; // below TEXT's 65535
-const STALE_MS = 3 * 60 * 1000; // another process's run with no word for this long has stopped
-const BOOT = randomUUID(); // this process
+const STEP = 50;
+const PART_BYTES = 60000;
+const STALE_MS = 3 * 60 * 1000;
+const BOOT = randomUUID();
 
 export type JobStatus = 'running' | 'done' | 'failed' | 'interrupted';
 export interface JobState {
@@ -35,7 +28,6 @@ export interface JobState {
   parts: number;
   error?: string;
 }
-/** A row that did not come in: its place in the source (1 = first), what it said, and why. */
 export interface NotImported { n: number; entry: string; outcome: 'skipped' | 'failed'; reasons: string[] }
 
 const keyOf = (contestId: number) => `import:c${contestId}`;
@@ -46,7 +38,6 @@ async function put(key: string, value: string) {
   await prisma.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
 
-/** The event's last import as the page shows it, or null; a run whose process is gone is interrupted. */
 export async function status(contestId: number): Promise<JobState | null> {
   const row = await prisma.siteSetting.findUnique({ where: { key: keyOf(contestId) } });
   if (!row) return null;
@@ -60,7 +51,6 @@ function alive(contestId: number, s: JobState) {
   return Date.now() - new Date(s.beat).getTime() < STALE_MS;
 }
 
-/** The rows of the event's last import that did not come in. */
 export async function notImported(contestId: number): Promise<NotImported[]> {
   const s = await status(contestId);
   if (!s || !s.parts) return [];
@@ -68,23 +58,19 @@ export async function notImported(contestId: number): Promise<NotImported[]> {
   const rows = await prisma.siteSetting.findMany({ where: { key: { in: keys } } });
   const byKey = new Map(rows.map((r) => [r.key, r.value]));
   const out: NotImported[] = [];
-  for (const k of keys) { try { out.push(...(JSON.parse(byKey.get(k) || '[]') as NotImported[])); } catch { /* a part lost */ } }
+  for (const k of keys) { try { out.push(...(JSON.parse(byKey.get(k) || '[]') as NotImported[])); } catch {} }
   return out;
 }
 
 const messageOf = (e: unknown) => String((e as Error)?.message || e || '').split('\n')[0].trim().slice(0, 300) || 'Could not be imported.';
 const known = (e: unknown) => e instanceof I.ImportError || e instanceof subSvc.SubmissionError || e instanceof wikiApi.WikiApiError || e instanceof ReadError;
 
-/**
- * Starts the import of these rows (already read from the source) and answers at once with the run's state.
- * Refused (ImportError) while the event has one running.
- */
 export async function start({ ctx, actor, rows, source }: { ctx: I.Ctx; actor: Loose; rows: I.Row[]; source: string }): Promise<JobState> {
   const id = ctx.contest.id as number;
   if (!rows.length) throw new I.ImportError('Nothing to import: no titles were found.');
   if (rows.length > I.MAX_ROWS) throw new I.ImportError('At most 20000 entries in one import.');
   if (running.has(id)) throw new I.ImportError('An import is already running for this event. Wait until it finishes.');
-  running.add(id); // before any wait, so a second click in this process is refused
+  running.add(id);
   try {
     const last = await status(id);
     if (last && last.status === 'running') throw new I.ImportError('An import is already running for this event. Wait until it finishes.');
@@ -104,10 +90,9 @@ async function run({ ctx, actor, rows, source, state }: { ctx: I.Ctx; actor: Loo
   const id = ctx.contest.id as number;
   const seen = new Set<string>();
   const people = new Map<string, Loose | null>();
-  // The rows that did not come in, in parts of at most PART_BYTES; only the last part changes.
   const parts: NotImported[][] = [];
   let bytes = 0;
-  let from = 0; // the first part not written since it last changed
+  let from = 0;
   const miss = (n: number, entry: string, outcome: NotImported['outcome'], reasons: string[]) => {
     const r: NotImported = { n, entry: String(entry || '').slice(0, 500), outcome, reasons: (reasons.length ? reasons : ['Could not be imported.']).map((x) => String(x).slice(0, 500)) };
     const size = Buffer.byteLength(JSON.stringify(r), 'utf8') + 1;

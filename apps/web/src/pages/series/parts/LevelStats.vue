@@ -9,7 +9,6 @@ import { t, fmt, statusOf, badgeOf } from '../srcKit';
 
 const props = withDefaults(defineProps<{ totals: any; rows: any[]; wikiRows?: any[]; topPeople?: any[]; rowTitle: string; chartTitle: string; tiles?: boolean; wikiName: (db: string) => string }>(), { tiles: true, wikiRows: () => [], topPeople: () => [] });
 const TILES = computed(() => [[t('Participants'), props.totals.participants, 'users'], [t('Entries'), props.totals.entries, 'files'], [t('Approved'), props.totals.approved, 'circle-check'], [t('Words accepted'), props.totals.approvedWords, 'align-justified'], [t('Wikis'), (props.totals.wikis || []).length, 'world']] as [string, number, string][]);
-// Tracked contributions of the events (only when one of them tracks them).
 const CONTRIB = computed(() => { const c = props.totals.contributions; return c ? [[t('Edits'), c.edits, 'edit'], [t('Bytes added'), c.added, 'plus'], [t('New pages'), c.newPages, 'file-plus'], [t('Contributors'), c.contributors, 'user-edit']] as [string, number, string][] : []; });
 const chartRows = computed(() => [...props.rows].reverse());
 const perRow = computed(() => ({ type: 'bar', horizontal: chartRows.value.length > 6, height: chartRows.value.length > 6 ? Math.max(240, chartRows.value.length * 30 + 60) : 260, legend: true, series: [{ name: t('Entries'), data: chartRows.value.map((r) => r.stats.entries) }, { name: t('Approved'), data: chartRows.value.map((r) => r.stats.approved) }], labels: chartRows.value.map((r) => r.label), colors: ['primary', 'green'] }));

@@ -15,7 +15,6 @@ import AccountHeader from './AccountHeader.vue';
 import PillSelect from '@/components/PillSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 
-// Own profile: in the account frame (Profile / Dashboard / Settings); an administrator looking: a plain page.
 const Frame: FunctionalComponent<{ own: boolean }> = (props, { slots }) => (props.own
   ? h(AccountHeader, { tab: 'profile' }, slots)
   : h('div', { class: 'page-body' }, h('div', { class: 'container-xl' }, h('div', { class: 'row g-4 z-prof-layout' }, [
@@ -29,7 +28,6 @@ const tn = (one: string, other: string, n: number, v?: Record<string, unknown>) 
 const fmt = (n: unknown) => text.value.formatNumber(n);
 const fd = (d: unknown, tz?: string | null) => text.value.formatDate(d, tz || undefined);
 const P = shallowRef<Record<string, any> | null>(null);
-// One's own Busy now switch: the badge follows it in place.
 const setBusy = (b: unknown) => { P.value = { ...P.value!, busy: b }; };
 const missing = shallowRef(false);
 let loaded = '';
@@ -60,7 +58,6 @@ const groups = computed(() => (P.value ? [
   { key: 'participated', heading: t('Participated'), items: P.value.participated as any[] },
 ] : []));
 const pick = computed(() => (show.value ? groups.value.find((g) => g.key === show.value)! : (groups.value.find((g) => g.items.length) || groups.value[0])));
-// The events filter (as on the Events page): search, status, type, wiki, series, sort; kept in the address, applied in place.
 const qs = (k: string) => (typeof route.query[k] === 'string' ? String(route.query[k]) : '');
 const F = computed(() => ({ type: qs('type'), wiki: qs('wiki'), series: qs('series'), q: qs('q').trim().toLowerCase(), sort: ['oldest', 'title'].includes(qs('sort')) ? qs('sort') : 'newest' }));
 const uniq = (xs: unknown[]) => [...new Set(xs.filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b));
@@ -79,7 +76,6 @@ const list = computed(() => {
 const allIds = computed(() => new Set(groups.value.flatMap((g) => g.items.map((c) => c.id))));
 const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null && v !== 'all' && v !== 'newest')) as Record<string, string>;
 const q = (o: { show?: string; when?: string }) => ({ path: route.path, query: clean({ ...route.query, show: o.show || pick.value!.key, when: o.when ?? when.value }) });
-// In place: the address changes, nothing reloads and no history entry per keystroke.
 const setF = (patch: Record<string, string>) => router.replace({ path: route.path, query: clean({ ...route.query, show: pick.value!.key, ...patch }), hash: '' });
 const qText = ref(qs('q'));
 let qTimer: ReturnType<typeof setTimeout> | undefined;
@@ -104,7 +100,6 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 const mine = (id: number) => (P.value!.mine[id] || { entries: 0, accepted: 0, reviews: 0 }) as { entries: number; accepted: number; reviews: number };
 const away = computed(() => P.value?.user.lastLoginAt === null);
 const avatarLabel = computed(() => (away.value ? t('{name} · has not logged in to Zury yet', { name: P.value!.user.username }) : P.value!.user.username));
-// Several wikis as a count, the names on hover; one by name.
 const wikisOf = (r: any) => (r.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', r.wikis.length) : r.wikis[0] || '');
 </script>
 

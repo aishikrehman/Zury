@@ -1,4 +1,3 @@
-// An event's statistics page.
 import { prisma } from '@zury/db';
 import { config } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -6,12 +5,10 @@ import { notFound, type Loose } from './common';
 import { eventStats, statsPrivacy } from './stats';
 import { hostOf } from './front';
 
-/** Not hidden, and public statistics or the right to see them. */
 export const canSeeStats = (c: EventContext) => !c.hiddenNow && (!!c.settings.publicStatisticsEnabled || c.permissions.has('viewStatistics'));
 
 const when = (e: Loose) => (e.startDate ? new Date(e.startDate).getTime() : 0) || (e.year ? Date.UTC(e.year, 0, 1) : 0) || Number.parseInt(e.slug, 10) || 0;
 
-/** This event against the same event of the edition before. */
 export async function compareWithPrevious(contest: Loose) {
   if (!contest.editionId) return null;
   const ed = await prisma.edition.findUnique({ where: { id: contest.editionId }, select: { id: true, seriesId: true, startDate: true, year: true, slug: true, identifier: true } });
@@ -61,7 +58,6 @@ export async function statisticsModel(c: EventContext): Promise<Loose> {
   };
 }
 
-// ---- Impact: what accepted articles did afterwards (readers; women and men among the biographies).
 const KEEP_MS = 6 * 3600 * 1000;
 const cache = new Map<string, { at: number; data: Loose }>();
 const get = (url: string): Promise<Loose | null> => fetch(url, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);

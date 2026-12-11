@@ -1,5 +1,3 @@
-// How an event looks in lists and its header: its project's colour, icon and logo, the labels of its
-// type and status, add-to-calendar links, and wiki names in the page's language.
 import { prisma } from '@zury/db';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -26,7 +24,6 @@ export function projectKey(dbname = ''): string {
   return dbname.endsWith('wiki') ? 'wikipedia' : 'wikimedia';
 }
 
-/** An event's project: the one all its wikis share, or Wikimedia when they differ. */
 export function eventProject(c: { wikis?: Loose[] | null; primaryWiki?: string | null }) {
   const dbs = c.wikis && c.wikis.length ? c.wikis.map((w) => w.wiki) : [c.primaryWiki];
   const keys = [...new Set(dbs.filter(Boolean).map((d) => projectKey(d as string)))];
@@ -62,7 +59,6 @@ export const CONTEST_STATUSES: Record<string, { label: string; badge: string }> 
 };
 
 const stamp = (d: unknown) => new Date(d as string).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-/** Add-to-calendar links (Google, Outlook) for an event with dates; site: this server's own address. */
 export function calLinks(c: Loose, site: string): { google: string; outlook: string } | null {
   if (!c.startDate || !c.endDate) return null;
   const url = `${site}${c.path || ''}`;
@@ -73,7 +69,6 @@ export function calLinks(c: Loose, site: string): { google: string; outlook: str
   };
 }
 
-// The wikis' names from the stored site matrix, kept ten minutes.
 let memo: { at: number; wikis: Map<string, { name: string; localName: string }> } | null = null;
 async function wikiMap() {
   if (memo && Date.now() - memo.at < 10 * 60 * 1000) return memo.wikis;
@@ -82,7 +77,6 @@ async function wikiMap() {
   return memo.wikis;
 }
 
-/** wikiLocal(db): in the interface language, the English name in English, else the wiki's own name. */
 export async function wikiLocalFor(lang: string): Promise<(db: string | null | undefined) => string> {
   const m = await wikiMap();
   return (db) => {

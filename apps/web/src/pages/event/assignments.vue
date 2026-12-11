@@ -25,7 +25,6 @@ const base = props.event.base as string;
 const needs = (e: any) => d.value.overview.required - e.assignees.length;
 const pct = (j: any) => (j.assigned ? Math.round((j.reviewed / j.assigned) * 100) : 0);
 const inactive = (j: any) => j.remaining && (!j.lastAt || Date.now() - new Date(j.lastAt).getTime() > 7 * 864e5);
-// Reviewers who could still take this entry: not on it yet, and reviewing its wiki.
 const free = (e: any) => { const on = e.assignees.map((a: any) => a.jurorId); return d.value.overview.jurors.filter((j: any) => !on.includes(j.id) && (j.wikis.includes('') || j.wikis.includes(e.wiki))); };
 
 async function load() {
@@ -36,8 +35,6 @@ async function load() {
     if (box.value) initPickers(box.value);
   } catch (e) { failed.value = e instanceof ApiError ? e.message : 'Could not load.'; }
 }
-// Sharing out, rebalancing and reassigning first answer with a preview (nothing saved yet); Confirm sends the
-// preview's token back and the same plan is saved. If things changed meanwhile, the new preview comes instead.
 const pv = ref<any | null>(null);
 const pvBox = ref<HTMLElement | null>(null);
 const pvBusy = ref(false);
@@ -53,13 +50,11 @@ const REASONS: Record<string, string> = {
   tooFew: 'Not enough reviewers for the reviews needed',
 };
 const PV_TITLE: Record<string, string> = { distribute: 'Preview: share out', rebalance: 'Preview: rebalance', reassign: 'Preview: from the inactive', overdue: 'Preview: overdue entries' };
-// An entry's overdue assignment (one not reviewed past its due time), which can go to another reviewer.
 const late = (e: any) => e.assignees.find((a: any) => a.overdue);
 const overdueAll = () => d.value.overview.jurors.reduce((n: number, j: any) => n + (j.overdue || 0), 0);
 const busyTitle = (b: any) => (b && b.until ? t('Busy until {when}', { when: text.value.formatDate(b.until) }) : t('Busy now'));
 async function showPreview(p: any) {
   pv.value = p;
-  // A menu the preview came from closes.
   box.value?.querySelectorAll<HTMLElement>('.dropdown-menu.show').forEach((m) => m.parentElement?.querySelector<HTMLElement>('[data-bs-toggle="dropdown"]')?.click());
   await nextTick();
   pvBox.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -98,15 +93,12 @@ onMounted(() => { setTitle(`Assignments — ${props.event.contest.title}`); void
       <div class="h3 m-0">{{ t('Assignments') }}</div>
       <div class="text-secondary small">{{ tn('{n} review needed per entry', '{n} reviews needed per entry', d.overview.required) }}</div>
     </div>
-    <!-- Who reviews which entry: anyone (assignment off), or only those given it (by hand, or shared out
-         equally as entries come). The same setting as in Configuration. -->
     <form v-if="!d.wikiScope" method="post" :action="`${base}/assignments/mode`" class="z-seg z-assign-mode" role="group" :aria-label="t('Who reviews which entry')">
       <input type="hidden" name="_csrf" :value="shell.csrfToken">
       <button type="submit" name="mode" value="open" :class="d.assignMode === 'open' ? 'is-on' : ''" :title="t('Any reviewer of the wiki')" :data-confirm="d.assignMode !== 'open' && d.openAssignments ? t('Turn assignment off? {n} assignments not yet reviewed will be cancelled.', { n: d.openAssignments }) : undefined"><i class="ti ti-users"></i>{{ t('Off') }}</button>
       <button type="submit" name="mode" value="equal" :class="['equal', 'fixed'].includes(d.assignMode) ? 'is-on' : ''" :title="t('Shared out equally, automatically')"><i class="ti ti-arrows-split"></i>{{ t('Automatic') }}</button>
       <button type="submit" name="mode" value="assigned" :class="d.assignMode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')"><i class="ti ti-hand-finger"></i>{{ t('Manual') }}</button>
     </form>
-    <!-- Rebalance: proportional, equal, or only the entries of reviewers who have not reviewed for some days. -->
     <div class="dropdown ms-auto">
       <button class="btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" :disabled="d.overview.jurors.length <= 1" :title="t('Rebalance')"><i class="ti ti-scale me-1"></i>{{ t('Rebalance') }}<i class="ti ti-chevron-down ms-1"></i></button>
       <div class="dropdown-menu dropdown-menu-end">
@@ -137,8 +129,6 @@ onMounted(() => { setTitle(`Assignments — ${props.event.contest.title}`); void
     </form>
   </div>
 
-  <!-- The preview: who would get how many, which entries would still lack reviewers and why, and the
-       conflicts of interest that kept entries from someone. Nothing is saved until Confirm. -->
   <div v-if="pv" ref="pvBox" class="card mb-3" id="assign-preview">
     <div class="card-header">
       <h3 class="card-title"><i class="ti ti-eye me-2"></i>{{ t(PV_TITLE[pv.kind]) }}</h3>
@@ -261,7 +251,6 @@ onMounted(() => { setTitle(`Assignments — ${props.event.contest.title}`); void
               </div>
             </td>
             <td>
-              <!-- With an overdue reviewer, the entry goes from them to the one chosen; else the one chosen is added. -->
               <form v-if="free(e).length && late(e)" method="post" :action="`${base}/assignments/${late(e).id}/move`" class="z-assign-pick">
                 <input type="hidden" name="_csrf" :value="shell.csrfToken">
                 <select name="jurorId" class="form-select form-select-sm" :aria-label="t('Give to another reviewer')">
@@ -284,7 +273,6 @@ onMounted(() => { setTitle(`Assignments — ${props.event.contest.title}`); void
     </div>
   </div>
 
-  <!-- Conflicts of interest: a reviewer never gets, nor sees in the queue, this participant's entries. -->
   <div :key="`coi${gen}`" class="card mt-3" id="conflicts">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-user-x me-2"></i>{{ t('Conflicts of interest') }}</h3></div>
     <div class="card-body">

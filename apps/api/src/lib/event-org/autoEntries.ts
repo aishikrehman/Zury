@@ -1,24 +1,10 @@
-// Article events (writing contests, edit-a-thons) that make their entries by themselves ("Entries by themselves" in the
-// settings, typeConfig.autoEntries): an article edited with the event's hashtag in the summary, or put in one of the
-// event's categories, comes in as a participant's entry, checked and saved like any submission (one entry per article).
-// It works from what contribution tracking (tracking.ts) has found, after each read: every 15 minutes, on opening the
-// tracking page and on "check now". Only while submissions are open.
-// Whose entry: a hashtag edit is the editor's; a new article (created during the event) is always its creator's;
-// an article put in a category is its creator's. Only active participants get entries (in a hashtag-only event,
-// whoever used the hashtag has been made a participant by tracking first); nobody blocked from the event or barred on
-// Wikimedia (as on the submit page).
-// A find that may still become an entry later (its person is not a participant yet, a rule failed, the wiki could not
-// be read) waits on a short list and is looked at again on later runs, until the submissions close.
 import { prisma } from '@zury/db';
 import { wikiApi, effective, eventTypes, participation, submission as subSvc, submissionRules, membership, rounds, audit, banCheck } from '@zury/core';
 import type { Loose } from '@zury/core';
 
 export const TYPES = ['writing', 'editathon'];
-// Contributions looked at per run (the rest next time).
 const PER_RUN = 300;
-// Where the last run stopped: the id of the last contribution settled (SiteSetting).
 const AFTER = 'autoEntries.after.';
-// Finds to look at again (SiteSetting, JSON): at most RETRY_MAX kept, RETRY_PER_RUN of them looked at per run.
 const RETRY = 'autoEntries.retry.';
 const RETRY_MAX = 500;
 const RETRY_PER_RUN = 50;
@@ -28,7 +14,6 @@ const jsonList = (v: unknown): string[] => {
 };
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** On for this event: an article event, switched on, with a hashtag or a category, whose entries are not taken from Fountain or Feather. */
 export function isOn(contest: Loose, settings: Loose): boolean {
   if (!contest || !settings || !TYPES.includes(contest.type)) return false;
   if (!eventTypes.readTypeConfig(contest.type, settings.typeConfig).autoEntries) return false;
@@ -37,13 +22,10 @@ export function isOn(contest: Loose, settings: Loose): boolean {
   return jsonList(settings.trackHashtags).length > 0 || jsonList(settings.trackCategories).length > 0;
 }
 
-// A find: the page, whose it would be, and where it came from. at: when it was first seen (kept on the retry list).
 type Cand = { wiki: string; title: string; name: string; from: 'hashtag' | 'category'; via: string; at: string };
-// What became of a find: settled (an entry, already in, never possible), wait (look again later), error (the run failed on it).
 type Outcome = 'done' | 'wait' | 'error';
 const keyOf = (c: { wiki: string; title: string }) => `${c.wiki}|${c.title}`;
 
-// The first author of each page (title → username); a page that could not be read is left out.
 async function creators(wiki: string, titles: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   await subSvc.mapLimit(titles, 4, async (title: string) => {
@@ -65,13 +47,11 @@ function readRetry(raw: string): Cand[] {
   try { const l = JSON.parse(raw || '[]'); return Array.isArray(l) ? l.filter((c) => c && c.wiki && c.title) : []; } catch { return []; }
 }
 
-/** What tracking found since the last run (and the finds waiting from earlier runs), made into entries. */
 async function runOne({ contest, settings, eventWikis }: { contest: Loose; settings: Loose; eventWikis: Loose[] }, write = true): Promise<{ created: number; planned: Loose[]; outcomes: Record<string, Outcome> }> {
   const none = { created: 0, planned: [] as Loose[], outcomes: {} as Record<string, Outcome> };
   if (!isOn(contest, settings) || contest.status !== 'active' || contest.deletedAt) return none;
   const wikis = (eventWikis || []).filter((w) => w.status === 'active');
   const parts: Loose[] = wikis.length ? wikis : [{ wiki: contest.primaryWiki, overrides: '{}', status: 'active' }];
-  // Only the wikis whose submissions are open now; on each, finds from before they opened are left out.
   const open = new Map<string, { opens: Date | null; ns: number[] }>();
   for (const w of parts) {
     const eff = effective.effectiveFor(contest, settings, w) as Loose;
@@ -82,14 +62,12 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
   }
   const retryKey = RETRY + contest.id;
   if (!open.size) {
-    // Submissions closed everywhere: nothing waits any more.
     if (write) await prisma.siteSetting.deleteMany({ where: { key: retryKey } });
     return none;
   }
 
   const key = AFTER + contest.id;
   const after = Number(await readSetting(key)) || 0;
-  // Waiting finds: those of wikis whose submissions closed are dropped; the oldest-tried first.
   const waiting = readRetry(await readSetting(retryKey)).filter((c) => open.has(c.wiki));
   const rows = await prisma.contribution.findMany({
     where: { contestId: contest.id, id: { gt: after }, excluded: false, source: { in: ['hashtag', 'participant', 'category'] } },
@@ -99,12 +77,10 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
   });
   if (!rows.length && !waiting.length) return none;
 
-  // The hashtag in an edit summary, as tracking reads it (a participant's tagged edit is kept as "participant").
   const tags = jsonList(settings.trackHashtags).map((h) => `#${h.replace(/^#/, '').toLowerCase()}`);
   const tagIn = (comment: string) => tags.find((t) => new RegExp(`${escRe(t)}(?![\\w-])`).test(String(comment || '').toLowerCase()));
   const now = new Date().toISOString();
   const cands = new Map<string, Cand>();
-  // The rows behind each find (a row that is no find at all is settled at once).
   const rowsOf = new Map<string, number[]>();
   for (const r of rows) {
     const o = open.get(r.wiki);
@@ -118,11 +94,9 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
     }
     if (!c) continue;
     rowsOf.set(k, [...(rowsOf.get(k) || []), r.id]);
-    // A hashtag edit names its editor: it wins over a category; the first tagged edit of a page wins.
     const had = cands.get(k);
     if (!had || (had.from === 'category' && c.from === 'hashtag')) cands.set(k, c);
   }
-  // Waiting finds come back (at most RETRY_PER_RUN), unless a new row has found the page again.
   const again = waiting.slice(0, RETRY_PER_RUN);
   const later = waiting.slice(RETRY_PER_RUN);
   for (const c of again) {
@@ -135,12 +109,10 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
 
   const outcomes: Record<string, Outcome> = {};
   const settle = (k: string, o: Outcome) => {
-    // An error outranks a wait, a wait outranks done (a page may be tried for two people in one run).
     const was = outcomes[k];
     if (!was || o === 'error' || (o === 'wait' && was === 'done')) outcomes[k] = o;
   };
 
-  // Never a second entry of the same article, nor one taken back by its participant.
   const titles = [...new Set([...cands.values()].map((c) => c.title))];
   const taken = new Set<string>();
   for (let i = 0; i < titles.length; i += 500) {
@@ -150,7 +122,6 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
   const todo: Cand[] = [];
   for (const [k, c] of cands) { if (taken.has(k)) settle(k, 'done'); else todo.push(c); }
 
-  // Pages from a category: their creator (a page that could not be read waits).
   const byWiki = new Map<string, Cand[]>();
   for (const c of todo.filter((x) => x.from === 'category' && !x.name)) byWiki.set(c.wiki, [...(byWiki.get(c.wiki) || []), c]);
   for (const [wiki, list] of byWiki) {
@@ -159,7 +130,6 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
   }
 
   const effSettings = rounds.overlay(contest, settings);
-  // The person, when they may have entries: an active participant, not blocked from the event, not barred on Wikimedia.
   const allowed = new Map<string, Loose | null>();
   const participant = async (name: string, wiki: string): Promise<Loose | null> => {
     const k = `${name}\n${wiki}`;
@@ -181,7 +151,6 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
     for (const [g, group] of groups) {
       const [name, wiki] = g.split('\n');
       const person = await participant(name, wiki);
-      // Not (yet) a participant, or not allowed now: looked at again later.
       if (!person) { group.forEach((c) => settle(keyOf(c), 'wait')); continue; }
       for (let i = 0; i < group.length; i += subSvc.MAX_BATCH) {
         const part = group.slice(i, i + subSvc.MAX_BATCH);
@@ -203,11 +172,9 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
           const k = keyOf(c);
           if (!it.ok || !it.meta) {
             const reasons: string[] = it.reasons || [];
-            // Already in the event, or the page is gone: settled. A rule that failed, or a wiki that could not be read: later.
             settle(k, reasons.some((r) => /Already submitted|does not exist/.test(r)) ? 'done' : 'wait');
             continue;
           }
-          // A new article belongs to whoever created it: handed over once; if they don't take part (yet), it waits for them.
           if (it.meta.entryType === 'article' && it.meta.kind !== 'improved' && it.meta.creator && it.meta.creator !== person.username) {
             if (!second) handOver.push({ ...c, name: it.meta.creator });
             else settle(k, 'wait');
@@ -228,9 +195,7 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
           okKeys.forEach((k) => settle(k, 'error'));
           continue;
         }
-        // Saved, or someone else's entry of it came in meanwhile (save skips it): settled either way.
         okKeys.forEach((k) => settle(k, 'done'));
-        // The entry's history says where it came from.
         for (const s of saved) {
           const a = ok.find((it) => it.meta.title === s.title)?.meta.auto;
           const note = a ? `Added by itself: ${a.from === 'hashtag' ? a.via : 'Category:' + a.via}` : 'Added by itself';
@@ -242,15 +207,11 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
   };
   await pass(todo, false);
   if (handOver.length) await pass(handOver, true);
-  // A find nothing was decided about (no person to try) waits.
   for (const k of cands.keys()) if (!outcomes[k]) settle(k, 'wait');
 
   if (!write) return { created, planned, outcomes };
-  // The bookmark goes past every row settled or put on the waiting list; a row whose find failed stops it there.
   const failed = rows.filter((r) => { const k = keyOf({ wiki: r.wiki, title: r.pageTitle }); return rowsOf.get(k)?.includes(r.id) && outcomes[k] === 'error'; });
   const upTo = failed.length ? failed[0].id - 1 : rows.length ? rows[rows.length - 1].id : after;
-  // The waiting list: finds still waiting (or failed, if their rows are behind the bookmark: retried runs), then those not
-  // looked at this time; the newest are dropped when it is full.
   const keep = (c: Cand) => { const o = outcomes[keyOf(c)]; if (o === 'wait') return true; if (o !== 'error') return false; const ids = rowsOf.get(keyOf(c)); return !ids || ids.every((id) => id <= upTo); };
   const tried = [...cands.values()].filter(keep).map((c) => ({ wiki: c.wiki, title: c.title, name: c.from === 'category' ? '' : c.name, from: c.from, via: c.via, at: c.at }));
   const triedKeys = new Set(tried.map(keyOf));
@@ -261,7 +222,6 @@ async function runOne({ contest, settings, eventWikis }: { contest: Loose; setti
   return { created, planned, outcomes };
 }
 
-// One run per event at a time; a second ask while one runs gets the same answer.
 const running = new Map<number, Promise<number>>();
 export function run(args: { contest: Loose; settings: Loose; eventWikis: Loose[] }): Promise<number> {
   const id = args.contest.id;
@@ -272,7 +232,6 @@ export function run(args: { contest: Loose; settings: Loose; eventWikis: Loose[]
   return p;
 }
 
-/** Every running article event with it on: tracking reads what is new, then the entries are made (from jobs.ts). */
 export async function sweep(): Promise<number> {
   const events = await prisma.contest.findMany({
     where: { status: 'active', deletedAt: null, type: { in: TYPES }, settings: { typeConfig: { contains: '"autoEntries":true' } } },

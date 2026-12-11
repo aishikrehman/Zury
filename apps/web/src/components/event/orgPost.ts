@@ -1,10 +1,3 @@
-// The organizer pages' forms, sent to the API in place. A form keeps its action (`${base}/rounds/close`); it goes to
-// `/api/events/:id/rounds/close?scope=<wiki>` as a urlencoded body (its _csrf field comes along), and the
-// reply { ok, success|warning|danger|message, reload?, redirect? } becomes the corner note.
-//
-// Also, for every event page (this module is loaded with the header's Manage window): the Manage window's
-// and the header's own forms (status, results, delete, Feather/Fountain, assignment mode) and the event's
-// downloads (calendar.ics, export/…, rounds/*.csv).
 import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 import { say } from '@/lib/toast';
@@ -18,7 +11,6 @@ export interface EventRef { contest: { id: number }; base: string; eventBase?: s
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 export const msgText = (m: Msg) => (typeof m === 'string' ? t(m) : t(m.text, m.params || {}));
 
-/** The reply's note in the corner. */
 export function sayReply(r: Reply | null | undefined): void {
   if (!r) return;
   if (r.success) say('success', msgText(r.success));
@@ -29,9 +21,8 @@ export function sayReply(r: Reply | null | undefined): void {
 }
 
 const FLASH = 'zury:flash';
-/** A note to show after the page is loaded again. */
 export function flashNext(r: Reply): void {
-  try { sessionStorage.setItem(FLASH, JSON.stringify({ success: r.success, warning: r.warning, danger: r.danger, message: r.message, ok: r.ok })); } catch { /* not kept */ }
+  try { sessionStorage.setItem(FLASH, JSON.stringify({ success: r.success, warning: r.warning, danger: r.danger, message: r.message, ok: r.ok })); } catch {}
 }
 function flashNow(): void {
   let r: Reply | null = null;
@@ -39,7 +30,6 @@ function flashNow(): void {
   if (r) setTimeout(() => sayReply(r), 0);
 }
 
-/** The API address for an event's action: `${base}/x/y` → `/api/events/:id/x/y?scope=<wiki>`. */
 export function apiFor(ev: EventRef, rest: string, wide = false): string {
   const [p, q] = rest.split('?');
   const qs = new URLSearchParams(q || '');
@@ -48,8 +38,6 @@ export function apiFor(ev: EventRef, rest: string, wide = false): string {
   return `/api/events/${ev.contest.id}${p.startsWith('/') ? p : '/' + p}${s ? '?' + s : ''}`;
 }
 
-/** What follows the event's address in a form's action ('/rounds/close'), or null for another address.
- *  At the event's own address (not its wiki part's) the action is for the whole event (wide). */
 export function targetOf(ev: EventRef, action: string): { rest: string; wide: boolean } | null {
   const u = new URL(action, location.href);
   if (u.origin !== location.origin) return null;
@@ -62,7 +50,6 @@ export function targetOf(ev: EventRef, action: string): { rest: string; wide: bo
   return null;
 }
 
-/** The form's fields (and the button that sent it) as a urlencoded body. */
 export function formParams(form: HTMLFormElement, by?: HTMLElement | null): URLSearchParams {
   let fd: FormData;
   try { fd = by ? new (FormData as Any)(form, by) : new FormData(form); } catch { fd = new FormData(form); if (by && (by as HTMLButtonElement).name) fd.append((by as HTMLButtonElement).name, (by as HTMLButtonElement).value); }
@@ -71,7 +58,6 @@ export function formParams(form: HTMLFormElement, by?: HTMLElement | null): URLS
   return out;
 }
 
-/** Posts to the event's API; errors come back as a danger note. */
 export async function post(ev: EventRef, rest: string, body: URLSearchParams | Record<string, unknown> = {}, wide = false): Promise<Reply> {
   const url = apiFor(ev, rest, wide);
   try {
@@ -87,7 +73,6 @@ export async function post(ev: EventRef, rest: string, body: URLSearchParams | R
   }
 }
 
-/** Sends a form of an organizer page: the note shown, then `after` (read the page again), a new address, or a reload. */
 export async function sendForm(ev: EventRef, form: HTMLFormElement, by?: HTMLElement | null, after?: (r: Reply) => unknown): Promise<Reply | null> {
   const to = targetOf(ev, (by && by.getAttribute('formaction')) || form.getAttribute('action') || location.pathname);
   if (to === null) { form.submit(); return null; }
@@ -104,12 +89,8 @@ export async function sendForm(ev: EventRef, form: HTMLFormElement, by?: HTMLEle
   return r;
 }
 
-/**
- * For a page's template: `@submit="onSubmit"` on a wrapper sends every post form inside it in place.
- * A form marked data-native (a file download, a page elsewhere) goes the old way.
- */
 export function submitter(ev: () => EventRef, after?: (r: Reply, form: HTMLFormElement) => unknown) {
-  installOrgForms(); // the page's downloads too
+  installOrgForms();
   return (e: Event) => {
     const form = e.target as HTMLFormElement;
     if (!(form instanceof HTMLFormElement) || form.hasAttribute('data-native') || (form.getAttribute('method') || '').toLowerCase() !== 'post') return;
@@ -119,7 +100,6 @@ export function submitter(ev: () => EventRef, after?: (r: Reply, form: HTMLFormE
   };
 }
 
-// ---- Every event page: the Manage window, the header's forms and the event's downloads.
 const HEADER_FORMS = /\/(status|delete|results\/publish|assignments\/mode|(fountain|feather)\/\d+\/(sync|auto|unlink|import))$/;
 const DOWNLOADS = /\/(calendar\.ics|export\/[a-z]+\.[a-z]+|rounds\/(votes|photos)\.csv)$/;
 
@@ -132,8 +112,6 @@ export function installOrgForms(): void {
   if (installed || typeof document === 'undefined') return;
   installed = true;
   flashNow();
-  // Sent from the Manage window or the header. ui.ts's question (data-confirm) runs first and holds the
-  // submit until it is answered; the submit it sends again comes here.
   document.addEventListener('submit', (e) => {
     const form = e.target as HTMLFormElement;
     if (e.defaultPrevented || !(form instanceof HTMLFormElement) || !form.closest('#event-controls, .z-evhead')) return;
@@ -155,7 +133,6 @@ export function installOrgForms(): void {
       if (r.redirect) location.assign(r.redirect); else location.reload();
     })();
   }, true);
-  // Downloads at the event's address go to the API's.
   document.addEventListener('click', (e) => {
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;

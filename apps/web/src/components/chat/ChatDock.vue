@@ -29,12 +29,10 @@ const t = (s: string) => text.value.t(s);
 const route = useRoute();
 const shown = computed(() => !!shell.user && !!shell.features?.inbox && !route.path.startsWith('/chat'));
 
-// How many windows fit side by side.
 const fit = () => { dock.room = Math.max(1, Math.min(3, Math.floor((window.innerWidth - 90) / 344))); };
 const phone = ref(phoneDock());
 const onResize = () => { fit(); phone.value = phoneDock(); vh.value = window.innerHeight; };
 
-// The event on screen whose chat is open to this person: its bubble (the room for everyone, e<id>).
 const ev = computed(() => {
   const e = eventHere.value;
   const h = headNow.value;
@@ -50,7 +48,6 @@ const bubbles = computed(() => {
   if (e && !dock.windows.some((w) => w.channel === e.channel) && !list.some((b) => b.channel === e.channel)) list.unshift(e);
   return list;
 });
-// A few bubbles at most (three, phones two); the rest wait behind a +N bubble that opens the list.
 const MAX = computed(() => (phone.value ? 2 : 3));
 const seen = computed(() => bubbles.value.slice(0, MAX.value));
 const more = computed(() => bubbles.value.slice(MAX.value));
@@ -65,7 +62,6 @@ const unreadOf = (c: string) => (isEvent(c)
 const roomOf = (c: string) => chat.rooms.find((r) => r.channel === c);
 const hrefOf = (w: DockItem) => chatPath(roomOf(w.channel) || w);
 
-// The bubbles can be dragged up, down and across; let go, they go to the nearer side. Kept for next time.
 type Spot = { side: 'l' | 'r'; y: number };
 const spot = ref<Spot | null>((() => { try { const v = JSON.parse(load('zury.chat.spot') || 'null'); return v && (v.side === 'l' || v.side === 'r') && typeof v.y === 'number' ? v : null; } catch { return null; } })());
 const stack = ref<HTMLElement | null>(null);
@@ -101,10 +97,8 @@ function onUp() {
   }
   press = null; drag.value = null;
 }
-// A drag is not a tap: the bubble under the finger does not open.
 function onClickCapture(e: MouseEvent) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }
 
-// Which room an event's window shows (everyone's, or the staff's: the lock before its write box), kept while it is open.
 const evRoom = reactive<Record<string, string>>({});
 
 function openItem(item: DockItem) {
@@ -112,7 +106,6 @@ function openItem(item: DockItem) {
   openWindow(item);
 }
 
-// A short, soft sound for a new message (no file to load); muted on request, kept for next time.
 const muted = ref(load('zury.chat.mute') === '1');
 watch(muted, (v) => store('zury.chat.mute', v ? '1' : '0'));
 let audio: AudioContext | null = null;
@@ -127,10 +120,9 @@ function ding() {
       g.gain.setValueAtTime(0, now + i * 0.09); g.gain.linearRampToValueAtTime(0.06, now + i * 0.09 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.22);
       o.connect(g).connect(audio.destination); o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.25);
     }
-  } catch { /* no sound: fine */ }
+  } catch {}
 }
 
-// Live messages: counts, the bubble and the sound. Asks for the list only when a message comes.
 let off: (() => void) | null = null;
 async function onMessage(d: { channel: string; item: Message }) {
   if (!d?.channel || !d.item) return;
@@ -147,7 +139,6 @@ watch(shown, (v) => {
   if (v && !off) off = onLive('message', onMessage);
   if (!v && off) { off(); off = null; }
 }, { immediate: true });
-// Open windows from before (another page, a reload) need the list for their names and counts.
 watch(shown, (v) => { if (v && (dock.windows.length || dock.bubbles.length) && !chat.loaded) loadRooms(); }, { immediate: true });
 onMounted(() => { fit(); window.addEventListener('resize', onResize); });
 onBeforeUnmount(() => { window.removeEventListener('resize', onResize); if (off) off(); });
@@ -156,7 +147,6 @@ onBeforeUnmount(() => { window.removeEventListener('resize', onResize); if (off)
 <template>
   <div v-if="shown" class="z-dock d-print-none" :class="{ 'is-phone': phone }">
     <div class="z-dock-row">
-      <!-- Windows: side by side on wide screens; on phones one, as a sheet from the foot of the screen. -->
       <section v-for="w in dock.windows" :key="w.channel" class="z-dock-win" role="dialog" :aria-label="w.title">
         <header class="z-dock-head">
           <ChatAvatar :name="w.title" :url="w.avatarUrl || roomOf(w.channel)?.avatarUrl || roomOf(w.channel)?.peer?.avatarUrl" :kind="w.kind" :size="30" />
@@ -172,10 +162,8 @@ onBeforeUnmount(() => { window.removeEventListener('resize', onResize); if (off)
         <EvChatBox v-if="isEvent(w.channel)" :event="{ contest: { id: evId(w.channel), title: w.title } }" :room="evRoom[w.channel]" compact @room="(k) => (evRoom[w.channel] = k)" />
         <ChatThread v-else :channel="w.channel" :room="roomOf(w.channel)" :info="null" :info-open="false" bare />
       </section>
-      <!-- Bubbles at the edge. -->
       <div v-if="bubbles.length" ref="stack" :class="['z-dock-bubbles', { 'is-free': spot || drag, 'is-left': spot?.side === 'l' && !drag, 'is-dragging': drag }]" :style="stackStyle" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @click.capture="onClickCapture">
         <div v-for="b in seen" :key="b.channel" class="z-dock-bubble">
-          <!-- An event: its logo, round, with a small chat badge so it reads as a chat; its name beside it when pointed at. -->
           <button v-if="isEvent(b.channel)" type="button" :class="['z-dock-bubble-btn is-event', { 'has-news': unreadOf(b.channel) > 0 }]" :aria-label="`${t('Chat')} · ${roomOf(b.channel)?.title || b.title}`" @click="openItem(b)">
             <img v-if="b.avatarUrl" class="z-dock-bubble-img" :src="b.avatarUrl" alt="">
             <span v-else class="z-dock-bubble-img is-letter">{{ (b.title || '?').trim().charAt(0) }}</span>

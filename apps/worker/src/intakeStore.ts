@@ -1,6 +1,3 @@
-// Where the intake stopped for each event, and the files that did not pass, kept in Redis
-// so a restart goes on from there. Losing them costs nothing but time: the next look starts
-// from the event's opening date and skips the entries already in.
 import type { Redis } from 'ioredis';
 import type { IntakeStore } from '@zury/core';
 

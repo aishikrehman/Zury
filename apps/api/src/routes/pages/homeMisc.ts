@@ -1,6 +1,3 @@
-// Small pages and steps of the home area:
-// the notifications list and opening one, the bell's counts, display and language choices, checking a
-// certificate, robots.txt and the sitemap.
 import crypto from 'crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
@@ -18,7 +15,6 @@ const PER_PAGE = 25;
 const helpersFor = (req: FastifyRequest) => { const code = languageFor(req); return i18n.helpers(code, dictionary(code), viewerZone(req)); };
 const pageParam = (v: unknown) => Math.min(1e6, Math.max(1, Number.parseInt(String(v ?? ''), 10) || 1));
 
-// Display choices: on the account when signed in, else in the session.
 async function savePrefs(req: FastifyRequest, changes: Loose) {
   if (!Object.keys(changes).length) return;
   const u = req.user as Loose | null;
@@ -35,7 +31,6 @@ async function savePrefs(req: FastifyRequest, changes: Loose) {
   }
 }
 
-// Certificates: the ID is signed with a server secret.
 const KINDS: Record<string, string> = { p: 'participant', j: 'reviewer', o: 'organizer', s: 'sessions' };
 const sign = (body: string) => crypto.createHmac('sha256', process.env.CERT_SECRET || env.sessionSecret).update('zury-cert:' + body).digest('base64url').replace(/[-_]/g, '').slice(0, 10).toUpperCase();
 function parseCert(id: unknown) {
@@ -58,14 +53,11 @@ async function checkCert(id: string) {
 }
 
 export default async function homeMiscRoutes(app: FastifyInstance) {
-  // A page that needs a sign-in: where to come back to after logging in.
   app.get<{ Querystring: { to?: string } }>('/home/return-to', async (req) => {
     if (!req.user) req.session.returnTo = localOr(req.query.to, '/dashboard');
     return { go: '/login' };
   });
 
-  // ---- Notifications ------------------------------------------------------------------------------
-  // The full list (/notifications, ?f=unread, ?page=).
   app.get<{ Querystring: Loose }>('/notifications', { preHandler: requireAuth }, async (req) => {
     const uid = req.user!.id;
     const h = helpersFor(req);
@@ -89,7 +81,6 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
       items: items.map((x) => ({
         id: x.id,
         text: notification.text(h.t, x),
-        // Today: the time; before: the date.
         day: new Date(x.createdAt).toDateString() === today ? h.formatDateTime(x.createdAt).replace(/^.*?(\d{1,2}[:.]\d{2}.*)$/, '$1') : h.formatDate(x.createdAt),
         unread: !x.readAt,
         event: (evs.find((e) => e.id === x.contestId) || ({} as Loose)).title || '',
@@ -97,7 +88,6 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
     };
   });
 
-  // Opening one marks it read, then goes where it leads (an event's link on the event's address of today).
   app.get<{ Params: { id: string } }>('/notifications/:id/open', { preHandler: requireAuth }, async (req) => {
     if (!/^\d{1,9}$/.test(req.params.id)) throw new HttpError(404, 'Not Found');
     const n = await notification.open(req.user!.id, Number(req.params.id));
@@ -110,7 +100,6 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
     return { go: localOr(link, '/notifications') };
   });
 
-  // The bell: the unread count (its quiet check), the latest few, and mark all as read.
   app.get('/notifications/count.json', async (req, reply) => {
     if (!req.user) return reply.code(401).send({ signedOut: true });
     reply.header('Cache-Control', 'no-store');
@@ -132,7 +121,6 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // ---- Display and language ------------------------------------------------------------------------
   app.get<{ Querystring: Loose }>('/preferences/display', async (req, reply) => {
     const q = req.query;
     const changes: Loose = {};
@@ -141,7 +129,6 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
     if (display.PALETTES.includes(q.palette)) changes.palette = q.palette;
     if (display.REVIEW_MODES.includes(q.reviewMode)) changes.reviewMode = q.reviewMode;
     await savePrefs(req, changes);
-    // The page's own script asks for nothing back: the option is already applied.
     if (req.headers['x-requested-with'] === 'zury') return reply.code(204).send();
     return { go: localOr(q.next, '/') };
   });
@@ -154,14 +141,12 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
     return { go: localOr(req.query.next, '/') };
   });
 
-  // ---- Checking a certificate (anyone; the QR code on it leads here) -----------------------------------
   app.get<{ Params: { id: string } }>('/verify/:id', async (req, reply) => {
     const result = await checkCert(req.params.id);
     reply.header('X-Robots-Tag', 'noindex');
     return result;
   });
 
-  // ---- Search engines ---------------------------------------------------------------------------------
   const originOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.host}`;
   app.get('/robots.txt', async (req, reply) => {
     return reply.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /user/settings', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /*/export/', `Sitemap: ${originOf(req)}/sitemap.xml`, ''].join('\n'));

@@ -1,5 +1,3 @@
-// Moving an event into another one (/wam/2026/bn/move): what would move, then the move itself.
-// The page asks GET /org/move?target= and posts /move with the confirmation.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import type { Loose } from '@zury/core';
@@ -10,7 +8,6 @@ type Req = FastifyRequest<{ Params: { id: string }; Querystring: Loose; Body: Lo
 const say = (text: string, params: Loose = {}) => ({ text, params });
 const pathOf = (x: Loose) => x.path || `/contest/${x.id}`;
 
-// The event chosen, if this person may move this one into it.
 async function targetFor(req: Req, c: Awaited<ReturnType<typeof orgEvent>>, id: unknown): Promise<Loose> {
   const target = await prisma.contest.findFirst({ where: { id: Number(id) || 0, deletedAt: null }, include: { series: true, wikis: true } });
   if (!target || !(await moveTargets(req, c)).some((t) => t.id === target.id)) throw new merge.MergeError('Choose an event you run.');

@@ -1,7 +1,3 @@
-// Wikimedia login. OAuth 2.0 when its consumer is set (WIKIMEDIA_OAUTH2_CLIENT_ID and _SECRET),
-// else the OAuth 1.0a consumer, so nothing waits on the new consumer's approval. The way back
-// (/auth/callback) takes either: ?code&state (2.0) or ?oauth_token&oauth_verifier (1.0a).
-// Wikis are then called as the person through mwn, with whichever token they logged in with.
 import crypto from 'crypto';
 import { Mwn } from 'mwn';
 import { config as coreConfig, wikiApi } from '@zury/core';
@@ -16,7 +12,6 @@ export interface OAuth2Token {
   v: 2;
   accessToken: string;
   refreshToken: string | null;
-  /** ms since 1970; 0 when not said. */
   expiresAt: number;
 }
 export type WikimediaToken = oauth1.Token | OAuth2Token;
@@ -24,7 +19,6 @@ const isV2 = (t: WikimediaToken): t is OAuth2Token => (t as OAuth2Token).v === 2
 
 const restUrl = (path: string) => new URL(env.oauthBaseUrl.replace(/index\.php$/, 'rest.php') + path);
 
-/** Where to send the visitor to log in; what the way back needs is put in the session. */
 export async function start(session: SessionData): Promise<string> {
   if (oauthVersion() === 2) {
     const state = crypto.randomBytes(16).toString('hex');
@@ -53,7 +47,6 @@ async function tokenRequest(form: Record<string, string>): Promise<OAuth2Token> 
   return { v: 2, accessToken: data.access_token, refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : null, expiresAt: Number.isFinite(expiresIn) ? Date.now() + expiresIn * 1000 : 0 };
 }
 
-/** Who the token belongs to (Meta's profile: sub is the central user id). */
 export async function profile(accessToken: string): Promise<oauth1.Identity> {
   const res = await fetch(restUrl('/oauth2/resource/profile'), { headers: { 'User-Agent': coreConfig.userAgent, Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new WikimediaOAuthError(`Wikimedia OAuth 2.0 profile failed: HTTP ${res.status}`);
@@ -63,7 +56,6 @@ export async function profile(accessToken: string): Promise<oauth1.Identity> {
   return { wikimediaId, username: p.username, registeredAt: oauth1.parseMediaWikiTimestamp(p.registered) };
 }
 
-/** Back from Meta: who logged in and their token, or null when the link is invalid or has expired. */
 export async function finish(session: SessionData, query: Record<string, string | undefined>): Promise<{ identity: oauth1.Identity; token: WikimediaToken } | null> {
   if (query.code !== undefined) {
     const expected = session.oauthState;
@@ -78,13 +70,11 @@ export async function finish(session: SessionData, query: Record<string, string 
   return { identity: await oauth1.identify(token), token };
 }
 
-/** An OAuth 2.0 token a minute from expiry is renewed; the caller keeps the new one in the session. */
 export async function fresh(token: WikimediaToken): Promise<WikimediaToken> {
   if (!isV2(token) || !token.expiresAt || token.expiresAt - Date.now() > 60_000 || !token.refreshToken) return token;
   return tokenRequest({ grant_type: 'refresh_token', refresh_token: token.refreshToken });
 }
 
-/** A wiki's Action API as the logged-in person. */
 export function userBot(wiki: string, token: WikimediaToken): Mwn {
   const bot = new Mwn({
     apiUrl: wikiApi.apiUrl(wiki),
@@ -97,7 +87,6 @@ export function userBot(wiki: string, token: WikimediaToken): Mwn {
   return bot;
 }
 
-/** The wiki's JSON answer (an API error comes back in it, not thrown). */
 export async function userApi(wiki: string, token: WikimediaToken, params: Record<string, string | number | boolean>, { post = false } = {}) {
   const bot = userBot(wiki, token);
   try {

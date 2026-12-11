@@ -15,7 +15,6 @@ const tn = (one: string, other: string, n: number) => text.value.tn(one, other, 
 const d = ref<any | null>(null);
 const busy = ref(false);
 const base = computed(() => props.event.base as string);
-// Ways of sending as choice cards, each with a one-line note: [icon, note, badge, colour].
 const NOTE: Record<string, [string, string, string, string]> = { massmessage: ['robot', 'Posted by the MassMessage bot', 'Recommended', 'green'], bell: ['bell', 'Zury users only', '', ''], talk: ['message', 'From your account, up to 200', 'Risky', 'red'], email: ['mail', 'From your account, up to 200', 'Risky', 'red'] };
 const note = (k: string) => NOTE[k] || ['send', '', '', ''];
 

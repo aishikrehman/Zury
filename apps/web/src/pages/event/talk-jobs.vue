@@ -23,7 +23,6 @@ const dry = computed(() => !!route.query.dry);
 async function load() {
   try { d.value = await api(apiFor(props.event as any, `/org/talk-jobs${dry.value ? '?dry=1' : ''}`)); } catch (e) { failed.value = e instanceof ApiError ? e.message : 'Could not load.'; }
 }
-// Run: a few posts at a time until nothing waits; the counts change as they go.
 async function run() {
   running.value = true;
   for (let i = 0; i < 2000; i++) {

@@ -1,5 +1,3 @@
-// Display and accessibility options. Each is a class on <html> when
-// on; "theme" picks light, dark or the system's choice. Saved on the account, or in the session for visitors.
 export const SWITCHES: Record<string, { cls: string; label: string; icon: string }> = {
   wide: { cls: 'zury-wide', label: 'Wide pages', icon: 'arrows-horizontal' },
   textLarge: { cls: 'zury-text-lg', label: 'Larger text', icon: 'text-size' },
@@ -9,13 +7,10 @@ export const SWITCHES: Record<string, { cls: string; label: string; icon: string
   spacing: { cls: 'zury-spacing', label: 'Easier reading (more spacing)', icon: 'line-height' },
   targets: { cls: 'zury-targets', label: 'Bigger buttons and links', icon: 'hand-click' },
   motion: { cls: 'zury-still', label: 'Reduce motion', icon: 'player-pause' },
-  // Chat fills the whole window unless this is on (then it sits in the page, under the site's bar).
   chatInPage: { cls: 'zury-chat-page', label: 'Chat inside the page, not full screen', icon: 'layout-navbar' },
 };
 export const THEMES = ['auto', 'light', 'dark'];
-// Colours for statuses and figures: full colour, softer colours, or one colour.
 export const PALETTES = ['multi', 'soft', 'mono'];
-// The review page: full screen only (the default), both (normal with a full-screen toggle), or normal only.
 export const REVIEW_MODES = ['full', 'both', 'normal'];
 export const REVIEW_MODE_LOOK: Record<string, { label: string; icon: string }> = {
   full: { label: 'Full screen', icon: 'arrows-maximize' },

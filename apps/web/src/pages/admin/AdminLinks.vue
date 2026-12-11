@@ -45,7 +45,6 @@ const rows = computed<Row[]>(() => {
   for (const r of ((d.value && d.value.api) || []) as { path: string; methods: string[] }[]) if (r.path.startsWith('/api/')) add({ path: r.path, label: '', icon: 'api', kind: 'api', methods: r.methods, href: '' });
   return [...out.values()];
 });
-// Narrowing and order, kept on this page only.
 const q = ref('');
 const kind = ref('');
 const sort = ref('path');

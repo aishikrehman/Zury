@@ -1,6 +1,3 @@
-// Organizers' pages: every group that runs events, and one group's page in three tabs, like a series:
-// overview (profile, people, events), statistics and settings. The profile is changed by Zury's
-// administrators or by organizers of its events; the team by Zury's administrators and the group's own.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { organizers as O } from '@zury/core';
@@ -19,7 +16,6 @@ const href = (slug: string) => `/organizers/${encodeURIComponent(slug)}`;
 const helpers = (req: FastifyRequest) => { const code = languageFor(req); return i18n.helpers(code, dictionary(code), viewerZone(req)); };
 const notFound = () => new HttpError(404, 'Not Found');
 
-// The organizer, or where it is now (an old or local-name address).
 async function load(req: FastifyRequest<P>) {
   const found = await org.find(String(req.params.slug).toLowerCase());
   if (!found) throw notFound();
@@ -27,7 +23,6 @@ async function load(req: FastifyRequest<P>) {
   const [editable, teamEditable] = await Promise.all([org.canEdit(req.user, found, isAdmin(req)), org.canManageTeam(req.user, found, isAdmin(req))]);
   return { found, editable, teamEditable, base: href(found.slug) };
 }
-// What the page's header shows (organizers/head.ejs).
 const headOf = (found: Loose) => ({ slug: found.slug, name: found.name, profile: found.profile, events: found.ids.length, places: found.places, roles: found.roles });
 
 const USER_OUT = (u: Loose) => ({ id: u.id, username: u.username, avatarUrl: u.avatarUrl, lastLoginAt: u.lastLoginAt, homeWiki: u.homeWiki });
@@ -38,7 +33,6 @@ export default async function organizerRoutes(app: FastifyInstance) {
     return { list: list.map((o) => ({ ...o, profile: o.profile && { kind: o.profile.kind, localName: o.profile.localName, logoUrl: o.profile.logoUrl } })) };
   });
 
-  // One organizer's tab: overview (default), statistics or settings.
   app.get<P>('/organizers/:slug', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const tab = ['statistics', 'settings'].includes(String(req.query.tab)) ? String(req.query.tab) : 'overview';
@@ -60,7 +54,6 @@ export default async function organizerRoutes(app: FastifyInstance) {
       return { ...base, members: members.map((m) => ({ id: m.id, role: m.role, createdAt: m.createdAt, user: USER_OUT(m.user) })), others: people.filter((u) => !inTeam.has(u.id)) };
     }
 
-    // Overview: about, its numbers, who runs its events, and its events (as cards or as a table).
     const [events, totals, people, members] = await Promise.all([
       found.ids.length ? prisma.contest.findMany({ where: { id: { in: found.ids } }, select: CARD_SELECT, orderBy: [{ startDate: 'desc' }] }) as Promise<Loose[]> : Promise.resolve([] as Loose[]),
       org.totals(found.ids),
@@ -76,7 +69,6 @@ export default async function organizerRoutes(app: FastifyInstance) {
     }
     const wikiLocal = await wikiLocalFor(h.lang.code);
     const cards = await cardsFor(events, h, (c) => ({ roles: [], stats: entryCounts[c.id] ? { e: entryCounts[c.id].entries, a: entryCounts[c.id].accepted } : null }));
-    // Each event's filter values, its table row (partials/eventsTable), and the bar's choices (lfEvFields).
     const groupsOf = (c: Loose) => [...new Set(O.withLevels(c.organizingCommunity, c.editionOf && c.editionOf.organizingCommunity, (c.editionOf && c.editionOf.series && c.editionOf.series.organizingCommunity) || (c.series && c.series.organizingCommunity)).map((e) => e.name))];
     const wikisOf = (c: Loose): string[] => { const ws = (c.wikis || []).map((w: Loose) => w.wiki).filter(Boolean); return ws.length ? ws : [c.primaryWiki]; };
     const statusGroup = (s: string) => Object.keys(STATUS_GROUPS).find((k) => STATUS_GROUPS[k].includes(s)) || s || '';
@@ -117,7 +109,6 @@ export default async function organizerRoutes(app: FastifyInstance) {
     return { ...base, events: list, totals, team, fields };
   });
 
-  // Saving the profile.
   app.post<P>('/organizers/:slug', async (req, reply) => {
     await requireAuth(req, reply);
     const found = await org.find(String(req.params.slug).toLowerCase());
@@ -132,7 +123,6 @@ export default async function organizerRoutes(app: FastifyInstance) {
     }
   });
 
-  // The team: add someone (or change their role), or take them off.
   const teamChange = async (req: FastifyRequest<P>, reply: FastifyReply) => {
     await requireAuth(req, reply);
     const found = await org.find(String(req.params.slug).toLowerCase());

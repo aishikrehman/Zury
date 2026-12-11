@@ -1,5 +1,3 @@
-// The submit page as an API. Redirects come back as { redirect, warning|info } for the page
-// to follow; the check's result and the save answer in JSON, so the page stays in place.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { submission as subSvc, membership, userDirectory, submissionRules, wikiApi, eventTypes, effective, banCheck, participation, award, urls, notification } from '@zury/core';
@@ -10,11 +8,8 @@ import { addTexts, summaryFor } from '../../lib/event-part/eventText';
 
 const { SubmissionError } = subSvc;
 
-// Once the event is over nobody adds entries, by submitting or importing.
 const isOver = (c: Loose) => ['completed', 'archived', 'cancelled'].includes(c.status) || (c.endDate && new Date(c.endDate) < new Date());
 
-// Who may submit for someone else, by the event's "on behalf" setting: no one (site admins still can),
-// the event's staff (organizers, jury), or anyone signed in.
 function canSubmitOthers(req: PReq, c: EventContext): boolean {
   if (!req.user) return false;
   const rule = participation.read(c.settings).rules.onBehalf;
@@ -22,7 +17,6 @@ function canSubmitOthers(req: PReq, c: EventContext): boolean {
   return rule === 'anyone' ? true : rule === 'staff' ? staff : c.permissions.has('deleteAnything');
 }
 
-// Notices "X submitted for you": at most this many people per sender per hour (one notice per person per submit).
 const NOTICE_CAP = 30;
 const noticesSent = new Map<number, number[]>();
 function noticeAllowed(senderId: number): boolean {
@@ -35,15 +29,12 @@ function noticeAllowed(senderId: number): boolean {
   return true;
 }
 
-// A multi-wiki event takes entries while any of its wikis does; each entry is then checked against its own wiki.
 function eventWindow(c: EventContext): { open: boolean; reason?: string } {
   if (c.contextWiki || c.eventWikis.length < 2) return submissionRules.submissionWindow(c.effectiveContest);
   const windows = c.eventWikis.map((w) => submissionRules.submissionWindow(effective.effectiveFor(c.contest, c.eventSettings, w).contest));
   return windows.find((w) => w.open) || windows[0];
 }
 
-// Blocked from the event, or banned on Wikimedia (globally or on their wiki)? (Marked, so it never falls into
-// the "credit the article's author" way round.)
 const blockedError = (msg: string) => Object.assign(new SubmissionError(msg), { blocked: true });
 async function assertAllowed(req: PReq, c: EventContext, person: Loose) {
   if (await membership.isBlocked(c.contest.id, person.id)) {
@@ -54,7 +45,6 @@ async function assertAllowed(req: PReq, c: EventContext, person: Loose) {
   if (bans.length) throw blockedError(bans.join(' '));
 }
 
-// Decides whose entries these are and whether they may be submitted now.
 async function resolveSubmitter(req: PReq, c: EventContext): Promise<{ participant: Loose; ensureParticipant: ((tx: Loose) => Promise<unknown>) | null; joinsNow?: boolean }> {
   const { contest, settings } = c;
   const user = req.user as Loose;
@@ -69,7 +59,6 @@ async function resolveSubmitter(req: PReq, c: EventContext): Promise<{ participa
     if (!participant) throw new SubmissionError(`No Wikimedia user named “${onBehalfName}” was found.`);
     const roles = await membership.activeRoles(contest.id, participant.id);
     await assertAllowed(req, c, participant);
-    // Someone not on the list yet joins as a participant with the entry.
     if (!roles.includes('participant')) return { participant, ensureParticipant: (tx) => membership.joinInTx(tx as never, { user: participant, contest, wiki, source: 'behalf' }) };
     return { participant, ensureParticipant: null };
   }
@@ -85,8 +74,6 @@ async function resolveSubmitter(req: PReq, c: EventContext): Promise<{ participa
   return { participant: user, ensureParticipant: (tx) => membership.joinInTx(tx as never, { user, contest, wiki }), joinsNow: true };
 }
 
-// The guards of GET and POST /submit.
-// A redirect comes back as the answer; null lets the request through.
 function blocked(req: PReq, c: EventContext): Loose | null {
   if (isOver(c.effectiveContest)) return { redirect: `${c.base}/submissions`, warning: say('The event is over: entries can no longer be added.') };
   signedIn(req);
@@ -111,7 +98,6 @@ async function guarded(req: PReq): Promise<{ c: EventContext; stop: Loose | null
   return { c, stop: blocked(req, c) };
 }
 
-// What the form shows.
 function formData(req: PReq, c: EventContext) {
   const typeConfig = eventTypes.readTypeConfig(c.contest.type, c.settings.typeConfig);
   const wikiList: string[] = c.eventWikis.length ? c.eventWikis.map((w) => w.wiki) : [c.effectiveContest.primaryWiki];
@@ -124,14 +110,11 @@ function formData(req: PReq, c: EventContext) {
     eligibleList: !!participation.eligibleSet(c.settings),
     wikiList,
     hosts: Object.fromEntries(wikiList.map((w) => [w, urls.dbnameToHost(w)])),
-    // Found automatically unless the event turned it off (then titles are written by hand).
     auto: ['writing', 'editathon'].includes(c.contest.type) && typeConfig.autoFind !== false,
-    // Submitting for someone else: is the reason asked for, or only recommended.
     behalfReason: participation.read(c.settings).rules.behalfReason === 'required' ? 'required' : 'optional',
   };
 }
 
-// What the result column shows of each checked entry.
 function slimItem(i: Loose): Loose {
   const m = i.meta;
   return {
@@ -146,7 +129,6 @@ function slimItem(i: Loose): Loose {
 }
 
 export default async function eventPartSubmit(app: FastifyInstance) {
-  // The form. ?participant= keeps the person an organizer was submitting for; ?entry= comes filled in and is checked at once.
   app.get<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/submit', async (req) => {
     const { c, stop } = await guarded(req as PReq);
     if (stop) return stop;
@@ -160,7 +142,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
     };
   });
 
-  // Check (confirm: false) or submit (confirm: true).
   const handle = (confirm: boolean) => async (req: PReq) => {
     const { c, stop } = await guarded(req);
     if (stop) return stop;
@@ -173,7 +154,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
     const asOf = (input: string): string => (body.as && typeof body.as === 'object' ? body.as[input] : body[`as:${input}`]) || '';
     const user = req.user as Loose;
     try {
-      // Someone who can't take part (a reviewer, say) may still submit another person's article: it goes to its author.
       let who: Awaited<ReturnType<typeof resolveSubmitter>>;
       let selfBlocked: string | null = null;
       try {
@@ -192,14 +172,11 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         eventWikis: c.eventWikis,
         defaultWiki: c.contextWiki?.wiki,
         lateAllowed: c.permissions.has('submitOthersEntry'),
-        // Superusers always; organizers when they tick it and the entry is someone else's (an article the checker can't read).
         bypassRules: c.permissions.has('maintainSite') || (bypassOn && c.permissions.has('manageEvent') && who.participant.id !== user.id),
       });
       const mineName = who.participant.username;
       const claims: Record<string, string> = {};
-      // An improvement belongs to the person who improved it; a new article someone else created goes to its creator unless claimed.
       const byOther = (i: Loose) => i.ok && i.meta && i.meta.entryType === 'article' && i.meta.kind !== 'improved' && i.meta.creator && i.meta.creator !== mineName && (claims[i.input] ?? asOf(i.input)) !== 'expansion';
-      // Not allowed to take part: only articles written by someone else can go in (credited to them).
       if (selfBlocked) {
         for (const i of items) {
           const others = i.ok && i.meta && i.meta.entryType === 'article' && i.meta.creator && i.meta.creator !== mineName;
@@ -209,8 +186,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         if (confirm) items.forEach((i) => { if (i.forAuthor) claims[i.input] = 'author'; });
       }
       if (!confirm) return { ok: true, items: items.map(slimItem), participant: participantName, text, bypassOn, awardChosen };
-      // Credited to the article's author (they join the event if they aren't in it yet). Authors blocked from the
-      // event or banned stop the whole submission (checked before anything is saved).
       const authors = new Map<string, Loose[]>();
       for (const i of items.filter(byOther)) authors.set(i.meta.creator, [...(authors.get(i.meta.creator) || []), i]);
       const credited: [Loose | null, Loose[]][] = [];
@@ -219,8 +194,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         if (author && author.id !== user.id) await assertAllowed(req, c, author);
         credited.push([author, list]);
       }
-      // For someone else, by those the event lets do that: why (kept with the entry for the organizers, told to
-      // the person); the event may require it. From anyone else no reason is kept and no notice goes out.
       const canOthers = canSubmitOthers(req, c);
       const reason = canOthers && typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
       const behalfRules = participation.read(c.settings).rules;
@@ -236,7 +209,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
       const wiki = c.contextWiki?.wiki || '';
       for (const [author, list] of credited) {
         const roles = author ? await membership.activeRoles(c.contest.id, author.id) : [];
-        // If the author can't be credited (unknown, or the save fails), the entry stays with the submitter.
         const asSubmitter = () => subSvc.save({ actor: user, contest: c.contest, settings: c.settings, participant: who.participant, items: behalfOf(list, who.participant), ensureParticipant: null, award: awardChosen });
         if (!author) { created.push(...(await asSubmitter())); continue; }
         created.push(...(await subSvc.save({
@@ -244,7 +216,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
           ensureParticipant: roles.includes('participant') ? null : (tx: Loose) => membership.joinInTx(tx as never, { user: author, contest: c.contest, wiki, source: 'behalf' }),
         }).catch((e: Error) => { if (e instanceof SubmissionError) throw e; req.log.warn(`credit author: ${e.message}`); return asSubmitter(); })));
       }
-      // The event's texts on the talk page and the article, with the submitter's login (in the background).
       const tcx = eventTypes.readTypeConfig(c.contest.type, c.settings.typeConfig);
       const talkText = tcx.talkText || (tcx.entryTemplateOnTalk !== false ? tcx.entryTemplate : '');
       const articleText = tcx.articleText || (tcx.entryTemplateOnTalk === false ? tcx.entryTemplate : '');
@@ -253,7 +224,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         const summary = summaryFor({ settings: c.settings, contest: c.contest, url: `${req.protocol}://${req.headers.host}${c.base}` });
         setImmediate(async () => { for (const sub of created) await addTexts({ token, submission: sub, talkText, articleText, summary }).catch((e: Error) => req.log.warn(`event texts: ${e.message}`)); });
       }
-      // Each person something was submitted for hears who did it, where, and why (unless the event turned it off).
       if (canOthers && behalfRules.behalfNotice !== 'off') {
         const toNotify = new Map<number, Loose[]>();
         for (const s of created) if (s.participantId !== user.id) toNotify.set(s.participantId, [...(toNotify.get(s.participantId) || []), s]);
@@ -281,7 +251,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/submit/preview', { config: { rateLimit: { max: 30, timeWindow: 60 * 1000 } } }, (req) => handle(false)(req as PReq));
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/submit', (req) => handle(true)(req as PReq));
 
-  // The person's articles in the event's dates, new and (where the event takes them) improved.
   app.get<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/submit/mine', { config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await eventFor(req as PReq);
     if (!eventTypes.takesEntries(c.contest.type)) throw notFound();
@@ -321,26 +290,21 @@ export default async function eventPartSubmit(app: FastifyInstance) {
       }
       for (const [title, t] of touched) {
         const kind = created.has(title) ? 'new' : 'improved';
-        // Improvements of a few bytes are not worth listing.
         if (kind === 'improved' && t.bytes < 200) continue;
         const h = have.get(wiki + '|' + title);
         items.push({ wiki, title, kind, created: t.first, bytes: t.bytes, edits: t.edits, entered: h ? { status: c.hiddenNow && h.status !== 'withdrawn' ? 'pending' : h.status, mine: h.participantId === person.id } : null });
       }
     }
     items.sort((a, b) => String(b.created).localeCompare(String(a.created)));
-    // The dashboard asks without ?all: only what can still be submitted.
     const out = req.query.all ? items : items.filter((i) => !i.entered);
     return { user: person.username, takesImproved, from: start, to: end, items: out.slice(0, 500) };
   });
 
-  // The event's participants, for the "for someone else" name box, in name order: those with entries
-  // and those registered without entries yet. Staff who may submit for others only.
   app.get<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/submit/people', async (req, reply) => {
     const c = await eventFor(req as PReq);
     if (!eventTypes.takesEntries(c.contest.type)) throw notFound();
     signedIn(req as PReq);
     if (!canSubmitOthers(req as PReq, c)) return reply.code(403).send({ error: "You can't submit for someone else in this event." });
-    // Anonymous participants are not listed to people outside the team (the name can still be typed).
     if (c.settings.anonymousParticipants && !['manageEvent', 'manageParticipants'].some((p) => c.permissions.has(p))) return { people: [] };
     const contestId = c.contest.id;
     const [byEntries, members] = await Promise.all([
@@ -353,7 +317,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
     const nameOf = new Map(users.map((u) => [u.id, u.username]));
     const count = new Map(byEntries.map((g) => [g.participantId, g._count._all]));
     const me = req.user!.id;
-    // The standard order, the same in every language of the site (Latin, then other scripts in Unicode's order).
     const byName = new Intl.Collator('und', { sensitivity: 'base', numeric: true });
     return { people: ids.filter((id) => id !== me && nameOf.has(id)).map((id) => [nameOf.get(id)!, count.get(id) || 0] as [string, number]).sort((a, b) => byName.compare(a[0], b[0])) };
   });

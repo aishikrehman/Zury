@@ -1,4 +1,3 @@
-// One entry's metadata against an event's rules.
 import { EVENT_TYPES } from '../events/eventTypes';
 import { eligibleSet } from './participation';
 import type { Loose } from '../types';
@@ -36,20 +35,12 @@ const within = (iso: string | Date | null | undefined, start: Date | null | unde
   return t >= start && t <= end;
 };
 
-/**
- * Checks one entry's metadata against an event's rules. Pure.
- * hard: problems that always block saving.
- * rules: event-rule problems; block when automatic validation is on.
- * warnings: worth a reviewer's attention but never block.
- */
-// Free licences on Commons (by their short names); anything else is checked by a person.
 const FREE = /^(CC[ -]?(BY|0|Zero|PDM)|Public domain|PD\b|PD-|GFDL|FAL|Free Art|Attribution|ODbL|GPL|LGPL|MIT|BSD|Copyrighted free use|No restrictions)/i;
 
 export function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Set(), entriesByParticipant = 0, allowedWikis, existingSha1 = new Set(), teamNames = new Set() }: CheckInput): CheckResult {
   const hard: string[] = [];
   const rules: string[] = [];
   const warnings: string[] = [];
-  // Rules organizers chose to only warn about (Fountain-style) go to warnings instead.
   const warnOnly = new Set<string>(typeConfig.warnOnly || []);
   const rule = (key: string, message: string) => (warnOnly.has(key) ? warnings : rules).push(message);
 
@@ -63,7 +54,6 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
 
   const wikis: string[] = allowedWikis || [contest.primaryWiki, ...JSON.parse(contest.additionalWikis || '[]')];
   if (!wikis.includes(meta.wiki)) rules.push(`Entries must come from ${wikis.join(' or ')}.`);
-  // The event's list of eligible articles (on-wiki page, pasted list, category or Wikidata query).
   const eligible = eligibleSet(settings);
   if (eligible && meta.ns === 0 && !eligible.has(String(meta.title || '').replace(/_/g, ' '))) rule('eligible', "This article is not on the event's list of eligible articles.");
   const namespaces = eligibleNamespaces(contest, settings, typeConfig);
@@ -76,13 +66,11 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
         rule('resolution', `Resolution ${meta.file.megapixels ?? '?'} MP is below the ${typeConfig.minResolutionMegapixels} MP minimum.`);
       }
       if (meta.file.mime && !meta.file.mime.startsWith('image/')) rules.push('Only image files are accepted.');
-      // The same picture under another file name (Commons' checksum of the file).
       if (meta.file.sha1 && existingSha1.has(meta.file.sha1)) rule('duplicate', 'The same photo is already in this event under another name.');
       if (typeConfig.freeLicenceOnly !== false) {
         if (meta.file.nonFree || (meta.file.license && !FREE.test(meta.file.license))) rule('licence', 'The file is not under a free licence.');
         else if (!meta.file.license) warnings.push('The licence could not be read.');
       }
-      // The event's own jury and organizers judge; their photos stay out (Montage does the same).
       if (typeConfig.excludeTeam !== false && meta.file.uploader && teamNames.has(String(meta.file.uploader).toLowerCase())) rule('team', 'The photo was uploaded by a juror or organizer of this event.');
       if (typeConfig.ownWorkOnly && !/own work|নিজের কাজ|eigenes werk|travail personnel|trabajo propio|opera propria/i.test(meta.file.credit || '')) rule('ownWork', 'The file is not marked as the uploader’s own work.');
     }
@@ -111,7 +99,6 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
   }
 
   if (contest.type === 'writing') {
-    // An improved article (created before the event): what was added counts, not the whole article.
     const imp = meta.kind === 'improved' ? meta.improvement : null;
     if (meta.kind === 'improved' && typeConfig.allowExpansions) {
       if (!imp) warnings.push("What was added during the event couldn't be measured; check it by hand.");
@@ -130,10 +117,8 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
         else if (meta.wordCount < typeConfig.minWordCount) rule('words', `Article has ${meta.wordCount} words; at least ${typeConfig.minWordCount} needed.`);
       }
     }
-    // Wiktionary: the entry's language section.
     const heading = (typeConfig.languageHeading || '').trim();
     if (heading && meta.sections && !meta.sections.some((s: string) => s.includes(heading))) rule('language', `The entry has no "${heading}" section.`);
-    // Required sections (e.g. ব্যুৎপত্তি, উচ্চারণ): any heading level counts.
     const needed = ([] as unknown[]).concat(typeConfig.requiredSections || []).map((x) => String(x).trim()).filter(Boolean);
     if (needed.length) {
       if (!meta.headings) warnings.push("The entry's sections couldn't be read here; check them by hand.");
@@ -192,7 +177,6 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
       if (typeConfig.minStatements > 0 && meta.entity.statementCount < typeConfig.minStatements) {
         rule('statements', `Has ${meta.entity.statementCount} statements; at least ${typeConfig.minStatements} needed.`);
       }
-      // Lexemes: language, senses and forms.
       if (meta.entity.type === 'lexeme') {
         const e = meta.entity;
         const lang = (typeConfig.lexemeLanguage || '').trim();
@@ -207,7 +191,6 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
   return { hard, rules, warnings };
 }
 
-// Whether submissions are accepted right now (organizers may submit late).
 export function submissionWindow(contest: Loose, now = new Date()): { open: boolean; reason?: string } {
   const opens = contest.submissionOpensAt || contest.startDate;
   const closes = contest.submissionDeadline || contest.endDate;

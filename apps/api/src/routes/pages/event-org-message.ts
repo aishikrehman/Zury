@@ -1,4 +1,3 @@
-// Messaging an event's people (/wam/2026/bn/message): who would get it, and sending it.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Loose } from '@zury/core';
 import { orgEvent } from './event-org-config';
@@ -11,7 +10,6 @@ type Req = FastifyRequest<{ Params: { id: string }; Querystring: Loose; Body: Lo
 const listOf = (v: unknown) => String(v || '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
 
 export default async function orgMessageRoutes(app: FastifyInstance) {
-  // What the page shows: the ways of sending, the lists, and who is on the chosen one.
   async function view(req: Req, c: Awaited<ReturnType<typeof orgEvent>>, form: Loose, people: msg.Person[] | null, extra: Loose = {}) {
     const wiki = c.wikiScope ? c.wikiScope.wiki : c.contest.primaryWiki;
     const mmOk = await msg.canMassMessage((req.user as Loose).username, wiki);
@@ -40,7 +38,6 @@ export default async function orgMessageRoutes(app: FastifyInstance) {
     return view(req as Req, c, {}, await findPeople(c, { audience: 'participant' }));
   });
 
-  // "preview" shows who will get it; "send" sends.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/message', { config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await orgEvent(req as Req, reply, 'sendNotifications');
     const b = req.body || {};

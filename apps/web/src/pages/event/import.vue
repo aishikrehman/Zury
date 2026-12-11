@@ -20,7 +20,6 @@ const base = props.event.base as string;
 const d = ref<any | null>(null);
 const failed = ref('');
 
-// Photo events: a Commons category first; Fountain lists articles only.
 const sourceTabs = computed<[string, string, string][]>(() => (d.value && d.value.photos
   ? [['category', 'category', 'From a Commons category'], ['wiki', 'brand-wikipedia', 'From a wiki page'], ['text', 'file-spreadsheet', 'CSV or plain text'], ['montage', 'gavel', 'From Montage']]
   : [['wiki', 'brand-wikipedia', 'From a wiki page'], ['text', 'file-spreadsheet', 'CSV or plain text'], ['fountain', 'droplet', 'From Fountain']]));
@@ -34,7 +33,6 @@ async function load() {
     d.value = r;
   } catch (e) { failed.value = e instanceof ApiError ? e.message : 'Could not load.'; }
 }
-// Check and Import answer with the form as sent, and the preview or what went wrong; Import also with the run.
 const onSubmit = submitter(() => props.event as any, (r: any) => {
   if (!d.value || !r || r.redirect) return;
   if (r.f) d.value.f = r.f;
@@ -43,7 +41,6 @@ const onSubmit = submitter(() => props.event as any, (r: any) => {
   if (r.job !== undefined) { d.value.job = r.job; watch(); }
 });
 
-// The import runs on the server: its progress is asked every 2 seconds while it runs (also after coming back).
 const job = computed<any | null>(() => (d.value && d.value.job) || null);
 const running = computed(() => !!job.value && job.value.status === 'running');
 const pct = computed(() => (job.value && job.value.total ? Math.round((100 * job.value.done) / job.value.total) : 0));
@@ -63,7 +60,7 @@ function watch() {
     try {
       const r: any = await api(apiFor(props.event as any, '/import/status'));
       if (d.value && r && r.ok) d.value.job = r.job;
-    } catch { /* asked again */ }
+    } catch {}
     watch();
   }, 2000);
 }

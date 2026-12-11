@@ -1,20 +1,3 @@
-// How people take part in an event, and which articles may be submitted.
-//
-// settings.participation (JSON):
-//   mode      submit   — a first entry makes someone a participant (no join button)
-//             register — they join on Zury first
-//             onwiki   — those who signed up on an on-wiki page
-//             list     — a fixed list of usernames, added as participants
-//             hashtag  — anyone whose edit summary carries the event's hashtag (e.g. #WPWP); nobody joins,
-//                        those the hashtag tracking finds are added as participants
-//             campaign — those registered for the event on Wikimedia's own event registration
-//                        (Special:RegisterForEvent; read through the CampaignEvents REST API)
-//   ask       details asked when joining: email, legalName, phone (none: just the username)
-//   page      the on-wiki page (sign-up page for onwiki; else where participants list themselves)
-//   users     the fixed list (mode list)
-//   event     the Wikimedia event (mode campaign): its page link, Event: title or registration number
-//   outsiders others may join too (modes onwiki and list)
-//   eligible  { source: none|page|list|category|wikidata, value, depth }
 import { prisma } from '@zury/db';
 import * as wikiApi from '../wiki/api';
 import { dbnameToHost } from '../wiki/urls';
@@ -51,17 +34,12 @@ export const MODES: Record<string, string> = {
   campaign: 'Those registered for the Wikimedia event',
   hashtag: 'Anyone who uses the hashtag',
 };
-// The form's "who takes part" choices and the mode each one is.
 const WHO: Record<string, string | null> = { anyone: null, members: 'list', onwiki: 'onwiki', campaign: 'campaign', hashtag: 'hashtag' };
 export const ASK: Record<string, string> = { email: 'Email', phone: 'Phone', legalName: 'Legal name', nameEn: 'Name in English' };
-// The event's rules set on the Review tab (kept with participation).
 export const RULES: Loose = {
   hidden: 'off', maxReviews: null, onBehalf: 'staff', mass: 'anyone', bulk: 'reviewers', quickOnEntries: 'on', submitVia: 'zury', stats: 'reviewers', appeals: 'off', withdraw: 'participant', editors: 'organizers', results: 'always', reviewerNames: 'yes', revision: 'live', ownWords: 'off', wordsAt: 'reviews', warnLow: 'on', holdDays: '3', holdMax: '3', maxAppeals: 1, appealsPublic: 'yes', jurorRemoved: 'keep', blind: 'auto',
-  // An entry leaving the event takes the event's template off its talk page (or text off the article).
   untemplate: 'on',
-  // Submitting for someone else: is a reason asked (optional or required), and does the person hear of it.
   behalfReason: 'optional', behalfNotice: 'on',
-  // Disqualifying by themselves (off unless set): a participant blocked on the event's wiki; one whose last N decided entries were all rejected.
   wikiBlocked: 'off', rejectStreak: null,
 };
 export const SOURCES: Record<string, string> = {
@@ -101,19 +79,13 @@ export function read(settings?: Loose | null): Participation {
   };
 }
 
-// --- The details asked when joining (email, phone, names) ---------------------------
-// Kept on the registration (ContestMembership.details), seen by the event's organizers. The person's own
-// copies for next time are on User.profile, put there only when they ask; an event gets a saved one only
-// when they tick "share it" for that event.
 
-// The saved details on a person's profile (strings only).
 export function profileOf(raw: unknown): Record<string, string> {
   let o: Loose = {};
   try { o = JSON.parse(String(raw || '{}')) || {}; } catch { o = {}; }
   return Object.fromEntries(Object.keys(ASK).filter((k) => typeof o[k] === 'string' && o[k].trim()).map((k) => [k, o[k].trim()]));
 }
 
-// A saved detail partly hidden, for showing it back (email: first letter and the domain; phone: last 3 digits).
 export function maskDetail(k: string, v: string): string {
   const s = String(v || '');
   if (k === 'email') {
@@ -127,7 +99,6 @@ export function maskDetail(k: string, v: string): string {
   return s;
 }
 
-// One detail's check; null when it is good.
 export function detailError(k: string, v: string): string | null {
   if (!v) return 'Fill in every detail asked.';
   if (k === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return 'Enter a valid email address.';
@@ -138,8 +109,6 @@ export function detailError(k: string, v: string): string | null {
   return null;
 }
 
-// The details from the join (or change) form. For each one asked: the saved one when the person agreed to
-// share it ({k}_share=on), else what they typed ({k}); typed ones go to the profile too when asked ({k}_save=on).
 export function detailAnswers(ask: string[], body: Loose, saved: Record<string, string>): { answers: Record<string, string>; toProfile: Record<string, string>; fromProfile: string[]; error: string | null } {
   const answers: Record<string, string> = {};
   const toProfile: Record<string, string> = {};
@@ -156,7 +125,6 @@ export function detailAnswers(ask: string[], body: Loose, saved: Record<string, 
   return { answers, toProfile, fromProfile, error: null };
 }
 
-// Adds typed details to the person's profile (the rest of it kept).
 export async function saveToProfile(tx: Db, userId: number, values: Record<string, string>) {
   if (!Object.keys(values).length) return;
   let profile: Loose = {};
@@ -164,8 +132,6 @@ export async function saveToProfile(tx: Db, userId: number, values: Record<strin
   await tx.user.update({ where: { id: userId }, data: { profile: JSON.stringify({ ...profile, ...values }) } });
 }
 
-// A participant fixes their own registration details (until the event is archived). Only the names of
-// the changed details go to the history, not the values.
 export async function changeDetails({ user, contest, settings, body }: { user: Loose; contest: Loose; settings: Loose | null; body: Loose }): Promise<{ error: string | null; changed: string[] }> {
   if (contest.status === 'archived') return { error: 'This event is archived; registrations can no longer change.', changed: [] };
   const p = read(settings);
@@ -192,7 +158,6 @@ export async function changeDetails({ user, contest, settings, body }: { user: L
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const lines =(v: unknown): string[] => str(v).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 
-// Review checklist: one question per line; "| yes" after it when a Yes rejects the entry (else a No does).
 export function parseChecklist(text: unknown): ChecklistItem[] {
   return lines(text).slice(0, 20).map((l) => {
     const [q, ans] = l.split('|').map((x) => x.trim());
@@ -201,9 +166,7 @@ export function parseChecklist(text: unknown): ChecklistItem[] {
 }
 export const checklistText = (list: { q: string; reject: string }[] | null | undefined): string => (list || []).map((c) => c.q + (c.reject === 'yes' ? ' | yes' : '')).join('\n');
 
-// From the settings form. Also sets the older registration switches the rest of Zury reads.
 export function parse(body: Loose, errors: Record<string, string>) {
-  // The form's choices: anyone or chosen members; registration automatic or required first.
   const mode = WHO[body.participation_who] ? WHO[body.participation_who] : body.participation_reg === 'required' ? 'register' : body.participation_who ? 'submit' : MODES[body.participation_mode] ? body.participation_mode : 'submit';
   const day = (x: unknown): string => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   const ruleIn = (k: string, list: string[]) => (list.includes(body['rule_' + k]) ? body['rule_' + k] : RULES[k]);
@@ -234,12 +197,10 @@ export function parse(body: Loose, errors: Record<string, string>) {
     ownWords: ruleIn('ownWords', ['off', 'on']),
     wordsAt: ruleIn('wordsAt', ['deadline', 'event', 'reviews', 'review', 'submit', 'always']),
     warnLow: ruleIn('warnLow', ['on', 'off']),
-    // Under consideration: how long one reviewer may keep an entry (0 = not allowed), and how many at once; 3 at most.
     holdDays: ruleIn('holdDays', ['0', '1', '2', '3']),
     holdMax: ruleIn('holdMax', ['1', '2', '3']),
     hidden: ruleIn('hidden', ['off', 'on']),
   };
-  // Hidden until results: only organizers see entries' fate, reviews and figures until the results are published.
   if (rules.hidden === 'on') Object.assign(rules, { results: 'manual', reviewerNames: 'no', appealsPublic: 'no', stats: 'organizers' });
   const ask = ([] as string[]).concat(body.participation_ask || []).filter((k) => ASK[k]);
   const page = str(body.participation_page).replace(/_/g, ' ').slice(0, 255);
@@ -269,9 +230,7 @@ export function parse(body: Loose, errors: Record<string, string>) {
   };
 }
 
-// --- The on-wiki page ------------------------------------------------------------
 
-// Users linked from a page ([[User:X]] or {{u|X}} turn into user-page links).
 export async function pageUsers(wiki: string, title: string): Promise<string[]> {
   const names = new Set<string>();
   let cont: Loose = {};
@@ -284,10 +243,7 @@ export async function pageUsers(wiki: string, title: string): Promise<string[]> 
   return [...names];
 }
 
-// --- Wikimedia's event registration (CampaignEvents) --------------------------------
 
-// What the organizer typed: a number (on Meta), a link (Event: page, Special:EventDetails/N or
-// Special:RegisterForEvent/N, on any Wikimedia wiki) or an Event: page title (on Meta).
 export function campaignRef(raw: unknown): { host: string; id?: number; title?: string } | null {
   const v = String(raw || '').trim();
   if (!v) return null;
@@ -306,7 +262,6 @@ export function campaignRef(raw: unknown): { host: string; id?: number; title?: 
 }
 
 const campaignIds = new Map<string, { id: number; at: number }>();
-// The registration number: given, or read from the Event: page (it carries wgCampaignEventsEventID).
 export async function campaignTarget(raw: unknown): Promise<{ host: string; id: number } | null> {
   const ref = campaignRef(raw);
   if (!ref) return null;
@@ -329,7 +284,6 @@ async function campaignGet(target: { host: string; id: number }, path: string, p
   return res.json();
 }
 
-// Everyone registered publicly (the API gives 20 at a time; private registrations are not shown to others).
 export async function campaignUsers(raw: unknown): Promise<string[]> {
   const target = await campaignTarget(raw);
   if (!target) throw new Error('No such Wikimedia event');
@@ -352,14 +306,12 @@ async function campaignHas(raw: unknown, username: string): Promise<boolean> {
   return Array.isArray(page) && page.some((r: Loose) => String(r.user_name || '').toLowerCase() === username.toLowerCase());
 }
 
-// Where people register: the registration form when the number is known, else the event page.
 export function campaignUrl(raw: unknown): string | null {
   const ref = campaignRef(raw);
   if (!ref) return null;
   return ref.id ? `https://${ref.host}/wiki/Special:RegisterForEvent/${ref.id}` : `https://${ref.host}/wiki/${encodeURIComponent(ref.title!.replace(/ /g, '_'))}`;
 }
 
-// May this user join? (Modes onwiki and list check the page or the list, unless others may join.)
 export async function joinCheck({ user, contest, settings }: { user: Loose; contest: Loose; settings: Loose | null }): Promise<string | null> {
   const p = read(settings);
   const now = new Date();
@@ -371,9 +323,8 @@ export async function joinCheck({ user, contest, settings }: { user: Loose; cont
     try {
       const data = await wikiApi.get(contest.primaryWiki, { action: 'query', list: 'users', ususers: user.username, usprop: 'groups' });
       const groups = data.query?.users?.[0]?.groups;
-      // Unknown (the wiki didn't answer): not held against them.
       if (Array.isArray(groups) && !groups.includes(p.group)) return 'You need the {group} right on the wiki.'.replace('{group}', p.group);
-    } catch { /* the wiki didn't answer */ }
+    } catch {}
   }
   if (p.mode === 'submit' || p.mode === 'hashtag') return null;
   if (p.outsiders || p.mode === 'register') return null;
@@ -396,7 +347,6 @@ export async function joinCheck({ user, contest, settings }: { user: Loose; cont
   return null;
 }
 
-// A link that opens the on-wiki page with "* [[User:Name]]" added, ready to save.
 export function signUpUrl(contest: Loose, settings: Loose | null, username: string): string | null {
   const p = read(settings);
   if (p.mode === 'campaign') return campaignUrl(p.event);
@@ -406,8 +356,6 @@ export function signUpUrl(contest: Loose, settings: Loose | null, username: stri
   return `https://${host}/w/index.php?${q}`;
 }
 
-// Adds the listed users (mode list), everyone signed up on the page (mode onwiki) or registered for the
-// Wikimedia event (mode campaign), as participants.
 export async function importParticipants({ actorId, contest, settings }: { actorId: number | null; contest: Loose; settings: Loose }): Promise<{ added: number; missing: string[] }> {
   const p = read(settings);
   const names = p.mode === 'list' ? p.users : p.mode === 'onwiki' && p.page ? await pageUsers(contest.primaryWiki, p.page) : p.mode === 'campaign' && p.event ? await campaignUsers(p.event) : [];
@@ -430,7 +378,6 @@ export async function importParticipants({ actorId, contest, settings }: { actor
   return { added, missing };
 }
 
-// --- Eligible articles ----------------------------------------------------------
 
 function titleOf(raw: unknown): string {
   let t = String(raw).trim();
@@ -461,8 +408,6 @@ async function categoryTitles(wiki: string, category: string, depth: number): Pr
   return [...out];
 }
 
-// A SPARQL query: article URLs (schema:about … schema:isPartOf) or items, whose sitelinks on the
-// event's wiki are used.
 async function wikidataTitles(wiki: string, query: string): Promise<string[]> {
   const res = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`, { headers: { 'User-Agent': env.userAgent, Accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`Wikidata query failed (HTTP ${res.status}).`);
@@ -508,7 +453,6 @@ export async function resolveEligible(contest: Loose, settings: Loose | null): P
   return titles.length;
 }
 
-// After the settings are saved: the fixed list joins, and the eligible articles are fetched.
 export async function afterSave({ actorId, contest }: { actorId: number | null; contest: Loose }): Promise<Loose> {
   const settings = await prisma.contestSettings.findUnique({ where: { contestId: contest.id } });
   if (!settings) return {};
@@ -531,7 +475,6 @@ export function eligibleSet(settings?: Loose | null): Set<string> | null {
   }
 }
 
-// --- Teams ------------------------------------------------------------------------
 
 export async function joinTeam(tx: Db, { contestId, userId, name }: { contestId: number; userId: number; name: unknown }) {
   const clean = str(name).replace(/\s+/g, ' ').slice(0, 100);

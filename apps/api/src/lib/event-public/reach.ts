@@ -1,6 +1,3 @@
-// Photo events, as the Wiki Loves statistics count them: how many of the
-// photos are used in the wikis (Wikipedia and the rest, Commons itself not counted), and how many photographers
-// opened their account after the event began (newcomers). Read from Commons; kept for an hour.
 import { prisma } from '@zury/db';
 import { wikiApi } from '@zury/core';
 import type { Loose } from './common';
@@ -10,7 +7,6 @@ const HOUR = 60 * 60 * 1000;
 const cache = new Map<number, { at: number; data: Loose }>();
 const chunks = <T>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-// File title → the pages (on other wikis) that show it.
 async function usage(titles: string[]) {
   const out = new Map<string, Set<string>>(titles.map((t) => [t, new Set<string>()]));
   for (const part of chunks(titles, 50)) {
@@ -29,7 +25,6 @@ async function usage(titles: string[]) {
   return out;
 }
 
-// Username → when the account was opened on Commons (null when unknown).
 async function registered(names: string[]) {
   const out = new Map<string, Date | null>();
   for (const part of chunks(names, 50)) {
@@ -53,7 +48,6 @@ export async function reachFor(contest: Loose): Promise<Loose> {
   type P = { name: string; images: number; used: number; accepted: number; registered?: string | null; isNew?: boolean };
   const people = new Map<string, P>();
   for (const s of subs) {
-    // The photographer is the uploader on Commons (an imported photo is credited to whoever brought it in).
     const up = String((json(s.metadata).file || {}).uploader || '');
     const who = up || (s.participant ? s.participant.username : '');
     if (!who) continue;

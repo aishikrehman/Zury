@@ -1,5 +1,3 @@
-// The assignments page: each reviewer's load, the entries waiting with who has them, handing entries out
-// by hand or shared out, taking them back, and conflicts of interest. Sharing out itself is @zury/core's assignment.distribute.
 import crypto from 'node:crypto';
 import { prisma, Prisma } from '@zury/db';
 import { audit, notification, review, assignment, eventContext } from '@zury/core';
@@ -9,15 +7,12 @@ export class AssignError extends Error {}
 const REVIEWABLE = review.REVIEWABLE as string[];
 const pathOf = (c: Loose) => c.path || `/contest/${c.id}`;
 
-/** Each reviewer's load and the entries still waiting with who has them; wiki limits both to one wiki. */
 export async function overview({ contestId, settings, wiki }: { contestId: number; settings: Loose; wiki?: string | null }) {
   const required = Math.max(1, settings.requiredReviews || 1);
-  // The reviewers, by the event's choice (jury, local admins, participants), with the wikis they review.
   const wikiList = wiki ? [wiki] : (await prisma.contestWiki.findMany({ where: { contestId, status: { not: 'pending' } }, select: { wiki: true } })).map((w) => w.wiki);
   const pool = new Map<number, string[]>();
   for (const w of wikiList) for (const id of await assignment.jurorsFor(contestId, w, settings)) pool.set(id, [...(pool.get(id) || []), w]);
   const people = await prisma.user.findMany({ where: { id: { in: [...pool.keys()] } }, select: { id: true, username: true, avatarUrl: true, profile: true } });
-  // Each assigned entry is due within the event's days (if it has them); open ones past it are overdue.
   const days = assignment.dueDays(settings);
   const now = Date.now();
   const lastReview = new Map((await prisma.review.groupBy({ by: ['jurorId'], where: { contestId }, _max: { updatedAt: true } })).map((r) => [r.jurorId, r._max.updatedAt]));
@@ -43,7 +38,6 @@ export async function overview({ contestId, settings, wiki }: { contestId: numbe
       reviews: { select: { jurorId: true } },
     },
   });
-  // Every waiting entry with fewer reviewers than it needs (the list shows the first 300).
   const [{ n }] = await prisma.$queryRaw<{ n: bigint | number }[]>`
     SELECT COUNT(*) AS n FROM Submission s
     WHERE s.contestId = ${contestId} AND s.status IN (${Prisma.join(REVIEWABLE)}) ${wiki ? Prisma.sql`AND s.wiki = ${wiki}` : Prisma.empty}
@@ -78,7 +72,6 @@ export async function assign({ actor, contest, settings = null, submissionId, ju
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignment.added', entityType: 'Submission', entityId: submissionId, details: { title: entry.title, jurorId } });
 }
 
-// Unreviewed assignments only: a review already given stays.
 export async function unassign({ actor, contest, assignmentId }: { actor: Loose; contest: Loose; assignmentId: number }): Promise<void> {
   const a = await prisma.reviewAssignment.findFirst({ where: { id: assignmentId, contestId: contest.id }, include: { submission: { select: { title: true } } } });
   if (!a) throw new AssignError('That assignment no longer exists.');
@@ -86,7 +79,6 @@ export async function unassign({ actor, contest, assignmentId }: { actor: Loose;
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignment.removed', entityType: 'Submission', entityId: a.submissionId, details: { title: a.submission.title, jurorId: a.jurorId } });
 }
 
-// An entry one reviewer has not reviewed yet goes to another (an overdue one, say), with the same checks as giving it by hand.
 export async function move({ actor, contest, settings = null, assignmentId, jurorId }: { actor: Loose; contest: Loose; settings?: Loose | null; assignmentId: number; jurorId: number }): Promise<void> {
   const a = await prisma.reviewAssignment.findFirst({ where: { id: assignmentId, contestId: contest.id }, include: { submission: { select: { title: true, reviews: { select: { jurorId: true } } } } } });
   if (!a) throw new AssignError('That assignment no longer exists.');
@@ -99,7 +91,6 @@ export async function move({ actor, contest, settings = null, assignmentId, juro
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'assignment.moved', entityType: 'Submission', entityId: a.submissionId, details: { title: a.submission.title, from: a.jurorId, to: jurorId } });
 }
 
-// Takes back everything a reviewer hasn't reviewed yet (e.g. when they step down).
 export async function releaseJuror({ actor, contest, jurorId, wiki }: { actor: Loose; contest: Loose; jurorId: number; wiki?: string | null }): Promise<number> {
   const open = await prisma.reviewAssignment.findMany({
     where: { contestId: contest.id, jurorId, submission: { reviews: { none: { jurorId } }, ...(wiki && { wiki }) } },
@@ -110,15 +101,9 @@ export async function releaseJuror({ actor, contest, jurorId, wiki }: { actor: L
   return open.length;
 }
 
-// ---- Sharing out, rebalancing and the inactive's entries: first a preview, then the same plan saved.
-// 'distribute': every waiting entry short of reviewers gets them. 'rebalance': every unreviewed assignment
-// of a waiting entry taken back and the pool shared out again ('share': whoever has reviewed more gets fewer;
-// 'equal': the waiting entries split evenly). 'reassign': the entries of reviewers who have not reviewed
-// for some days go to the others.
 export type Job = { kind: 'distribute' } | { kind: 'rebalance'; mode: 'share' | 'equal' } | { kind: 'reassign'; days: number } | { kind: 'overdue' };
 export interface Prepared { job: Job; plan: assignment.Plan; inactive: number[]; ids: number[] | null; token: string }
 
-// Unreviewed assignments of the entries waiting for the jury.
 async function openAssignments(contestId: number, wiki: string | null) {
   const open = await prisma.reviewAssignment.findMany({
     where: { contestId, submission: { status: { in: REVIEWABLE }, ...(wiki && { wiki }) } },
@@ -128,7 +113,6 @@ async function openAssignments(contestId: number, wiki: string | null) {
   return open.filter((a) => !a.submission.reviews.some((r) => r.jurorId === a.jurorId));
 }
 
-/** Works out the job without saving anything. The token names the plan: a confirmed run is saved only if it comes out the same. */
 export async function prepare({ contest, settings, wiki = null, job }: { contest: Loose; settings: Loose; wiki?: string | null; job: Job }): Promise<Prepared> {
   let inactive: number[] = [];
   let ids: number[] | null = null;
@@ -145,7 +129,6 @@ export async function prepare({ contest, settings, wiki = null, job }: { contest
     ids = [...new Set(taken.map((a) => a.submissionId))];
     p = await assignment.plan({ contest, settings, wiki, ids, exclude: inactive, drop: taken.map(({ id, jurorId, submissionId }) => ({ id, jurorId, submissionId })) });
   } else if (job.kind === 'overdue') {
-    // Entries past their due time go to other reviewers; those who let them pass get none of them.
     const days = assignment.dueDays(settings);
     const taken = (await openAssignments(contest.id, wiki)).filter((a) => assignment.overdue(a.createdAt, days));
     inactive = [...new Set(taken.map((a) => a.jurorId))].sort((x, y) => x - y);
@@ -158,7 +141,6 @@ export async function prepare({ contest, settings, wiki = null, job }: { contest
   return { job, plan: p, inactive, ids, token };
 }
 
-/** Saves a prepared plan, with the job's own note in the log. */
 export async function run({ actor, contest, wiki = null, prepared }: { actor: Loose; contest: Loose; wiki?: string | null; prepared: Prepared }) {
   const { job, plan: p, inactive, ids } = prepared;
   if ((job.kind === 'reassign' || job.kind === 'overdue') && !inactive.length) return { created: 0, unfilled: 0, taken: 0, moved: 0, reviewers: 0 };
@@ -171,7 +153,6 @@ export async function run({ actor, contest, wiki = null, prepared }: { actor: Lo
   return { created, unfilled, taken: p.drop.length, moved, reviewers: inactive.length };
 }
 
-/** The preview as the page shows it: each reviewer's share, the entries left short and why, and the conflicts that counted. */
 export async function describe({ contest, prepared, local, many }: { contest: Loose; prepared: Prepared; local: (w: string) => string; many: boolean }) {
   const { plan: p, job } = prepared;
   const SHORT_SHOWN = 50;
@@ -180,7 +161,6 @@ export async function describe({ contest, prepared, local, many }: { contest: Lo
   const people = new Set<number>([...p.pool.map((x) => x.jurorId), ...p.rows.map((r) => r.jurorId), ...p.drop.map((d) => d.jurorId), ...p.conflicts.flatMap((c) => [c.jurorId, c.participantId]), ...shortRows.map((s) => s.participantId)]);
   const names = new Map((await prisma.user.findMany({ where: { id: { in: [...people] } }, select: { id: true, username: true } })).map((u) => [u.id, u.username]));
   const titles = new Map((await prisma.submission.findMany({ where: { contestId: contest.id, id: { in: shortRows.map((s) => s.submissionId) } }, select: { id: true, title: true, wiki: true, url: true } })).map((e) => [e.id, e]));
-  // Each reviewer: entries given now (by wiki when the event has several) and, rebalancing, taken back.
   const by = new Map<number, { id: number; username: string; given: number; back: number; wikis: Map<string, number> }>();
   const row = (id: number) => {
     if (!by.has(id)) by.set(id, { id, username: names.get(id) || '?', given: 0, back: 0, wikis: new Map() });
@@ -211,11 +191,9 @@ export async function describe({ contest, prepared, local, many }: { contest: Lo
   };
 }
 
-// Conflicts of interest: a reviewer who must not review one participant's entries.
 export async function conflicts(contestId: number) {
   const rows = await prisma.reviewConflict.findMany({ where: { contestId }, orderBy: { createdAt: 'desc' } });
   const users = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.flatMap((r) => [r.jurorId, r.participantId]))] } }, select: { id: true, username: true } })).map((u) => [u.id, u.username]));
-  // Declared by the reviewer themselves: the reason is in the activity log (the row has no room for it).
   const self = rows.filter((r) => r.createdById === r.jurorId);
   const said = self.length ? await prisma.auditLog.findMany({ where: { contestId, action: 'conflict.declared', entityId: { in: [...new Set(self.map((r) => String(r.jurorId)))] } }, orderBy: { createdAt: 'desc' }, select: { entityId: true, details: true } }) : [];
   const reasonOf = (r: { jurorId: number; participantId: number }) => {
@@ -231,18 +209,11 @@ export async function addConflict({ actor, contest, jurorName, participantName }
   if (!j || !p) throw new AssignError('Both people must have signed in to Zury once.');
   if (j.id === p.id) throw new AssignError('Choose two different people.');
   await prisma.reviewConflict.upsert({ where: { contestId_jurorId_participantId: { contestId: contest.id, jurorId: j.id, participantId: p.id } }, update: {}, create: { contestId: contest.id, jurorId: j.id, participantId: p.id, createdById: actor.id } });
-  // An open assignment between them goes back to the pool.
   const gone = await prisma.reviewAssignment.deleteMany({ where: { contestId: contest.id, jurorId: j.id, submission: { participantId: p.id, reviews: { none: { jurorId: j.id } } } } });
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'conflict.added', entityType: 'User', entityId: j.id, details: { juror: j.username, participant: p.username, unassigned: gone.count } });
   return gone.count;
 }
 
-/**
- * A reviewer declares a conflict of interest with an entry's participant (with a short reason): the conflict is kept,
- * their open assignments for that participant's entries go back and are shared out to other reviewers. Where they
- * already reviewed the entry, that review stays until an organizer decides (they hear of it); once reviews are
- * locked, an entry already reviewed cannot be declared.
- */
 export async function declareConflict({ actor, contest, settings, submissionId, reason }: { actor: Loose; contest: Loose; settings: Loose; submissionId: number; reason: unknown }): Promise<{ unassigned: number; reassigned: number }> {
   const why = String(reason || '').replace(/s+/g, ' ').trim();
   if (!why) throw new AssignError('Give a short reason.');
@@ -253,7 +224,6 @@ export async function declareConflict({ actor, contest, settings, submissionId, 
   const reviewed = entry.reviews.length > 0;
   if (reviewed && eventContextLocked(contest, settings)) throw new AssignError('You already reviewed this entry and reviews are locked; ask an organizer.');
   await prisma.reviewConflict.upsert({ where: { contestId_jurorId_participantId: { contestId: contest.id, jurorId: actor.id, participantId: entry.participantId } }, update: {}, create: { contestId: contest.id, jurorId: actor.id, participantId: entry.participantId, createdById: actor.id } });
-  // Their open assignments for this participant's entries go back, and to other reviewers (the conflict keeps them out).
   const open = await prisma.reviewAssignment.findMany({ where: { contestId: contest.id, jurorId: actor.id, submission: { participantId: entry.participantId, reviews: { none: { jurorId: actor.id } } } }, select: { id: true, submissionId: true } });
   if (open.length) await prisma.reviewAssignment.deleteMany({ where: { id: { in: open.map((a) => a.id) } } });
   let reassigned = 0;

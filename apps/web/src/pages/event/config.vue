@@ -34,12 +34,10 @@ const wikiLabel = (db: string) => { const w = (d.value && d.value.wikiNames && d
 const wikiName = (db: string) => { const w = d.value && d.value.wikiNames && d.value.wikiNames[db]; return w ? w.name || db : db; };
 const show = (v: unknown) => inheritValueText(v, t);
 const lockedKeys = computed(() => JSON.stringify(((d.value && d.value.inherited) || []).filter((i: Any) => i.mode === 'locked').flatMap((i: Any) => i.fields || [i.key])));
-// Updates from the series or edition that wait for this event's organizers come first.
 const inheritedList = computed(() => [...((d.value && d.value.inherited) || [])].sort((a: Any, b: Any) => Number(!!b.pending) - Number(!!a.pending)));
 const pendingCount = computed(() => inheritedList.value.filter((i: Any) => i.pending).length);
 
 const formHtml = computed(() => (d.value ? configFormHtml({ d: d.value, base: base.value, eventBase: eventBase.value, action: `${base.value}/config`, submitLabel: 'Save settings' }) : ''));
-// Without the right to change settings, only the Database part shows.
 const dbOnly = computed(() => (d.value && !can('editEvent') ? databasePane(d.value, base.value, eventBase.value) : ''));
 
 const inEvent = (): string[] => ((d.value && d.value.allWikis) || []).map((w: Any) => w.wiki);
@@ -55,7 +53,6 @@ async function load() {
   }
 }
 
-// Saving: problems come back with the form as sent; otherwise the notes, and the page read again.
 async function after(r: Reply & { page?: Any; notes?: Any[] }) {
   if (r.page) {
     d.value = r.page;
@@ -81,14 +78,12 @@ async function onSubmit(e: Event) {
   if (!(form instanceof HTMLFormElement) || e.defaultPrevented) return;
   e.preventDefault();
   const by = (e as SubmitEvent).submitter as HTMLElement | null;
-  // Moving into another event: first the page that shows what moves.
   if (form.hasAttribute('data-move-start')) {
     const target = (form.querySelector('[name="target"]') as HTMLSelectElement).value;
     if (target) router.push(`${base.value}/move?target=${encodeURIComponent(target)}`);
     return;
   }
   const action = (by && by.getAttribute('formaction')) || form.getAttribute('action') || '';
-  // The Wikis card: several added at once after seeing their codes; a removal after seeing what it touches.
   if (form.hasAttribute('data-wikis-add')) { if (await addWikis(props.event as Any, form, wikiName)) await load(); return; }
   const rm = /\/wikis\/(\d+)\/remove$/.exec(action);
   if (rm) { if (await removeWiki(props.event as Any, form, rm[1], wikiName)) await load(); return; }

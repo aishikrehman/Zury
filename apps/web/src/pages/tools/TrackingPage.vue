@@ -26,7 +26,6 @@ onMounted(async () => {
   trackInit();
 });
 
-// "Open" for an event elsewhere: its page (a count is made here by track.ts, which takes those submits first).
 async function onSubmit(e: Event) {
   const form = e.target as HTMLFormElement;
   const source = (form.elements.namedItem('source') as HTMLSelectElement).value;

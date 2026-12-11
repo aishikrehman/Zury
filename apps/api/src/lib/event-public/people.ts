@@ -1,6 +1,3 @@
-// An event's people:
-// one row per person with their roles, block and permission overrides, filtered by role and name and shown
-// 50 at a time. The rows are worked out here (as the partial did), ready to draw.
 import { prisma } from '@zury/db';
 import { participation, registry, eventContext, assignment } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -45,7 +42,6 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const RMP = registry.ROLE_MANAGEMENT_PERMISSION;
   const roleOptions = Object.entries(EVENT_ROLES).filter(([role]) => can(RMP[role]));
 
-  // ---- peopleTable.ejs
   const staffView = can('manageParticipants') || can('manageEvent');
   const roleOrder = Object.keys(EVENT_ROLES);
   type P = { user: Loose; roles: Loose[]; block: Loose | null; overrides: Loose[]; since: Date | null };
@@ -53,7 +49,6 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const person = (user: Loose) => { if (!people.has(user.id)) people.set(user.id, { user, roles: [], block: null, overrides: [], since: null }); return people.get(user.id)!; };
   members.forEach((m) => { const p = person(m.user); p.roles.push(m); if (!p.since || m.assignedAt < p.since) p.since = m.assignedAt; });
   blocks.forEach((b) => { person(b.user).block = b; });
-  // Per-person overrides are for the team only (they would also name anonymous participants).
   if (staff) overrides.forEach((ov) => { person(ov.user).overrides.push(ov); });
   const rank = (p: P) => Math.min(...p.roles.map((m) => roleOrder.indexOf(m.role)), p.block ? 98 : 99);
   const only = o.only;
@@ -66,7 +61,6 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const matches = (p: P) => !show || (show === 'blocked' ? !!p.block : p.roles.some((m) => m.role === show));
   const qRaw = typeof o.query.q === 'string' ? o.query.q.trim().slice(0, 100) : '';
   const q = qRaw.toLowerCase();
-  // The team sees how each person came in (and may filter by it) and its own notes on them.
   const team = can('manageParticipants') || can('manageEvent');
   const via = team ? await sourcesFor(c.contest.id, rows.map((p) => ({ id: p.user.id, participant: p.roles.some((m) => m.role === 'participant') })), pp.mode) : new Map<number, string>();
   const notes = team ? await notesFor(c.contest.id) : new Map();
@@ -85,7 +79,6 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const labelOf = (role: string) => EVENT_ROLES[role]?.label || role;
   const out: Loose[] = [];
   let lastSec: string | null = null;
-  // Reviewers away for a while (their own Busy now switch): a badge beside the name.
   const jurorIds = pageRows.filter((p) => p.roles.some((m) => m.role === 'jury')).map((p) => p.user.id);
   const busy = new Map<number, assignment.Busy>();
   if (jurorIds.length) {
@@ -136,7 +129,6 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
     overridable: !manage ? [] : registry.OVERRIDABLE_PERMISSIONS.map((p) => ({ key: p, label: registry.PERMISSIONS[p] })),
     team,
     sources: team ? Object.entries(SOURCES).map(([key, [label, icon, color]]) => ({ key, label, icon, color, n: rows.filter((p) => p.roles.length && via.get(p.user.id) === key).length })).filter((x) => x.n || x.key === qVia) : [],
-    // Everyone the filter matches, for "select all" (the team only).
     ids: team ? shown.map((p) => p.user.id) : [],
     filter: { via: qVia, show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
     page: { no: pageNo, pages, per: PER, shown: shown.length },

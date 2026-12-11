@@ -1,6 +1,3 @@
-// A calendar feed (.ics) of one person's deadlines in the events they take part in, review or organize
-//. Calendar apps fetch it without a login, so its
-// address carries a signed key instead (it shows only event titles and dates, which are public anyway).
 import crypto from 'crypto';
 import { prisma } from '@zury/db';
 import { env } from '../../config';
@@ -9,7 +6,6 @@ const secret = () => process.env.CERT_SECRET || env.sessionSecret;
 const keyOf = (userId: number) => crypto.createHmac('sha256', secret()).update('zury-ics:' + userId).digest('base64url').slice(0, 20);
 export const feedPath = (userId: number) => `/calendar/${userId}-${keyOf(userId)}.ics`;
 
-/** The person a feed token ("12-abc…", without .ics) belongs to, or null. */
 export function check(token: string): number | null {
   const m = /^(\d+)-([A-Za-z0-9_-]{20})$/.exec(String(token || ''));
   if (!m) return null;
@@ -19,7 +15,6 @@ export function check(token: string): number | null {
 
 const esc = (s: unknown) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const stamp = (d: Date | string) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-// Lines longer than 75 octets fold (RFC 5545).
 function fold(line: string): string {
   const out: string[] = [];
   let buf = Buffer.from(line, 'utf8');

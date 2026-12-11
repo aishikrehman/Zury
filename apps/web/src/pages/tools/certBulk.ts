@@ -1,16 +1,11 @@
 // @ts-nocheck -- kept as plain JavaScript.
-// Every certificate of an event at once, made in the browser (Bangla and other scripts drawn as on
-// screen): one PDF with a page each, or a zip of PDFs, SVGs or PNGs. No library: the PDF and the
-// zip (stored, not compressed: the pictures are compressed already) are short to write.
-// Set up once (certBulkInit): a click on [data-cert-bulk-as] inside [data-cert-bulk data-src=<list address>] makes the files.
 export function certBulkInit(): void {
-  const WIDTH = 2480; // A4 wide side at 210 dpi: sharp in print, still light for many pages
+  const WIDTH = 2480;
   const enc = new TextEncoder();
 
   function picture(svgText) {
     return new Promise((ok, fail) => {
       const img = new Image();
-      // A data: address (the site's rules allow those for pictures, not blob: ones).
       const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
       img.onload = () => {
         const c = document.createElement('canvas');
@@ -30,7 +25,6 @@ export function certBulkInit(): void {
   const blobOf = (c, type, q) => new Promise((ok) => c.toBlob(ok, type, q));
   const bytes = async (b) => new Uint8Array(await b.arrayBuffer());
 
-  // A PDF with one page per JPEG (each page the certificate's shape, 842 pt wide).
   function pdf(pages) {
     const parts = []; const offsets = []; let len = 0;
     const add = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
@@ -53,7 +47,6 @@ export function certBulkInit(): void {
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  // A zip of files, stored as they are.
   const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i += 1) { let c = i; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
   const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i += 1) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
   function zip(files) {

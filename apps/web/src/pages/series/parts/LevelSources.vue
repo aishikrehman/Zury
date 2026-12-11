@@ -11,7 +11,6 @@ import { srcGo } from '../behave';
 const props = defineProps<{ umbrellas: { title: string; code: string; auto: boolean; syncedAt: unknown; base: string }[]; events: any[]; trackers: any[]; trackAction: string; canRun: boolean; importable: boolean; importAction?: string; importType?: string | null }>();
 
 const ownSync = (e: any): [string, boolean] | null => (e.wikis || []).map((w: any) => (w.featherCode && !w.featherTrackOnly ? ['feather', !!w.featherAuto] : w.fountainCode && !w.fountainTrackOnly ? ['fountain', !!w.fountainAuto] : null)).find(Boolean) || null;
-// An edition that follows an umbrella: its Feather events came with it; the rest sync on their own.
 const viaUmb = (x: { e: any; s: [string, boolean] }) => !!x.e._umb && x.s[0] === 'feather';
 const synced = computed(() => (props.events || []).map((e) => ({ e, s: ownSync(e) })).filter((x): x is { e: any; s: [string, boolean] } => !!x.s));
 const underOf = (code: string) => synced.value.filter((x) => viaUmb(x) && x.e._umb === code);
@@ -22,12 +21,10 @@ const goes = computed(() => ['feather', 'fountain'].map((k) => { const of = sing
 const nSync = computed(() => props.umbrellas.length + single.value.length);
 const shown = computed(() => props.canRun || props.umbrellas.length || synced.value.length || props.trackers.length);
 
-// Track: Feather, Fountain, Outreach Dashboard, CampWiz.
 const SITES: Record<string, [string, string]> = { fountain: ['Fountain', 'Links or codes, one per line'], feather: ['Feather', 'Links or codes, one per line'], dashboard: ['Dashboard', 'Course or campaign links, one per line'], campwiz: ['CampWiz', 'Link | Commons category, one per line'] };
 const hrefOf = (tr: any) => (tr.kind === 'dashboard' ? '/tools/tracking/dashboard/' + String(tr.code).split('/').map(encodeURIComponent).join('/') : ['fountain', 'feather'].includes(tr.kind) ? '/tools/tracking/' + tr.kind + '/' + encodeURIComponent(tr.code) : /^https?:/.test(tr.code) ? tr.code : '/tools/tracking');
 const csrf = computed(() => shell.csrfToken || '');
 
-// Each tracked item's numbers (and whether it is a bundle), read after the page; organizers only.
 const nums = ref<Record<string, any>>({});
 let alive = true;
 let again: ReturnType<typeof setTimeout> | null = null;

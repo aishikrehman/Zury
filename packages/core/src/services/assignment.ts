@@ -1,4 +1,3 @@
-// Sharing entries out to reviewers.
 import { prisma } from '@zury/db';
 import * as audit from './audit';
 import * as notifications from './notification';
@@ -7,22 +6,17 @@ import type { Loose } from '../types';
 import { createHash } from 'node:crypto';
 const pathOf = (contest: Loose): string => contest.path || `/contest/${contest.id}`;
 
-// Entries the jury can still decide on.
 const REVIEWABLE = ['pending', 'validated', 'under_review'];
 
-// Each assigned entry is due within this many days of being given (the event's rule; null: no due time).
 function dueDays(settings: Loose | null | undefined): number | null {
   let rules: Loose = {};
   try { rules = (JSON.parse((settings && settings.participation) || '{}') || {}).rules || {}; } catch { rules = {}; }
   const n = Number.parseInt(String(rules.dueDays ?? ''), 10);
   return Number.isInteger(n) && n > 0 && n <= 365 ? n : null;
 }
-// When an assignment made at this time is due, and whether it is overdue now.
 const dueAt = (createdAt: Date, days: number | null): Date | null => (days ? new Date(createdAt.getTime() + days * 864e5) : null);
 const overdue = (createdAt: Date, days: number | null, now = Date.now()): boolean => !!days && createdAt.getTime() + days * 864e5 < now;
 
-// "Busy now": a reviewer away for a while (on their profile, for every event), optionally until a day.
-// While busy they get no new entries when entries are shared out; what they already have stays.
 export type Busy = { until: string | null } | null;
 function busyOf(profile: unknown, today = new Date().toISOString().slice(0, 10)): Busy {
   let o: Loose = {};
@@ -33,22 +27,17 @@ function busyOf(profile: unknown, today = new Date().toISOString().slice(0, 10))
   if (until && until < today) return null;
   return { until };
 }
-/** Of these people, those busy now. */
 async function busyIds(ids: number[]): Promise<Set<number>> {
   if (!ids.length) return new Set();
   const rows = await prisma.user.findMany({ where: { id: { in: ids }, profile: { contains: '"busy"' } }, select: { id: true, profile: true } });
   return new Set(rows.filter((u) => busyOf(u.profile)).map((u) => u.id));
 }
 
-// Jury members who may review entries from this wiki: event-wide jury and that wiki's jury.
-// Who may review a wiki's entries, by the event's choice of reviewers: its jury, the wiki's
-// local admins (signed in to Zury, rights checked in the last week), and/or its participants.
 async function jurorsFor(contestId: number, wiki: string, settings: Loose | null = null): Promise<number[]> {
   let who: string[] = ['jury'];
   try {
     if (settings && settings.reviewers) who = JSON.parse(settings.reviewers);
   } catch {
-    /* the jury */
   }
   const notBlocked = { eventBlocks: { none: { contestId, liftedAt: null } } };
   const ids: number[] = [];
@@ -70,44 +59,22 @@ async function jurorsFor(contestId: number, wiki: string, settings: Loose | null
   return [...new Set(ids)];
 }
 
-/**
- * Gives every entry still waiting for the jury as many jury members as it
- * needs reviews, picking the least busy each time and never the entry's own
- * author. Existing assignments are kept. Returns { created, unfilled }.
- */
-// ids: only these entries (new ones, when shared out automatically). actor: null when automatic.
-// With "a set number each", nobody gets more than assignPerJuror.
-// weigh: how busy each reviewer already counts as. 'assigned' (the default): every entry given to
-// them. 'done': every entry they have been given or have reviewed, so whoever has done more gets
-// fewer of the new ones (proportional). 'none': nobody, so the entries are split equally.
-// drop: assignments about to be taken back (rebalancing, the inactive's entries), counted as gone already.
-//
-// plan() only reads: it works out who would get what, and why some entries find nobody. There is no
-// chance in it, so the same data always gives the same plan; its signature lets a confirmed run check
-// that nothing changed since the organizer saw the preview. apply() then saves exactly that plan.
 export type Dropped = { id: number; jurorId: number; submissionId: number };
 export type PlanRow = { submissionId: number; jurorId: number; wiki: string };
-// Why an entry is left with fewer reviewers than it needs.
 export type Reason = 'noReviewers' | 'notInRound' | 'own' | 'conflict' | 'taken' | 'excluded' | 'busy' | 'full' | 'tooFew';
 export interface Plan {
   rows: PlanRow[];
   unfilled: number;
-  // Entries still short: their wiki, author, how many reviewers they still lack, and why.
   short: { submissionId: number; wiki: string; participantId: number; missing: number; reason: Reason }[];
   reasons: Partial<Record<Reason, number>>;
-  // Juror and participant pairs whose conflict of interest kept entries away from that juror.
   conflicts: { jurorId: number; participantId: number; entries: number }[];
-  // Entries of people banned from the event: left out.
   banned: number;
-  // Every reviewer who could have been given entries, with the wikis they were considered for.
   pool: { jurorId: number; wikis: string[] }[];
-  // Reviewers skipped as busy now.
   busy: number[];
   drop: Dropped[];
   signature: string;
 }
 
-// When several things kept reviewers away from an entry, the one that kept most is named (ties: this order).
 const REASON_ORDER: Reason[] = ['own', 'conflict', 'taken', 'excluded', 'busy', 'full'];
 
 async function plan({ contest, settings, wiki = null, ids = null, exclude = [], weigh = 'assigned', drop = [] }: Loose): Promise<Plan> {
@@ -144,7 +111,6 @@ async function plan({ contest, settings, wiki = null, ids = null, exclude = [], 
   const roundJury = settings.roundJurors ? new Set<number>(settings.roundJurors) : null;
   for (const [k, v] of wikiJury) jurorCache.set(k, roundJury ? v.filter((id) => roundJury.has(id)) : v);
   const busy = await busyIds([...new Set([...jurorCache.values()].flat())]);
-  // Hardest to place first: entries with the fewest possible reviewers get theirs before the pool runs low.
   const options = (e: { wiki: string; participantId: number }) => jurorCache.get(e.wiki)!.filter((id) => id !== e.participantId && !conflicts.has(id + ':' + e.participantId)).length;
   entries.sort((x, y) => options(x) - options(y) || x.id - y.id);
   const short: Plan['short'] = [];
@@ -156,7 +122,6 @@ async function plan({ contest, settings, wiki = null, ids = null, exclude = [], 
     let missing = required - taken.size;
     if (missing <= 0) continue;
     const jury = jurorCache.get(e.wiki)!;
-    // A conflict counts when it kept this entry from a reviewer who could otherwise have had it.
     for (const id of jury) {
       const k = id + ':' + e.participantId;
       if (id !== e.participantId && conflicts.has(k) && !taken.has(id) && !exclude.includes(id) && !busy.has(id)) blocked.set(k, (blocked.get(k) || 0) + 1);
@@ -172,7 +137,6 @@ async function plan({ contest, settings, wiki = null, ids = null, exclude = [], 
       missing -= 1;
     }
     if (missing <= 0) continue;
-    // Why: nobody reviews the wiki, nobody of it is on the round's jury, or what kept the others away.
     let reason: Reason = 'tooFew';
     if (!wikiJury.get(e.wiki)!.length) reason = 'noReviewers';
     else if (!jury.length) reason = 'notInRound';
@@ -207,7 +171,6 @@ async function plan({ contest, settings, wiki = null, ids = null, exclude = [], 
   };
 }
 
-// Saves a plan: the assignments it takes back and the ones it makes, together; then each juror hears once.
 async function apply({ actor, contest, wiki = null, ids = null, plan: p }: { actor: Loose | null; contest: Loose; wiki?: string | null; ids?: number[] | null; plan: Plan }): Promise<{ created: number; unfilled: number }> {
   const data = p.rows.map((r) => ({ contestId: contest.id, submissionId: r.submissionId, jurorId: r.jurorId, assignedById: actor ? actor.id : null }));
   if (p.drop.length || data.length) {
@@ -216,7 +179,6 @@ async function apply({ actor, contest, wiki = null, ids = null, plan: p }: { act
       ...(data.length ? [prisma.reviewAssignment.createMany({ data })] : []),
     ]);
   }
-  // Each juror hears once how many entries came their way.
   const perJuror = new Map<number, number>();
   for (const d of data) perJuror.set(d.jurorId, (perJuror.get(d.jurorId) || 0) + 1);
   for (const [jurorId, n] of perJuror) {
@@ -230,13 +192,11 @@ async function distribute(o: Loose): Promise<{ created: number; unfilled: number
   return apply({ actor: o.actor, contest: o.contest, wiki: o.wiki || null, ids: o.ids || null, plan: await plan(o) });
 }
 
-// New entries go to reviewers right away when the event shares them out automatically.
 async function autoAssign({ contest, settings, ids }: { contest: Loose; settings: Loose; ids: number[] }) {
   if (!ids.length || !settings.juryReviewEnabled || !['equal', 'fixed'].includes(settings.reviewAssignment)) return null;
   return distribute({ actor: null, contest, settings, wiki: null, ids });
 }
 
-// Automatic just turned on: the entries already waiting are handed out at once, as new ones will be.
 async function handOutWaiting({ contest, settings }: { contest: Loose; settings: Loose }) {
   if (!['equal', 'fixed'].includes(settings.reviewAssignment)) return null;
   return distribute({ actor: null, contest, settings, wiki: null });

@@ -1,6 +1,3 @@
-// The rounds page of photo events: the later rounds set, the round under way closed (the entries that
-// go through move on), or the last close undone; per-round figures and CSV lists.
-// What the review itself uses (all, meta, current, overlay) is in @zury/core's rounds.
 import { prisma } from '@zury/db';
 import { audit, rounds as core, assignment, review, eventContext } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -32,11 +29,9 @@ function cleanRound(r: Loose): core.RoundDef {
 
 export async function save({ actorId, contest, list, round1Due, metaList }: { actorId: number; contest: Loose; list: Loose[]; round1Due?: unknown; metaList?: Loose[] }): Promise<void> {
   const lock = (await rulesFor(contest)).rounds;
-  // Rounds locked by the series or edition stay as they are; notes and reviewers still save.
   const rounds = lock && lock.mode === 'locked' && Array.isArray(lock.value) ? (lock.value as core.RoundDef[]) : (Array.isArray(list) ? list : []).slice(0, 9).map(cleanRound);
   const s = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { currentRound: true, followed: true, rounds: true } });
   const data: Loose = { rounds: JSON.stringify(rounds) };
-  // Rounds of the event's own: it no longer follows the series' or edition's.
   if (s && s.rounds !== data.rounds) {
     let followed: Loose = {};
     try { followed = JSON.parse(s.followed || '{}') || {}; } catch { followed = {}; }
@@ -49,7 +44,6 @@ export async function save({ actorId, contest, list, round1Due, metaList }: { ac
   await audit.record({ actorId, contestId: contest.id, action: 'rounds.saved', entityType: 'Contest', entityId: contest.id, details: { rounds: rounds.length } });
 }
 
-// The entries of round n that go on, by the next round's rule.
 async function advancing(contest: Loose, n: number, next: core.RoundDef) {
   const approved = await prisma.submission.findMany({
     where: { contestId: contest.id, round: n, status: 'approved' },
@@ -58,13 +52,11 @@ async function advancing(contest: Loose, n: number, next: core.RoundDef) {
   });
   if (next.advance === 'accepted') return approved;
   if (next.advance === 'score') return approved.filter((e) => (e.score || 0) >= next.minScore);
-  // Top N: entries level with the last one go through too.
   if (approved.length <= next.top) return approved;
   const cut = approved[next.top - 1].score || 0;
   return approved.filter((e, i) => i < next.top || (e.score || 0) === cut);
 }
 
-// Counts per round and, for the round under way, what closing it would do.
 export async function overview(contest: Loose, settings: Loose) {
   const rounds = core.all(contest, settings) as core.RoundDef[];
   const cur = core.current(contest, settings);
@@ -91,10 +83,8 @@ export async function close({ actorId, contest, settings }: { actorId: number; c
   const going = await advancing(contest, ov.current, ov.next);
   const ids = going.map((e) => e.id);
   await prisma.$transaction(async (tx) => {
-    // Claim the close first: a second click finds the round already moved on.
     const claimed = await tx.contestSettings.updateMany({ where: { contestId: contest.id, currentRound: ov.current }, data: { currentRound: ov.current + 1 } });
     if (claimed.count !== 1) throw new RoundError('This round was already closed.', 409);
-    // Read inside the close, so a review changed a moment ago is kept with the round.
     const reviews = ids.length ? await tx.review.findMany({ where: { submissionId: { in: ids } }, include: { submission: { select: { status: true, score: true } } } }) : [];
     if (reviews.length) {
       await tx.roundReview.createMany({
@@ -116,7 +106,6 @@ export async function close({ actorId, contest, settings }: { actorId: number; c
   return { round: ov.current + 1, advanced: ids.length };
 }
 
-// Undo the last close, while nobody has reviewed in the new round yet.
 export async function reopen({ actorId, contest, settings }: { actorId: number; contest: Loose; settings: Loose }): Promise<{ round: number }> {
   const ov = await overview(contest, settings);
   if (!ov.canReopen) throw new RoundError('The round can no longer be reopened.');
@@ -142,7 +131,6 @@ export async function reopen({ actorId, contest, settings }: { actorId: number; 
   return { round: prev };
 }
 
-// Pause or go on with the round under way (jurors cannot vote while it is paused).
 export async function setPaused({ actorId, contest, settings, paused }: { actorId: number; contest: Loose; settings: Loose; paused: boolean }): Promise<{ round: number; paused: boolean }> {
   const n = core.current(contest, settings);
   const list = core.meta(settings, Math.max(n, core.all(contest, settings).length));
@@ -152,7 +140,6 @@ export async function setPaused({ actorId, contest, settings, paused }: { actorI
   return { round: n, paused: !!paused };
 }
 
-// Every vote of a round.
 export async function votes(contest: Loose, settings: Loose, n: number): Promise<Loose[]> {
   const cur = core.current(contest, settings);
   const sub = { select: { title: true, participant: { select: { username: true } } } };
@@ -165,7 +152,6 @@ export async function votes(contest: Loose, settings: Loose, n: number): Promise
   return rows.map((r) => ({ round: n, file: r.submission.title, photographer: r.submission.participant ? r.submission.participant.username : '', juror: r.juror ? r.juror.username : '', decision: r.decision, points: r.points, comment: r.comment || '', at: r.createdAt }));
 }
 
-// The photos of a round with their result there (Montage's "download list").
 export async function entriesOf(contest: Loose, settings: Loose, n: number): Promise<Loose[]> {
   const cur = core.current(contest, settings);
   const subs = await prisma.submission.findMany({
@@ -179,8 +165,6 @@ export async function entriesOf(contest: Loose, settings: Loose, n: number): Pro
   });
 }
 
-// Montage-style figures for one round: each juror's progress (the round under way), how the votes fell,
-// and, for the next round's cut, how many photos stay in at each score.
 export async function stats(contest: Loose, settings: Loose, n: number): Promise<Loose> {
   const rounds = core.all(contest, settings) as core.RoundDef[];
   const cur = core.current(contest, settings);
@@ -213,7 +197,6 @@ export async function stats(contest: Loose, settings: Loose, n: number): Promise
       return { id, username: names[id], done: Math.min(done[id] || 0, total), total };
     }).sort((a, b) => (b.total ? b.done / b.total : 0) - (a.total ? a.done / a.total : 0) || a.username.localeCompare(b.username));
   }
-  // The cut: approved photos by score, how many stay in at each level.
   let cut: { score: number; count: number }[] = [];
   if (n === cur && rounds[n]) {
     const ok = await prisma.submission.findMany({ where: { contestId: contest.id, round: n, status: 'approved' }, select: { score: true }, orderBy: { score: 'desc' } });
@@ -224,16 +207,13 @@ export async function stats(contest: Loose, settings: Loose, n: number): Promise
   return { round: n, method, dist, jurors, cut, next: rounds[n] || null };
 }
 
-// One CSV cell: empty for nothing, dates as ISO; a cell that starts like a formula is written as text.
 export function csvCell(v: unknown): string {
   const s0 = v == null ? '' : v instanceof Date ? v.toISOString() : v;
   const s = typeof s0 === 'string' && /^[=+\-@\t\r]/.test(s0) && !/^-?\d+(\.\d+)?$/.test(s0) ? `'${s0}` : String(s0);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-// ---- A ranking round (method "rank"): each reviewer puts all the round's photos in order, best first.
 
-/** The photos one reviewer ranks (all of the round's, not their own), in their order so far. */
 export async function rankBoard(contest: Loose, settings: Loose, user: { id: number }) {
   const n = core.current(contest, settings);
   const conflicted = (await prisma.reviewConflict.findMany({ where: { contestId: contest.id, jurorId: user.id }, select: { participantId: true } })).map((c) => c.participantId);
@@ -257,7 +237,6 @@ export async function rankBoard(contest: Loose, settings: Loose, user: { id: num
   };
 }
 
-/** One reviewer's order saved: first place gets N points, the last 1; each photo's score is the average. */
 export async function saveRanking({ actor, contest, settings, order, permissions }: { actor: { id: number }; contest: Loose; settings: Loose; order: unknown; permissions: Set<string> }): Promise<{ ranked: number }> {
   const organizer = permissions.has('manageEvent') || permissions.has('manageAppeals');
   if (eventContext.archivedFor(contest, permissions)) throw new RoundError('This event is over: it can no longer change.');
@@ -280,7 +259,6 @@ export async function saveRanking({ actor, contest, settings, order, permissions
     for (const id of list) {
       const rule = { ...settings, reviewMethod: 'number', decisionRule: 'score', passScore: 0 };
       const d = review.decide(reviews.filter((r) => r.submissionId === id), rule);
-      // A score set by hand by an organizer stays; the jury's is kept beside it.
       const row = rows.find((r) => r.id === id);
       await tx.submission.update({ where: { id }, data: row ? review.settled(row, d, rule) : { status: d.status, score: d.score } });
     }

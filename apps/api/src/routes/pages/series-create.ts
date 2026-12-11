@@ -1,5 +1,3 @@
-// Creating events:
-// /create/event's form model and its post, and /create/import's choices.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { eventTypes } from '@zury/core';
@@ -19,17 +17,14 @@ const say = (text: string) => ({ text });
 const IMPORT_TYPES: Record<string, string> = { writing: 'Writing contest', editathon: 'Edit-a-thon' };
 
 export default async function seriesCreateRoutes(app: FastifyInstance) {
-  // /create/event?type=&project=&series=&edition=: the type cards (no type) or the form for one type.
   app.get<{ Querystring: Loose }>('/create-event', { preHandler: requireAuth }, async (req) => {
     if (!req.permissions.has('createEvent')) throw forbidden();
     const q = req.query || {};
     const series = typeof q.series === 'string' && SLUG.test(q.series) ? q.series : '';
-    // A series may hold events of any type: the type cards are shown in a series too.
     const typeFixed = false;
     const type = eventTypes.EVENT_TYPES[q.type] ? String(q.type) : '';
     const form = C.newForm(type || 'writing');
     if (!type) form.type = '';
-    // Wiktionary entries are short: no word or size minimum.
     if (q.project === 'wiktionary') { form.type_minWordCount = 0; form.type_minBytes = 0; }
     if (series) form.seriesSlug = series;
     if (typeof q.edition === 'string' && /^[a-z0-9-]{1,20}$/.test(q.edition)) form.edition = q.edition;
@@ -37,8 +32,6 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
     return { type, kinds, page: type ? await C.pageData(req, { type, form, project: String(q.project || ''), typeFixed }) : null };
   });
 
-  // <event>/clone: the new-event form filled from an event — its settings, rules, dates and team (not oneself), in
-  // the same series or edition. The title, address and wiki are left to fill in (each event has its own).
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/clone-form', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await orgEvent(req as never, reply, 'manageEvent');
@@ -57,7 +50,6 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
     return r;
   });
 
-  // The unfinished event (lib/series/draft.ts): what it is, saving it, dropping it, and its form drawn again.
   app.get('/create-event/draft', { preHandler: requireAuth }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     return { draft: D.summary(await D.load(req.user!.id)) };
@@ -81,9 +73,7 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
     return { draft: D.summary(d), step: d.step, type: d.type, kinds, page: await D.formPage(req as FastifyRequest, d) };
   });
 
-  // /create/import: where an import can go (a new event on its own, or a series or one of its editions).
   app.get('/create-import', { preHandler: requireAuth }, async (req) => {
-    // Private series and editions only for those who manage every event or have a role on them.
     const open = req.permissions.has('manageAnyEvent') ? {} : { OR: [{ visibility: { not: 'private' } }, { roles: { some: { userId: req.user!.id } } }] };
     const series = await prisma.eventSeries.findMany({
       where: { deletedAt: null, status: { not: 'archived' }, ...open },
@@ -93,8 +83,6 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
     });
     return { types: IMPORT_TYPES, series: series.map((s) => ({ slug: s.slug, title: s.title, editions: s.editionRecords })) };
   });
-  // An event copied from Fountain or Feather (a Feather umbrella brings all its contests into an edition), on its
-  // own or into a series or an edition its maker runs; tracking only (no copy) goes on the series or edition.
   app.post<{ Body: Loose }>('/events/import', { preHandler: requireAuth }, async (req) => {
     const b = req.body || {};
     const value = String(b.code || '').trim();

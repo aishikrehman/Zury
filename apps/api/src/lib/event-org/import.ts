@@ -1,17 +1,8 @@
-// Organizers bring entries into an event from elsewhere: a list
-// on a wiki page, a CSV or plain list, a Fountain editathon (with its statuses and reviews), a Commons
-// category or a Montage round (photo events). Every import is checked first (the preview); nothing is
-// saved until the organizer confirms. The importer is the submitter; the participant is the one named in
-// the source, otherwise the article's creator on the wiki. A status given by the source is kept as given,
-// and the event's own checks still run and are shown next to it. Reviews from elsewhere are real reviews,
-// marked with where they were made.
 import { prisma } from '@zury/db';
 import { wikiApi, submission as subSvc, membership, userDirectory, review, audit } from '@zury/core';
 import type { Loose } from '@zury/core';
 import * as fountain from '../tools/tracking';
 
-// One import brings at most MAX_ROWS entries; the preview checks the first PREVIEW_ROWS of them (the import,
-// in the background, checks every one again: importJob.ts).
 export const MAX_ROWS = 20000;
 export const PREVIEW_ROWS = 500;
 export class ImportError extends Error {}
@@ -19,19 +10,16 @@ export const MONTAGE_KINDS = ['auto', 'yesno', 'rating', 'ranking'];
 
 export type Row = { article: string; participant?: string; status?: string; reviewer?: string; note?: string; reviews?: Loose[]; wiki?: string; source?: string; montageKind?: string };
 
-// ── Reading the sources ─────────────────────────────────────────────────────
 
-// "accepted", "গৃহীত", "yes", "1" … → approved; "rejected", "অগৃহীত", "no", "0" … → rejected.
 export function statusOf(raw: unknown): string | null {
   const s = String(raw || '').trim().toLowerCase();
   if (!s) return '';
   if (/^(accepted|approved|accept|yes|y|1|ok|pass|গৃহীত|গ্রহণ|হ্যাঁ)$/.test(s)) return 'approved';
   if (/^(rejected|not accepted|reject|no|n|0|fail|অগৃহীত|বাতিল|প্রত্যাখ্যাত|না)$/.test(s)) return 'rejected';
   if (/^(pending|waiting|অপেক্ষমাণ)$/.test(s)) return '';
-  return null; // something unrecognised: shown as a problem in the preview
+  return null;
 }
 
-// Photo events: the files a page shows or links ([[File:…]], <gallery> lines, plain File: lines).
 const FILE_NS = /^(file|image|চিত্র|ফাইল)\s*:\s*/i;
 export function filesFromWikitext(text: string): string[] {
   const out: string[] = [];
@@ -42,14 +30,12 @@ export function filesFromWikitext(text: string): string[] {
   return [...new Set(out)];
 }
 
-// A wiki page's list: [[links]] when the page has them, otherwise its plain lines.
 export function titlesFromWikitext(text: string): string[] {
   const links: string[] = [];
   const re = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     const t = m[1].trim();
-    // Only articles: no files, categories, other namespaces or other wikis.
     if (!t || t.startsWith(':') || /^[^:]{1,30}:/.test(t)) continue;
     links.push(t);
   }
@@ -65,7 +51,7 @@ export async function fromWikiPage(wiki: string, page: string, { files = false }
   const title = String(page || '').trim().replace(/^https?:\/\/[^/]+\/wiki\//, '').replace(/_/g, ' ');
   if (!title) throw new ImportError('Give the name of the wiki page.');
   let name = title;
-  try { name = decodeURIComponent(title); } catch { /* as typed */ }
+  try { name = decodeURIComponent(title); } catch {}
   const data: Loose = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', titles: name, rvprop: 'content', rvslots: 'main', redirects: '1' });
   const p = data?.query?.pages?.[0];
   if (!p || p.missing) throw new ImportError(`No page named “${title}” on ${wiki}.`);
@@ -73,11 +59,10 @@ export async function fromWikiPage(wiki: string, page: string, { files = false }
   return (files ? filesFromWikitext(text) : titlesFromWikitext(text)).map((article) => ({ article }));
 }
 
-// Photo events: the files in a Commons category (and its subcategories, to the depth asked).
 export async function fromCategory(input: string, depth = 0): Promise<Row[]> {
   let name = String(input || '').trim().replace(/^https?:\/\/[^/]+\/wiki\//, '').replace(/^(category|বিষয়শ্রেণী)\s*:\s*/i, '').replace(/_/g, ' ');
   if (!name) throw new ImportError('Give the name of the Commons category.');
-  try { name = decodeURIComponent(name); } catch { /* as typed */ }
+  try { name = decodeURIComponent(name); } catch {}
   const files = new Set<string>();
   const seen = new Set<string>();
   let level = [name];
@@ -106,7 +91,6 @@ export async function fromCategory(input: string, depth = 0): Promise<Row[]> {
   return [...files].map((article) => ({ article, wiki: 'commonswiki' }));
 }
 
-// One CSV line into cells (quotes, doubled quotes).
 function csvCells(line: string, delim = ','): string[] {
   const out: string[] = [];
   let cur = '';
@@ -119,12 +103,9 @@ function csvCells(line: string, delim = ','): string[] {
   return out;
 }
 
-// CSV, TSV or semicolon lists; with a header row (article, participant, status, reviewer, note — in English
-// or Bangla) or without one (in that order); or just one title per line.
 export function fromText(text: string): Row[] {
   const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
-  // A plain list of files: each line whole (file names often hold commas).
   if (lines.every((l) => /\.(jpe?g|png|gif|tiff?|svg|webp|heic|ogg|ogv|webm|mp3|wav|flac|pdf|djvu|stl)\s*$/i.test(l))) return lines.map((l) => ({ article: l.trim(), participant: '', status: '', reviewer: '', note: '' }));
   const delim = ['\t', ';', ','].find((d) => lines[0].includes(d));
   const split = (line: string) => (delim ? csvCells(line, delim) : [line.trim()]);
@@ -147,10 +128,6 @@ export function fromText(text: string): Row[] {
   }).filter((r) => r.article);
 }
 
-// Montage (montage.toolforge.org), a round's downloads:
-// - results: filename, average, then one column per juror with their vote ("tbv" = not voted yet);
-// - entries: img_name, img_user_text (the uploader), … — photos only, no votes.
-// A yes/no round votes 1 or 0; a rating round 0–1 (1 to 5 stars); a ranking round the rank, 0 first.
 export function fromMontage(text: string, kind = 'auto', pass = 3): Row[] {
   const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) throw new ImportError('Paste or load a CSV downloaded from Montage.');
@@ -182,14 +159,12 @@ export function fromMontage(text: string, kind = 'auto', pass = 3): Row[] {
   });
 }
 
-// One juror's marks on a Fountain article as a review: rejected when the first criterion is option 1 or 2.
 function reviewOf(mark: Loose, marksConfig: Loose = {}) {
   const valueOf = (criterion: string, pos: unknown) => Number(marksConfig[criterion]?.values?.[Number(pos)]?.value) || 0;
   const reject = [1, 2].includes(Number(mark.marks['0']));
   return { decision: reject ? 'reject' : 'accept', points: Object.entries(mark.marks).reduce((a: number, [c, pos]) => a + valueOf(c, pos), 0), comment: String(mark.comment || '').slice(0, 2000) };
 }
 
-// A Fountain editathon: its articles, who added them, the decision and each juror's marks.
 export async function fromFountain(input: string, contestWikis: string[]): Promise<Row[]> {
   const code = fountain.fountainCode(input);
   if (!code) throw new ImportError('Give the Fountain editathon code or its address.');
@@ -205,18 +180,14 @@ export async function fromFountain(input: string, contestWikis: string[]): Promi
   });
 }
 
-// ── Checking (the preview) ──────────────────────────────────────────────────
 
-// Problems that stop an entry even when the source gives its status.
 const HARD = /already|not part of this event|does not exist|doesn't exist|not found|could not check|no page/i;
 export type Ctx = { contest: Loose; settings: Loose; eventSettings: Loose; eventWikis: Loose[]; contextWiki?: Loose | null };
 
-// `seen` carries "listed twice" across the parts of a large import checked one after another.
 export async function check({ ctx, user, rows, seen = new Set<string>() }: { ctx: Ctx; user: Loose; rows: Row[]; seen?: Set<string> }) {
   if (!rows.length) throw new ImportError('Nothing to import: no titles were found.');
   if (rows.length > MAX_ROWS) throw new ImportError('At most 20000 entries in one import.');
   const items: { row: Row; it: Loose }[] = [];
-  // The event's own checks, in batches the entry checker accepts.
   for (let i = 0; i < rows.length; i += subSvc.MAX_BATCH) {
     const chunk = rows.slice(i, i + subSvc.MAX_BATCH);
     const checked = await subSvc.prepare({
@@ -238,11 +209,8 @@ export async function check({ ctx, user, rows, seen = new Set<string>() }: { ctx
     const key = it.meta ? `${it.meta.wiki}:${it.meta.title}` : row.article;
     const repeated = seen.has(key);
     seen.add(key);
-    // An article started by a logged-out editor (an IP address) has no one to credit.
     const creator = it.meta && it.meta.creator && !/^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f]*:[0-9a-f:]+)$/i.test(it.meta.creator) ? it.meta.creator : '';
     const participant = row.participant || creator;
-    // Pages started by an IP address or a bot come in only as someone's expansion: the source has to name
-    // the participant who expanded it. Photos: the uploader is the photographer's account, bot or not.
     const isFile = !!(it.meta && it.meta.file);
     const byAnon = !isFile && it.meta && it.meta.creator && !creator;
     const byBot = !isFile && creator && /(bot\b|bot$|^bot|বট)/i.test(creator);
@@ -250,7 +218,6 @@ export async function check({ ctx, user, rows, seen = new Set<string>() }: { ctx
     if (repeated) problems.push('Listed twice in this import.');
     if (given === null) problems.push(`Unknown status “${row.status}”.`);
     if ((byAnon || byBot) && !row.participant) problems.push(byBot ? 'Created by a bot: it can come in only as an expansion, with the participant named.' : 'Created by an IP address: it can come in only as an expansion, with the participant named.');
-    // With a status from the source, the event's checks are shown but don't block it.
     const ok = !problems.length && (given ? true : !!it.ok);
     const kind = !it.meta || it.meta.exists === false || hard.some((x) => /does not exist|not found|no page/i.test(x)) ? 'missing' : hard.some((r) => /already/i.test(r)) || repeated ? 'duplicate' : ok ? 'new' : 'problem';
     return {
@@ -280,17 +247,13 @@ export async function check({ ctx, user, rows, seen = new Set<string>() }: { ctx
 }
 export type Preview = Awaited<ReturnType<typeof check>>;
 
-// ── Saving ──────────────────────────────────────────────────────────────────
 
-// `saved` gets each saved entry's wiki:title as it is saved; `people` keeps the names already looked up; `quiet`
-// leaves the audit record to the caller (the background import records one for the whole run).
 export async function commit({ ctx, actor, preview, source, saved: savedKeys, people = new Map<string, Loose | null>(), quiet = false }: { ctx: Ctx; actor: Loose; preview: Preview; source: string; saved?: Set<string>; people?: Map<string, Loose | null>; quiet?: boolean }) {
   const person = async (name: string) => {
     if (!name) return null;
     if (!people.has(name)) people.set(name, await userDirectory.findOrImport(name).catch(() => null));
     return people.get(name) || null;
   };
-  // One save per participant (each joins the event if they aren't in it).
   const groups = new Map<number, { who: Loose; rows: Preview['rows'] }>();
   for (const r of preview.rows.filter((x) => x.ok)) {
     const who = (await person(r.participant)) || actor;
@@ -313,7 +276,6 @@ export async function commit({ ctx, actor, preview, source, saved: savedKeys, pe
     }).catch((e: Error) => { if (/None of these entries/.test(e.message)) return []; throw e; });
     created += saved.length;
     if (savedKeys) for (const sub of saved) savedKeys.add(`${sub.wiki}:${sub.title}`);
-    // Reviews made elsewhere, kept as reviews and marked with where they came from.
     for (const sub of saved) {
       const r = rows.find((x) => x.meta && x.meta.title === sub.title);
       if (!r) continue;
@@ -333,7 +295,6 @@ export async function commit({ ctx, actor, preview, source, saved: savedKeys, pe
       }
     }
   }
-  // Montage votes: each photo is decided as the event decides (ranks and stars by their average).
   if (decideLater.size) {
     const s = ctx.eventSettings || ctx.settings || {};
     for (const [id, k] of decideLater) {

@@ -33,7 +33,6 @@ const tabs = computed<[string, string, string, string?][]>(() => [
   ...(props.v.canRun ? [['settings', 'settings', t('Settings')] as [string, string, string]] : []),
 ]);
 const summary = computed<any[]>(() => props.v.summary || []);
-// Tracked contributions of an edition's events (only when one of them tracks them).
 const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];
 const directEvents = computed<any[]>(() => props.v.directEvents || []);
 const communities = computed(() => String(sr.value.communities || '').split('\n').filter(Boolean));
@@ -54,7 +53,6 @@ const toStart = computed(() => (featured.value && featured.value.startDate ? day
 const toEnd = computed(() => (featured.value && featured.value.endDate ? dayLeft(featured.value.endDate) : null));
 const live = (s: string) => ['active', 'published', 'upcoming'].includes(s);
 
-// The editions' sources, for the chips over the list (all, bundle, Feather, Fountain, tracked, made here).
 const SRC = srcKinds();
 const kindsOfEd = (e: any) => (e.featherCode ? ['umbrella'] : [...new Set((e.events || []).map((ev: any) => evSync(ev).kind))] as string[]);
 const kindsOf = computed(() => [...others.value.map(kindsOfEd), ...directEvents.value.map((c) => [evSync(c).kind])]);
@@ -74,7 +72,6 @@ const edRows = computed(() => others.value.map((e) => {
 const SORTS: [string, string][] = [['', 'Sort'], ['date:desc', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']];
 const evFields = computed(() => lfEvFields(directEvents.value, wikiName));
 
-// Settings.
 const SERIES_STATUS: Record<string, string> = { draft: 'Draft', active: 'Active', paused: 'Paused', archived: 'Archived' };
 const SET_TABS: [string, string, string][] = [['basics', 'info-circle', 'Basic info'], ['images', 'photo', 'Images'], ['orgs', 'users-group', 'Organizers'], ['prizes', 'award', 'Recognition'], ['links', 'link', 'Links'], ['people', 'users', 'People'], ['rules', 'adjustments', 'Rules'], ['end', 'archive', 'Archive and delete']];
 const linksText = computed(() => links.value.map((l) => (l.label === l.url ? l.url : `${l.label} | ${l.url}`)).join('\n'));

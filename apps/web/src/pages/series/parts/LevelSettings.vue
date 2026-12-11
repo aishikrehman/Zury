@@ -8,11 +8,9 @@ import { inheritValueText } from '@/components/event/inheritValue';
 
 const props = defineProps<{ seriesSlug: string; editionId: number | null; rules: any[]; history: any[]; KEYS: Record<string, any>; events?: { id: number; title: string }[] }>();
 const csrf = computed(() => shell.csrfToken || '');
-// Dates are set on an edition only.
 const shown = computed(() => Object.fromEntries(Object.entries(props.KEYS).filter(([, d]) => props.editionId || !d.editionOnly)));
 const key = ref(Object.keys(shown.value)[0] || '');
 const def = computed(() => props.KEYS[key.value] || { type: 'int' });
-// Lists, dates and "from an event" take the whole row on phones.
 const wide = computed(() => ['list', 'copy', 'date', 'text'].includes(def.value.type));
 const listHint = computed(() => (def.value.item === 'prize' ? t('Place | prize, one per line') : def.value.item === 'category' ? t('One per line') : def.value.item === 'ns' ? '0 6' : '#'));
 const modeLabel = (m: string) => t(m === 'locked' ? 'Locked' : m === 'default' ? 'Default' : 'Suggested');

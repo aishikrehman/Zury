@@ -18,12 +18,11 @@ const { head, activeKey } = useEventHead(() => props.event, () => props.active, 
 
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const missing = (h: HeadModel): number => (h.checks || []).filter((c) => !c.ok).length;
-// Share: a phone's own share sheet; elsewhere the event's address is copied (a tick says so).
 const shared = ref('');
 async function shareEvent(title: string) {
   const url = location.origin + (props.event.base || location.pathname);
   const touch = matchMedia('(pointer: coarse)').matches;
-  if (touch && navigator.share) { try { await navigator.share({ title, url }); } catch { /* closed */ } return; }
+  if (touch && navigator.share) { try { await navigator.share({ title, url }); } catch {} return; }
   try { await navigator.clipboard.writeText(url); shared.value = 'check'; } catch { shared.value = 'x'; }
   setTimeout(() => { shared.value = ''; }, 1500);
 }
@@ -35,9 +34,6 @@ const syncAsk = (name: string) => t('This event is run on {name}. Open it there?
 const srcTip = (key: string, on: boolean) => `${t(key === 'feather' ? 'Feather' : 'Fountain')} · ${t(on ? 'Linked' : 'Unlinked')}`;
 const pillText = (p: NonNullable<HeadModel['pill']>) => (p.kind === 'starts' ? tn('Starts in {n} day', 'Starts in {n} days', p.n) : p.kind === 'left' ? tn('{n} day left', '{n} days left', p.n) : tn('Ended {n} day ago', 'Ended {n} days ago', p.n));
 
-// Scrolling tab strip (phones): the tabs fade out at an edge with more beyond it, and an arrow there slides
-// along. The open tab is brought to the middle, and the first time on a
-// phone the strip sways once so it is plain it can be pulled. "l" and "r" are the start and end sides.
 const tabsNav = ref<HTMLElement | null>(null);
 const tabEdges = ref({ l: false, r: false });
 const rtl = () => !!tabsNav.value && getComputedStyle(tabsNav.value).direction === 'rtl';
@@ -68,7 +64,6 @@ function centerTabs() {
   nudge();
 }
 const slide = (dir: 'l' | 'r') => { const nav = tabsNav.value; if (nav) nav.scrollBy({ left: (dir === 'l' ? -1 : 1) * (rtl() ? -1 : 1) * nav.clientWidth * 0.7, behavior: 'smooth' }); };
-// The countdown clock (when the site has it on): days and h:m:s to the start or the end, every second.
 const now = ref(Date.now());
 let tick = 0;
 const clockText = (to: string) => {
@@ -160,7 +155,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
               <a v-else :href="head.submit.href" class="btn btn-primary"><i class="ti ti-upload me-1"></i>{{ t('Submit entries') }}</a>
             </template>
             <a v-if="head.upload" :href="head.upload.href" class="btn z-btn-soft" target="_blank" rel="noopener" :title="head.upload.auto ? t('Photos uploaded here come into the event by themselves.') : t('Upload on Commons')"><i class="ti ti-cloud-upload me-1"></i>{{ t('Upload on Commons') }}</a>
-            <button v-if="head.manage" class="btn" type="button" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments me-1"></i>{{ t('Manage') }}<span v-if="missing(head)" class="z-checks-count" :title="t('Still to set')">{{ text.digits(missing(head)) }}</span></button>
+            <button v-if="head.manage" class="btn z-evhead-manage" type="button" :title="t('Manage')" :aria-label="t('Manage')" data-bs-toggle="modal" data-bs-target="#event-controls"><i class="ti ti-adjustments"></i><span class="z-evhead-lbl">{{ t('Manage') }}</span><span v-if="missing(head)" class="z-checks-count" :title="t('Still to set')">{{ text.digits(missing(head)) }}</span></button>
             <div class="dropdown">
               <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
               <div class="dropdown-menu dropdown-menu-end">

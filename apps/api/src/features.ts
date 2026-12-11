@@ -1,7 +1,5 @@
-// Site-wide features that administrators turn on or off, and the numbers some of them use. Read from memory, reloaded at most every minute.
 import { prisma } from '@zury/db';
 
-// key: [label, description, beta?, default]
 export const SWITCHES: Record<string, [string, string, boolean, boolean]> = {
   chat: ['Event chat', 'Each event’s room for everyone, on the chat page.', true, true],
   juryChat: ['Reviewers’ room', 'A private chat room for each event’s reviewers and organizers.', true, true],
@@ -16,7 +14,6 @@ export const SWITCHES: Record<string, [string, string, boolean, boolean]> = {
   countdown: ['Countdown clock', 'A clock in each event’s header that counts down, second by second, to its start or end.', false, false],
   reminders: ['Deadline reminders', 'Participants hear three days and one day before an event ends.', false, true],
 };
-// key: [label, description, default, min, max]
 export const NUMBERS: Record<string, [string, string, number, number, number]> = {
   checkSeconds: ['How often pages check for news (seconds)', 'For pop-up alerts and the inbox count.', 45, 15, 600],
   oldEventDays: ['Chats of events that ended more than … days ago leave the lists', '', 90, 7, 3650],

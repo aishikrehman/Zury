@@ -1,6 +1,3 @@
-// A read-only look at the database for superusers: every
-// table, its row count, and its rows page by page; one row removed (not from the protected tables); and a
-// backup of every table but sign-in sessions as compressed JSON.
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -9,7 +6,6 @@ import { audit } from '@zury/core';
 import type { Loose } from '@zury/core';
 
 const HIDDEN = new Set(['Session']);
-// Never removed here: accounts, roles and permissions, and the logs that record who did what.
 export const PROTECTED = new Set(['User', 'UserGlobalRole', 'UserWikiRole', 'ScopeRole', 'ContestPermission', 'RolePermissionChange', 'AuditLog']);
 const PER_PAGE = 50;
 
@@ -52,9 +48,7 @@ export async function removeRow(actorId: number, table: string, rawId: string): 
   return true;
 }
 
-// ---- Backups
 const DIR = process.env.ZURY_BACKUP_DIR || path.join(ROOT, 'backups');
-// Parents before children, so a restore finds every row a foreign key points at.
 const ORDER = [
   'User', 'EventSeries', 'WikiSite', 'Language', 'WikiNamespace', 'Edition', 'Contest', 'ContestSettings',
   'ContestWiki', 'Team', 'ContestMembership', 'ContestPermission', 'UserGlobalRole', 'UserWikiRole',
@@ -85,7 +79,6 @@ async function* rowsOf(model: string): AsyncGenerator<Loose[]> {
   }
 }
 
-/** A fresh backup file, kept with the others. Its path. */
 export async function backup(actorId: number, version: string): Promise<string> {
   fs.mkdirSync(DIR, { recursive: true });
   const createdAt = new Date().toISOString();

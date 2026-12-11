@@ -1,7 +1,3 @@
-// Web Push: a bell notification also reaches the phone or computer of
-// people who turned it on, even with Zury closed. Node's own crypto (RFC 8291 message encryption, RFC 8292
-// VAPID); no library. The key pair comes from the app's secret, so it stays the same across
-// restarts and needs no setting. Subscriptions are kept with the person's preferences (uiPrefs.push, at most five).
 import crypto from 'crypto';
 import { prisma } from '@zury/db';
 import { i18n } from '@zury/shared';
@@ -13,7 +9,6 @@ type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-e
 
 const b64u = (buf: Buffer | Uint8Array | string) => Buffer.from(buf).toString('base64url');
 const MAX_DEVICES = 5;
-// Only the browsers' own push services (never an address a person could point at something else).
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/, /^android\.googleapis\.com$/];
 
 let keys: { publicKey: string; key: crypto.KeyObject } | null = null;
@@ -41,7 +36,6 @@ function jwt(audience: string, subject: string) {
   return `${head}.${body}.${b64u(sig)}`;
 }
 
-// The message, encrypted for one device (aes128gcm, one record).
 function encrypt(sub: Subscription, payload: string): Buffer {
   const uaPublic = Buffer.from(sub.keys.p256dh, 'base64url');
   const authSecret = Buffer.from(sub.keys.auth, 'base64url');
@@ -59,7 +53,6 @@ function encrypt(sub: Subscription, payload: string): Buffer {
   return Buffer.concat([salt, rs, Buffer.from([asPublic.length]), asPublic, body]);
 }
 
-// Sends to one device: 'ok', 'gone' (forget it) or 'failed'.
 async function sendOne(sub: Subscription, message: Loose, site: string): Promise<'ok' | 'gone' | 'failed'> {
   if (!sub || !okEndpoint(sub.endpoint) || !sub.keys) return 'gone';
   try {
@@ -97,7 +90,6 @@ export async function subscribe(userId: number, sub: Loose | null | undefined): 
 }
 export const unsubscribe = (userId: number, endpoint: string) => update(userId, (list) => list.filter((s) => s.endpoint !== endpoint));
 
-// To these people's devices, each in their own language: { message, params, link } as in the bell.
 export async function toUsers(userIds: number[], { message, params = {}, link = '' }: { message: string; params?: Loose; link?: string }): Promise<void> {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return;
@@ -109,7 +101,6 @@ export async function toUsers(userIds: number[], { message, params = {}, link = 
     const t = i18n.helpers(code, dictionary(code)).t;
     const values = Object.fromEntries(Object.entries(params || {}).map(([k, v]) => [k, String(v)]));
     const body = String(t(message, values));
-    // A chat's notes share a tag: the next one takes the place of the last (and the device says so again).
     const chatNote = /(^|\/)chat(\/|$)/.test(link);
     const results = await Promise.all(devices.map((d) => sendOne(d, { title: t('Zury'), body: body.slice(0, 300), url: link || '/notifications', ...(chatNote ? { tag: `chat:${link}`, chat: true } : {}) }, env.siteUrl)));
     const gone = devices.filter((_d, i) => results[i] === 'gone').map((d) => d.endpoint);

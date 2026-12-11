@@ -19,7 +19,7 @@ const v = computed(() => {
   const loc = (i18n.LANGUAGES[props.lang || ''] || shell.lang || i18n.LANGUAGES.en).locale;
   const first = new Date(Date.UTC(cal.year, cal.month, 1));
   const daysIn = new Date(Date.UTC(cal.year, cal.month + 1, 0)).getUTCDate();
-  const lead = (first.getUTCDay() + 6) % 7; // weeks start on Monday
+  const lead = (first.getUTCDay() + 6) % 7;
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: daysIn }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const ym = (y: number, m: number) => `${y}-${String(m + 1).padStart(2, '0')}`;

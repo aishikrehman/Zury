@@ -1,4 +1,3 @@
-// Tools and the public list of events. The calendar feed (/calendar/:token.ics) is homeSettings.ts's.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { eventProject, CONTEST_TYPES, wikiLocalFor } from '../../eventLook';
@@ -11,7 +10,6 @@ type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-e
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v : '').slice(0, n);
 
 export default async function (app: FastifyInstance) {
-  // ---- The list of events. group: active, upcoming or completed (else all).
   app.get<{ Querystring: Loose }>('/tools/events', async (req) => {
     const q = req.query;
     const group = STATUS_GROUPS[q.group] ? String(q.group) : undefined;
@@ -32,7 +30,6 @@ export default async function (app: FastifyInstance) {
     let result: Loose;
     let srcCounts: Record<string, number> | null = null;
     if (filters.view === 'series') {
-      // Cards: a page holds 12 cards, one edition's (or series') events are one card, never split across pages.
       const rank = (c: Loose) => (STATUS_GROUPS.active.includes(c.status) || c.status === 'paused' ? 0 : STATUS_GROUPS.upcoming.includes(c.status) || c.status === 'draft' ? 1 : 2);
       const keyOf = (c: Loose) => {
         const sr = (c.editionOf && c.editionOf.series) || c.series;
@@ -55,7 +52,6 @@ export default async function (app: FastifyInstance) {
       const p = Math.min(page, pages);
       result = { ...all, items: items.slice((p - 1) * per, p * per), page: p, perPage: per, pages, total: items.length };
     }
-    // Entries and accepted per event, for the cards' numbers and the series cards' totals.
     const entryCounts: Record<number, { entries: number; accepted: number }> = {};
     if (result.items.length) {
       const rows = await prisma.submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: result.items.map((c: Loose) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } });
@@ -82,7 +78,6 @@ export default async function (app: FastifyInstance) {
   });
 
 
-  // ---- The copy check's page: only its form (the check runs in the browser). Its wiki starts as one's home wiki.
   app.get('/tools/copy', async (req) => {
     if ((await features.all()).copyCheck === false) throw new HttpError(404, 'Page Not Found');
     const u = req.user ? await prisma.user.findUnique({ where: { id: req.user.id }, select: { homeWiki: true } }) : null;

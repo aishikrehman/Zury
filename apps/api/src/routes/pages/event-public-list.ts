@@ -1,4 +1,3 @@
-// An event's list page (agent 3): GET /list and POST /list, answered with JSON. Here under /api/events/:id/list.
 import type { FastifyInstance } from 'fastify';
 import { requireAuth, forbidden } from '../../auth';
 import { helpersFor } from '../review';
@@ -10,11 +9,9 @@ export default async function eventListRoutes(app: FastifyInstance) {
     reply.header('Cache-Control', 'no-store');
     const c = await eventFor(req as PReq);
     const m = await listModel(c, (req.user as Loose) || null);
-    // No list and not the organizers': back to the event's page.
     return m || { redirect: c.base };
   });
 
-  // The organizers set the list: a Wikidata query, or Wikidata items or article titles one per line.
   app.post('/events/:id/list', async (req, reply) => {
     const c = await eventFor(req as PReq);
     await requireAuth(req, reply);

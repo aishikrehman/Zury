@@ -12,7 +12,6 @@ import { t, fmt, fd, fdt, submitter } from './kit';
 const { data: d, error, load, go, onClick } = useAdmin((route) => `/api/admin?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
 setTitle(`${t('All events')} — ${t('Administration')} — Zury`);
 const wikiLocal = (w: string) => (d.value && d.value.wikiNames[w]) || w || '';
-// ---- Every event
 const E = computed<any>(() => (d.value && d.value.events) || { list: [], total: 0, page: 1, pages: 1, q: '', status: '', wiki: '', sort: 'newest', deleted: false });
 const STATUSES = computed<Record<string, { label: string; badge: string }>>(() => (d.value && d.value.statuses) || {});
 const qs = (o: Record<string, unknown>) => '/admin/events?' + new URLSearchParams(Object.entries({ q: E.value.q, status: E.value.status, wiki: E.value.wiki, sort: E.value.sort, deleted: E.value.deleted ? '1' : '', ...o }).filter(([, v]) => v) as [string, string][]).toString() + '#events';
@@ -87,7 +86,6 @@ const pendingCount =computed(() => (d.value && d.value.approvals && d.value.appr
       <div class="ms-auto btn-list"><a v-if="E.page > 1" class="btn btn-sm" :href="qs({ page: E.page - 1 })">{{ t('Previous') }}</a><a v-if="E.page < E.pages" class="btn btn-sm" :href="qs({ page: E.page + 1 })">{{ t('Next') }}</a></div>
     </div>
   </div>
-  <!-- Deleted series and editions, with the Deleted filter on -->
   <div v-if="E.deleted && E.levels" id="deleted-levels" class="card mt-3">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-stack-2 me-2"></i>{{ t('Deleted series and editions') }} <span class="badge bg-blue-lt ms-1">{{ fmt(levels.length) }}</span></h3></div>
     <div class="table-responsive">

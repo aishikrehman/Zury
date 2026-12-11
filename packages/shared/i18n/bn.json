@@ -3600,5 +3600,7 @@
   "{name}: {text}": "{name}: {text}",
   "{name} mentioned you in a chat: {text}": "{name} আলাপে আপনার কথা বলেছেন: {text}",
   "Zury user page": "জুরি ব্যবহারকারী পাতা",
-  "Zury chat": "জুরি চ্যাট"
+  "Zury chat": "জুরি চ্যাট",
+  "I understand that everything listed is deleted for good and cannot be brought back.": "আমি বুঝেছি, তালিকার সবকিছু চিরতরে মুছে যাবে, আর ফেরত আনা যাবে না।",
+  "Delete my data ({n})": "আমার ডেটা মুছুন ({n})"
 }

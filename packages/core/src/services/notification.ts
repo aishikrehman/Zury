@@ -1,11 +1,8 @@
-// Zury's own notifications (the bell in the header). Each is a message key with values, so it
-// shows in the reader's language. Sending never fails the action that caused it.
 import { prisma } from '@zury/db';
 import type { Loose } from '../types';
 import type { Db } from './audit';
 
 export interface PushMessage { message: string; params: Loose; link: string }
-// Web Push is sent by whoever sets this (it needs the translations).
 let pushSender: ((ids: number[], msg: PushMessage) => Promise<void>) | null = null;
 export function setPushSender(fn: typeof pushSender) {
   pushSender = fn;
@@ -13,7 +10,6 @@ export function setPushSender(fn: typeof pushSender) {
 
 const KEEP_DAYS = 90;
 
-// One person or several; client: a transaction, when the cause is part of one.
 export interface NotifyInput { kind: string; message: string; params?: Loose; link?: string; contestId?: number | null }
 export async function notify(userIds: number | number[] | null | undefined, { kind, message, params = {}, link = '', contestId = null }: NotifyInput, client: Db = prisma) {
   const ids = [...new Set(([] as (number | null | undefined)[]).concat(userIds).filter((x): x is number => !!x))];
@@ -27,7 +23,6 @@ export async function notify(userIds: number | number[] | null | undefined, { ki
   }
 }
 
-// Chat messages are shown by the chat icon, not here.
 const NOT_CHAT = { kind: { not: 'chat.message' } };
 export const unreadCount = (userId: number) => prisma.notification.count({ where: { userId, readAt: null, ...NOT_CHAT } });
 
@@ -43,7 +38,6 @@ export async function page(userId: number, { page: n = 1, perPage = 30 }: { page
   return { items, total, page: n, perPage };
 }
 
-// Opening one marks it read and gives where it leads.
 export async function open(userId: number, id: number) {
   const n = await prisma.notification.findFirst({ where: { id, userId } });
   if (!n) return null;
@@ -53,16 +47,13 @@ export async function open(userId: number, id: number) {
 
 export const markAllRead = (userId: number) => prisma.notification.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
 
-// Old read notifications are dropped (called from the daily maintenance).
 export const prune = () => prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: new Date(Date.now() - KEEP_DAYS * 864e5) } } });
 
-// The text in the reader's language.
 export function text(t: (key: string, params: Loose) => string, n: { message: string; params: string | null }): string {
   let params: Loose = {};
   try {
     params = JSON.parse(n.params || '{}');
   } catch {
-    /* shown without values */
   }
   return t(n.message, params);
 }

@@ -6,7 +6,6 @@
 export interface LfField { key: string; icon: string; label: string; all: string; opts: [string, string][] }
 export interface LfState { q: string; picks: Record<string, string>; sort: string }
 
-/** The items that pass the bar, in its order (the list's own order when no sort is chosen). */
 export function lfApply<T>(items: T[], lf: (x: T) => Record<string, any>, s: LfState): T[] {
   const words = (s.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   const picks = Object.entries(s.picks).filter(([, v]) => v);

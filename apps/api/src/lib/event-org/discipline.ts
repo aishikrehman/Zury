@@ -1,11 +1,3 @@
-// Disqualifying by themselves, two event settings kept with the participation rules (both off unless set):
-//   rules.wikiBlocked   'on': a participant blocked on the event's wiki (or globally) is disqualified;
-//                       checked with the periodic sync (jobs.ts), a batch read first, then banCheck.wikimediaBans.
-//   rules.rejectStreak  N: a participant whose last N decided entries were all rejected is disqualified;
-//                       checked after a decision is saved (routes/review.ts) and with the periodic sync.
-// Disqualified works as an event block by nobody (blockedById null): their roles end, their entries stay, they are
-// told, and the history has it. Organizers undo it with "Unblock" on the People page; a block they lifted is
-// not put back for the same reason (the wiki check), or only for rejections decided after it (the streak).
 import { prisma } from '@zury/db';
 import { audit, banCheck, membership, notification, participation, wikiApi } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -14,7 +6,6 @@ export const WIKI_REASON = 'Blocked on the wiki (automatic)';
 export const STREAK_REASON = 'Rejected entries in a row (automatic)';
 const CLOSED = ['completed', 'archived', 'cancelled', 'draft'];
 
-/** The automatic kind of a block, from its reason: 'wiki', 'streak' or ''. */
 export const autoKind = (reason: string | null | undefined): '' | 'wiki' | 'streak' => (reason === WIKI_REASON ? 'wiki' : String(reason || '').startsWith(STREAK_REASON) ? 'streak' : '');
 
 export function rulesOf(settings: Loose | null): { wikiBlocked: boolean; rejectStreak: number | null } {
@@ -23,7 +14,6 @@ export function rulesOf(settings: Loose | null): { wikiBlocked: boolean; rejectS
   return { wikiBlocked: r.wikiBlocked === 'on', rejectStreak: Number.isInteger(n) && n >= 2 ? n : null };
 }
 
-// Participants who hold no staff role here and are not blocked now; with the wiki they take part from.
 async function candidates(contestId: number, userIds?: number[]) {
   const rows = await prisma.contestMembership.findMany({
     where: { contestId, role: 'participant', status: 'active', ...(userIds && { userId: { in: userIds } }), user: { eventBlocks: { none: { contestId, liftedAt: null } } } },
@@ -37,7 +27,7 @@ async function disqualify(contest: Loose, user: Loose, kind: 'wiki' | 'streak', 
   try {
     await membership.block({ actorId: null, contest, user, reason: kind === 'wiki' ? WIKI_REASON : `${STREAK_REASON}: ${n}` });
   } catch {
-    return false; // already blocked, or the event's only organizer
+    return false;
   }
   await notification.notify(user.id, {
     kind: 'event.disqualified',
@@ -50,7 +40,6 @@ async function disqualify(contest: Loose, user: Loose, kind: 'wiki' | 'streak', 
   return true;
 }
 
-// The people of a list blocked sitewide on a wiki, or globally: read 50 at a time.
 async function blockedOn(wiki: string, names: string[]): Promise<Set<string>> {
   const out = new Set<string>();
   for (let i = 0; i < names.length; i += 50) {
@@ -65,12 +54,10 @@ async function blockedOn(wiki: string, names: string[]): Promise<Set<string>> {
   return out;
 }
 
-/** The wiki check for one event: returns how many were disqualified. */
 export async function checkWiki(contest: Loose, settings: Loose | null): Promise<number> {
   if (!rulesOf(settings).wikiBlocked || CLOSED.includes(contest.status)) return 0;
   const people = await candidates(contest.id);
   if (!people.length) return 0;
-  // An organizer lifted an earlier one: theirs to decide, not put back.
   const lifted = new Set((await prisma.eventBlock.findMany({ where: { contestId: contest.id, liftedAt: { not: null }, reason: WIKI_REASON }, select: { userId: true } })).map((b) => b.userId));
   const byWiki = new Map<string, typeof people>();
   for (const p of people) {
@@ -84,7 +71,6 @@ export async function checkWiki(contest: Loose, settings: Loose | null): Promise
     const hit = await blockedOn(wiki, list.map((p) => p.user.username));
     for (const p of list) {
       if (!hit.has(p.user.username)) continue;
-      // Asked again one by one, as joining does, before anything is done.
       if (!(await banCheck.wikimediaBans(p.user, wiki)).length) continue;
       if (await disqualify(contest, p.user, 'wiki')) n += 1;
     }
@@ -92,7 +78,6 @@ export async function checkWiki(contest: Loose, settings: Loose | null): Promise
   return n;
 }
 
-/** The rejection streak for one event (some participants, or all): returns how many were disqualified. */
 export async function checkStreak(contest: Loose, settings: Loose | null, userIds?: number[]): Promise<number> {
   const N = rulesOf(settings).rejectStreak;
   if (!N || CLOSED.includes(contest.status)) return 0;
@@ -105,14 +90,12 @@ export async function checkStreak(contest: Loose, settings: Loose | null, userId
       orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }], take: N, select: { status: true, updatedAt: true },
     });
     if (decided.length < N || decided.some((s) => s.status !== 'rejected')) continue;
-    // After an organizer lifted an earlier one, only rejections decided since count.
     if (last?.liftedAt && decided.some((s) => s.updatedAt <= last.liftedAt!)) continue;
     if (await disqualify(contest, p.user, 'streak', N)) n += 1;
   }
   return n;
 }
 
-/** After decisions on these entries are saved: the streak check for their participants (in the background). */
 export function afterDecision(contestId: number, submissionIds: unknown): void {
   const sids = ([] as unknown[]).concat(submissionIds ?? []).flatMap((x) => String(x).split(',')).map(Number).filter((x) => Number.isInteger(x) && x > 0).slice(0, 5000);
   if (!sids.length) return;
@@ -125,7 +108,6 @@ export function afterDecision(contestId: number, submissionIds: unknown): void {
   })().catch((err) => console.error('Rejection streak check failed:', (err as Error).message));
 }
 
-/** The periodic run (jobs.ts): every event with either setting on. */
 export async function sweep(): Promise<number> {
   const rows = await prisma.contestSettings.findMany({ where: { OR: [{ participation: { contains: '"wikiBlocked":"on"' } }, { participation: { contains: '"rejectStreak":' } }] } });
   let n = 0;

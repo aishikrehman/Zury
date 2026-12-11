@@ -1,4 +1,3 @@
-// Global (CentralAuth) account lookups on Meta.
 import { config as env } from '../config';
 import type { Loose } from '../types';
 
@@ -42,8 +41,6 @@ function normalize(info: Loose): GlobalUser {
   };
 }
 
-// Returns null when the account can't be looked up; callers must then keep
-// whatever was verified before rather than treat the user as having no rights.
 async function lookup(params: Record<string, string>, label: string): Promise<GlobalUser | null> {
   try {
     const data = await apiGet({ action: 'query', meta: 'globaluserinfo', guiprop: 'groups|merged|editcount', ...params });

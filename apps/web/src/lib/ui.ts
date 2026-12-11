@@ -1,9 +1,3 @@
-// Site-wide behaviours. installUi() is called
-// once from main.ts. Pages here are drawn by Vue and change without reloads, so everything is either a delegated
-// document listener or set up through appear() (uiBase.ts) for elements that come later.
-// Parts living elsewhere: z-embed (main.ts); the event tab strip (EventHeader.vue); [data-copy] on the review
-// page, --z-mnav-h/--z-decide-h/--z-comment-h, Esc on review filters, the figures row, the photo viewer, thumb
-// sizes and the frame spinner (reviewDom.ts, photoViewer.ts); toasts (toast.ts).
 import { shell } from './shell';
 import { escapeHtml as esc } from './html';
 import { zDialog } from './dialog';
@@ -14,9 +8,6 @@ import { installPeople } from './uiPeople';
 export { zDialog } from './dialog';
 export { refreshed } from './uiBase';
 
-// Pages that still ask with their own window.confirm/prompt in their submit handler (ReviewWindow.vue: reopen,
-// remove entry, bulk reject). Their forms carry data-confirm/data-ask too; asking here as well would ask twice.
-// Take this out once that page leaves the asking to data-confirm/data-ask.
 const OWN_ASK = '.z-review-root';
 
 let installed = false;
@@ -27,11 +18,8 @@ export function installUi(): void {
   const html = document.documentElement;
   const nf = (n: number): string => { try { return new Intl.NumberFormat(locale() || 'en').format(n); } catch { return String(n); } };
 
-  // ---------------------------------------------------------------------------------------------------
-  // Small behaviours that would otherwise need inline handlers.
   document.addEventListener('click', (e) => { if (closestTo(e, '[data-print]')) window.print(); });
 
-  // "/" jumps to the search box, as on GitHub (not while typing in a field).
   document.addEventListener('keydown', (e) => {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]')) return;
@@ -39,15 +27,11 @@ export function installUi(): void {
     if (search) { e.preventDefault(); search.focus(); }
   });
 
-  // ---------------------------------------------------------------------------------------------------
-  // Forms that undo or remove something ask first: <form data-confirm="Remove this entry?">.
-  // The question is held back (nothing else hears the submit) until the popup is answered; then it is sent again.
   const asked = new WeakSet<HTMLFormElement>();
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
     const by = (e as SubmitEvent).submitter as HTMLElement | null;
-    // The button pressed may ask its own question (a Delete button inside an edit form).
     const ask = (by && by.dataset.confirm) || form.dataset.confirm;
     if (!ask || asked.has(form) || form.closest(OWN_ASK)) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -57,10 +41,8 @@ export function installUi(): void {
       form.requestSubmit(by && (by as HTMLButtonElement).form === form ? by : undefined);
     });
   }, true);
-  // Once a submit has been heard (sent, or handled by a script), the next one asks again.
   document.addEventListener('submit', (e) => { if (e.target instanceof HTMLFormElement) asked.delete(e.target); });
 
-  // Links that leave for another site ask first: <a data-confirm="Open it on Fountain?">.
   document.addEventListener('click', (e) => {
     const a = closestTo<HTMLAnchorElement>(e, 'a[data-confirm]');
     if (!a) return;
@@ -71,7 +53,6 @@ export function installUi(): void {
     });
   });
 
-  // Forms that ask one thing first (an appeal's reason).
   document.addEventListener('submit', (e) => {
     const f = e.target;
     if (!(f instanceof HTMLFormElement) || f.closest(OWN_ASK)) return;
@@ -90,17 +71,13 @@ export function installUi(): void {
     }
   }, true);
 
-  // Forms marked data-once: the first submit goes, repeated clicks don't send it again.
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-once') || e.defaultPrevented) return;
     if (form.dataset.sent) { e.preventDefault(); return; }
-    // After the other handlers (a confirm may cancel it): only a submit that goes locks the form.
     setTimeout(() => { if (e.defaultPrevented) return; form.dataset.sent = '1'; form.querySelectorAll<HTMLButtonElement>('button[type=submit]').forEach((b) => { b.disabled = true; }); });
   });
 
-  // Busy states: a sent form's buttons are switched off (with a spinner on the pressed one) so nothing is sent
-  // twice, and a link followed is marked. (Forms and links a page handles itself call preventDefault: left alone.)
   {
     const idle = (): void => {
       document.querySelectorAll('.is-going').forEach((a) => a.classList.remove('is-going'));
@@ -110,7 +87,6 @@ export function installUi(): void {
       const form = e.target;
       if (e.defaultPrevented || !(form instanceof HTMLFormElement) || form.target === '_blank' || form.hasAttribute('data-no-busy')) return;
       const by = (e as SubmitEvent).submitter;
-      // after the browser has taken the pressed button's value
       setTimeout(() => form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input[type=submit]').forEach((b) => {
         if (b.disabled) return;
         b.disabled = true;
@@ -126,12 +102,10 @@ export function installUi(): void {
       if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
       a.classList.add('is-going');
     });
-    // back/forward from the cache, or a page change in place: nothing is loading any more
     window.addEventListener('pageshow', idle);
     window.addEventListener('popstate', idle);
   }
 
-  // Coming back from one of the Manage popup's buttons (#manage) opens it again, once the event page is drawn.
   if (location.hash === '#manage') {
     let done = false;
     const tryOpen = (): void => {
@@ -145,8 +119,6 @@ export function installUi(): void {
     appear('[data-bs-target="#event-controls"], #event-controls', tryOpen);
   }
 
-  // A search box that hides table rows not matching it: <input data-filter-rows="#table">.
-  // Rows carry their text in data-filter-text; a detail row right after a row follows it.
   document.addEventListener('input', (e) => {
     const box = e.target;
     if (!(box instanceof HTMLInputElement) || !box.dataset.filterRows) return;
@@ -159,7 +131,6 @@ export function installUi(): void {
     });
   });
 
-  // Row checkboxes with a "select all" box and a bar that appears when something is picked.
   document.addEventListener('change', (e) => {
     const box = e.target;
     if (!(box instanceof HTMLInputElement)) return;
@@ -168,10 +139,8 @@ export function installUi(): void {
     const boxes = [...document.querySelectorAll<HTMLInputElement>(`[data-check="${group}"]`)];
     if (box.dataset.checkAll) boxes.forEach((b) => { b.checked = box.checked; });
     const n = boxes.filter((b) => b.checked).length;
-    // The select-all box shows the rows: ticked when all are, half when some are.
     document.querySelectorAll<HTMLInputElement>(`[data-check-all="${group}"]`).forEach((a) => { a.checked = n > 0 && n === boxes.length; a.indeterminate = n > 0 && n < boxes.length; });
     const bar = document.querySelector<HTMLElement>(`[data-live] [data-bulk-bar="${group}"]`) || document.querySelector<HTMLElement>(`[data-bulk-bar="${group}"]`);
-    // On an event page the selection's buttons sit in the event header, not in a bar over the list.
     const head = document.querySelector('[data-live] .z-bulk-slot') || document.querySelector('.z-bulk-slot');
     if (bar && head && !head.contains(bar)) {
       document.querySelectorAll('.z-bulk-slot [data-bulk-bar]').forEach((old) => old.remove());
@@ -185,8 +154,6 @@ export function installUi(): void {
     }
   });
 
-  // Ticking rows for one form: <input data-check-all="f"> ticks every visible box of form f; [data-check-count="f"]
-  // shows how many are ticked; [data-needs-check="f"] buttons wait until one is.
   {
     const sync = (id: string): void => {
       const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][form="${id}"]`)];
@@ -198,7 +165,6 @@ export function installUi(): void {
     document.addEventListener('change', (e) => {
       const t = e.target;
       if (!(t instanceof HTMLInputElement) || t.type !== 'checkbox') return;
-      // A group of [data-check] boxes (the handler above) is not a form's: leave it alone.
       const all = t.dataset.checkAll;
       const own = t.getAttribute('form');
       if (all && document.querySelector(`input[type="checkbox"][form="${all}"]`)) {
@@ -208,7 +174,6 @@ export function installUi(): void {
     });
   }
 
-  // Quick action "Review": the first selected entry opens in the review window; the rest follow with Skip/next.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-review-selected]');
     if (!b) return;
@@ -217,9 +182,6 @@ export function installUi(): void {
     location.href = `${b.dataset.reviewSelected}?entry=${ids[0]}`;
   });
 
-  // ---------------------------------------------------------------------------------------------------
-  // Display options: switch at once (class on <html>), save in the background, keep the panel open.
-  // (The top bar draws its buttons from shell.ui: that follows too.)
   const savePref = (query: string): void => { fetch(`/api/preferences/display?${query}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {}); };
   const markTheme = (v: string): void => {
     if (shell.ui) shell.ui.theme = v;
@@ -236,7 +198,6 @@ export function installUi(): void {
       markTheme(sw.dataset.uiTheme);
       query = `theme=${sw.dataset.uiTheme}`;
     } else if (sw.dataset.uiPalette) {
-      // Colours: full, soft or one, everywhere at once.
       const p = sw.dataset.uiPalette;
       html.classList.remove('z-pal-soft', 'z-pal-mono', 'z-mono');
       if (p !== 'multi') html.classList.add(`z-pal-${p}`);
@@ -245,7 +206,6 @@ export function installUi(): void {
       document.querySelectorAll<HTMLElement>('[data-ui-palette]').forEach((b) => { const on = b.dataset.uiPalette === p; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
       query = `palette=${p}`;
     } else if (sw.dataset.uiReview) {
-      // The review page: full screen only, both, or normal only (an open review page follows at once).
       const m = sw.dataset.uiReview;
       html.classList.remove('z-rv-both', 'z-rv-normal');
       if (m !== 'full') html.classList.add(`z-rv-${m}`);
@@ -257,7 +217,6 @@ export function installUi(): void {
       const on = sw.getAttribute('aria-checked') !== 'true';
       if (sw.dataset.uiClass) html.classList.toggle(sw.dataset.uiClass, on);
       if (shell.ui) shell.ui[key] = on;
-      // The menu's icon and the settings switch are the same choice: keep both in step.
       document.querySelectorAll<HTMLElement>(`[data-ui-switch="${key}"]`).forEach((b) => {
         b.setAttribute('aria-checked', String(on));
         const box = b.querySelector('input');
@@ -267,7 +226,6 @@ export function installUi(): void {
     }
     savePref(query);
   });
-  // Settings → Accessibility: each switch applies at once (class on <html>) and saves in the background.
   document.addEventListener('change', (e) => {
     const box = e.target;
     if (!(box instanceof HTMLInputElement) || !box.dataset.uiSet) return;
@@ -275,8 +233,6 @@ export function installUi(): void {
     if (shell.ui) shell.ui[box.dataset.uiSet] = box.checked;
     savePref(`${box.dataset.uiSet}=${box.checked ? 1 : 0}`);
   });
-  // Display menu: "Live updates", kept in this browser; lists that can update themselves follow it
-  // (they listen for "zury:live" on document).
   {
     const on = (): boolean => load('zury.live') === '1';
     appear('[data-live-toggle]', (c) => { (c as HTMLInputElement).checked = on(); });
@@ -289,33 +245,26 @@ export function installUi(): void {
     });
   }
 
-  // The viewer's time zone, kept up to date (travel, a changed clock): times on the site are shown in this zone.
-  // (shell.ts sets it on a first visit, before the frame's data is asked for.)
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
     const had = (document.cookie.match(/(?:^|;\s*)zury_tz=([^;]*)/) || [])[1];
     if (tz && (had === undefined || decodeURIComponent(had) !== tz)) document.cookie = 'zury_tz=' + encodeURIComponent(tz) + '; path=/; max-age=31536000; samesite=lax';
-  } catch { /* stays as it is */ }
+  } catch {}
 
-  // Language switch: come back to exactly this view (the address as it is now) and to the same scroll spot,
-  // so the change feels in place.
   {
     const KEY = 'zury.langScroll';
     const scroller = (): HTMLElement | null => document.querySelector('.z-review-card');
-    // The choice is saved by the API first, then this same page is loaded once more in the new language.
     const go = async (code: string): Promise<void> => {
       const sc = scroller();
-      try { sessionStorage.setItem(KEY, JSON.stringify({ url: location.pathname + location.search, y: window.scrollY, inner: sc ? sc.scrollTop : 0 })); } catch { /* no memory */ }
+      try { sessionStorage.setItem(KEY, JSON.stringify({ url: location.pathname + location.search, y: window.scrollY, inner: sc ? sc.scrollTop : 0 })); } catch {}
       await fetch(`/api/preferences/language/${encodeURIComponent(code)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(() => null);
       location.reload();
     };
-    // The top bar's language list: picking one goes there the same way. Arrow keys on the closed list do
-    // nothing (they would change the language at each press); they only move inside it when open.
     document.addEventListener('keydown', (e) => {
       const sel = closestTo(e, '[data-lang-select]');
       if (!sel || !/^(Arrow|Page|Home$|End$)/.test(e.key)) return;
       let open = false;
-      try { open = sel.matches(':open'); } catch { /* older browsers */ }
+      try { open = sel.matches(':open'); } catch {}
       if (!open) e.preventDefault();
     }, true);
     document.addEventListener('change', (e) => {
@@ -323,13 +272,11 @@ export function installUi(): void {
       if (sel) void go(sel.value);
     });
     let saved: { url: string; y: number; inner: number } | null = null;
-    try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { /* none */ }
-    // Taken only by the page it was kept for (an address in between leaves it there).
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch {}
     if (saved && saved.url === location.pathname + location.search) {
-      try { sessionStorage.removeItem(KEY); } catch { /* none */ }
+      try { sessionStorage.removeItem(KEY); } catch {}
       const s = saved;
       if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-      // The page is drawn after its data comes: try again until it is tall enough (or a few seconds pass).
       const t0 = performance.now();
       const step = (): void => {
         const sc = scroller();
@@ -342,30 +289,29 @@ export function installUi(): void {
     }
   }
 
-  // The one event search box: in the top bar on wide screens, at the top of the menu on narrow ones.
-  appear('form.z-search[role="search"]', (form) => {
+  appear('form.z-search[data-z-top-search]', (form) => {
     const menu = document.getElementById('z-navbar');
     if (!menu || !form.parentNode) return;
     const home = { parent: form.parentNode, mark: form.nextSibling };
     const NARROW = window.matchMedia('(max-width: 991.98px)');
     const place = (): void => {
       if (!form.isConnected && !menu.contains(form)) return;
-      if (NARROW.matches) { if (form.parentNode !== menu) { menu.prepend(form); form.classList.add('z-search-menu'); } }
+      if (NARROW.matches) {
+        menu.querySelectorAll('form.z-search-menu').forEach((old) => { if (old !== form) old.remove(); });
+        if (form.parentNode !== menu) { menu.prepend(form); form.classList.add('z-search-menu'); }
+      }
       else if (form.parentNode !== home.parent) { home.parent.insertBefore(form, home.mark && home.mark.parentNode === home.parent ? home.mark : null); form.classList.remove('z-search-menu'); }
     };
     place();
     NARROW.addEventListener('change', place);
   });
 
-  // Every dropdown sits against its own button: where the placement library's sums are off (a menu inside a small
-  // positioned box, a fixed bar), the menu is nudged back so its edge lines up with the button's, and kept inside.
   document.addEventListener('shown.bs.dropdown', (e) => {
     const t = e.target as Element | null;
     const wrap = t && t.closest('.dropdown, .dropup, .dropstart, .dropend, .btn-group');
     const m = wrap && wrap.querySelector<HTMLElement>(':scope > .dropdown-menu.show');
     if (!t || !wrap || !m) return;
     m.style.translate = '';
-    // Two frames: the placement library puts the menu in place first; measuring before that moved it away.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const tr = t.getBoundingClientRect(); const mr = m.getBoundingClientRect();
       if (m.closest('.navbar, .z-nav') && !m.classList.contains('dropdown-menu-end')) return;
@@ -386,8 +332,6 @@ export function installUi(): void {
     if (m) m.style.translate = '';
   });
 
-  // ---------------------------------------------------------------------------------------------------
-  // Links that leave Zury get a small ↗ after their text (not buttons, images or icon-only links).
   {
     const markOne = (a: HTMLAnchorElement): void => {
       if (a.classList.contains('z-ext') || a.classList.contains('btn') || a.closest('.btn-group, .dropdown-menu, .z-ext-off')) return;
@@ -399,13 +343,10 @@ export function installUi(): void {
       if (!a.title) a.title = u.hostname;
     };
     appear('a[href]', (a) => markOne(a as HTMLAnchorElement));
-    // Vue may set a link's address or classes again on a redraw: marked again then.
     new MutationObserver((ms) => ms.forEach((m) => { const a = m.target as Element; if (a.nodeType === 1 && a.matches('a[href]')) markOne(a as HTMLAnchorElement); }))
       .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['href', 'class'] });
   }
 
-  // Side-scrolling rows (tab strips, the people's figures): a mouse can move them too, with the wheel or by
-  // dragging. (The review window's figures row is reviewDom.ts's.)
   {
     const SEL = '.z-evhead-tabs, .z-lvl-nav, .z-subs-table.is-people tr.z-group-head .z-pgrid';
     const canSide = (el: HTMLElement): boolean => el.scrollWidth > el.clientWidth + 2;
@@ -414,7 +355,7 @@ export function installUi(): void {
       if (!el || !canSide(el) || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       const max = el.scrollWidth - el.clientWidth;
       const x = Math.abs(el.scrollLeft);
-      if ((e.deltaY < 0 && x <= 0) || (e.deltaY > 0 && x >= max - 1)) return; // at the end: the page scrolls on
+      if ((e.deltaY < 0 && x <= 0) || (e.deltaY > 0 && x >= max - 1)) return;
       e.preventDefault();
       el.scrollLeft += (getComputedStyle(el).direction === 'rtl' ? -1 : 1) * e.deltaY;
     }, { passive: false });
@@ -436,17 +377,14 @@ export function installUi(): void {
       if (!drag) return;
       const d = drag; drag = null;
       d.el.classList.remove('is-dragging');
-      // A drag is not a click on the tab under the mouse.
       if (!d.moved) return;
       const stop = (ev: Event): void => { ev.preventDefault(); ev.stopPropagation(); };
       document.addEventListener('click', stop, { capture: true, once: true });
       setTimeout(() => document.removeEventListener('click', stop, { capture: true }), 0);
     });
-    // Links in these rows are not dragged out as links.
     document.addEventListener('dragstart', (e) => { if (closestTo(e, SEL)) e.preventDefault(); });
   }
 
-  // Copy buttons outside the review window (there, reviewDom.ts does it while it is open).
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-copy]');
     if (!b || !navigator.clipboard || document.querySelector('.z-review-root')) return;
@@ -459,13 +397,11 @@ export function installUi(): void {
     });
   });
 
-  // Copy code for other sites: {origin} becomes this site's address.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-copy-abs]');
     if (!b) return;
     e.preventDefault();
     const txt = (b.dataset.copyAbs || '').split('{origin}').join(location.origin);
-    // Fallback for browsers that refuse the clipboard API (no permission, or not a secure page).
     const legacy = (): boolean => {
       const ta = document.createElement('textarea');
       ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
@@ -487,7 +423,6 @@ export function installUi(): void {
     else done(legacy());
   });
 
-  // Copy a field's text: <button data-copy-from="#id">. The button says so for a moment.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-copy-from]');
     if (!b) return;
@@ -499,8 +434,6 @@ export function installUi(): void {
     else legacy();
   });
 
-  // A table copied (tab-separated, for a sheet) or saved as CSV: <button data-table-copy="#t">,
-  // <button data-table-csv="#t" data-name="x.csv">. Visible rows only; cells without text are left out.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-table-copy], [data-table-csv]');
     if (!b) return;
@@ -521,9 +454,6 @@ export function installUi(): void {
     }
   });
 
-  // ---------------------------------------------------------------------------------------------------
-  // In-place editing: [data-inline] forms show their value with a pencil; the pencil turns them into fields,
-  // Cancel puts the value back. One pattern for every such field.
   document.addEventListener('click', (e) => {
     const open = closestTo(e, '[data-inline-open]');
     const cancel = closestTo(e, '[data-inline-cancel]');
@@ -543,7 +473,6 @@ export function installUi(): void {
     if (form) { form.reset(); form.classList.remove('is-editing'); }
   });
 
-  // Import page: Fountain or CampWiz shows its own fields.
   document.addEventListener('change', (e) => {
     const r = e.target;
     if (!(r instanceof HTMLInputElement || r instanceof HTMLSelectElement) || r.name !== 'source' || !r.closest('[data-import-form]')) return;
@@ -552,7 +481,6 @@ export function installUi(): void {
     form.querySelectorAll<HTMLElement>('[data-only]').forEach((el) => { el.hidden = !(el.dataset.only || '').split(' ').includes(r.value); });
     form.querySelectorAll('.z-seg label').forEach((l) => l.classList.toggle('active', l.contains(r)));
   });
-  // Import page: the source tabs, and a file loaded into the text box.
   document.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (!t || !t.matches) return;
@@ -563,7 +491,6 @@ export function installUi(): void {
     }
   });
 
-  // New series: is the name free? Checked a moment after typing stops.
   {
     let timer = 0;
     document.addEventListener('input', (e) => {
@@ -582,26 +509,21 @@ export function installUi(): void {
     });
   }
 
-  // A select that opens another page when changed (data-nav: the address, the value appended).
   document.addEventListener('change', (e) => {
     const sel = e.target;
     if (sel instanceof HTMLSelectElement && sel.dataset.nav != null) location.search = sel.dataset.nav + encodeURIComponent(sel.value);
   });
-  // A select whose options are addresses: choosing one goes there.
   document.addEventListener('change', (e) => {
     const s = e.target;
     if (s instanceof HTMLSelectElement && s.hasAttribute('data-nav-select') && s.value) location.href = s.value;
   });
-  // Boxes that only make sense with another one ticked (data-needs-event needs [data-needed-by]).
   document.addEventListener('change', (e) => {
     const main = e.target;
     if (!(main instanceof HTMLInputElement) || !main.hasAttribute('data-needed-by')) return;
     document.querySelectorAll<HTMLInputElement>('[data-needs-event]').forEach((b) => { b.disabled = !main.checked; if (!main.checked) b.checked = false; });
-    // The event list under it (copying an edition): shown only with it ticked, every event ticked again when it comes back.
     document.querySelectorAll<HTMLElement>('[data-pick-events]').forEach((box) => { box.hidden = !main.checked; if (main.checked) box.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((b) => { b.checked = true; }); });
   });
 
-  // Fountain imports: while the import runs, how many of its articles are in.
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -619,13 +541,12 @@ export function installUi(): void {
       try {
         const p = await (await fetch('/api/fountain-progress?code=' + encodeURIComponent(key))).json();
         out.textContent = p && p.total ? `${p.done} / ${p.total}` : '…';
-      } catch { /* next time */ }
+      } catch {}
     };
     void tick();
     setInterval(() => void tick(), 1000);
   });
 
-  // Title suggestions while typing (from the event's wikis), in our own list: <input data-suggest="host,host">.
   {
     const st = new WeakMap<HTMLInputElement, { timer: number; n: number; active: number; quiet: boolean }>();
     const of = (input: HTMLInputElement) => { let s = st.get(input); if (!s) { s = { timer: 0, n: 0, active: -1, quiet: false }; st.set(input, s); } return s; };
@@ -638,7 +559,6 @@ export function installUi(): void {
       const list = listOf(input);
       if (!list) return;
       const s = of(input);
-      // The pick itself, told to the page (v-model): no new search for it.
       if (s.quiet) { s.quiet = false; return; }
       const hosts = (input.dataset.suggest || '').split(','); const ns = input.dataset.suggestNs || '0';
       clearTimeout(s.timer);
@@ -683,7 +603,6 @@ export function installUi(): void {
     document.addEventListener('focusout', (e) => { const input = e.target; if (isSuggest(input)) setTimeout(() => hide(input), 100); });
   }
 
-  // Sortable tables (table[data-sortable]): a click on a heading sorts by that column; again reverses.
   document.addEventListener('click', (e) => {
     const btn = closestTo(e, '[data-sort-col]');
     const th = btn && btn.closest('th');
@@ -705,7 +624,6 @@ export function installUi(): void {
     body.append(...rows);
   });
 
-  // Configuration checklist: a link opens that section's tab.
   document.addEventListener('click', (e) => {
     const a = closestTo(e, '[data-open-step]');
     if (!a) return;
@@ -713,7 +631,6 @@ export function installUi(): void {
     if (link) { e.preventDefault(); link.click(); }
   });
 
-  // "Show more" on a list with hidden rows.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-show-more]');
     if (!b || !b.parentElement) return;
@@ -721,7 +638,6 @@ export function installUi(): void {
     b.remove();
   });
 
-  // A button that opens a folded part: <button data-open-details="#id">.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-open-details]');
     const d = b && document.querySelector<HTMLDetailsElement>(b.dataset.openDetails || '');
@@ -730,8 +646,6 @@ export function installUi(): void {
     d.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 
-  // Event settings: a preset fills a type's rule fields at once (nothing is saved until Save).
-  // @lang: the chosen wiki's language name, in that language (from the wiki's code; nothing fixed per wiki).
   const presetValue = (v: string): string => {
     if (v !== '@lang') return v;
     const db = (document.querySelector<HTMLInputElement | HTMLSelectElement>('#primaryWiki') || ({} as HTMLInputElement)).value || '';
@@ -751,7 +665,6 @@ export function installUi(): void {
     }
   });
 
-  // Event settings › Prizes: rows of place and prize, written into the hidden "place | prize" list.
   {
     const syncPrizes = (box: Element): void => {
       const out = document.getElementById('extras_prizes') as HTMLInputElement | null;
@@ -785,7 +698,6 @@ export function installUi(): void {
     });
   }
 
-  // Choice cards: the picked card is marked (works without this too: the radio is inside).
   document.addEventListener('change', (e) => {
     const sw = closestTo<HTMLInputElement>(e, '[data-switch]');
     if (sw) {
@@ -799,7 +711,6 @@ export function installUi(): void {
     box.querySelectorAll('label').forEach((c) => c.classList.toggle('is-on', !!c.querySelector<HTMLInputElement>('input')?.checked));
   });
 
-  // "Since last time": the came back / did not come back chips open their list of names (one at a time).
   document.addEventListener('click', (e) => {
     const tab = closestTo<HTMLButtonElement>(e, '[data-cmpx-tab]');
     const box = tab && tab.closest('.z-cmpx-people');
@@ -809,7 +720,6 @@ export function installUi(): void {
     box.querySelectorAll<HTMLElement>('[data-cmpx-list]').forEach((l) => { l.hidden = !(open && l.dataset.cmpxList === tab.dataset.cmpxTab); });
   });
 
-  // Rounds page: each round's fields follow its marking type and how entries go on.
   document.addEventListener('change', (e) => {
     const row = closestTo(e, '.z-round-row');
     const t = e.target as HTMLInputElement;
@@ -819,8 +729,6 @@ export function installUi(): void {
     if (t.name === 'remove') row.classList.toggle('is-removed', t.checked);
   });
 
-  // Recognition designs: the chosen SVG file goes into the form as text; only the criteria that fit the
-  // audience show.
   {
     const sync = (form: Element): void => {
       const aud = form.querySelector<HTMLSelectElement>('[data-recog-aud]');
@@ -844,8 +752,6 @@ export function installUi(): void {
   }
   appear('[data-cert-tool]', (f) => { void import('./certTool').then((m) => m.initCertTool(f as HTMLFormElement)); });
 
-  // ---------------------------------------------------------------------------------------------------
-  // Tabs that switch parts of one page without a reload: <a data-pane-link="x" href="#x"> shows [data-pane="x"].
   {
     const show = (key: string): boolean => {
       const panes = document.querySelectorAll<HTMLElement>('[data-pane]');
@@ -856,8 +762,7 @@ export function installUi(): void {
         const on = a.dataset.paneLink === key && bar;
         if (bar) { a.classList.toggle('active', Boolean(on)); a.closest('.step-item')?.classList.toggle('active', Boolean(on)); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
       });
-      // Settings with side tabs: the tab open is kept for this page, so a save comes back to it.
-      if (document.querySelector('.z-lvl-card')) try { sessionStorage.setItem('zPane:' + location.pathname, key); } catch { /* no storage */ }
+      if (document.querySelector('.z-lvl-card')) try { sessionStorage.setItem('zPane:' + location.pathname, key); } catch {}
       return true;
     };
     document.addEventListener('click', (e) => {
@@ -867,28 +772,21 @@ export function installUi(): void {
       history.replaceState(history.state, '', '#' + a.dataset.paneLink);
       if (!a.closest('.z-evhead-tabs')) document.querySelector('.z-evhead-tabs')?.scrollIntoView({ block: 'nearest' });
     });
-    // The part named in the address (once the parts are there); series and edition settings open on their first part.
     const fromHash = (): void => {
       const k = location.hash.slice(1); if (k && show(k)) return;
-      let kept: string | null = null; try { kept = sessionStorage.getItem('zPane:' + location.pathname); } catch { /* no storage */ }
+      let kept: string | null = null; try { kept = sessionStorage.getItem('zPane:' + location.pathname); } catch {}
       if (kept && document.querySelector('.z-lvl-card') && show(kept)) return;
       const first = document.querySelector<HTMLElement>('.z-lvl-nav [data-pane-link], .z-lvl-card .z-config-tabs [data-pane-link]'); if (first) show(first.dataset.paneLink || '');
     };
-    // Parts drawn by a page come in many at once: looked at once they are all in.
     let soon = false;
     appear('[data-pane]', () => { if (soon) return; soon = true; setTimeout(() => { soon = false; fromHash(); }, 0); });
-    // A box that must be filled, in a tab not open: that tab opens, so the browser can point at it.
     document.addEventListener('invalid', (e) => { const pane = closestTo(e, '[data-pane][hidden]'); if (pane) show(pane.dataset.pane || ''); }, true);
   }
 
-  // Side tabs (event config, series/edition/organizer settings): at the end of each tab, buttons to the tab before
-  // and the one after, named after them. (Not while creating: that has its own Back/Next.)
   const tabSteps = (card: HTMLElement): void => {
     const links = [...card.querySelectorAll<HTMLElement>('.z-config-tabs :is([data-step-link], [data-pane-link])')];
     const paneOf = (a: HTMLElement): HTMLElement | null => (a.dataset.paneLink ? card.querySelector(`[data-pane="${a.dataset.paneLink}"]`) : card.querySelector(a.getAttribute('href') || ''));
     const label = (a: HTMLElement): string => ((a.querySelector('.z-step-label') || a).textContent || '').trim();
-    // A card with a save bar at its foot: the two arrows sit at its start, the save button at its end, on one
-    // line; they follow the open tab.
     const foot = card.querySelector<HTMLElement>('[data-form-footer]');
     if (foot && !card.querySelector('[data-wizard-back]')) {
       if (card.dataset.tabSteps) return;
@@ -945,8 +843,6 @@ export function installUi(): void {
   appear('.card.z-side-tabs:is([data-wizard="tabs"], .z-lvl-card)', tabSteps, true);
   document.addEventListener(REFRESHED, () => document.querySelectorAll<HTMLElement>('.card.z-side-tabs:is([data-wizard="tabs"], .z-lvl-card)').forEach(tabSteps));
 
-  // Filter buttons over a list: <nav data-chip-filter="#x tbody"><button data-chip="k"> show the rows whose
-  // data-chips include k ("all" shows every row).
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-chip-filter] [data-chip]');
     const bar = b && b.closest<HTMLElement>('[data-chip-filter]');
@@ -959,8 +855,6 @@ export function installUi(): void {
     });
   });
 
-  // Long lists: [data-clip="8"] shows its first 8 (visible) items and a "Show N more" button under it
-  // ([data-clip-label] with {n}); the button opens the rest in place. A chip filter re-counts.
   {
     const btns = new WeakMap<HTMLElement, HTMLButtonElement>();
     const clip = (box: HTMLElement): void => {
@@ -986,13 +880,10 @@ export function installUi(): void {
     document.addEventListener('click', (e) => { if (closestTo(e, '[data-chip-filter] [data-chip]')) setTimeout(all); });
   }
 
-  // Filter pills keep one width: the width the pill has with its first ("All …") choice. A longer choice fades out
-  // before the arrow (the pill draws it) and shows whole on hover; the row never jumps.
   {
     const lock = (s: HTMLSelectElement): void => {
       const pill = s.parentElement;
       if (!pill || pill.dataset.w0) return;
-      // Measured as it looks unchosen (first choice, not bold), so every state has the same width.
       const i = s.selectedIndex;
       const on = pill.classList.contains('is-on');
       pill.classList.remove('is-on');
@@ -1006,13 +897,10 @@ export function installUi(): void {
       pill.classList.add('is-locked');
     };
     const tip = (s: HTMLSelectElement): void => { const o = s.selectedOptions[0]; s.title = o && s.selectedIndex > 0 ? o.text : ''; };
-    // Measured once the page's fonts are in (Bangla measured in a fallback font comes out too narrow).
     appear('.z-pill > select, .z-ttf > select', (s) => { void (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { lock(s as HTMLSelectElement); tip(s as HTMLSelectElement); }); });
     document.addEventListener('change', (e) => { const s = e.target; if (s instanceof HTMLSelectElement && s.matches('.z-pill > select, .z-ttf > select')) tip(s); });
   }
 
-  // ---------------------------------------------------------------------------------------------------
-  // Big figures count up once when they come into view (skipped for people who prefer less motion).
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const fmt = (n: number, el: Element): string => Math.round(n).toLocaleString(/[০-৯]/.test(el.textContent || '') ? 'bn-BD' : 'en-US');
     const io = new IntersectionObserver((entries) => {
@@ -1030,13 +918,11 @@ export function installUi(): void {
     appear('[data-count]', (el) => io.observe(el));
   }
 
-  // Sections rise in as they come into view.
   {
     const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io!.unobserve(en.target); } }), { threshold: 0.12 }) : null;
     appear('.z-reveal', (el) => { if (io) io.observe(el); else el.classList.add('is-in'); });
   }
 
-  // Dashboard: deadlines count down (each minute); under a day turns red.
   {
     let timer = 0;
     const put = (tpl: string | undefined, n: number): string => (tpl || '{n}').replace('{n}', nf(n));
@@ -1054,7 +940,6 @@ export function installUi(): void {
     appear('[data-countdown]', () => { tick(); if (!timer) timer = window.setInterval(tick, 60000); });
   }
 
-  // Dashboard: "Ready to submit" asks each running event for one's articles not yet submitted there.
   appear('[data-ready]', (box) => {
     let total = 0; let left = 0;
     box.querySelectorAll<HTMLElement>('[data-ready-src]').forEach((ev) => {
@@ -1074,7 +959,6 @@ export function installUi(): void {
     });
   });
 
-  // Review target: a personal daily goal, kept in this browser only (click to change).
   appear('[data-goal]', (el) => {
     const KEY = 'zury.reviewGoal';
     const read = (): number => parseInt(load(KEY) || '', 10) || 0;
@@ -1095,15 +979,12 @@ export function installUi(): void {
     show();
   });
 
-  // Settings: the section menu follows the scroll.
   if ('IntersectionObserver' in window) {
     const on = (id: string): void => document.querySelectorAll('[data-set-link]').forEach((a) => a.classList.toggle('is-on', a.getAttribute('href') === '#' + id));
     const io = new IntersectionObserver((es) => { es.filter((en) => en.isIntersecting).forEach((en) => on(en.target.id)); }, { rootMargin: '-30% 0px -60% 0px' });
     appear('[data-set-link]', (a) => { let s: Element | null = null; try { s = document.querySelector(a.getAttribute('href') || ''); } catch { s = null; } if (s) io.observe(s); });
   }
 
-  // Results: how many places each person moved since you last looked (↑ green, ↓ red, • new). The ranking is kept
-  // on this device per event; the arrows stay until the ranking changes again.
   appear('[data-rank-key]', (table) => {
     if (table.dataset.rankDone) return;
     table.dataset.rankDone = '1';
@@ -1114,7 +995,6 @@ export function installUi(): void {
     let kept: { base: Record<string, number> | null; now: Record<string, number> } | null = null;
     try { kept = JSON.parse(load(key) || 'null'); } catch { kept = null; }
     const same = (a: Record<string, number> | undefined, b: Record<string, number>): boolean => !!a && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
-    // The ranking to compare with: the one before the last change.
     let base: Record<string, number> | null = null;
     if (kept && same(kept.now, now)) base = kept.base;
     else if (kept && kept.now) base = kept.now;
@@ -1133,7 +1013,6 @@ export function installUi(): void {
     });
   });
 
-  // Photos by participant: each person's row scrolls sideways; the arrow shows while more is hidden.
   {
     const fit = (row: HTMLElement): void => { const go = row.parentElement && row.parentElement.querySelector<HTMLElement>('[data-pstrip-go]'); if (go) go.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4; };
     document.addEventListener('scroll', (e) => { const t = e.target; if (t instanceof HTMLElement && t.matches('[data-pstrip]')) fit(t); }, true);
@@ -1148,9 +1027,6 @@ export function installUi(): void {
 
   appear('[data-map]', (el) => { void import('./photoMap').then((m) => m.initPhotoMap(el as HTMLElement)); });
 
-  // A reviewer's note: the speech icon by their name. Pointing at it shows the note in a small card by the icon
-  // (below, or above when there's no room); a click or tap keeps it open until a click elsewhere, Esc, or the icon
-  // again. The card sits on the page, so a scrolling table can't clip it, and follows the icon as things scroll.
   {
     let tip: HTMLDivElement | null = null; let btn: HTMLElement | null = null; let pinned = false; let timer = 0;
     const close = (): void => { if (tip) tip.remove(); if (btn) { btn.classList.remove('is-on'); btn.setAttribute('aria-expanded', 'false'); } tip = null; btn = null; pinned = false; };
@@ -1214,9 +1090,6 @@ export function installUi(): void {
     });
   }
 
-  // Tables on a phone: each row a small card, like the events list: the first cell as its title, the others as
-  // "label value" (labels from the header). Tables with form fields, and grids, stay tables. Run again when rows
-  // are added.
   {
     const skip = '.z-ev-table, .z-perm, .z-ss-matrix, .z-reach-grid, .z-subs-table, .z-no-stack';
     appear('table.card-table, table.z-an-table', (tb) => {
@@ -1225,7 +1098,6 @@ export function installUi(): void {
       if (heads.length < 3) return;
       const label = (th: HTMLElement): string => ((th.textContent || '').trim() || th.getAttribute('title') || th.querySelector<HTMLElement>('[title]')?.title || '');
       tb.querySelectorAll('tbody tr').forEach((tr) => {
-        // A heading with data-ic shows as that icon instead of its words; "-" (a badge that says enough): nothing.
         [...tr.children].forEach((td, i) => {
           if (!i || !heads[i] || td.querySelector(':scope > .z-rt-ic')) return;
           const ic = heads[i].dataset.ic;
@@ -1240,11 +1112,10 @@ export function installUi(): void {
     }, true);
   }
 
-  // A new event's "Day starts" choice: the organizer's own zone, from this device.
   appear('select[data-tz-auto]', (s) => {
     const sel = s as HTMLSelectElement;
     let zone = '';
-    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* none */ }
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
     const off = String(-new Date().getTimezoneOffset());
     const opt = [...sel.options].find((o) => o.value === zone) || [...sel.options].find((o) => o.dataset.off === off);
     if (!opt) return;
@@ -1253,7 +1124,6 @@ export function installUi(): void {
     sel.removeAttribute('data-tz-auto');
     sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  // Under the time zone: when the event's day starts, in UTC (from the chosen option).
   const dayStart = (): void => {
     document.querySelectorAll('[data-day-start]').forEach((out) => {
       const sel = out.closest('.z-set-control')?.querySelector<HTMLSelectElement>('select[name="timezone"]');
@@ -1265,7 +1135,6 @@ export function installUi(): void {
   document.addEventListener('change', (e) => { const t = e.target; if (t instanceof HTMLSelectElement && t.matches('select[name="timezone"]')) dayStart(); });
 
   installPeople();
-  // The date picker's code comes the first time a page has a date field (most pages have none).
   let dates = false;
   appear('input[type="date"], input[type="datetime-local"]', () => { if (dates) return; dates = true; void import('./datePicker').then((m) => m.installDatePicker()); });
 }

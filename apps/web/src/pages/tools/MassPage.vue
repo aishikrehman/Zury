@@ -27,7 +27,6 @@ const root = ref<HTMLElement | null>(null);
 const form = computed(() => (d.value && d.value.form) || {});
 const evOn = computed(() => ([] as string[]).concat(form.value.events || []).map(String));
 const carry = computed(() => (d.value && d.value.step !== 'compose' ? FIELDS.filter((k) => form.value[k] != null && form.value[k] !== '').map((k) => [k, String(form.value[k])]) : []));
-// Left: a source is open when it holds something; the typed list is open when nothing is.
 const open = computed(() => {
   const f = form.value;
   const any = evOn.value.length || f.names || f.activeWiki || f.pageTitle || f.quarry || f.exclude;
@@ -47,7 +46,6 @@ async function load(): Promise<void> {
 }
 onMounted(() => { setTitle('Mass message'); void load(); });
 
-// The form as posted: every field, events and drop as lists, and the button's step.
 async function submit(e: SubmitEvent): Promise<void> {
   const el = e.target as HTMLFormElement;
   if (busy.value) return;
@@ -134,8 +132,6 @@ function fresh(): void { d.value = null; void load(); window.scrollTo({ top: 0 }
           <div class="card-footer d-flex justify-content-end"><button class="btn btn-primary" type="submit" name="step" value="people" formnovalidate>{{ t('Next') }}<i class="ti ti-arrow-right ms-1"></i></button></div>
         </div>
       </div>
-      <!-- Right: who it will reach (gathered from the sources; ticks join "Leave out") above, the message below;
-           one of the two open at a time. -->
       <div class="col-lg-7">
         <div class="card z-mass-right">
           <details name="z-mass-right" class="z-src" :open="!!d.people">

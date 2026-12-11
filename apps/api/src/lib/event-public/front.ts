@@ -1,7 +1,3 @@
-// An event's front page: the About page (writing, photo and other events with entries), or the overview for
-// activity events and events without entries. What the views work out from the
-// event's settings is worked out here; sentences built from settings come translated (the reader's language),
-// the rest goes as English keys the page translates.
 import { prisma } from '@zury/db';
 import { permission, eventTypes, membership, participation, organizers, effective, registry, review, submission, eventContext } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -31,13 +27,11 @@ export function hostOf(db: unknown): string | null {
   for (const [family, suffix] of [...FAMILIES].sort((a, b) => b[1].length - a[1].length)) if (db.endsWith(suffix) && db.length > suffix.length) return `${db.slice(0, -suffix.length).replace(/_/g, '-')}.${family}.org`;
   return null;
 }
-/** An address, else the page's address on its wiki. */
 export function entryUrl(x: { wiki?: string | null; url?: string | null; title?: unknown }): string {
   if (x.url) return x.url;
   const h = x.wiki ? hostOf(x.wiki) : null;
   return h ? `https://${h}/wiki/${encodeURIComponent(String(x.title).replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/')}` : '#';
 }
-// utils/eventWikiPage: the event's own page on the wiki and its talk page.
 function eventWikiPage(contest: Loose, settings: Loose): { title: string; page: string | null; talk: string | null } | null {
   const ci = json(contest.contactInfo);
   let raw = (ci && typeof ci === 'object' && ci.eventPage) || '';
@@ -60,7 +54,6 @@ const members = (contestId: number) => prisma.contestMembership.findMany({
 });
 const person = (u: Loose) => ({ id: u.id, username: u.username, avatarUrl: u.avatarUrl || null, lastLoginAt: u.lastLoginAt ?? null });
 
-// The wikis taking part, with their figures (several-wiki events, on the all-wikis page).
 async function wikiParts(c: EventContext, list: Loose[], wikiLocal: (db: string) => string, h: H) {
   if (c.wikiScope || c.allWikis.length < 2) return [];
   const counts = await prisma.submission.groupBy({ by: ['wiki'], where: { contestId: c.contest.id, status: { notIn: ['withdrawn', 'removed'] } }, _count: { _all: true } });
@@ -83,7 +76,6 @@ async function wikiParts(c: EventContext, list: Loose[], wikiLocal: (db: string)
   });
 }
 
-// A participant's own figures, and their place on the leaderboard.
 async function myProgress(c: EventContext, user: Loose) {
   const rows = await prisma.submission.groupBy({ by: ['status'], where: { contestId: c.contest.id, participantId: user.id, status: { not: 'withdrawn' } }, _count: { _all: true }, _sum: { wordCount: true } });
   if (!rows.length) return null;
@@ -102,7 +94,6 @@ async function myProgress(c: EventContext, user: Loose) {
   return { entries, accepted, words: ok ? ok._sum.wordCount || 0 : 0, rank, certNeed: need, certificate: !!issued };
 }
 
-// partials/aboutRules.ejs: the rules in three groups, in plain words.
 function aboutRules(c: EventContext, h: H) {
   const { t } = h;
   const contest = c.effectiveContest;
@@ -179,7 +170,6 @@ function aboutRules(c: EventContext, h: H) {
   };
 }
 
-// show.ejs's "display" of a type field's value.
 function display(f: eventTypes.FieldDef, value: unknown, h: H): string {
   if (f.type === 'bool') return h.t(value ? 'Yes' : 'No');
   if (f.type === 'choices') return ([] as unknown[]).concat(value as unknown[]).map((k) => (f.choices && f.choices[k as string]) || k).join(', ');
@@ -191,7 +181,6 @@ function display(f: eventTypes.FieldDef, value: unknown, h: H): string {
 
 export interface FrontOptions { user: Loose | null; features: Loose; h: H; wikiLocal: (db: string) => string }
 
-/** The front page's model. view: 'about' (events with entries) or 'show' (the overview). */
 export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loose> {
   const { user, h } = o;
   const { t } = h;
@@ -207,7 +196,6 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
     user ? membership.isBlocked(c.contest.id, user.id) : Promise.resolve(false),
   ]);
   const inView = list.filter((m) => !m.wiki || !c.contextWiki || m.wiki === c.contextWiki.wiki);
-  // Last login times are for the organizers only.
   const byRole = (role: string) => [...new Map(inView.filter((m) => m.role === role).map((m) => [m.user.id, { ...person(m.user), ...(!can('manageEvent') && { lastLoginAt: null }) }])).values()];
   const eligibility = membership.checkEligibility({ user, contest: c.contest, settings, roles, participants, blocked });
   const pp = participation.read(settings);
@@ -228,8 +216,6 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
   };
 
   if (!isAbout) {
-    // The overview (show.ejs). Statistics, the reviewers' progress, one's entries and the team table are the
-    // statistics', review statistics' and people pages' (still to come here).
     const tc = eventTypes.readTypeConfig(c.contest.type, settings.typeConfig);
     const ci = (() => { const v = json(contest.contactInfo, { page: contest.contactInfo }); return v && typeof v === 'object' ? v : { page: contest.contactInfo }; })();
     const hasSide = !c.series || !!c.wikiScope || !!bringWiki;
@@ -252,8 +238,6 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
         }) : null,
       enabled: FEATURE_FIELDS.filter(([key]) => settings[key]).map(([, label]) => label),
     } : null;
-    // The overview's left column (show.ejs): statistics tiles, the reviewers' progress, one's own entries that
-    // need a look, and (for those who may change roles) the team table, drawn by the page from the people API.
     const entriesOn = typeDef.entries !== false;
     const wiki = c.wikiScope?.wiki;
     const hiddenNow = eventContext.hiddenFor(c.permissions, c.contest, settings);
@@ -278,7 +262,6 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
     return { ...common, hasSide, rules, stats, jury, myEntries: myEntries && myEntries.length ? myEntries : null, teamPeople };
   }
 
-  // The About page.
   const extras = extrasOf(settings);
   const ciA = (() => { const v = json(contest.contactInfo, { page: contest.contactInfo }); return v && typeof v === 'object' ? v : {}; })();
   const urlOf = (v: unknown) => (/^https?:/.test(String(v || '')) ? String(v) : v ? entryUrl({ wiki: contest.primaryWiki, title: v }) : null);
@@ -308,18 +291,14 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
 
   const organizersList = byRole('organizer');
   const reviewers = byRole('jury');
-  // Each organizer's and reviewer's site role (superuser, administrator), shown as a badge beside the name.
   const staffIds = [...new Set([...organizersList, ...reviewers].map((u: Loose) => u.id))];
   const staffUsers = staffIds.length ? await prisma.user.findMany({ where: { id: { in: staffIds } }, include: { globalRoles: true, wikiRoles: true } }) : [];
-  // Rights on the site and on the wikis (steward, global sysop, local admin, superuser, Zury administrator); Superuser already includes the administrator.
   const siteOf = new Map(staffUsers.map((u) => {
     const roles = [...permission.buildSubject(u).platformRoles];
     return [u.id, roles.filter((k) => !(roles.includes('superuser') && k === 'platform-admin')).map((k) => ({ key: k, label: registry.PLATFORM_ROLES[k]?.label || k }))];
   }));
-  // The team's settings button: for those who may change some role.
   const teamHere = Object.keys(registry.EVENT_ROLES).some((r) => can(registry.ROLE_MANAGEMENT_PERMISSION[r]));
 
-  // Contact: the event's chat, the event page on the wiki and its talk page, and what the organizers wrote.
   const chatC = json(settings.extras);
   const chatOn = !!o.features.chat && chatC.chat !== false && contest.status !== 'archived' && !c.linkedFrom;
   const ciC = (() => { const v = json(contest.contactInfo, { page: contest.contactInfo }); return v && typeof v === 'object' ? v : { page: contest.contactInfo }; })();

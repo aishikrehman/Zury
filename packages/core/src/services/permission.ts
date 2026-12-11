@@ -10,7 +10,6 @@ import { RIGHTS_MAX_AGE_MS } from '../permissions/rights';
 import * as org from './organizers';
 import type { Loose } from '../types';
 
-/** Who is asking: the user (with globalRoles and wikiRoles), their Zury roles and the wikis where they are admins. */
 export interface Subject { user: Loose | null; platformRoles: Set<string>; adminWikis: Set<string> }
 export type ContestScope = ReturnType<typeof computeContestScope>;
 export interface ScopeOptions { settings?: Loose | null; wikis?: string[]; wiki?: string | null }
@@ -29,7 +28,6 @@ function expand(keys: Iterable<string>): Set<string> {
   return result;
 }
 
-// `user` must include globalRoles and wikiRoles.
 function buildSubject(user: Loose | null, now = new Date()): Subject {
   if (!user) return EMPTY_SUBJECT;
   const platformRoles = new Set<string>();
@@ -69,11 +67,7 @@ function globalPermissions(subject: Subject): Set<string> {
   return platformPermissions(subject, null);
 }
 
-// Which wikis this person may use as an event's primary wiki: any wiki if they
-// can create events through a non-wiki-scoped role, otherwise only wikis where
-// they are a local admin.
 function canUseWikiForEvents(subject: Subject, wiki: string): boolean {
-  // Anyone logged in, on any wiki: new events wait for approval.
   if (subject.user) return true;
   for (const role of subject.platformRoles) {
     const def = PLATFORM_ROLES[role];
@@ -82,7 +76,6 @@ function canUseWikiForEvents(subject: Subject, wiki: string): boolean {
   return subject.adminWikis.has(wiki);
 }
 
-// null means "any wiki"; otherwise the list of wikis this person may use.
 function eventWikiScope(subject: Subject): string[] | null {
   if (subject.user) return null;
   for (const role of subject.platformRoles) {
@@ -94,22 +87,9 @@ function eventWikiScope(subject: Subject): string[] | null {
 
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];
 
-/**
- * Pure: an event's permissions for one person.
- *
- * - `global`: platform authority (stewards, global sysops, superusers) plus
- *   event-wide roles (memberships with no wiki). Holding manageEvent here makes
- *   someone a global controller of the event.
- * - `forWiki(w)`: global, plus local-admin rights on w and roles scoped to w.
- * - `permissions`: the set for the current context — the given wiki, or for a
- *   single-wiki event its only wiki, otherwise the global set.
- *
- * Overrides only adjust event-derived permissions; they never take away platform authority.
- */
 function computeContestScope(subject: Subject, contest: Loose, memberships: Loose[] = [], overrides: Loose[] = [], { wikis, wiki }: ScopeOptions = {}) {
   const eventWikis = wikis && wikis.length ? wikis : [contest.primaryWiki];
   const active = memberships.filter((m) => m.status === 'active' && EVENT_ROLES[m.role]);
-  // Participants take part in the whole event; their wiki only says who looks after them.
   const eventWide = (m: Loose) => !m.wiki || m.role === 'participant';
   const globalRoles = uniq(active.filter(eventWide).map((m) => m.role));
   const wikiRoles: Record<string, Set<string>> = {};
@@ -146,7 +126,6 @@ function computeContestScope(subject: Subject, contest: Loose, memberships: Loos
     platformRoles: [...subject.platformRoles],
     isLocalAdminHere: current ? subject.adminWikis.has(current) : false,
     isGlobalController: global.has('manageEvent'),
-    // Wikis of this event where the person holds a permission.
     wikisWith: (permission: string) => eventWikis.filter((w) => forWiki(w).has(permission)),
     overrides,
   };
@@ -160,8 +139,6 @@ async function loadSubject(userId: number): Promise<Subject | null> {
   return user ? buildSubject(user) : null;
 }
 
-// Roles from the event's edition or series that were given with "applies to children".
-// They count event-wide, as if held on the event; roles without that flag stay on their level.
 async function inheritedRoles(userId: number, contest: Loose): Promise<Loose[]> {
   let seriesId = contest.seriesId || null;
   if (contest.editionId) {
@@ -172,9 +149,7 @@ async function inheritedRoles(userId: number, contest: Loose): Promise<Loose[]> 
   if (contest.editionId) levels.push({ editionId: contest.editionId });
   if (seriesId) levels.push({ seriesId });
   const rows = levels.length ? await prisma.scopeRole.findMany({ where: { userId, appliesToChildren: true, OR: levels } }) : [];
-  // A team member of a series or edition follows its events (sees them as a viewer).
   const out: Loose[] = rows.map((r) => ({ role: r.role === 'member' ? 'viewer' : r.role, wiki: '', status: 'active', inheritedFrom: r.editionId ? 'edition' : 'series' }));
-  // Administrators of a group named as organizer of the event, or of its live, approved edition or series, organize it.
   const names = await org.adminNames(userId);
   if (names.size) {
     const live = (x: Loose) => x && !x.deletedAt && x.approval === 'approved';
@@ -189,9 +164,6 @@ async function inheritedRoles(userId: number, contest: Loose): Promise<Loose[]> 
   return out;
 }
 
-// The event's choice of reviewers (settings.reviewers: jury, localAdmins, participants) as roles:
-// without "jury" the jury list gives no review rights; with "participants" every participant
-// reviews (peer review); with "localAdmins" the admins of a wiki review that wiki's entries.
 function reviewerRoles(subject: Subject, memberships: Loose[], { settings, wikis = [] }: ScopeOptions = {}): Loose[] {
   if (!settings || !settings.reviewers) return memberships;
   let who: string[];
@@ -207,7 +179,6 @@ function reviewerRoles(subject: Subject, memberships: Loose[], { settings, wikis
   return out;
 }
 
-// opts: { wikis: event's active wiki database names, wiki: current wiki context }
 async function contestScope(subject: Subject, contest: Loose, opts: ScopeOptions = {}): Promise<ContestScope> {
   if (!subject.user) return computeContestScope(subject, contest, [], [], opts);
   const where = { contestId: contest.id, userId: subject.user.id };

@@ -19,7 +19,6 @@ import CreateTabs from './parts/CreateTabs.vue';
 import CreateArt from './parts/CreateArt.vue';
 import { buildReview } from './createReview';
 
-// With an event: its copy (<event>/clone), the form filled from it.
 const props = defineProps<{ event?: Record<string, any> }>();
 const route = useRoute();
 const router = useRouter();
@@ -30,7 +29,6 @@ const box = ref<HTMLElement | null>(null);
 const missing = ref(false);
 const allowed = computed(() => !!props.event || can('createEvent'));
 
-// One card per kind, each with its own colour; kinds that don't fully work yet come last.
 const CARDS = [
   { key: 'writing', icon: 'writing', color: 'var(--z-brand)', name: 'Writing contest', desc: 'Wikipedia, Wiktionary, Wikibooks or any text wiki; words or entries counted' },
   { key: 'data', icon: 'database', color: 'var(--z-red)', name: 'Data/Lexeme event', desc: 'Wikidata items and lexemes, many at a time' },
@@ -54,7 +52,6 @@ const link = (c: { key: string; project?: string }) => {
 
 const formHtml = computed(() => (page.value ? configFormHtml({ d: page.value, base: '', eventBase: '', creating: true, action: '/events/create', submitLabel: 'Create draft' }) : ''));
 
-// The review step is filled in each time it opens.
 let watcher: MutationObserver | null = null;
 async function drawn(step = 0) {
   gen.value += 1;
@@ -72,8 +69,6 @@ async function drawn(step = 0) {
 }
 onBeforeUnmount(() => { watcher?.disconnect(); flushDraft(); window.removeEventListener('pagehide', flushDraft); });
 
-// ---- The unfinished event (api: /api/create-event/draft): saved a moment after each change and on each step,
-// so it can be taken up later, here or on another device. Not for copies of an event.
 const unfinished = ref<{ title: string; typeLabel: string; href: string } | null>(null);
 const DRAFT_URL = '/api/create-event/draft';
 let saveTimer: number | undefined;
@@ -97,7 +92,6 @@ function saveDraft(): void {
   if (!body) return;
   saving = saving.then(() => api(DRAFT_URL, { method: 'PUT', body }).catch(() => null));
 }
-// Leaving the page: what is waiting goes at once (and still arrives as the tab closes).
 function flushDraft(): void {
   if (saveTimer === undefined) return;
   clearTimeout(saveTimer);
@@ -121,7 +115,6 @@ function keepDraft(): void {
     if ((e.target as Element).closest?.('[data-wizard-next], [data-wizard-back], [data-step-link]')) window.setTimeout(saveDraft, 0);
   });
 }
-// The step it was left on: forward one step at a time, as far as the filled fields allow.
 function toStep(step: number): void {
   const f = theForm();
   const next = f?.querySelector<HTMLButtonElement>('[data-wizard-next]');
@@ -152,7 +145,6 @@ async function load() {
   saveTimer = undefined;
   dirty = false;
   try {
-    // ?draft=1: the unfinished event, as it was left (or a fresh form when there is none any more).
     if (!props.event && route.query.draft === '1') {
       unfinished.value = null;
       const r = await fetch(`${DRAFT_URL}/form`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -184,7 +176,6 @@ async function onSubmit(e: Event) {
   e.preventDefault();
   if (busy.value) return;
   busy.value = true;
-  // Nothing more is kept once the event is asked for (a save still on its way arrives first).
   clearTimeout(saveTimer);
   saveTimer = undefined;
   await saving;
@@ -193,7 +184,6 @@ async function onSubmit(e: Event) {
   const r: any = await postTo('/events/create', params);
   busy.value = false;
   if (r.page) {
-    // Problems: the form again, as sent, with them marked.
     page.value = r.page;
     await drawn();
     box.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -249,7 +239,6 @@ async function onSubmit(e: Event) {
 </template>
 
 <style scoped>
-/* The unfinished event: one line (two on a phone), plain white. */
 .z-unfinished { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .625rem .875rem; background: #fff; border: 1px solid var(--zury-border-color, #e6e7e9); border-radius: 8px; }
 .z-unfinished-t { display: flex; align-items: center; gap: .5rem; min-width: 0; flex: 1 1 12rem; font-weight: 500; }
 .z-unfinished-t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

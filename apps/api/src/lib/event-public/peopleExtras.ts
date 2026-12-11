@@ -1,12 +1,6 @@
-// For an event's People page, the team's side only (lib/event-public/people.ts):
-//   how each person came into the event, read from the history (AuditLog: membership.added / membership.joined,
-//   details.source and details.via; nothing new is stored on the membership), and
-//   organizers' private notes on a person: SiteSetting "pnote:<event id>:<user id>" = {"t","by","at"}; no schema
-//   change, never sent to anyone without the event's manageParticipants or manageEvent.
 import { prisma } from '@zury/db';
 import type { Loose } from '@zury/core';
 
-// The kinds shown, in the filter's order: [label, icon, colour].
 export const SOURCES: Record<string, [string, string, string]> = {
   self: ['Joined themselves', 'user-check', 'green'],
   entry: ['Joined with an entry', 'file-plus', 'teal'],
@@ -22,7 +16,6 @@ export const SOURCES: Record<string, [string, string, string]> = {
 
 const parse = (s: string | null): Loose => { try { return JSON.parse(s || '{}') || {}; } catch { return {}; } };
 
-// One history row as a kind; '' when it says nothing.
 function kindOf(row: { action: string; actorId: number | null; entityId: string | null; details: string | null }, mode: string): string {
   const d = parse(row.details);
   const src = String(d.source || '');
@@ -32,14 +25,11 @@ function kindOf(row: { action: string; actorId: number | null; entityId: string 
   if (['list', 'onwiki', 'campaign', 'import'].includes(src)) return 'import';
   if (src === 'behalf') return 'behalf';
   if (row.action === 'membership.joined') return d.via ? 'entry' : 'self';
-  // membership.added before the source was kept: by someone else is an organizer; by nobody is the hashtag
-  // tracking in a hashtag event, else not known.
   if (row.actorId == null) return mode === 'hashtag' ? 'hashtag' : 'unknown';
   if (String(row.actorId) === row.entityId) return 'self';
   return 'organizer';
 }
 
-/** userId -> kind, for the people given; their participant role's story first, else their latest role's. */
 export async function sourcesFor(contestId: number, people: { id: number; participant: boolean }[], mode: string): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!people.length) return out;
@@ -61,7 +51,6 @@ export async function sourcesFor(contestId: number, people: { id: number; partic
   return out;
 }
 
-// ---- Organizers' notes
 export const NOTE_MAX = 1000;
 const noteKey = (contestId: number, userId: number) => `pnote:${contestId}:${userId}`;
 export interface Note { text: string; by: string; at: string }
@@ -77,7 +66,6 @@ export async function notesFor(contestId: number): Promise<Map<number, Note>> {
   return out;
 }
 
-/** Saves (or with empty text, deletes) the note; null when deleted. */
 export async function setNote(contestId: number, userId: number, text: string, by: string): Promise<Note | null> {
   const key = noteKey(contestId, userId);
   const t = String(text || '').replace(/\r\n/g, '\n').trim().slice(0, NOTE_MAX);

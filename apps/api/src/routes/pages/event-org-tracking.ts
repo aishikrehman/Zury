@@ -1,6 +1,3 @@
-// An event's contributions found on the wikis: GET /api/events/:id/org/tracking (anyone, when the statistics are
-// public) and …/org/tracking/people (the whole ranking, a page at a time), POST /api/events/:id/tracking/refresh
-// (organizers: check now), GET /api/events/:id/tracking/contributions.csv (organizers: every contribution).
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { urls } from '@zury/core';
@@ -18,7 +15,6 @@ type Req = FastifyRequest<{ Params: { id: string }; Querystring: Loose; Body: Lo
 const say = (text: string, params: Loose = {}) => ({ text, params });
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
-// The event as the tracking page sees it: anyone when its statistics are public, else those who may see them.
 async function seen(req: FastifyRequest<{ Params: { id: string }; Querystring: Loose }>) {
   const c = await byId(req.subject, Number(req.params.id), typeof req.query.scope === 'string' && req.query.scope ? req.query.scope : null);
   if (!c) throw new HttpError(404, 'Event Not Found');
@@ -30,7 +26,6 @@ async function seen(req: FastifyRequest<{ Params: { id: string }; Querystring: L
 export default async function orgTrackingRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/org/tracking', async (req) => {
     const c = await seen(req);
-    // Brought up to now first; a long first read goes on in the background and shows on the next visit.
     const read = T.upToNow({ contest: c.contest, settings: c.eventSettings, eventWikis: c.eventWikis }).catch(() => null);
     await Promise.race([read, new Promise((ok) => setTimeout(ok, 8000))]);
     const fresh = await prisma.contestSettings.findUnique({ where: { contestId: c.contest.id }, select: { trackedAt: true } }).catch(() => null);
@@ -47,13 +42,11 @@ export default async function orgTrackingRoutes(app: FastifyInstance) {
       sources: T.SOURCES,
       manyWikis,
       canRefresh: c.permissions.has('manageEvent'),
-      // The download of every contribution: the same right as checking now.
       canDownload: c.permissions.has('manageEvent'),
       tz: c.effectiveContest.timezone,
     };
   });
 
-  // The whole ranking of contributors: ?sort=edits|added|net|newPages|username&dir=asc|desc&page=&q=&wiki=
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/org/tracking/people', async (req) => {
     const c = await seen(req);
     const asked = str(req.query.wiki);
@@ -70,9 +63,6 @@ export default async function orgTrackingRoutes(app: FastifyInstance) {
       : { ok: true, success: found };
   });
 
-  // Every tracked contribution as CSV (counted or not, and why not), one row each, written while it is read
-  // (an event may have 100,000s).
-  // Cells that start like a formula are written as text (csvCell).
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/tracking/contributions.csv', async (req, reply) => {
     const c = await orgEvent(req as Req, reply as FastifyReply, 'manageEvent');
     const head = ['time_utc', 'wiki', 'page', 'namespace', 'user', 'source', 'revision', 'diff', 'bytes', 'new_page', 'summary', 'counted', 'not_counted_why'];
@@ -80,7 +70,6 @@ export default async function orgTrackingRoutes(app: FastifyInstance) {
     const host = (w: string) => { if (!hosts.has(w)) hosts.set(w, urls.dbnameToHost(w) || ''); return hosts.get(w) as string; };
     const rows = T.allContributions(c.contest.id, { wiki: c.wikiScope ? c.wikiScope.wiki : null });
     async function* lines() {
-      // The byte-order mark makes Excel read every script correctly.
       yield '﻿' + head.join(',') + '\r\n';
       let chunk = '';
       for await (const r of rows) {

@@ -21,14 +21,11 @@ const href = computed(() => props.info?.href || props.room?.href || '');
 const kind = computed(() => (direct.value ? 'direct' : props.info?.kind || props.room?.kind || ''));
 const members = computed(() => {
   const list = [...(props.info?.members || [])];
-  // Online first, then by name.
   return list.sort((a, b) => Number(!!presence[b.id]?.online || b.id === me.value) - Number(!!presence[a.id]?.online || a.id === me.value) || a.username.localeCompare(b.username));
 });
 watch(() => props.info?.members.map((m) => m.id), (ids) => needPresence(ids || []), { immediate: true });
-// Role names as the site says them elsewhere.
 const ROLE: Record<string, string> = { participant: 'Participant', organizer: 'Organizer', jury: 'Reviewer', reviewer: 'Reviewer' };
 const roleName = (r: string) => t(ROLE[r] || r);
-// A member's menu: their page, a mention in this conversation (ChatThread puts it in the write box), or a direct chat.
 const mention = (username: string) => window.dispatchEvent(new CustomEvent('zury:chat-mention', { detail: { channel: props.channel, username } }));
 const popper = JSON.stringify({ strategy: 'fixed' });
 

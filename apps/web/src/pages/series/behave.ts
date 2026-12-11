@@ -1,7 +1,4 @@
-// Page scripts for lists of events, editions and series, done on the elements a page draws:
-// the filter bar (public/js/listfilter.js) and the source chips and their shortcuts (public/js/sources.js).
 
-/** The filter bar of a list (ListFilter.vue): search, choices and sort, all in the page. Returns an undo. */
 export function installListFilter(bar: HTMLElement): () => void {
   const lists = [...document.querySelectorAll<HTMLElement>(bar.dataset.lf || '')];
   const items = () => lists.flatMap((l) => [...l.querySelectorAll<HTMLElement>('[data-lf-text]')]);
@@ -45,7 +42,6 @@ export function installListFilter(bar: HTMLElement): () => void {
   return () => { bar.removeEventListener('input', run); bar.removeEventListener('change', run); reset?.removeEventListener('click', onReset); };
 }
 
-/** The events' source chips (all / bundle / Feather / Fountain / tracked / made in Zury), for cards and table alike. */
 export function srcChip(e: MouseEvent) {
   const b = (e.target as Element).closest<HTMLElement>('[data-src-k]');
   const bar = b && b.closest<HTMLElement>('[data-src-filter]');
@@ -56,7 +52,6 @@ export function srcChip(e: MouseEvent) {
   document.querySelectorAll<HTMLElement>(sel).forEach((el) => el.classList.toggle('is-src-off', k !== 'all' && !(el.dataset.src || '').split(' ').includes(k)));
 }
 
-/** The sync panel's counts: show just those events in the list below. */
 export function srcGo(e: MouseEvent) {
   const go = (e.target as Element).closest<HTMLElement>('[data-src-go]');
   if (!go) return;
@@ -66,7 +61,6 @@ export function srcGo(e: MouseEvent) {
   if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-/** A form's fields as an object (repeated names become lists). */
 export function formBody(form: HTMLFormElement, by?: HTMLElement | null): Record<string, unknown> {
   const fd = by ? new (FormData as unknown as new (f: HTMLFormElement, s: HTMLElement) => FormData)(form, by) : new FormData(form);
   const out: Record<string, unknown> = {};

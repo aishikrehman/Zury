@@ -1,11 +1,8 @@
-// Small helpers shared by the site-wide behaviours (ui.ts and its sibling files):
-// the page's words and locale, and "run this for every such element, also those Vue adds later".
 import { text } from './shell';
 
 export const zt = (s: string, v?: Record<string, unknown>): string => text.value.t(s, v);
 export const locale = (): string | undefined => document.documentElement.dataset.locale || document.documentElement.lang || undefined;
 
-// The element an event came from, or its nearest match (works for targets that are not Elements too).
 export function closestTo<T extends Element = HTMLElement>(e: Event, sel: string): T | null {
   const t = e.target as Element | null;
   return t && typeof t.closest === 'function' ? t.closest<T>(sel) : null;
@@ -15,19 +12,14 @@ export function load(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 export function store(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch { /* not kept */ }
+  try { localStorage.setItem(key, value); } catch {}
 }
 
-// "zury:refreshed": a part of the page was drawn again. Listeners in ui.ts set it up once more
-// (stripes, clipped lists, tab steps, …). A component that redraws such a part may call this.
 export const REFRESHED = 'zury:refreshed';
 export function refreshed(el: Element = document.body): void {
   el.dispatchEvent(new CustomEvent(REFRESHED, { bubbles: true }));
 }
 
-// appear(selector, fn): fn runs for every element matching the selector, now and whenever one is added to the
-// page later (one MutationObserver for all, as ui.js does for outbound links). With again, fn also runs for an
-// element whose inside changed (rows added to a table): fn must then be safe to run more than once.
 type Fn = (el: HTMLElement) => void;
 interface Watch { sel: string; fn: Fn; again: boolean; seen: WeakSet<Element> }
 const watches: Watch[] = [];

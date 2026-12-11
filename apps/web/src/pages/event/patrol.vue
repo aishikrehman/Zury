@@ -31,19 +31,16 @@ const perms = computed(() => new Set<string>(props.event.permissions || []));
 const can = (p: string) => perms.value.has(p);
 const me = computed(() => shell.user || null);
 
-// On an archived or cancelled event appeals and patrol are read-only (a superuser may still act).
 const over = computed(() => ['completed', 'archived', 'cancelled'].includes(contest.value.status) && !can('deleteAnything'));
 const statusColor: Record<string, string> = { open: 'yellow', upheld: 'green', dismissed: 'secondary' };
 const statusLabel = (s: string) => ({ open: t('Open'), upheld: t('Upheld'), dismissed: t('Dismissed') } as Record<string, string>)[s] || s;
 const photoEv = computed(() => ['photo', 'photowalk'].includes(contest.value.type));
-// Photos have no text to shrink, grow or lack sections.
 const FLAGS = computed<Record<string, string[]>>(() => {
   const all: Record<string, string[]> = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] };
   if (photoEv.value) { delete all.shrunk; delete all.grew; }
   return all;
 });
 
-// ---- The room's data.
 const d = ref<Any | null>(null);
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '');
 const kind = ref(typeof route.query.kind === 'string' ? route.query.kind : '');
@@ -89,13 +86,11 @@ async function load(quiet = false) {
     if (!quiet) say('error', e instanceof ApiError ? t(e.message) : t('Could not load.'));
   }
 }
-// The search box and the kind narrow the view as one types (the room stays where it is).
 let typeTimer = 0;
 const typed = () => { clearTimeout(typeTimer); typeTimer = window.setTimeout(() => load(true), 400); };
 function resetFilters() { q.value = ''; kind.value = ''; void load(true); }
 const viewHref = (k: string) => `${base.value}/patrol${k ? '?view=' + k : ''}`;
 
-// ---- Actions: answered with { ok, success|danger }; the room is read again in place.
 const msg = (m: Any) => (typeof m === 'string' ? t(m) : m ? t(m.text, m.params || {}) : '');
 async function act(path: string, body: Record<string, unknown> = {}, confirm = '') {
   if (confirm && !(await zDialog.confirm(confirm, { danger: true }))) return;
@@ -111,7 +106,6 @@ const responses = ref<Record<number, string>>({});
 const settle = (a: Any, action: string) => act(`/appeals/${a.id}/${action}`, { response: responses.value[a.id] || '' });
 const rowAct = (r: Any, a: string, confirm = '', flag = '') => act(`/patrol/${r.id}/${a}`, { show: show.value, ...(flag ? { flag } : {}) }, confirm);
 const seenFlag = (r: Any) => (r.flags.length === 1 && ['shrunk', 'grew', 'split'].includes(r.flags[0]) ? r.flags[0] : 'state');
-// Many at once: tick rows (or all shown), then one action for each; the room is read again once at the end.
 const picked = ref(new Set<number>());
 const busy = ref(false);
 const allPicked = computed(() => shown.value.length > 0 && shown.value.every((r) => picked.value.has(r.id)));
@@ -126,7 +120,7 @@ async function bulk(action: string, confirm = '') {
     try {
       const res: Any = await api(`${apiBase.value}/patrol/${r.id}/${action}${scopeQ.value ? '?' + scopeQ.value : ''}`, { method: 'POST', body: { show: show.value, ...(action === 'seen' ? { flag: seenFlag(r) } : {}) } });
       if (res && res.ok !== false && !res.danger) ok += 1;
-    } catch { /* counted as not done */ }
+    } catch {}
   }
   busy.value = false;
   picked.value = new Set();

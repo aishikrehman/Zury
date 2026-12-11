@@ -34,15 +34,12 @@ async function load() {
 }
 watch(() => route.query, () => { if (route.path === '/dashboard') load(); }, { immediate: true });
 
-// "Worth improving": quick checks on one's latest accepted articles (sources, categories, links, markup
-// errors), asked for at once alongside the page's own data (a small answer); shown only when something is found.
 const hints = shallowRef<{ title: string; url: string; edit: string; issues: string[]; contest: { title: string; path: string } }[]>([]);
-api<{ items: any[] }>('/api/dashboard/hints.json').then((r) => { hints.value = r.items || []; }).catch(() => { /* none shown */ });
-// An event left half made in the create form (saved as it was filled in): a link back to it.
+api<{ items: any[] }>('/api/dashboard/hints.json').then((r) => { hints.value = r.items || []; }).catch(() => {});
 const unfinished = shallowRef<{ title: string; href: string } | null>(null);
 if (can('createEvent')) {
   fetch('/api/create-event/draft', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : null)).then((r) => { unfinished.value = r?.draft || null; }).catch(() => { /* none shown */ });
+    .then((r) => (r.ok ? r.json() : null)).then((r) => { unfinished.value = r?.draft || null; }).catch(() => {});
 }
 const ISSUE: Record<string, string> ={ norefs: 'No references', nocat: 'No categories', fewlinks: 'Few links' };
 const issueText = (i: string) => (i.startsWith('lint:') ? t('{n} markup errors', { n: fmt(Number(i.slice(5))) }) : t(ISSUE[i] || i));
@@ -55,7 +52,6 @@ const numbers = computed(() => (D.value ? [
   ['files', D.value.submissionCount, t('Submissions'), '#mine'],
 ] as [string, number, string, string][] : []));
 
-// ---- My entries (dashMine)
 const qs = (extra: Record<string, string | null>) => {
   const f = D.value!.filters;
   const p = new URLSearchParams();
@@ -86,8 +82,6 @@ const groups = computed(() => {
     g[grp] += 1;
     if (grp === 'approved') g.approvedWords += s.wordCount || 0;
   }
-  // Events already in "My events" are left out of the plain list; a filter (a status
-  // tile, an event, a search) shows every entry it finds.
   if (route.query.status || route.query.event || route.query.q) return out;
   const except = (D.value?.running || []).map((r: any) => r.contest.id);
   return out.filter((g) => !except.includes(g.contest.id));
@@ -107,12 +101,10 @@ const SUB: Record<string, [string, string]> = { pending: ['Pending', 'yellow'], 
 const ST: Record<string, [string, string]> = { draft: ['Draft', 'secondary'], published: ['Published', 'info'], upcoming: ['Upcoming', 'info'], active: ['Active', 'success'], submission_closed: ['Submission closed', 'warning'], under_review: ['Under review', 'warning'], completed: ['Completed', 'secondary'], archived: ['Archived', 'light'], paused: ['Paused', 'secondary'], cancelled: ['Cancelled', 'danger'] };
 const st = (s: string) => ST[s] || [s, 'secondary'];
 
-// ---- My events
 const TAGS: [string, string, string][] = [['live', 'player-play', 'Running'], ['review', 'grid-scan', 'Review left'], ['results', 'trophy', 'Results not published'], ['archive', 'archive', 'Not archived'], ['draft', 'pencil', 'Draft']];
 const ROLE: Record<string, string> = { organizer: 'briefcase', jury: 'gavel', participant: 'user' };
 const nOf = (k: string) => (D.value?.running || []).filter((r: any) => r.tags.includes(k)).length;
 
-// ---- Approvals
 const approvalRows = computed(() => {
   const a = D.value?.approvals;
   if (!a || !a.total) return [];
@@ -124,7 +116,6 @@ const approvalRows = computed(() => {
   ];
 });
 
-// ---- Actions, in place
 async function send(url: string, body: Record<string, unknown>) {
   const r = await api(url, { method: 'POST', body }).catch((e) => ({ ok: false, danger: e instanceof Error ? e.message : String(e) }));
   sayReply(r);
@@ -143,7 +134,6 @@ async function saveGoal(e: SubmitEvent) {
   document.getElementById('goal-form')?.classList.remove('show');
 }
 
-// ---- Side parts
 const KIND: Record<string, [string, string, string]> = { submit: ['file-upload', 'Submit by', 'blue'], review: ['grid-scan', 'Review by', 'purple'], appeal: ['scale', 'Appeal by', 'orange'] };
 const PER: Record<string, string> = { year: 'This year', month: 'This month', all: 'In all' };
 const goalLines = computed(() => {

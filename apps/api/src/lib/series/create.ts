@@ -1,6 +1,3 @@
-// A new event from the create form.
-// Where it sits (series, edition) and its address follow lib/event-org/events.ts; the few helpers that file keeps
-// to itself (seriesFields, uniqueSlug, editionSlug) are repeated here.
 import type { FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { audit, eventTypes, membership, notification, permission, participation, time, userDirectory, eventContext } from '@zury/core';
@@ -15,13 +12,10 @@ const { EVENT_TYPES } = eventTypes;
 const PROJECTS = ['wikipedia', 'wikibooks', 'wiktionary', 'wikisource'];
 const RIGHTS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The form for a new event: a type's defaults, or what was sent back with its problems. */
 export function newForm(type: string): Loose {
   return form.toForm({ type, title: '', slug: '', description: '', organizingCommunity: '', primaryWiki: '', additionalWikis: '[]', language: '', timezone: '', visibility: 'public', contactInfo: '' }, form.defaultSettings(type));
 }
 
-/** The type of a series' events (its first live event's), so a new one in it has that type. */
-// What the type list and each type's own fields need (as event-org-config's typesView).
 function typesView(): Loose {
   return Object.fromEntries(Object.entries(EVENT_TYPES).map(([key, td]) => {
     const d = form.defaultSettings(key);
@@ -45,7 +39,6 @@ async function wikiNames(dbs: string[]): Promise<Record<string, { name: string; 
   return out;
 }
 
-/** The page model the settings form (components/event/orgConfigForm.ts, creating) draws from. */
 export async function pageData(req: FastifyRequest, { type, form: shown, errors = {}, project = '', typeFixed = false }: { type: string; form: Loose; errors?: Loose; project?: string; typeFixed?: boolean }): Promise<Loose> {
   const wikiScopeList = permission.eventWikiScope(req.subject);
   const tzNow = String(shown.timezone || '');
@@ -67,7 +60,6 @@ export async function pageData(req: FastifyRequest, { type, form: shown, errors 
   };
 }
 
-// ---- Where it sits and its address (lib/event-org/events.ts keeps these to itself)
 async function seriesFields(tx: Db, series: form.Parsed['series'], title: string, actorId: number, type: string): Promise<{ seriesId: number | null; editionId: number | null }> {
   if (!series) return { seriesId: null, editionId: null };
   let row = await tx.eventSeries.findUnique({ where: { slug: series.slug } });
@@ -97,7 +89,6 @@ async function editionSlug(tx: Db, parent: Loose, wiki: string): Promise<string>
   return code;
 }
 
-/** The event, as a draft, with its creator as organizer and its wiki. */
 async function createDraft({ actorId, type, parsed }: { actorId: number; type: string; parsed: form.Parsed }): Promise<Loose> {
   return prisma.$transaction(async (tx: Db) => {
     const parent = await seriesFields(tx, parsed.series, parsed.contest.title, actorId, type);
@@ -118,13 +109,11 @@ async function createDraft({ actorId, type, parsed }: { actorId: number; type: s
     });
     await audit.record({ actorId, contestId: contest.id, action: 'contest.created', entityType: 'Contest', entityId: contest.id, details: { title: contest.title, type } }, tx as never);
     await syncPath(contest.id, tx);
-    // A new event takes its series' and edition's settings (locked ones and defaults).
     await inherit.applyToEvent(contest.id, { actorId, fresh: true }, tx as never);
     return contest;
   }, { timeout: 20000 });
 }
 
-// Co-organizers and reviewers named on the form; people who can't be added are reported, not fatal.
 async function addStartingTeam(actorId: number, body: Loose, contest: Loose, settings: Loose): Promise<string[]> {
   const problems: string[] = [];
   for (const [field, role] of [['organizers', 'organizer'], ['jury', 'jury']]) {
@@ -140,7 +129,6 @@ async function addStartingTeam(actorId: number, body: Loose, contest: Loose, set
   return problems;
 }
 
-// Local admins of the wiki and Zury's administrators hear of an event that waits for them.
 async function notifyApprovers(contest: Loose) {
   const [locals, admins] = await Promise.all([
     prisma.userWikiRole.findMany({ where: { wiki: contest.primaryWiki, rightName: 'sysop', verifiedAt: { gte: new Date(Date.now() - RIGHTS_MAX_AGE_MS) }, user: { status: 'active' } }, select: { userId: true } }),
@@ -154,7 +142,6 @@ async function notifyApprovers(contest: Loose) {
 
 const say = (text: string, params?: Loose) => ({ text, ...(params && { params }) });
 
-/** Creates the event from the form; problems come back with the form as sent. */
 export async function create(req: FastifyRequest, body: Loose): Promise<Loose> {
   const type = String(body.type || '');
   const project = String(body.project || '');

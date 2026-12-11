@@ -1,4 +1,3 @@
-// An event's end report (agent 3): GET /report and POST /report/wiki, answered with JSON. Here under /api/events/:id/report and /api/events/:id/report/wiki.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { audit } from '@zury/core';
 import { requireAuth, forbidden } from '../../auth';
@@ -33,7 +32,6 @@ export default async function eventReportRoutes(app: FastifyInstance) {
     };
   });
 
-  // An organizer puts the report on a wiki page they choose (with their own login).
   app.post('/events/:id/report/wiki', async (req, reply) => {
     const c = await eventFor(req as PReq);
     await requireAuth(req, reply);

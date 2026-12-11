@@ -1,7 +1,3 @@
-// Importing entries:
-// GET /api/events/:id/org/import (the form, with the last import), POST /api/events/:id/import/preview (the check of
-// the first rows, nothing saved), POST /api/events/:id/import (starts it in the background: importJob.ts),
-// GET …/import/status (its progress) and …/import/not-imported.csv. Organizers of the whole event; adding only while it runs.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { submission as subSvc, wikiApi } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -20,7 +16,6 @@ const say = (text: string, params: Loose = {}) => ({ text, params });
 const SOURCES = ['wiki', 'text', 'fountain', 'category', 'montage'];
 const isPhoto = (c: EventContext) => ['photo', 'photowalk'].includes(c.contest.type);
 const wikisOf = (c: EventContext) => (c.eventWikis && c.eventWikis.length ? c.eventWikis.map((w) => w.wiki) : [c.contest.primaryWiki]).filter(Boolean) as string[];
-// A pasted list or Montage file of up to MAX_ROWS lines (titles in any script); the body that carries it.
 const TEXT_MAX = 4_000_000;
 const BODY_LIMIT = 16 * 1024 * 1024;
 const RUNNING = 'An import is already running for this event. Wait until it finishes.';
@@ -47,14 +42,12 @@ async function rowsFor(c: EventContext, f: Form) {
   const photos = isPhoto(c);
   if (f.source === 'wiki') {
     const wiki = wikis.includes(f.wiki) ? f.wiki : wikis[0];
-    // Photo events read the files a page shows; the files themselves live on Commons.
     return (await I.fromWikiPage(wiki, f.page, { files: photos })).map((r) => ({ ...r, wiki: photos ? 'commonswiki' : wiki }));
   }
   if (f.source === 'category') {
     if (!photos) throw new I.ImportError('Categories can be imported only into photo events.');
     return I.fromCategory(f.category, Number(f.depth) || 0);
   }
-  // Photo events: a plain name in the list is a file on Commons.
   if (f.source === 'text') return I.fromText(f.text).map((r) => (photos ? { ...r, article: /^[^:]{1,20}:/.test(r.article) || /^https?:/.test(r.article) ? r.article : 'File:' + r.article, wiki: 'commonswiki' } : r));
   if (f.source === 'montage') {
     if (!photos) throw new I.ImportError('Montage files can be imported only into photo events.');
@@ -66,7 +59,6 @@ const known = (err: unknown) => err instanceof I.ImportError || err instanceof s
 const ctxOf = (c: EventContext): I.Ctx => ({ contest: c.contest, settings: c.settings, eventSettings: c.eventSettings, eventWikis: c.eventWikis, contextWiki: c.contextWiki });
 
 export default async function orgImportRoutes(app: FastifyInstance) {
-  // Organizers of the whole event; once it is over nobody adds entries.
   async function importer(req: Req, reply: FastifyReply): Promise<EventContext | { over: true; to: string }> {
     const c = await orgEvent(req, reply);
     if (isOver(c.effectiveContest)) return { over: true, to: `${c.base}/submissions` };
@@ -74,7 +66,6 @@ export default async function orgImportRoutes(app: FastifyInstance) {
     return c;
   }
   const overReply = (to: string) => ({ ok: false, warning: say('The event is over: entries can no longer be added.'), redirect: to });
-  // Seeing an import's progress and its rows that did not come in: the same organizers, also after the event.
   async function organizers(req: Req, reply: FastifyReply): Promise<EventContext> {
     const c = await orgEvent(req, reply);
     eventWide(c, 'manageEvent');
@@ -97,7 +88,6 @@ export default async function orgImportRoutes(app: FastifyInstance) {
     };
   });
 
-  // The first PREVIEW_ROWS are checked here; `all` is how many the source holds (the import checks every one).
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/import/preview', { bodyLimit: BODY_LIMIT, config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await importer(req as Req, reply);
     if ('over' in c) return overReply(c.to);
@@ -113,8 +103,6 @@ export default async function orgImportRoutes(app: FastifyInstance) {
     }
   });
 
-  // Confirmed: the source is read again and the import starts in the background (importJob.ts); every row is
-  // checked again there, as the sources may have changed since the preview. One import per event at a time.
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/import', { bodyLimit: BODY_LIMIT, config: { rateLimit: { max: 10, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const c = await importer(req as Req, reply);
     if ('over' in c) return overReply(c.to);
@@ -131,14 +119,12 @@ export default async function orgImportRoutes(app: FastifyInstance) {
     }
   });
 
-  // The running or last import, for the page's progress bar (asked every couple of seconds while it runs).
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/import/status', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await organizers(req as Req, reply);
     return { ok: true, job: await J.status(c.contest.id) };
   });
 
-  // The rows of the last import that did not come in, with why: a CSV for the event's organizers.
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/import/not-imported.csv', async (req, reply) => {
     const c = await organizers(req as Req, reply);
     const code = languageFor(req);

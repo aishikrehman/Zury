@@ -1,5 +1,3 @@
-// Organizers' pages: every group named by a public event, one group with its events, its numbers,
-// its team, and saving its profile.
 import { prisma, Prisma } from '@zury/db';
 import { organizers as O, userDirectory } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -7,11 +5,9 @@ import type { Loose } from '@zury/core';
 const { KINDS, PUBLIC, entriesOf, namesOf, slugOf, slugsOf, groupNames, forgetAdmins, newAddress } = O;
 export { KINDS };
 
-// Events naming a group themselves or through their edition or series (whose groups are theirs too).
 const NAMED: Loose[] = [{ organizingCommunity: { not: '' } }, { editionOf: { organizingCommunity: { not: '' } } }, { editionOf: { series: { organizingCommunity: { not: '' } } } }, { series: { organizingCommunity: { not: '' } } }];
 const levelText = (r: Loose) => [r.organizingCommunity, r.editionOf && r.editionOf.organizingCommunity, r.editionOf && r.editionOf.series && r.editionOf.series.organizingCommunity, r.series && r.series.organizingCommunity].filter(Boolean).join('\n');
 
-// Public series and editions that name groups themselves (even before they have an event).
 async function namedLevels() {
   const where: Loose = { deletedAt: null, approval: 'approved', visibility: { not: 'private' }, status: { not: 'draft' }, organizingCommunity: { not: '' } };
   const [srs, eds] = await Promise.all([
@@ -22,7 +18,6 @@ async function namedLevels() {
     ...eds.map((r) => ({ key: 'e' + r.id, id: r.id, title: r.title, href: '/' + r.series.slug + '/' + r.slug, text: r.organizingCommunity }))];
 }
 
-// Every organizer named by a public event, with its number of events and its profile.
 export async function all() {
   const [rows, profiles, levels] = await Promise.all([
     prisma.contest.findMany({ where: { ...PUBLIC, OR: NAMED } as Loose, select: { id: true, title: true, path: true, status: true, organizingCommunity: true, editionOf: { select: { id: true, slug: true, title: true, organizingCommunity: true, series: { select: { slug: true, organizingCommunity: true } } } }, series: { select: { id: true, slug: true, title: true, organizingCommunity: true } } } }),
@@ -74,7 +69,6 @@ export async function all() {
   }).sort((a, b) => b.events - a.events || a.name.localeCompare(b.name));
 }
 
-// One organizer: its name, profile and the ids of its public events; { moved } for a local or former name.
 export async function find(slug: string): Promise<Loose | null> {
   const profile = await prisma.organizer.findUnique({ where: { slug } });
   if (!profile) {
@@ -98,7 +92,6 @@ export async function find(slug: string): Promise<Loose | null> {
   return { slug, name, profile, ids, roles, places: places.map(({ title, href }) => ({ title, href })) };
 }
 
-// Who may change the profile: Zury's administrators, the group's administrators, and organizers of its events.
 export async function canEdit(user: Loose | null, found: Loose, isAdmin: boolean): Promise<boolean> {
   if (!user) return false;
   if (isAdmin) return true;
@@ -106,7 +99,6 @@ export async function canEdit(user: Loose | null, found: Loose, isAdmin: boolean
   if (!found.ids.length) return false;
   return Boolean(await prisma.contestMembership.findFirst({ where: { userId: user.id, role: 'organizer', status: 'active', contestId: { in: found.ids } }, select: { id: true } }));
 }
-// Who may change the team: Zury's administrators and the group's own administrators only.
 export async function canManageTeam(user: Loose | null, found: Loose, isAdmin: boolean): Promise<boolean> {
   if (!user) return false;
   if (isAdmin) return true;
@@ -125,7 +117,6 @@ const logoOf = (v: unknown) => {
 export class OrganizerError extends Error {}
 const isEnglish = (s: string) => /\p{Script=Latin}/u.test(s) && /^[\p{Script=Latin}\p{N}\s\p{P}\p{S}]+$/u.test(s);
 
-// One event's organizer lines with renamed names (the role in front kept; a name twice kept once).
 function renameIn(text: string, map: Map<string, string>) {
   const out: string[] = []; const seen = new Set<string>();
   for (const line of String(text || '').split(/\r?\n/)) {
@@ -181,7 +172,6 @@ export async function save(found: Loose, body: Loose, actorId: number) {
   });
 }
 
-// Each event's numbers, and the years' (people counted once a year).
 export async function breakdown(ids: number[]) {
   if (!ids.length) return { events: [] as Loose[], years: [] as Loose[] };
   const n = (v: unknown) => Number(v || 0);
@@ -221,7 +211,6 @@ export async function removeMember(found: Loose, id: unknown) {
   forgetAdmins();
 }
 
-// Who runs its events: the events' organizers, most events first.
 export async function people(ids: number[]) {
   if (!ids.length) return [];
   const rows = await prisma.contestMembership.findMany({ where: { contestId: { in: ids }, role: 'organizer', status: 'active' }, select: { contestId: true, user: { select: USER } } });
@@ -230,7 +219,6 @@ export async function people(ids: number[]) {
   return [...by.values()].map(({ events, ...u }): Loose => ({ ...u, events: events.size })).sort((a, b) => b.events - a.events || a.username.localeCompare(b.username)).slice(0, 40);
 }
 
-// The events' numbers together (one pass).
 export async function totals(ids: number[]) {
   if (!ids.length) return { events: 0, participants: 0, entries: 0, approved: 0, words: 0, wikis: 0 };
   const [row] = await prisma.$queryRaw<Loose[]>`

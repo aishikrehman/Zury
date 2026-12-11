@@ -2,7 +2,7 @@
      section a card of rows: what it is on the left, the control on the right. Each part saves in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { api, ApiError } from '@/lib/api';
 import { shell, text } from '@/lib/shell';
 import { display } from '@zury/shared';
@@ -34,26 +34,34 @@ load();
 
 const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['reviewing', 'coffee', 'Reviewing'], ['access', 'accessible', 'Accessibility'], ['device', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar'], ['my-data', 'shield-lock', 'My data']];
 
-// Delete my data: a dialog asks for the username, then the data goes and this person is signed out.
 const eraseDlg = ref<HTMLDialogElement | null>(null);
 const eraseTyped = ref('');
 const eraseBusy = ref(false);
 const eraseMatch = computed(() => !!S.value && eraseTyped.value.trim().replace(/_/g, ' ') === S.value.me.username);
-function eraseOpen() { eraseTyped.value = ''; eraseDlg.value?.showModal(); }
+const eraseSure = ref(false);
+const eraseWait = ref(0);
+let eraseTimer: ReturnType<typeof setInterval> | undefined;
+watch([eraseMatch, eraseSure], ([m, s]) => {
+  clearInterval(eraseTimer);
+  if (!m || !s) { eraseWait.value = 0; return; }
+  eraseWait.value = 5;
+  eraseTimer = setInterval(() => { eraseWait.value -= 1; if (eraseWait.value <= 0) clearInterval(eraseTimer); }, 1000);
+});
+const eraseReady = computed(() => eraseMatch.value && eraseSure.value && eraseWait.value <= 0);
+function eraseOpen() { eraseTyped.value = ''; eraseSure.value = false; eraseDlg.value?.showModal(); }
 async function eraseNow() {
-  if (!eraseMatch.value || eraseBusy.value) return;
+  if (!eraseReady.value || eraseBusy.value) return;
   eraseBusy.value = true;
   try {
     const r = await api('/api/user/settings/erase', { method: 'POST', body: { username: eraseTyped.value } });
     if (!r.erased) { sayReply(r); return; }
-    try { localStorage.clear(); sessionStorage.clear(); } catch { /* not kept */ }
+    try { localStorage.clear(); sessionStorage.clear(); } catch {}
     location.assign('/');
   } catch (e) {
     sayReply({ ok: false, danger: e instanceof ApiError && e.status === 429 ? t('Too many tries. Try again later.') : t('Could not delete your data. Try again later.') } as any);
   } finally { eraseBusy.value = false; }
 }
 
-// The app card: this device's push switch.
 const pushable = canPush();
 const pushChecked = ref(false);
 const pushBusy = ref(false);
@@ -75,7 +83,6 @@ async function togglePush(e: Event) {
   pushBusy.value = false;
 }
 
-// Preferred language: a searchable list showing each language by its own name, "Default" first. The form sends the chosen code.
 const langCode = ref('');
 const langQuery = ref('');
 const langOpen = ref(false);
@@ -111,7 +118,6 @@ function langKey(e: KeyboardEvent) {
     langOpen.value = false;
   }
 }
-// What the field holds, as a code: the chosen one, or a language typed by its code or one of its names.
 function langValue(): string {
   const q = langQuery.value.trim();
   if (!q) return '';
@@ -147,7 +153,6 @@ async function savePrefs(e: SubmitEvent) {
   langOpen.value = false;
   const r = await api('/api/user/settings', { method: 'POST', body });
   if (!r.ok) { sayReply(r); return; }
-  // A new language: the whole page in it.
   if (String(body.preferredLanguage || '') !== before) { location.reload(); return; }
   S.value = { ...S.value!, me: { ...S.value!.me, timezone: String(body.timezone || '') } };
   saved.value = true;
@@ -159,20 +164,17 @@ async function saveMass(e: SubmitEvent) {
   S.value = { ...S.value!, noMass: body.noMass === 'on' };
 }
 
-// Accessibility switches: on at once (a class on <html>), saved in the background.
 function uiSet(key: string, cls: string, on: boolean) {
   document.documentElement.classList.toggle(cls, on);
   if (shell.ui) (shell.ui as Record<string, unknown>)[key] = on;
   fetch(`/api/preferences/display?${key}=${on ? 1 : 0}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
 }
 
-// The review page: full screen, both or normal; saved in the background, no reload.
 function reviewModeSet(mode: string) {
   if (shell.ui) (shell.ui as Record<string, unknown>).reviewMode = mode;
   fetch(`/api/preferences/display?reviewMode=${encodeURIComponent(mode)}`, { headers: { 'X-Requested-With': 'zury' }, credentials: 'same-origin' }).catch(() => {});
 }
 
-// The language field suggests languages as one types.
 let timer: number | undefined;
 function findLangs(q: string) {
   clearTimeout(timer);
@@ -185,8 +187,10 @@ function findLangs(q: string) {
 <template v-if="S" #side>
         <div class="z-prof-id">
           <EvAvatar :u="S.me" size="xl" />
-          <h2 class="z-prof-side-name">{{ S.me.username }}</h2>
-          <span class="small text-secondary"><i class="ti ti-home me-1"></i>{{ S.me.homeWiki }}</span>
+          <div class="z-prof-id-txt">
+            <h2 class="z-prof-side-name">{{ S.me.username }}</h2>
+            <span class="small text-secondary"><i class="ti ti-home me-1"></i>{{ S.me.homeWiki }}</span>
+          </div>
         </div>
 </template>
 <template v-if="S" #nav>
@@ -299,19 +303,20 @@ function findLangs(q: string) {
             </ul>
             <small><i class="ti ti-info-circle me-1"></i>{{ t('Your username stays on your entries, reviews and results: they are part of the events’ public records on the wikis.') }}</small>
           </div>
-          <div class="z-set-ctl"><button class="btn btn-outline-danger" type="button" @click="eraseOpen"><i class="ti ti-trash me-1"></i>{{ t('Delete my data') }}</button></div>
+          <div class="z-set-ctl z-erase-ctl"><button class="btn btn-outline-danger" type="button" @click="eraseOpen"><i class="ti ti-trash me-1"></i>{{ t('Delete my data') }}</button></div>
         </div>
       </section>
      </div>
-     <dialog ref="eraseDlg" class="z-erase-dlg" aria-labelledby="erase-title" @close="eraseTyped = ''">
+     <dialog ref="eraseDlg" class="z-erase-dlg" aria-labelledby="erase-title" @close="eraseTyped = ''; eraseSure = false">
        <form method="dialog" @submit.prevent="eraseNow">
          <h3 id="erase-title"><i class="ti ti-alert-triangle me-2"></i>{{ t('Delete my data?') }}</h3>
          <p class="small">{{ t('This cannot be undone.') }}</p>
          <label class="form-label small" for="erase-user">{{ t('Type your username to confirm: {name}', { name: S.me.username }) }}</label>
-         <input id="erase-user" v-model="eraseTyped" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+         <input id="erase-user" v-model="eraseTyped" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" required @paste.prevent>
+         <label class="form-check mt-3 mb-0 small"><input v-model="eraseSure" class="form-check-input" type="checkbox" required><span class="form-check-label">{{ t('I understand that everything listed is deleted for good and cannot be brought back.') }}</span></label>
          <div class="z-erase-foot">
-           <button class="btn" type="button" @click="eraseDlg?.close()"><i class="ti ti-x me-1"></i>{{ t('Cancel') }}</button>
-           <button class="btn btn-danger" type="submit" :disabled="!eraseMatch || eraseBusy"><i class="ti ti-trash me-1"></i>{{ t('Delete my data') }}</button>
+           <button class="btn" type="button" autofocus @click="eraseDlg?.close()"><i class="ti ti-x me-1"></i>{{ t('Cancel') }}</button>
+           <button class="btn btn-danger" type="submit" :disabled="!eraseReady || eraseBusy"><i class="ti ti-trash me-1"></i>{{ eraseWait > 0 ? t('Delete my data ({n})', { n: text.digits(eraseWait) }) : t('Delete my data') }}</button>
          </div>
        </form>
      </dialog>

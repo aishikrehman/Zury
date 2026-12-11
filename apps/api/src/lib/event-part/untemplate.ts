@@ -1,10 +1,3 @@
-// An entry leaves the event (withdrawn by its participant, removed or deleted by an organizer or reviewer):
-// the event text Zury itself put on the wiki for it (recorded on the entry as metadata "placed") comes off
-// again, through the same wiki edits that put it there, with the login of whoever took the entry out.
-// Only that exact text, only where it stands on its own lines, and not while any other entry on the same
-// page (in any event) still needs it. The edits wait in a queue per person and go out one every few seconds,
-// so a bulk removal doesn't fire hundreds of edits at once. Failures are only logged and never stop the
-// removal. The event's "untemplate" rule turns it off. (The queue lives in memory: a restart drops it.)
 import { prisma } from '@zury/db';
 import { participation } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -19,8 +12,6 @@ const queues = new Map<string, Job[]>();
 const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-// The texts of this entry that no other active entry on the page still needs: one that recorded the same
-// text, or whose event puts that same text there now.
 async function stillNeeded(sub: Loose, placed: { talk?: string; article?: string }): Promise<{ talk: boolean; article: boolean }> {
   const others = await prisma.submission.findMany({ where: { wiki: sub.wiki, title: sub.title, status: { not: 'withdrawn' }, NOT: { id: sub.id } }, select: { contestId: true, metadata: true }, take: 500 });
   const need = { talk: false, article: false };
@@ -65,7 +56,6 @@ async function drain(key: string): Promise<void> {
   queues.delete(key);
 }
 
-// subs: the entries as they were (with their metadata), so deleted ones can still be undone.
 export function untemplateLater({ req, contest, settings, base, subs }: { req: Loose; contest: Loose; settings: Loose; base: string; subs: Loose[] }): void {
   try {
     if (participation.read(settings).rules.untemplate === 'off') return;

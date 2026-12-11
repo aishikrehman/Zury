@@ -1,4 +1,3 @@
-// The site's main navigation, as data: the top bar and the chat page's rail both draw it from here.
 import { computed, reactive, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { i18n } from '@zury/shared';
@@ -51,12 +50,9 @@ export function useNav() {
   };
 }
 
-// The bell: a quiet check of the unread count every 45 seconds while the
-// page is in front, a soft chime when it grows (one tab only), the list fetched again each time the menu opens,
-// and the sound switch (localStorage "zury.sound").
 const store = {
   get: (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* private window */ } },
+  set: (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch {} },
 };
 export const bell = reactive({ sound: store.get('zury.sound') !== 'off' });
 
@@ -78,7 +74,7 @@ function chime(): void {
       o.start(t0 + d);
       o.stop(t0 + d + 0.4);
     }
-  } catch { /* no audio here */ }
+  } catch {}
 }
 
 export function toggleSound(): void {
@@ -89,7 +85,6 @@ export function toggleSound(): void {
 
 function setUnread(n: number): void {
   if (n > (shell.unreadNotifications || 0)) {
-    // Several tabs open: only one chimes.
     const last = Number(store.get('zury.chimeAt')) || 0;
     if (bell.sound && Date.now() - last > 20000) { store.set('zury.chimeAt', String(Date.now())); chime(); }
   }
@@ -101,7 +96,6 @@ const getJson = async (url: string): Promise<Record<string, unknown> | number> =
   return r.ok ? r.json() : r.status;
 };
 
-/** The menu's list and the count, fetched again (each time the menu opens). */
 export async function loadBell(): Promise<void> {
   if (!shell.user) return;
   const d = await getJson('/api/notifications.json').catch(() => 0);
@@ -121,11 +115,9 @@ async function checkBell(): Promise<void> {
   const was = shell.unreadNotifications || 0;
   if (n === was) return;
   setUnread(n);
-  // Something new: the menu's list too, so it is there when the menu opens.
   if (n > was) void loadBell();
 }
 
-/** Starts the bell's quiet check, once for the tab. */
 export function startBell(): void {
   if (bellStarted || typeof window === 'undefined') return;
   bellStarted = true;
@@ -133,8 +125,6 @@ export function startBell(): void {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkBell(); });
 }
 
-/** A menu kept open on clicks inside it (data-bs-auto-close="outside") closes once a link in it has changed
- *  the page. Give it an element inside the menu. */
 export function closeOnPageChange(inside: { value: HTMLElement | null }): void {
   const route = useRoute();
   watch(() => route.fullPath, () => {

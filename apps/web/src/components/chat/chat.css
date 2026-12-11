@@ -1,7 +1,4 @@
-/* The chat page (pages/chat/ChatPage.vue and components/chat/*): rail, list, conversation, details.
-   Plain surfaces in Zury's colours; one element per part, rearranged by width. */
 
-/* The page takes the whole visible screen: no site bars, no page scroll behind. */
 html.zc-lock, html.zc-lock body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc-lock .skip-link { display: none !important; }
 
@@ -18,7 +15,6 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc.has-info { grid-template-columns: var(--zc-rail) var(--zc-list) minmax(0, 1fr) var(--zc-info); }
 @media (max-width: 1399.98px) { .zc { --zc-list: 310px; --zc-info: 300px; } }
 
-/* ── Small shared pieces ───────────────────────────────────────────────── */
 .zc-ib {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; padding: 0;
   border: 0; border-radius: 999px; background: transparent; color: var(--z-fg-muted); font-size: 1.3rem; text-decoration: none;
@@ -39,7 +35,6 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 }
 .zc-head-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.2rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Avatars */
 .zc-av { position: relative; flex: none; display: inline-block; width: var(--zc-av); height: var(--zc-av); }
 .zc-av-img {
   display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%;
@@ -50,7 +45,6 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc-dot.is-on { background: var(--z-green); }
 .zc-dot.is-off { background: var(--z-border-strong); }
 
-/* ── Rail ─────────────────────────────────────────────────────────────── */
 .zc-rail {
   display: flex; flex-direction: column; align-items: center; gap: .25rem; min-height: 0; padding: .6rem 0 max(.6rem, env(safe-area-inset-bottom));
   border-right: 1px solid var(--z-border); background: var(--z-surface); overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
@@ -79,7 +73,6 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc-rail-menu .z-search { display: block; width: 16rem; }
 .zc-scrim { display: none; }
 
-/* ── Conversation list ────────────────────────────────────────────────── */
 .zc-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--z-border); background: var(--z-surface); }
 .zc-search { position: relative; flex: none; margin: .6rem .75rem .25rem; }
 .zc-search > .ti { position: absolute; top: 50%; left: .8rem; transform: translateY(-50%); color: var(--z-fg-muted); font-size: 1.05rem; pointer-events: none; }
@@ -113,7 +106,6 @@ html.zc-lock .z-topbar, html.zc-lock .z-navbar, html.zc-lock .gh-footer, html.zc
 .zc-row.unread .zc-row-last { color: var(--z-fg); font-weight: 550; }
 .zc-row.unread .zc-row-time { color: var(--z-brand); font-weight: 600; }
 
-/* ── Conversation ─────────────────────────────────────────────────────── */
 .zc-thread { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--z-bg); }
 .zc-none { align-items: center; justify-content: center; gap: 1rem; color: var(--z-border-strong); font-size: 4rem; }
 .zc-none .btn { font-size: .95rem; }
@@ -188,7 +180,6 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-send:disabled { opacity: .45; }
 .zc-readonly { align-items: center; justify-content: center; color: var(--z-fg-muted); font-size: .9rem; min-height: 64px; }
 
-/* ── Details ──────────────────────────────────────────────────────────── */
 .zc-info { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--z-border); background: var(--z-surface); }
 .zc-info-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 .zc-info-card { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: 1.5rem 1rem 1rem; text-align: center; border-bottom: 1px solid var(--z-border); }
@@ -207,7 +198,6 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-member-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-member-role { flex: none; color: var(--z-fg-muted); font-size: .75rem; }
 
-/* ── Medium screens: the details lie over the conversation's right side ── */
 @media (max-width: 1199.98px) {
   .zc { --zc-list: 290px; }
   .zc.has-info { grid-template-columns: var(--zc-rail) var(--zc-list) minmax(0, 1fr); }
@@ -218,7 +208,6 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-scroll { padding: 0 .75rem .6rem; }
 }
 
-/* ── Phones: one column at a time; the rail slides in from the side ───── */
 @media (max-width: 767.98px) {
   .zc, .zc.has-info { grid-template-columns: minmax(0, 1fr); }
   .zc-only-phone { display: inline-flex !important; }
@@ -240,7 +229,6 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-scroll { padding: 0 .5rem .5rem; }
   .zc-msg-col { max-width: 85%; }
   .zc-compose { padding-left: .5rem; padding-right: .5rem; }
-  /* 16px or more: phones do not zoom in when the box takes focus. */
   .zc-input, .zc-search input { font-size: 16px; }
 }
 @media (max-width: 359.98px) {
@@ -248,7 +236,6 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-row { gap: .6rem; padding: .5rem .4rem; }
 }
 
-/* ── An event's chat card (pages/event/chat.vue): the conversation inside the event page ── */
 .zc-card { display: flex; flex-direction: column; height: max(22rem, calc(100dvh - 22rem)); border-radius: 16px; background: var(--z-surface); overflow: hidden; }
 .zc-card .z-chat2-head { flex: none; min-height: 3.1rem; }
 .zc-card .zc-thread { flex: 1 1 auto; background: var(--z-surface); }
@@ -259,14 +246,12 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-card .z-chat2-head { padding: .45rem .5rem; }
   .zc-card .z-chat2-rooms a:not(.is-on) span { display: none; }
 }
-/* @ in the write box: the names to pick from, just above it. */
 .zc-compose { position: relative; }
 .zc-mention { position: absolute; inset-inline: .75rem; bottom: calc(100% - .25rem); z-index: 5; margin: 0; padding: .3rem; list-style: none; background: #fff; border: 1px solid var(--z-border); border-radius: .75rem; box-shadow: 0 8px 24px rgba(28, 28, 28, .12); max-height: 15rem; overflow-y: auto; }
 .zc-mention li { display: flex; align-items: center; gap: .55rem; padding: .35rem .5rem; border-radius: .5rem; cursor: pointer; font-weight: 500; min-width: 0; }
 .zc-mention li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zc-mention li.on { background: var(--z-brand-soft, rgba(51, 102, 204, .1)); color: var(--z-brand); }
 
-/* The list's filters: round pills in one row; when narrow it scrolls sideways, */
 .zc-filters { flex: none; display: flex; gap: .3rem; padding: .15rem .75rem .6rem; overflow-x: auto; scrollbar-width: none; }
 .zc-filters::-webkit-scrollbar { display: none; }
 .zc-filter { flex: none; display: inline-flex; align-items: center; gap: .3rem; height: 2rem; padding: 0 .72rem; border: 1px solid var(--z-border); border-radius: 999px;
@@ -276,7 +261,6 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-filter-dot { min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; border-radius: 999px; background: var(--z-red, #bb5454); color: #fff; font-size: .68rem; line-height: 1.15rem; text-align: center; }
 .zc-filter.active .zc-filter-dot { background: #fff; color: var(--z-brand); }
 
-/* A room's kind, on its picture (staff rooms: a lock). */
 .zc-row-av { position: relative; flex: none; display: inline-flex; }
 .zc-row-kind { position: absolute; inset-inline-end: -.15rem; bottom: -.15rem; width: 1.15rem; height: 1.15rem; display: grid; place-items: center; border-radius: 50%;
   background: var(--z-brand); color: #fff; font-size: .62rem; box-shadow: 0 0 0 2px var(--z-surface); }
@@ -286,6 +270,5 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-row.unread .zc-row-name { font-weight: 750; }
 .zc-rows { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--z-fg-muted) 35%, transparent) transparent; }
 
-/* A room's logo (an event's, a series'): the whole picture inside the circle, never cut. */
 .zc-av.is-logo .zc-av-img { background: #fff; box-shadow: inset 0 0 0 1px var(--z-border); }
 .zc-av.is-logo .z-uav-img { object-fit: contain; padding: 12%; background: #fff; }

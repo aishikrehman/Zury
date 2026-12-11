@@ -1,9 +1,7 @@
-// Tools and the public list of events.
 import type { RouteRecordRaw } from 'vue-router';
 
 const One = () => import('./TrackingOne.vue');
 const Go = () => import('./GoPage.vue');
-// Old addresses of answers that are only data (read by the page's own script): the API's.
 const toApi = (to: { fullPath: string }) => { window.location.replace('/api' + to.fullPath); return false; };
 
 const routes: RouteRecordRaw[] = [
@@ -19,7 +17,6 @@ const routes: RouteRecordRaw[] = [
   { path: '/tools/copy', component: () => import('./CopyTool.vue') },
   { path: '/tools/mass', component: () => import('./MassPage.vue') },
   { path: '/tools/certificates', component: () => import('./CertificateTool.vue') },
-  // A series' and an edition's recognition (an event's own is pages/event/certificates.vue, with CertificatesPanel).
   { path: '/series/:series/certificates', component: () => import('./CertificatesPage.vue') },
   { path: '/series/:series/:edition/certificates', component: () => import('./CertificatesPage.vue') },
 ];

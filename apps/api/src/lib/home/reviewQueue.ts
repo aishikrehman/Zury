@@ -1,5 +1,3 @@
-// My review queue across events: every event where this person is on the jury, with what is left for
-// them, their numbers, the Patrol room across those events and their review target.
 import { prisma } from '@zury/db';
 import { review, assignment } from '@zury/core';
 import { eventPath } from './cards';
@@ -11,13 +9,11 @@ const DAY = 86400000;
 const OVER = ['completed', 'archived', 'cancelled'];
 const CONTEST = { id: true, title: true, type: true, status: true, path: true, endDate: true, reviewDeadline: true, timezone: true, settings: true } as const;
 
-/** Events one reviews, with what is left; archived, cancelled or completed ones are over and left out. */
 async function juryEventsFor(userId: number) {
   const memberships: { contestId: number; contest: Loose; wiki: string }[] = await prisma.contestMembership.findMany({
     where: { userId, role: 'jury', status: 'active', contest: { deletedAt: null, status: { notIn: OVER } } },
     select: { contestId: true, wiki: true, contest: { select: CONTEST } },
   });
-  // Reviewers given at a series or edition (for the events below it) review those events too.
   const scoped = await prisma.scopeRole.findMany({ where: { userId, role: 'jury', appliesToChildren: true }, select: { seriesId: true, editionId: true } });
   if (scoped.length) {
     const seriesIds = scoped.map((s) => s.seriesId).filter((x): x is number => !!x);
@@ -44,7 +40,6 @@ async function juryEventsFor(userId: number) {
   return events.sort((x, y) => y.remaining - x.remaining);
 }
 
-/** A reviewer's target in each running event. */
 async function targetsFor(uid: number, contests: Loose[]) {
   const list = contests.slice(0, 12);
   const ids = list.map((c) => c.id);
@@ -68,14 +63,12 @@ async function targetsFor(uid: number, contests: Loose[]) {
       const by = x.contest.reviewDeadline || x.contest.endDate;
       const end = by ? new Date(by).getTime() : null;
       const daysLeft = end && end > now ? Math.max(1, Math.ceil((end - now) / DAY)) : null;
-      // Reviews a day needed to finish by the end; "behind" when the recent pace falls short.
       const need = left && daysLeft ? Math.ceil(left / daysLeft) : 0;
       return { title: x.contest.title, path: eventPath(x.contest), given: x.given, done: x.done, left, days: perDay ? Math.ceil(left / perDay) : null, daysLeft, need, behind: !!(need && perDay < need) };
     });
   return { targets, week, perDay };
 }
 
-/** "Today" starts at midnight in the viewer's own zone (offset in minutes east of UTC). */
 export async function myQueue(userId: number, startToday: Date) {
   const events = await juryEventsFor(userId);
   const ids = events.map((e) => e.contest.id);
@@ -87,12 +80,8 @@ export async function myQueue(userId: number, startToday: Date) {
     prisma.review.groupBy({ by: ['contestId', 'decision'], where: { jurorId: userId, contestId: { in: ids } }, _count: { _all: true } }),
     prisma.submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: ids }, status: { not: 'withdrawn' } }, _count: { _all: true } }),
     prisma.appeal.groupBy({ by: ['contestId'], where: { contestId: { in: ids }, status: 'open' }, _count: { _all: true } }),
-    // The Patrol room across their running events: articles deleted, redirected, moved, much shorter or much
-    // improved since the decision, and open appeals.
     prisma.submission.findMany({ where: { contestId: { in: running }, status: { not: 'withdrawn' }, metadata: { contains: '"watch"' } }, orderBy: { updatedAt: 'desc' }, take: 300, select: { id: true, title: true, status: true, metadata: true, contestId: true } }),
   ]);
-  // My reviews per day, last 30 days.
-  // Each day by its own (server-local) date, as the days start at local midnight.
   const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const perDay = Array.from({ length: 30 }, (_, i) => ({ at: ymd(new Date(since30.getTime() + i * DAY)), n: 0 }));
   for (const r of mine) { const i = Math.floor((r.createdAt.getTime() - since30.getTime()) / DAY); if (perDay[i]) perDay[i].n += 1; }
@@ -110,7 +99,6 @@ export async function myQueue(userId: number, startToday: Date) {
     perDay, streak,
   };
   const DECIDED = ['approved', 'rejected', 'disqualified'];
-  // Entries given to me and not reviewed yet: when each is due, in events with a due time.
   const mineOpen = await prisma.reviewAssignment.findMany({ where: { jurorId: userId, contestId: { in: running }, submission: { status: { in: review.REVIEWABLE as string[] }, reviews: { none: { jurorId: userId } } } }, select: { contestId: true, createdAt: true } });
   const dueOf = (e: Loose) => {
     const days = assignment.dueDays(e.contest.settings);

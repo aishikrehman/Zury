@@ -19,7 +19,6 @@ watch(() => props.board, (b) => { order.value = [...(b ? b.entries : [])]; }, { 
 const titleOf = (p: Photo) => (props.blind || !p.title ? t('Photo #{n}', { n: p.id }) : p.title);
 const thumb = (() => { try { return localStorage.getItem('zury.thumb') || 'm'; } catch { return 'm'; } })();
 
-// Moving: by the arrows, or by dragging one photo over another (before it, or after it past its middle).
 function move(i: number, by: number) {
   const j = i + by;
   if (j < 0 || j >= order.value.length) return;

@@ -1,7 +1,3 @@
-// The talk-page template queue: the event's texts (template on the
-// talk page, text in the article) for entries that don't have them yet. A dry run first shows what would be
-// posted where; queued jobs then run a few at a time with the organizer's login, and each ends done or
-// failed (with why).
 import { prisma } from '@zury/db';
 import { eventTypes, wikiApi } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -17,14 +13,12 @@ export function textsOf(contest: Loose, settings: Loose): { talkText: string; ar
 
 export type PlanRow = { id: number; wiki: string; title: string; page: string; job: { status: string; error: string } | null; has: boolean | null };
 
-// Dry run: every article entry, and whether its talk page (or article) already has the text.
 export async function plan(contest: Loose, settings: Loose): Promise<{ talkText: string; articleText: string; rows: PlanRow[] }> {
   const { talkText, articleText } = textsOf(contest, settings);
   if (!talkText && !articleText) return { talkText, articleText, rows: [] };
   const entries = await prisma.submission.findMany({ where: { contestId: contest.id, entryType: 'article', status: { not: 'withdrawn' } }, select: { id: true, wiki: true, title: true }, orderBy: { id: 'asc' }, take: 5000 });
   const jobs = new Map((await prisma.talkJob.findMany({ where: { contestId: contest.id }, select: { submissionId: true, status: true, error: true } })).map((j) => [j.submissionId, j]));
   const rows: PlanRow[] = entries.map((e) => ({ ...e, page: talkText ? `Talk:${e.title}` : e.title, job: jobs.get(e.id) || null, has: null }));
-  // Read the pages 50 at a time (public API) to see which already carry the text.
   const byWiki = new Map<string, PlanRow[]>();
   for (const r of rows) if (!r.job || r.job.status !== 'done') { if (!byWiki.has(r.wiki)) byWiki.set(r.wiki, []); byWiki.get(r.wiki)!.push(r); }
   const needle = talkText || articleText;
@@ -46,7 +40,6 @@ export async function plan(contest: Loose, settings: Loose): Promise<{ talkText:
   return { talkText, articleText, rows };
 }
 
-// Queue the entries that still need the text (from a fresh dry run).
 export async function queue({ actor, contest, settings }: { actor: Loose; contest: Loose; settings: Loose }): Promise<number> {
   const p = await plan(contest, settings);
   const todo = p.rows.filter((r) => r.has === false && (!r.job || r.job.status !== 'done'));
@@ -67,8 +60,6 @@ export async function counts(contestId: number): Promise<{ waiting: number; done
   return out as { waiting: number; done: number; failed: number };
 }
 
-// One run per event at a time: a second click (or a second organizer) while posts are going out
-// waits for nothing and posts nothing, so no one gets the same message twice.
 const busy = new Set<number>();
 export async function run(opts: { contest: Loose; settings: Loose; token: unknown; url: string; n?: number }) {
   const key = opts.contest.id as number;

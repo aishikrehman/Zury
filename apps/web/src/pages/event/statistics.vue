@@ -21,8 +21,6 @@ const base = computed(() => props.event.base as string);
 watch(() => contest.value.title, (title) => setTitle(`Statistics — ${title}`), { immediate: true });
 const digits = (s: unknown) => text.value.digits(s);
 
-// The event's report as wikitext (the report page's), copied for a wiki page.
-// The button shows a tick (copied) or a cross for a moment, as the site's other copy buttons do.
 const copying = ref(false);
 const copied = ref('');
 async function copyWiki() {
@@ -39,7 +37,6 @@ async function copyWiki() {
   }
 }
 
-// "Since last time" (compareEdition.ejs).
 const cmp = computed(() => {
   const c = d.value && d.value.compare;
   if (!c) return null;
@@ -53,7 +50,6 @@ const cmp = computed(() => {
   return { c, kept: was ? Math.round((c.back / was) * 100) : null, total: c.back + c.fresh + c.gone, tiles };
 });
 
-// The impact card (impact.js): its numbers come from the wikis after the page has loaded.
 const impact = ref<any>(null);
 const impactState = ref<'wait' | 'done' | 'none' | 'fail'>('wait');
 watch(() => d.value && d.value.stats, async (s) => {
@@ -64,7 +60,6 @@ watch(() => d.value && d.value.stats, async (s) => {
     impactState.value = x.articles ? 'done' : 'none';
   } catch { impactState.value = 'fail'; }
 }, { immediate: true });
-// Photo events' reach card (reach.js): its numbers come from Commons after the page has loaded.
 const reach = ref<any>(null);
 const reachState = ref<'wait' | 'done' | 'none' | 'fail'>('wait');
 watch(() => d.value && d.value.stats, async (s) => {
@@ -80,7 +75,6 @@ const g = computed(() => (impact.value && impact.value.gender) || { women: 0, me
 const gAll = computed(() => g.value.women + g.value.men + g.value.other);
 const growth = computed(() => { const s = d.value && d.value.stats; return !!(d.value && d.value.wordCount && s && s.wordGrowth && s.wordGrowth.values.some((n: number) => n > 0)); });
 const sv = computed(() => d.value && d.value.stats && d.value.stats.survival);
-// How long the articles are (entries per word band), and when entries come in (weekday × hour).
 const lens = computed(() => { const L = d.value && d.value.stats && d.value.stats.lengths; return L && L.some((b: any) => b.accepted + b.pending + b.rejected) ? L : null; });
 const lenSpec = computed(() => lens.value && ({ type: 'bar', height: 250, horizontal: true, stacked: true, legend: true, labels: lens.value.map((b: any) => (b.to ? `${fmt(b.from)}–${fmt(b.to)}` : `${fmt(b.from)}+`)), series: [{ name: t('Accepted'), data: lens.value.map((b: any) => b.accepted) }, { name: t('Pending'), data: lens.value.map((b: any) => b.pending) }, { name: t('Not accepted'), data: lens.value.map((b: any) => b.rejected) }], colors: ['green', 'yellow', 'red'] }));
 const heat = computed(() => { const H: number[][] | undefined = d.value && d.value.stats && d.value.stats.heat; if (!H) return null; const max = Math.max(0, ...H.flat()); return max ? { H, max } : null; });

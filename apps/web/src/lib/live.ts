@@ -1,7 +1,3 @@
-// Live news from the server (/api/chat/stream, server-sent events): one connection per tab, shared by every
-// part of the page that listens. It is open only while someone listens and the viewer is signed in; a tab
-// hidden for a while lets it go and takes it up again when seen. A failing stream never throws into a page:
-// it waits (longer each time, with some randomness) and tries again.
 import { ref } from 'vue';
 import { shell } from './shell';
 
@@ -20,7 +16,6 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined;
 let wasOpen = false;
 let installed = false;
 
-/** 'off' (not wanted or let go), 'connecting', or 'open'. */
 export const liveState = ref<'off' | 'connecting' | 'open'>('off');
 
 function emit(type: string, data: unknown): void {
@@ -42,7 +37,7 @@ function bind(type: string): void {
 const wanted = (): boolean => listeners > 0 && !!shell.user && typeof EventSource !== 'undefined';
 
 function close(): void {
-  if (es) { try { es.close(); } catch { /* gone */ } }
+  if (es) { try { es.close(); } catch {} }
   es = null;
   bound.clear();
   liveState.value = 'off';
@@ -51,7 +46,6 @@ function close(): void {
 function retryLater(): void {
   clearTimeout(retryTimer);
   if (!wanted() || document.visibilityState === 'hidden') return;
-  // 1 s, 2 s, 4 s … up to a minute, each between half and one and a half times that.
   const base = Math.min(60_000, 1000 * 2 ** Math.min(tries, 6));
   tries++;
   retryTimer = setTimeout(open, base * (0.5 + Math.random()));
@@ -72,12 +66,9 @@ function open(): void {
   es.onopen = () => {
     tries = 0;
     liveState.value = 'open';
-    // After a break: listeners fetch what they missed.
     if (wasOpen) emit('open', { again: true });
     wasOpen = true;
   };
-  // Whatever went wrong, the browser's own quick retries are replaced by ours, so a server that is down or
-  // refuses is never asked in a tight loop.
   es.onerror = () => {
     close();
     retryLater();
@@ -100,10 +91,6 @@ function install(): void {
   window.addEventListener('pagehide', () => close());
 }
 
-/**
- * Listens for one kind of news ('message', 'hide', 'read', 'presence', …; 'open' is called after the stream
- * comes back from a break). Gives back the function that stops listening; the last one to stop closes the stream.
- */
 export function onLive(type: string, fn: Handler): () => void {
   install();
   let set = handlers.get(type);

@@ -1,9 +1,3 @@
-// GET against the MediaWiki Action API.
-//
-// Responses are cached briefly so a preview followed by a confirm doesn't hit the wiki twice.
-// The cache is capped by entries and by size (big page texts would otherwise pile up in memory).
-// When the wiki is busy (maxlag, 429, 503) the request waits as the wiki asks, at most 10 s,
-// and tries again, twice at most.
 import { config } from '../config';
 import { dbnameToHost } from './urls';
 
@@ -11,7 +5,6 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const CACHE_MAX = 500;
 const CACHE_BYTES = 20 * 1024 * 1024;
 
-// The API's answers are loosely shaped JSON; each caller reads what it asked for.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type WikiResponse = any;
 
@@ -26,7 +19,6 @@ let cacheBytes = 0;
 export class WikiApiError extends Error {}
 
 export function apiUrl(wiki: string): string {
-  // A plain wiki name only, also for the template: a name may not carry a host, a path or a fragment.
   if (typeof wiki !== 'string' || !/^[a-z0-9_]{1,64}$/.test(wiki)) throw new WikiApiError(`Unknown wiki "${String(wiki).slice(0, 64)}".`);
   if (config.apiUrlTemplate) return config.apiUrlTemplate.replace('{wiki}', wiki);
   const host = dbnameToHost(wiki);
@@ -37,7 +29,7 @@ export function apiUrl(wiki: string): string {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function remember(key: string, data: WikiResponse, bytes: number): void {
-  if (bytes > CACHE_BYTES / 10) return; // one huge answer is not worth keeping
+  if (bytes > CACHE_BYTES / 10) return;
   while (cache.size && (cache.size >= CACHE_MAX || cacheBytes + bytes > CACHE_BYTES)) {
     const [oldKey, old] = cache.entries().next().value as [string, Cached];
     cache.delete(oldKey);

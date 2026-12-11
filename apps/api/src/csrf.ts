@@ -1,6 +1,3 @@
-// Form tokens: the session's csrfToken must come back with every
-// change, in the x-csrf-token header (the pages' fetches) or a _csrf field (plain forms). Only
-// signed-in sessions get a token by default, so anonymous visitors don't create sessions.
 import crypto from 'crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
@@ -15,7 +12,6 @@ export function tokensMatch(a: unknown, b: unknown): boolean {
   return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
 }
 
-/** For pages that show a form to signed-out visitors; this creates a session. */
 export function ensureCsrfToken(req: FastifyRequest): string {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   return req.session.csrfToken;

@@ -1,5 +1,3 @@
-// The tracking tool. Redirects become { go } answers
-// the page follows in place; flash messages become { ok: false, danger }.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { HttpError, requireAuth } from '../../auth';
@@ -15,7 +13,6 @@ const say = (text: string) => ({ text, params: {} });
 const notFound = () => new HttpError(404, 'Page Not Found');
 
 export default async function (app: FastifyInstance) {
-  // Everything followed on Fountain, Feather, the Dashboard or CampWiz: series, editions, events, and on its own.
   app.get('/tools/tracking', async () => {
     const rows = await prisma.tracker.findMany({ orderBy: { id: 'desc' } });
     const ids = (lvl: string) => [...new Set(rows.filter((r) => r.level === lvl).map((r) => r.levelId))];
@@ -35,8 +32,6 @@ export default async function (app: FastifyInstance) {
     return { items };
   });
 
-  // The form's "Open" for an event elsewhere (source: fountain, feather or dashboard; trackingAdd), or a pasted link
-  // (no source; trackingOpen): where its page is. Nothing is saved.
   app.get<{ Querystring: Loose }>('/tools/tracking/go', async (req) => {
     const link = String(req.query.link || '').trim();
     if (!req.query.source) {
@@ -52,11 +47,9 @@ export default async function (app: FastifyInstance) {
     return { ok: true, go: trackHref(found) };
   });
 
-  // One tracker on its own: by number, a Fountain or Feather editathon by its code, a Dashboard course.
   app.get<{ Querystring: Loose }>('/tools/tracking/one', async (req) => {
     const q = req.query;
     const mineOf = (t: Loose) => Boolean(t.id && req.user && (t.createdById === req.user.id || req.permissions.has('manageEvent')));
-    // The header's look: the project's colour and logo, and the wiki's name in the reader's language.
     const look = async (t: Loose, trackers: Loose[]) => {
       const d = (trackers[0] && trackers[0].data) || {};
       const proj = t.kind === 'campwiz' ? { color: '#339966', logo: 'https://upload.wikimedia.org/wikipedia/commons/4/4a/Commons-logo.svg' } : eventProject({ wikis: d.wiki ? [{ wiki: d.wiki }] : [], primaryWiki: d.wiki || 'bnwiki' });
@@ -83,12 +76,10 @@ export default async function (app: FastifyInstance) {
       if (!t) throw notFound();
       if (['fountain', 'feather'].includes(t.kind)) return { go: trackHref(t) };
     }
-    // A Fountain or Feather page reads its own numbers in the browser; its header needs the name and dates.
     const trackers = await withNumbers([t]);
     return look(t, trackers);
   });
 
-  // A tracked editathon's article list, only passed along (Fountain and Feather can't be read from the browser).
   app.get<{ Params: { kind: string; code: string } }>('/tools/tracking/:kind/:code/articles', { config: { rateLimit: { max: 30, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     const kind = TRACK_KIND[req.params.kind];
     if (!kind) throw notFound();
@@ -111,14 +102,12 @@ export default async function (app: FastifyInstance) {
     }
   });
 
-  // A CampWiz campaign's name and dates, only passed along.
   app.get<{ Params: { id: string } }>('/tools/tracking/campwiz/:id/info', async (req, reply) => {
     const c = await campaign(String(req.params.id).slice(0, 40)).catch(() => null);
     reply.header('Cache-Control', 'private, max-age=1800');
     return c || {};
   });
 
-  // Stop tracking (whoever added it, or someone who manages events).
   app.post<{ Params: { id: string } }>('/tools/tracking/:id/remove', async (req, reply) => {
     await requireAuth(req, reply);
     if (!/^\d{1,9}$/.test(req.params.id)) throw notFound();

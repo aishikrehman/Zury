@@ -1,7 +1,3 @@
-// Chat rooms: an event's ("e<id>"), its reviewers' and organizers' ("j<id>"), a series' ("s<id>"), an
-// edition's ("x<id>"), and two people's ("d<low>.<high>"). New messages reach open pages at once (live.ts).
-// Against spam: signed-in only, a few messages a minute, no repeats, few links, short messages; blocked
-// people cannot write; superusers can hide a message; anyone can delete their own.
 import { prisma, Prisma } from '@zury/db';
 import type { Loose } from '../types';
 import * as notifications from './notification';
@@ -14,12 +10,10 @@ import type { Subject } from './permission';
 export const MAX_LEN = 1000;
 const MAX_LINKS = 2;
 const STAFF_ROLES = ['jury', 'organizer'];
-const OLD_DAYS = 90; // events that ended longer ago leave the chat lists
-export const DIRECT_DAYS = 90; // messages between two people are kept this long
-// Pinned at the top of everyone's chat list.
+const OLD_DAYS = 90;
+export const DIRECT_DAYS = 90;
 export const PINNED = 'Aishik Rehman';
 
-/** The site's switches this needs (apps/api/src/features.ts). */
 export type Features = Record<string, boolean | number>;
 
 export class ChatError extends Error {}
@@ -36,7 +30,6 @@ export function parseChannel(c: unknown): Parsed | null {
 }
 export const directChannel = (a: number, b: number) => `d${Math.min(a, b)}.${Math.max(a, b)}`;
 
-// Spam rules: at most 5 messages in 15 seconds and 30 in 10 minutes; the same text not twice in a minute.
 const recent = new Map<number, { at: number; body: string }[]>();
 function checkPace(userId: number, body: string) {
   const now = Date.now();
@@ -50,11 +43,9 @@ function checkPace(userId: number, body: string) {
 
 export function clean(input: unknown): string {
   const body = String(input || '')
-    // Hidden characters that disguise text or flip its direction (spoofed links, fake names) go.
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁠-⁤⁦-⁩﻿]/g, '')
     .replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
-    // The same character over and over (a flood) is cut to a few.
     .replace(/(.)\1{15,}/gu, '$1$1$1$1$1$1$1$1')
     .trim();
   if (!body) throw new ChatError('Write a message.');
@@ -74,13 +65,11 @@ async function people(ids: number[]): Promise<Map<number, Person>> {
   const users = list.length ? await prisma.user.findMany({ where: { id: { in: list } }, select: { id: true, username: true, avatarUrl: true } }) : [];
   return new Map(users.map((u) => [u.id, u]));
 }
-/** A message as pages get it. A hidden one keeps its place without its text (moderators see the text). */
 export function item(r: Row, by: Map<number, Person>, showHidden = false): Item {
   const u = by.get(r.userId);
   return { id: r.id, userId: r.userId, body: r.hiddenAt && !showHidden ? '' : r.body, createdAt: r.createdAt, hidden: !!r.hiddenAt, user: u ? { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null } : { id: r.userId, username: '?', avatarUrl: null } };
 }
 
-/** The latest messages (or those before or after an id), oldest first; more: older ones are left. */
 export async function list(channel: string, { before = null, after = null, take = 50, moderator = false }: { before?: number | null; after?: number | null; take?: number; moderator?: boolean } = {}): Promise<{ items: Item[]; more: boolean }> {
   take = Math.max(1, Math.min(100, Math.floor(take) || 50));
   const rows = (await prisma.chatMessage.findMany({
@@ -92,11 +81,9 @@ export async function list(channel: string, { before = null, after = null, take 
   const page = rows.slice(0, take);
   const ordered = after ? page : page.reverse();
   const by = await people(ordered.map((r) => r.userId));
-  // After an id: "more" means newer ones are left; before (or the latest): older ones.
   return { items: ordered.map((r) => item(r, by, moderator)), more };
 }
 
-// An @name as written ("@Yahya_(WMBD)", "@Some.user."): a closing full stop or an unpaired ")" is the sentence's, not the name's.
 export function mentionName(n: string): string {
   let s = String(n);
   for (;;) {
@@ -107,15 +94,12 @@ export function mentionName(n: string): string {
   return s;
 }
 
-// A conversation's address on the site, by name: @User_name for two people, the place's own path for its room
-// (fnf/2026/as), and that path with /reviewers for its reviewers' room. The channel ids (d1.5, e12) still work.
 export const REVIEWERS = 'reviewers';
 export function addressOf(r: { room: string; path: string; person?: { username: string } }): string {
   if (r.room === 'direct' && r.person) return '@' + r.person.username.replace(/ /g, '_');
   const p = r.path.replace(/^\/(series\/)?/, '');
   return r.room === 'jury' ? `${p}/${REVIEWERS}` : p;
 }
-/** The channel at an address (see addressOf), or null. Who may read it is checked when it opens. */
 export async function channelAt(address: unknown, me: number): Promise<string | null> {
   const a = String(address || '').trim().replace(/^\/+|\/+$/g, '').slice(0, 300);
   if (!a) return null;
@@ -138,13 +122,10 @@ export async function channelAt(address: unknown, me: number): Promise<string | 
   return x ? `x${x.id}` : null;
 }
 
-/** A chat's address (/chat/<channel>), for notification links. (Old /inbox/… links still lead there.) */
 export function chatHref(channel: string | null): string {
   return channel && parseChannel(channel) ? `/chat/${channel}` : '/chat';
 }
 
-// The other person in a conversation, and people named with @, hear of it on their devices (push): who wrote and
-// what (the start), leading to the chat; one note per chat on a device, replaced by the next (at most one a minute).
 const told = new Map<string, number>();
 async function tell({ user, channel, body, contest, link: given }: { user: Loose; channel: string; body: string; contest: Loose | null; link: string }) {
   const targets: number[] = [];
@@ -163,7 +144,6 @@ async function tell({ user, channel, body, contest, link: given }: { user: Loose
   await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name}: {text}' : '{name} mentioned you in a chat: {text}', params: { name: user.username, text }, link: given || chatHref(channel), contestId: contest ? contest.id : null });
 }
 
-/** A new message. contest: the event, for an event's rooms (its blocks, its link); link: where a notification leads. */
 export async function post({ user, channel, body, contest = null, link = '' }: { user: Loose | null; channel: string | null; body: unknown; contest?: Loose | null; link?: string }): Promise<Item> {
   if (!user || user.status === 'blocked') throw new ChatError('You cannot write here.');
   const text = clean(body);
@@ -178,7 +158,6 @@ export async function post({ user, channel, body, contest = null, link = '' }: {
   return full;
 }
 
-/** Hidden by a moderator, or deleted by its writer (own). null: no such message in this chat. */
 export async function hide({ actor, id, channel, own }: { actor: Loose; id: number; channel: string; own: boolean }) {
   const m = await prisma.chatMessage.findFirst({ where: { id, channel } });
   if (!m) return null;
@@ -195,7 +174,6 @@ export async function markRead(userId: number, channel: string, lastId: number) 
   await live.publish({ type: 'read', channel, userId, lastId });
 }
 
-/** The other side's last read message in a direct conversation (for "seen"). */
 export async function readUpTo(channel: string, userId: number): Promise<number | null> {
   const p = parseChannel(channel);
   if (!p || p.kind !== 'direct') return null;
@@ -204,7 +182,6 @@ export async function readUpTo(channel: string, userId: number): Promise<number 
   return r ? r.lastId : null;
 }
 
-// Chats are kept until their event, series or edition is archived (results final); then deleted.
 export async function prune(directDays = DIRECT_DAYS): Promise<number> {
   let count = await pruneArchived();
   count += (await prisma.chatMessage.deleteMany({ where: { channel: { startsWith: 'd' }, createdAt: { lt: new Date(Date.now() - directDays * 86400000) } } })).count;
@@ -212,7 +189,6 @@ export async function prune(directDays = DIRECT_DAYS): Promise<number> {
   return count;
 }
 
-// The chats of archived (or deleted) events, series and editions are deleted.
 export async function pruneArchived(): Promise<number> {
   const [events, series, editions] = await Promise.all([
     prisma.contest.findMany({ where: { OR: [{ status: 'archived' }, { deletedAt: { not: null } }] }, select: { id: true } }),
@@ -226,13 +202,11 @@ export async function pruneArchived(): Promise<number> {
   return count;
 }
 
-// Two people may write to each other: anyone with an active account (no shared event needed).
 export async function mayWrite(a: number, b: number): Promise<boolean> {
   if (!a || !b || a === b) return false;
   return (await prisma.user.count({ where: { id: { in: [a, b] }, status: 'active' } })) === 2;
 }
 
-// May this person be in this series' or edition's room? Only if they take part in one of its events or hold a role on it.
 export async function inLevel(userId: number | null | undefined, kind: 'series' | 'edition', id: number): Promise<boolean> {
   if (!userId) return false;
   const k = kind === 'series' ? 'seriesId' : 'editionId';
@@ -258,9 +232,7 @@ export interface Access {
   read: boolean;
   write: boolean;
   moderate: boolean;
-  /** For an event's rooms: the event (its blocks, notification link). */
   contest: Loose | null;
-  /** Where a notification leads. */
   link: string;
   title: string;
   sub?: string;
@@ -270,10 +242,6 @@ export interface Access {
 }
 export type AccessResult = Access | { status: 403 | 404 };
 
-/**
- * Who may read, write and moderate a chat. 404: no such chat;
- * 403: there is one, not for this person.
- */
 export async function access(subject: Subject, channel: string, F: Features): Promise<AccessResult> {
   const ch = parseChannel(channel);
   const me = subject.user;
@@ -283,7 +251,6 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
     if (!F.directMessages || !ch.users.includes(me.id)) return { status: 403 };
     const other = ch.users.find((id) => id !== me.id)!;
     const peer = (await prisma.user.findUnique({ where: { id: other }, select: { id: true, username: true, avatarUrl: true } })) || { id: other, username: '?', avatarUrl: null };
-    // An account that is gone: the conversation can be read, not written to.
     return { channel, kind: 'direct', read: true, write: await mayWrite(me.id, peer.id), moderate: false, contest: null, link: chatHref(channel), title: peer.username, href: `/users/${encodeURIComponent(peer.username)}`, avatarUrl: peer.avatarUrl ?? null, peer: { id: peer.id, username: peer.username, avatarUrl: peer.avatarUrl ?? null } };
   }
   if (ch.kind === 'event' || ch.kind === 'jury') {
@@ -294,11 +261,9 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
     const participating = (wikis as Loose[]).filter((w) => w.status !== 'pending');
     const scope = await permission.contestScope(subject, rest, { settings, wikis: participating.map((w) => w.wiki) });
     if (!ec.isVisible(rest, scope)) return { status: 404 };
-    // An archived event has no chat any more; nor one linked to Feather or Fountain (it is run there).
     if (rest.status === 'archived' || ec.linkedFrom(participating)) return { status: 403 };
     const p = scope.permissions;
     const staff = p.has('reviewAppeal') || p.has('manageAppeals') || p.has('manageEvent') || (scope.eventRoles || []).includes('jury');
-    // Only the event's own people (participants, reviewers, organizers) see and write in its chat.
     const member = (scope.eventRoles || []).length > 0 || staff || su;
     const x = extras(settings);
     const open = member && (ch.kind === 'event' ? !!F.chat && x.chat : !!F.juryChat && staff && x.juryChat);
@@ -307,11 +272,9 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
     const path = rest.path || `/contest/${rest.id}`;
     return { channel, kind: ch.kind, read: true, write: !blocked, moderate: su, contest: rest, link: '', title: rest.title, sub: ch.kind === 'jury' ? 'Reviewers and organizers' : undefined, href: path, avatarUrl: eventLogo({ ...rest, series, editionOf }) };
   }
-  // A series' or an edition's room.
   const row: Loose | null = ch.kind === 'series'
     ? await prisma.eventSeries.findFirst({ where: { id: ch.id, deletedAt: null }, select: { title: true, slug: true, status: true, visibility: true, logoUrl: true } })
     : await prisma.edition.findFirst({ where: { id: ch.id, deletedAt: null }, select: { title: true, slug: true, status: true, visibility: true, logoUrl: true, series: { select: { slug: true, logoUrl: true } } } });
-  // The switch, then whether this person is in it, then the room itself.
   if (!F.levelChat) return { status: 403 };
   if (!su && !(await inLevel(me.id, ch.kind, ch.id))) return { status: 403 };
   if (!row) return { status: 404 };
@@ -321,16 +284,11 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
 }
 export const denied = (a: AccessResult): a is { status: 403 | 404 } => 'status' in a;
 
-/**
- * Two people who may not write to each other (an account gone or blocked)
- * get "Unknown chat." after the text is checked.
- */
 export async function send(user: Loose, a: Access, body: unknown): Promise<Item> {
   if (a.kind === 'direct' && !a.write) return post({ user, channel: null, body });
   return post({ user, channel: a.channel, body, contest: a.contest, link: a.link });
 }
 
-// ── The list of rooms ──
 export interface Room {
   channel: string;
   room: 'direct' | 'event' | 'jury' | 'series' | 'edition';
@@ -347,10 +305,6 @@ export interface Room {
   lastId?: number | null;
 }
 
-/**
- * The chat rooms a person belongs to: their events' rooms (the reviewers' room for reviewers and organizers),
- * the series and edition rooms of their events and roles, and their conversations. Newest activity first.
- */
 export async function myRooms(userId: number, F: Features): Promise<Room[]> {
   if (!F.chat && !F.juryChat && !F.levelChat && !F.directMessages) return [];
   const OLD = Number(F.oldEventDays) || OLD_DAYS;
@@ -378,18 +332,15 @@ export async function myRooms(userId: number, F: Features): Promise<Room[]> {
     xIds.length ? prisma.edition.findMany({ where: { id: { in: xIds }, deletedAt: null, status: { not: 'archived' } }, select: { id: true, title: true, slug: true, endDate: true, logoUrl: true, series: { select: { slug: true, logoUrl: true } } } }) : [],
   ]);
   for (const s of series) rooms.set(`s${s.id}`, { channel: `s${s.id}`, title: s.title, path: `/${s.slug}`, room: 'series', logo: s.logoUrl || null });
-  // An edition with no end date of its own ends with its last event.
   const noEnd = (eds as Loose[]).filter((e) => !e.endDate).map((e) => e.id);
   const lastEnd = noEnd.length ? await prisma.contest.groupBy({ by: ['editionId'], where: { editionId: { in: noEnd }, deletedAt: null }, _max: { endDate: true } }) : [];
   for (const l of lastEnd) { const e = (eds as Loose[]).find((x) => x.id === l.editionId); if (e) e.endDate = l._max.endDate; }
   for (const e of eds as Loose[]) rooms.set(`x${e.id}`, { channel: `x${e.id}`, title: e.title, path: `/series/${e.series.slug}/${e.slug}`, room: 'edition', group: `x${e.id}`, logo: e.logoUrl || e.series.logoUrl || null, old: isOld(e.endDate) });
-  // An edition is a group with topics: its own room first, then each of its events (by the event's wiki code).
   for (const r of rooms.values()) {
     if (!['event', 'jury'].includes(r.room) || !r.editionId || !rooms.has(`x${r.editionId}`)) continue;
     r.group = `x${r.editionId}`;
     r.topic = (r.path.match(/\/([a-z][a-z0-9-]{1,15})$/) || [])[1] || r.title;
   }
-  // Conversations between two people.
   const dms = !F.directMessages ? [] : await prisma.$queryRawUnsafe<{ channel: string }[]>('SELECT DISTINCT channel FROM ChatMessage WHERE channel LIKE ? OR channel LIKE ? LIMIT 100', `d${userId}.%`, `d%.${userId}`);
   const pairs = dms.map((r) => [r.channel, parseChannel(r.channel)] as const).filter((x): x is readonly [string, { kind: 'direct'; users: [number, number] }] => !!x[1] && x[1].kind === 'direct' && x[1].users.includes(userId));
   if (pairs.length) {
@@ -416,11 +367,9 @@ export interface RoomView {
   group?: string;
   topic?: string;
   pinned?: boolean;
-  // Its address (addressOf).
   addr: string;
 }
 
-/** Messages by others after one's last read mark, per chat. */
 async function unreadCounts(userId: number, channels: string[]): Promise<Map<string, number>> {
   if (!channels.length) return new Map();
   const rows = await prisma.$queryRaw<{ channel: string; n: bigint }[]>`
@@ -430,7 +379,6 @@ async function unreadCounts(userId: number, channels: string[]): Promise<Map<str
   return new Map(rows.map((r) => [r.channel, Number(r.n)]));
 }
 
-/** The chat page's list: rooms and people, Zury's maker pinned first, then by latest message. */
 export async function rooms(userId: number, F: Features): Promise<RoomView[]> {
   const list = await myRooms(userId, F);
   if (F.directMessages) {
@@ -468,7 +416,6 @@ export async function rooms(userId: number, F: Features): Promise<RoomView[]> {
   return out.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || at(b) - at(a));
 }
 
-// How many messages a person has not seen yet, in all their rooms (kept a minute, for the header's chat badge).
 const unreadCache = new Map<number, { at: number; n: number }>();
 export async function unreadRooms(userId: number, F: Features): Promise<number> {
   const hit = unreadCache.get(userId);
@@ -479,7 +426,6 @@ export async function unreadRooms(userId: number, F: Features): Promise<number> 
   return n;
 }
 
-/** People one may start a conversation with (an active account), by the start of their name. */
 export async function findPeople(userId: number, q: unknown) {
   const term = String(q || '').replace(/^(User|ব্যবহারকারী):/i, '').replace(/_/g, ' ').trim().slice(0, 85);
   if (!term) return [];
@@ -487,7 +433,6 @@ export async function findPeople(userId: number, q: unknown) {
 }
 
 const ROLE_ORDER = ['organizer', 'jury', 'participant'];
-/** Who is in a chat: the two people, or those who may write in a room (the first 100), and how many. */
 export async function info(a: Access) {
   const ch = parseChannel(a.channel)!;
   let members: (Person & { role?: string })[] = [];
@@ -522,16 +467,10 @@ export async function info(a: Access) {
   return { channel: a.channel, kind: a.kind, title: a.title, ...(a.sub ? { sub: a.sub } : {}), ...(a.href ? { href: a.href } : {}), avatarUrl: a.avatarUrl ?? null, members, counts: { messages, members: total } };
 }
 
-// ── One live stream per open tab ──
 const openStreams = new Map<number, number>();
 export const MAX_STREAMS = 12;
 export type StreamWrite = (event: string, data: unknown, id?: number) => void;
 
-/**
- * Starts a person's live stream: what they may see of every live event goes to write(). Answers null
- * when they have too many open, else the function that ends it (call it when the
- * connection closes: it lets go of everything). since: Last-Event-ID, to send what was missed first.
- */
 export async function openStream(subject: Subject, F: Features, write: StreamWrite, since = 0): Promise<(() => void) | null> {
   const me = subject.user!.id as number;
   if ((openStreams.get(me) || 0) >= MAX_STREAMS) return null;
@@ -546,7 +485,6 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
     checked.clear();
   };
   await refresh();
-  // A direct conversation of one's own; a room of one's own; or (superusers, or rooms not in the list) asked once a while.
   const sees = async (channel: string): Promise<boolean> => {
     if (Date.now() - loadedAt > 2 * 60000) await refresh();
     const p = parseChannel(channel);
@@ -562,7 +500,6 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
     return ok;
   };
   let open = true;
-  // Events are written in order, one after another (access checks may wait on the database).
   let queue: Promise<void> = Promise.resolve();
   const onEvent = (ev: live.LiveEvent) => {
     queue = queue.then(async () => {
@@ -584,7 +521,6 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
     }).catch(() => undefined);
   };
   const stop = live.listen(onEvent);
-  // Missed while away (after Last-Event-ID): the messages of one's chats, oldest first.
   if (since > 0) {
     const dms = F.directMessages ? await prisma.$queryRawUnsafe<{ channel: string }[]>('SELECT DISTINCT channel FROM ChatMessage WHERE id > ? AND (channel LIKE ? OR channel LIKE ?) LIMIT 100', since, `d${me}.%`, `d%.${me}`) : [];
     const chans = [...allowed, ...dms.map((d) => d.channel).filter((c) => { const p = parseChannel(c); return p && p.kind === 'direct' && p.users.includes(me); })];

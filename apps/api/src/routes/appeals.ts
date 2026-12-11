@@ -1,5 +1,3 @@
-// Appeals and the Patrol room's actions the review window uses: settle an appeal (accept, uphold,
-// dismiss) and send an entry back to the reviewers, answering with JSON instead of a flash and a redirect.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { review as svc, eventContext } from '@zury/core';
@@ -9,7 +7,6 @@ import { load, canJudge, say, sid, notFound, type Req } from './review';
 import type { EventContext } from '../event';
 
 const RESOLVED = { uphold: 'Appeal upheld; the entry goes back to the reviewers.', dismiss: 'Appeal dismissed.', accept: 'Appeal accepted; the entry is accepted.' } as const;
-// The Patrol room's people: appeal reviewers and managers, organizers, and the event's jury.
 const patrolStaff = (c: EventContext) => c.permissions.has('reviewAppeal') || c.permissions.has('manageAppeals') || c.permissions.has('manageEvent') || (c.scope.eventRoles || []).includes('jury');
 
 export default async function appealRoutes(app: FastifyInstance) {
@@ -27,7 +24,6 @@ export default async function appealRoutes(app: FastifyInstance) {
     });
   }
 
-  // Back to the reviewers: the entry's reviews are cleared and it waits for review again.
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/patrol/:sid/reopen', async (req, reply) => {
     const c = await load(req as Req, reply, { closed: true });
     if (!patrolStaff(c)) throw forbidden();

@@ -1,6 +1,3 @@
-// Who is asking: the signed-in person (from the session), their Zury and Wikimedia roles, and the
-// permissions those give. Rights older than a day
-// are looked up again on Meta; a failed lookup keeps the last verified ones until they expire.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { prisma } from '@zury/db';
@@ -10,7 +7,6 @@ import type { Subject } from '@zury/core';
 declare module 'fastify' {
   interface FastifyRequest {
     subject: Subject;
-    /** The current scope's permissions: global, or the event's once one is loaded. */
     permissions: Set<string>;
     user: Subject['user'];
   }
@@ -50,7 +46,6 @@ async function users(app: FastifyInstance) {
 
 export default fp(users, { name: 'zury-users', dependencies: ['zury-sessions'] });
 
-/** Signed in, or 401 (pages send the visitor to /login with where to come back to). */
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   if (req.user) return;
   if (req.method === 'GET' && !req.url.startsWith('/api/')) {
@@ -60,13 +55,11 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   throw new HttpError(401, 'Log in first.');
 }
 
-/** Any of these permissions in the current scope. */
 export const requirePermission = (...anyOf: string[]) => async (req: FastifyRequest, reply: FastifyReply) => {
   if (!req.user) return requireAuth(req, reply);
   if (!anyOf.some((p) => req.permissions.has(p))) throw forbidden();
 };
 
-/** Review in the menu only for people on a jury somewhere. */
 export async function onJury(userId: number): Promise<boolean> {
   return (await prisma.contestMembership.count({ where: { userId, role: 'jury', status: 'active', contest: { deletedAt: null } }, take: 1 })) > 0;
 }

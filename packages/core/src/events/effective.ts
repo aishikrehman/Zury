@@ -7,8 +7,6 @@ export interface Effective {
   overridden: Set<string>;
 }
 
-// Per-wiki settings: a wiki in an event inherits every setting from the event
-// unless it overrides it. Overrides store only the fields that differ.
 import { EVENT_TYPES, readTypeConfig } from './eventTypes';
 import { computeAutoStatus, STICKY_STATUSES } from '../services/lifecycle';
 
@@ -73,10 +71,6 @@ export function readOverrides(json?: string | null): { contest: Loose; settings:
   return { contest, settings, typeConfig: raw.typeConfig && typeof raw.typeConfig === 'object' ? raw.typeConfig : {} };
 }
 
-/**
- * Effective event and settings for one wiki of an event.
- * Returns { contest, settings, typeConfig, overridden: Set of "section.key" }.
- */
 export function effectiveFor(contest: Loose, settings: Loose, eventWiki?: Loose | null, now = new Date()): Effective {
   const o = eventWiki ? readOverrides(eventWiki.overrides) : { contest: {}, settings: {}, typeConfig: {} };
   const fields = EVENT_TYPES[contest.type].fields.map((f) => f.key);
@@ -85,11 +79,9 @@ export function effectiveFor(contest: Loose, settings: Loose, eventWiki?: Loose 
   const effSettings: Loose = { ...settings, ...o.settings, typeConfig: JSON.stringify(typeConfig) };
   const effContest: Loose = { ...contest, ...o.contest, ...(eventWiki && { primaryWiki: eventWiki.wiki }) };
 
-  // A wiki with its own dates gets its own status unless the event's status was set by hand.
   if (!STICKY_STATUSES.includes(contest.status) && contest.statusMode !== 'manual') {
     effContest.status = computeAutoStatus(effContest, effSettings, now);
   }
-  // A paused wiki pauses an event that's running or about to; a finished event stays finished.
   if (eventWiki && eventWiki.status === 'paused' && !STICKY_STATUSES.includes(effContest.status) && effContest.status !== 'completed') effContest.status = 'paused';
 
   const overridden = new Set([
@@ -100,7 +92,6 @@ export function effectiveFor(contest: Loose, settings: Loose, eventWiki?: Loose 
   return { contest: effContest, settings: effSettings, typeConfig, overridden };
 }
 
-// Builds an overrides object from fully-parsed values, keeping only the chosen keys.
 export function buildOverrides(parsed: Loose, typeValues: Loose, chosen: string[]): { contest: Loose; settings: Loose; typeConfig: Loose } {
   const out: { contest: Loose; settings: Loose; typeConfig: Loose } = { contest: {}, settings: {}, typeConfig: {} };
   for (const key of chosen) {

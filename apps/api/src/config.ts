@@ -1,8 +1,5 @@
-// The API's settings, from the root .env (loaded by @zury/db). Same names, plus the
-// OAuth 2.0 consumer's when there is one.
 import '@zury/db';
 
-// On Toolforge the tool may already keep its secrets under other names.
 for (const [ours, theirs] of [['SESSION_SECRET', 'SECRET_KEY'], ['WIKIMEDIA_CONSUMER_KEY', 'WIKI_CONSUMER_KEY'], ['WIKIMEDIA_CONSUMER_SECRET', 'WIKI_CONSUMER_SECRET']]) {
   if (!process.env[ours] && process.env[theirs]) process.env[ours] = process.env[theirs];
 }
@@ -17,13 +14,11 @@ export const env = {
   sessionSecret: process.env.SESSION_SECRET || '',
   siteUrl: process.env.SITE_URL || '',
   oauthBaseUrl: process.env.WIKIMEDIA_OAUTH_BASE_URL || 'https://meta.wikimedia.org/w/index.php',
-  /** The OAuth 1.0a consumer. */
   oauth1: {
     key: process.env.WIKIMEDIA_CONSUMER_KEY || '',
     secret: process.env.WIKIMEDIA_CONSUMER_SECRET || '',
     callbackUrl: process.env.WIKIMEDIA_CALLBACK_URL || '',
   },
-  /** An OAuth 2.0 consumer: used instead of 1.0a when its id and secret are set. */
   oauth2: {
     clientId: process.env.WIKIMEDIA_OAUTH2_CLIENT_ID || '',
     clientSecret: process.env.WIKIMEDIA_OAUTH2_CLIENT_SECRET || '',
@@ -35,7 +30,6 @@ export const oauthVersion = (): 1 | 2 | 0 => (!placeholder(env.oauth2.clientId) 
 
 if (!env.sessionSecret) throw new Error('SESSION_SECRET is not set. Copy .env.example to .env and fill it in.');
 
-// Settings that must be right before real people use the site.
 export function productionProblems(vars: NodeJS.ProcessEnv = process.env): string[] {
   const problems: string[] = [];
   if ((vars.SESSION_SECRET || '').length < 32 || placeholder(vars.SESSION_SECRET)) problems.push('SESSION_SECRET must be a random string of at least 32 characters.');

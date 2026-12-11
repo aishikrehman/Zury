@@ -1,5 +1,3 @@
-// The event settings form: reading a submitted form into the event's fields and settings, and an event
-// back into the form's values, with the same checks and messages.
 import { eventTypes, participation, organizers, eventContext, time } from '@zury/core';
 import type { Loose } from '@zury/core';
 
@@ -9,7 +7,6 @@ const { zonedLocalToUtc, utcToZonedLocal, isValidTimezone } = time;
 export const WIKI_DBNAME = /^[a-z][a-z0-9_]*(wiki|wiktionary|wikibooks|wikinews|wikiquote|wikisource|wikiversity|wikivoyage)$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LANGUAGE_CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
-// Images must come from Wikimedia's upload servers, never arbitrary hosts.
 const IMAGE_HOSTS = new Set(['upload.wikimedia.org']);
 
 export const PROJECT_CATEGORIES: Record<string, string> = {
@@ -42,7 +39,6 @@ export const DATE_FIELDS: [string, string][] = [
   ['resultsAnnouncedAt', 'Results announced'],
 ];
 
-// [earlier, later]: when both are set, earlier must not be after later.
 const DATE_ORDER: [string, string][] = [
   ['registrationOpensAt', 'registrationClosesAt'],
   ['startDate', 'endDate'],
@@ -65,7 +61,6 @@ export const PARTICIPATION_MODES: Record<string, string> = { individual: 'Indivi
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const bool = (v: unknown): boolean => v === 'on' || v === 'true' || v === true;
-// One item per line (for values that contain spaces, such as category names).
 const lines = (v: unknown): string[] => str(Array.isArray(v) ? v.join('\n') : v).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const listOf = (v: unknown): string[] => [...new Set(str(Array.isArray(v) ? v.join('\n') : v).split(/[\s,]+/).filter(Boolean))];
 
@@ -95,7 +90,6 @@ function intField(value: unknown, { min, max, optional = false }: { min: number;
   return n;
 }
 
-// ---- extras
 function readExtras(settings: Loose | null | undefined): Loose {
   let x: Loose = {};
   try { x = JSON.parse((settings && settings.extras) || '{}') || {}; } catch { x = {}; }
@@ -121,11 +115,9 @@ function extrasToForm(settings: Loose | null | undefined): Loose {
   };
 }
 
-// catalog: validators from the stored wiki/language catalog. Before it is fetched, only the format is checked.
 export interface Catalog { empty: boolean; known: (w: string) => boolean; open: (w: string) => boolean; language: (c: string) => boolean; wikiLanguage?: (w: string) => string | null }
 export const PERMISSIVE: Catalog = { empty: true, known: () => true, open: () => true, language: () => true };
 
-// The form's choices, written into the settings the rest of Zury reads.
 function fromChoices(input: Loose, type: string): Loose {
   const b = { ...input };
   if (b.reviewMethodChoice) {
@@ -143,16 +135,13 @@ function fromChoices(input: Loose, type: string): Loose {
     b.participantNotificationsEnabled = 'on';
     if (!('contributionDiscoveryEnabled' in b)) b.contributionDiscoveryEnabled = EVENT_TYPES[type]?.defaults?.contributionDiscoveryEnabled ? 'on' : '';
     if (b.sub_window !== 'on') { b.submissionOpensAt = ''; b.submissionDeadline = ''; }
-    // A writing contest's "Template / Where": a select gives '' for the article.
     if (b.type_entryTemplateOnTalk === '') delete b.type_entryTemplateOnTalk;
   }
   return b;
 }
 
-// Submission rules come as rule3_<key> = off | on | warn: off clears the rule, warn adds it to warnOnly.
 function applyRule3(raw: Loose): Loose {
   const body = { ...raw };
-  // Which articles count, one choice of three: new only, new and improved, or any article.
   if (['new', 'both', 'any'].includes(body.articleKind)) {
     if (body.articleKind === 'any') delete body.type_createdDuringEventOnly; else body.type_createdDuringEventOnly = 'on';
     if (body.articleKind === 'both') body.type_allowExpansions = 'on'; else delete body.type_allowExpansions;
@@ -285,7 +274,6 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
     anonymousParticipants: bool(body.anonymousParticipants),
   };
   Object.assign(settings, participation.parse(body, errors));
-  // Each assigned entry is due within N days of being given (empty: no due time). Kept with the review rules.
   if (typeof settings.participation === 'string') {
     const days = str(body.rule_dueDays) === '' ? null : Number(body.rule_dueDays);
     if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 365)) errors.rule_dueDays = 'Enter a number of days from 1 to 365, or leave it empty.';
@@ -293,7 +281,7 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
       const pj = JSON.parse(settings.participation);
       pj.rules = { ...(pj.rules || {}), dueDays: days !== null && Number.isInteger(days) && days >= 1 && days <= 365 ? days : null };
       settings.participation = JSON.stringify(pj);
-    } catch { /* left as parsed */ }
+    } catch {}
   }
   if ('extras_present' in body) settings.extras = parseExtras(body, body.extras_previous);
   const namespaces = listOf(body.eligibleNamespaces).map(Number);
@@ -314,7 +302,6 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   if (!Array.isArray(marks)) marks = [];
   marks = marks
     .map((m, i) => {
-      // A short guidance text for the reviewers, beside the criterion in the review window (markGuide_<i> from the form).
       const guide = String(body[`markGuide_${i}`] ?? m?.guide ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
       return {
         name: String(m?.name || '').trim().slice(0, 60),
@@ -372,7 +359,6 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
 
 export const defaultSettings = (type: string): Loose => eventContext.defaultSettings(type);
 
-// Form values for an existing event (dates in the event's own timezone).
 export function toForm(contest: Loose, settings: Loose | null): Loose {
   const form: Loose = {
     type: contest.type,

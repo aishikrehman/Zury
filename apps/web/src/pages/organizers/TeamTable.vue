@@ -24,7 +24,6 @@ const canAdd = (mine: any[]) => addable.value.filter(([k]) => !mine.some((x) => 
 const swap = (mine: any[]) => !!props.single && mine.some((x) => R.value[x.key] && !R.value[x.key][4]);
 const me = computed(() => shell.user);
 
-// The username field suggests Wikimedia users as one types.
 const who = ref('');
 const found = ref<string[]>([]);
 let timer = 0;

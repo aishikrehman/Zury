@@ -1,5 +1,3 @@
-// One month of events for the calendar (?month=2026-11), on the home page and the dashboard
-//. Each event comes with its address and its project's colour.
 import { prisma } from '@zury/db';
 import { eventProject } from '../../eventLook';
 
@@ -15,7 +13,6 @@ function monthOf(query: unknown) {
 export interface CalEvent { id: number; title: string; startDate: Date; endDate: Date; href: string; color: string }
 export interface Cal { year: number; month: number; events: CalEvent[] }
 
-/** `where` narrows the events, e.g. to the public ones or those a person takes part in. */
 export async function month(query?: unknown, where: Loose = {}): Promise<Cal> {
   const { year, month: mon } = monthOf(query);
   const monthStart = new Date(Date.UTC(year, mon, 1));

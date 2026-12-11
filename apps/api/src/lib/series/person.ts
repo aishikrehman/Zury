@@ -1,5 +1,3 @@
-// One person's work across a series or an edition: per event their entries, how they were decided, words,
-// rank and the reviews they gave.
 import { prisma } from '@zury/db';
 import { eventContext, participation } from '@zury/core';
 import { leaderboard } from '../event-public/leaderboard';
@@ -43,9 +41,6 @@ export async function inEvent({ contest, settings, person, showNotes }: { contes
   };
 }
 
-// What the event itself keeps back from this viewer: anonymous or blind entrants before the results (unless it is
-// oneself), how entries fare while hidden until results, the rank before the results are open, and reviewers'
-// counts unless the event shows its reviewers to anyone.
 function hideWhatTheEventHides(s: Loose, c: Loose, st: Loose, self: boolean) {
   const open = eventContext.resultsOpen(c, st);
   if (!open) s.rank = null;
@@ -62,7 +57,6 @@ function hideWhatTheEventHides(s: Loose, c: Loose, st: Loose, self: boolean) {
   if (!self && rules.stats !== 'anyone') s.reviews = { accept: 0, reject: 0 };
 }
 
-/** The person's events in the series (or the edition), each summed, and the totals; null when there is nothing. */
 export async function personAcross({ series, edition, username, viewer }: { series: Loose; edition: Loose | null; username: string; viewer: Loose | null; lang?: string }) {
   const person = await findPerson(username);
   if (!person) return null;

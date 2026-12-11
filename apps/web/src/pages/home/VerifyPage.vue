@@ -17,7 +17,6 @@ setTitle('Check a certificate');
 
 watch(() => route.fullPath, async () => {
   if (!route.path.startsWith('/verify')) return;
-  // An old ?id= link: on to the readable address.
   if (route.query.id) { router.replace('/verify/' + encodeURIComponent(String(route.query.id).trim())); return; }
   const id = route.params.id ? String(route.params.id) : '';
   result.value = id ? await api(`/api/verify/${encodeURIComponent(id)}`) : null;

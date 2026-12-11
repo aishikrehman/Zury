@@ -1,4 +1,3 @@
-// The note at the corner after an action, without a new page.
 import { ref } from 'vue';
 
 export type ToastKind = 'success' | 'warn' | 'error';

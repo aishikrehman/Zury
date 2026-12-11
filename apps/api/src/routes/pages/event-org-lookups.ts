@@ -1,6 +1,3 @@
-// The searchable pickers of the organizer forms (event settings, assignments): wikis by language,
-// namespaces, languages, Wikimedia accounts, organizing communities and series, at the addresses (/api/users…) and under
-// /api/org-lookup/…. (/api/address is series.ts's.) Read-only: namespaces are kept in memory, not written back.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { wikiApi, permission, organizers } from '@zury/core';
@@ -16,7 +13,6 @@ const FAMILY_NAMES: Record<string, string> = {
 const LANGUAGE_FAMILIES = Object.keys(FAMILY_NAMES).filter((f) => f !== 'wikimedia');
 const FIRST = ['commonswiki', 'wikidatawiki', 'metawiki', 'specieswiki', 'mediawikiwiki', 'wikifunctionswiki', 'incubatorwiki', 'sourceswiki'];
 const MULTI_KEEP = [...FIRST, 'outreachwiki'];
-// Wikis an event can be held on: no chapter, test, fundraising or login wikis.
 const eventWiki = (w: { value: string }) => !/wikimedia$|^test|^(donate|thankyou|nostalgia|login|vote|labs|foundation|wikimania|abstract)wiki$|^beta/.test(w.value);
 const LANGUAGE_ALIASES: Record<string, string> = { bengali: 'bn', farsi: 'fa', persian: 'fa', burmese: 'my', myanmar: 'my', oriya: 'or', panjabi: 'pa', sinhalese: 'si', castilian: 'es', filipino: 'tl', chinese: 'zh', mandarin: 'zh', hebrew: 'he', bahasa: 'id', malay: 'ms', assamese: 'as', nepalese: 'ne' };
 const q = (v: unknown) => (typeof v === 'string' ? v.slice(0, 100) : '');
@@ -42,13 +38,11 @@ type Req = FastifyRequest<{ Params: Loose; Querystring: Loose }>;
 type Handler = (req: Req, reply: FastifyReply) => Promise<unknown>;
 
 export default async function orgLookupRoutes(app: FastifyInstance) {
-  // Each lookup answers at its own address (/api/users…) and under /api/org-lookup/… (the event forms').
   const both = (path: string, handler: Handler) => {
     app.get<{ Params: Loose; Querystring: Loose }>(`/org-lookup${path}`, handler);
     app.get<{ Params: Loose; Querystring: Loose }>(path, handler);
   };
 
-  // Projects (Wikipedia, Wiktionary…) with their number of wikis; "special" for Commons, Wikidata and the like.
   both('/projects', async () => {
     const rows = await prisma.wikiSite.groupBy({ by: ['family'], where: { private: false, closed: false }, _count: { _all: true } });
     const special = rows.filter((r) => !LANGUAGE_FAMILIES.includes(r.family)).reduce((n, r) => n + r._count._all, 0);
@@ -60,7 +54,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     ];
   });
 
-  // Wikis by name, or a project's wikis listed by language ("Bangla · বাংলা"); ?db=bnwiki answers its project.
   both('/wikis', async (req) => {
     if (typeof req.query.db === 'string') {
       const w = await prisma.wikiSite.findUnique({ where: { dbname: req.query.db.slice(0, 64) }, select: { family: true } });
@@ -91,7 +84,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
       const lang = l ? { name: l.name || w.lang, localName: l.localName && l.localName !== l.name ? l.localName : '' } : null;
       return {
         value: w.dbname,
-        // Within a project, the language is what tells wikis apart.
         text: lang ? lang.name : w.name || w.dbname,
         localName: lang ? lang.localName : w.localName && !(w.name || '').includes(w.localName) ? w.localName : '',
         name: w.name, url: w.url, lang: w.lang,
@@ -99,11 +91,9 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     });
   });
 
-  // How far a Fountain or Feather import is: { done, total }, or null when none is running.
   both('/feather-progress', async (req) => progressOf('feather', String(req.query.code || '').trim()));
   both('/fountain-progress', async (req) => progressOf('fountain', String(req.query.code || '').trim()));
 
-  // Wiki picker, step 1: languages with wikis (and "special" for Commons, Wikidata…).
   both('/wiki-languages', async () => {
     const rows = await prisma.wikiSite.groupBy({ by: ['lang', 'family'], where: { private: false, closed: false }, _count: { _all: true } });
     const counts = new Map<string, number>();
@@ -119,7 +109,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     ];
   });
 
-  // Step 2: that language's wikis ("Wikisource · উইকিসংকলন").
   both('/wiki-languages/:code', async (req) => {
     const code = req.params.code.slice(0, 30);
     const where = code === 'special' ? { family: { notIn: LANGUAGE_FAMILIES } } : { lang: code, family: { in: LANGUAGE_FAMILIES } };
@@ -137,7 +126,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     return code === 'special' ? list.filter((w) => MULTI_KEEP.includes(w.value)) : list;
   });
 
-  // Which language group a wiki is in, for pre-filled forms.
   both('/wiki-of', async (req) => {
     const w = await prisma.wikiSite.findUnique({ where: { dbname: String(req.query.db || '').slice(0, 64) }, select: { family: true, lang: true } });
     return { language: !w ? null : LANGUAGE_FAMILIES.includes(w.family) && w.lang ? w.lang : 'special' };
@@ -165,7 +153,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     return rows.map((l) => ({ value: l.code, text: l.localName && l.localName !== l.name ? `${l.name} · ${l.localName}` : l.name, local: l.localName || l.name, code: l.code }));
   });
 
-  // Global Wikimedia accounts starting with the typed text.
   both('/users', async (req, reply) => {
     await requireAuth(req, reply);
     const term = q(req.query.q).replace(/_/g, ' ').trim();
@@ -179,7 +166,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     }
   });
 
-  // Organizing communities: ones used by earlier events, and Wikimedia affiliates with their own wiki.
   both('/communities', async (req) => {
     const term = q(req.query.q).trim();
     const [used, affiliates] = await Promise.all([
@@ -192,7 +178,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
     return [...names.values()].sort((x, y) => x.text.localeCompare(y.text));
   });
 
-  // "Part of": series with their editions, so the form can suggest the next one and link the previous one.
   both('/series', async (req) => {
     const term = q(req.query.q).trim();
     const rows = await prisma.eventSeries.findMany({
@@ -201,7 +186,6 @@ export default async function orgLookupRoutes(app: FastifyInstance) {
       where: { deletedAt: null, ...(term ? { OR: [{ slug: { contains: term.toLowerCase() } }, { title: { contains: term } }] } : {}) },
       include: { editionRecords: { where: { deletedAt: null }, orderBy: [{ year: 'desc' }, { slug: 'desc' }], take: 30, select: { slug: true, title: true, organizingCommunity: true, events: { where: { deletedAt: null }, select: { id: true }, take: 1 } } } },
     });
-    // Private and draft series only for those who run them.
     const who: events.Who = { user: req.user as Loose | null, permissions: permission.globalPermissions(req.subject) };
     const open = (r: Loose) => r.visibility === 'public' && r.status !== 'draft';
     const ok = await Promise.all(rows.map((r) => (open(r) ? true : events.canRunSeries(who, r.id))));

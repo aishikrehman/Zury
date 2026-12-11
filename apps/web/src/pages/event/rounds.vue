@@ -13,7 +13,7 @@ import { submitter, apiFor } from '@/components/event/orgPost';
 const props = defineProps<{ event: Record<string, any> }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const d = ref<any | null>(null);
-const list = (x: unknown) => (x || []) as any[]; // typed for v-for (numbered from 0)
+const list = (x: unknown) => (x || []) as any[];
 const gen = ref(0);
 const failed = ref('');
 const base = props.event.base as string;
@@ -25,7 +25,6 @@ const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const overdue = (due: string) => new Date(due + 'T23:59:59Z') < new Date();
 const jurorNames = (ids: number[]) => d.value.jury.filter((j: any) => ids.includes(j.id)).map((j: any) => j.username).join(', ');
 const advanceText = (r: any) => (r.advance === 'accepted' ? t('All accepted entries') : r.advance === 'score' ? t('Score at least {n}').replace('{n}', r.minScore) : t('Top {n}').replace('{n}', r.top));
-// Which level of the cut the next round's rule falls on.
 const cutOn = (fg: any, l: any) => (fg.next.advance === 'score' ? l.score === fg.next.minScore : l.count >= fg.next.top && fg.cut.find((x: any) => x.count >= fg.next.top) === l);
 const csvHref = (file: string, n: number) => `${base}/rounds/${file}?round=${n}`;
 
@@ -34,7 +33,6 @@ async function load() {
 }
 const onSubmit = submitter(() => props.event as any, () => load());
 const router = useRouter();
-// Only photo events have rounds: elsewhere the address leads back to the event (as on the old site).
 onMounted(() => {
   if (!['photo', 'photowalk'].includes(props.event.contest.type)) { void router.replace(base); return; }
   setTitle(`${t('Rounds')} — ${props.event.contest.title}`);
@@ -157,6 +155,5 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* A fieldset is as wide as its content unless told otherwise: let the row scroll inside the card instead of widening the page. */
-fieldset.z-round-row { min-width: 0; position: relative; } /* and holds its hidden labels (position: absolute) inside */
+fieldset.z-round-row { min-width: 0; position: relative; }
 </style>

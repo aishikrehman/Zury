@@ -1,6 +1,3 @@
-// Helpers: how an event is tied to Feather or Fountain (evSync,
-// evSrcBadge, evSrcMark, srcKinds), the filter bar's data on each event (lfEv, lfEvFields), labels of
-// statuses and types, and number and digit formatting.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { text } from '@/lib/shell';
 import { escapeHtml as h } from '@/lib/html';
@@ -25,13 +22,11 @@ export const CONTEST_STATUSES: Record<string, { label: string; badge: string }> 
 export const STATUS_GROUPS: Record<string, string[]> = { active: ['active', 'submission_closed', 'under_review'], upcoming: ['published', 'upcoming'], completed: ['completed', 'archived'] };
 export const PROJECT_LABELS: Record<string, string> = { wikipedia: 'Wikipedia', commons: 'Commons', wikidata: 'Wikidata', wikisource: 'Wikisource', wiktionary: 'Wiktionary', wikibooks: 'Wikibooks', wikiquote: 'Wikiquote', wikivoyage: 'Wikivoyage', wikinews: 'Wikinews', wikiversity: 'Wikiversity', wikimedia: 'Wikimedia' };
 export const statusOf = (s: string) => CONTEST_STATUSES[s] || { label: s, badge: 'secondary' };
-/** The badge colour in lists: dark and light show as secondary. */
 export const badgeOf = (s: string) => { const b = statusOf(s).badge; return b === 'dark' || b === 'light' ? 'secondary' : b; };
 
 export const NIB = '<svg class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z"/><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z"/><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6"/><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4"/></svg>';
 export const srcKinds = (): [string, string, string][] => [['all', '<i class="ti ti-list"></i>', 'All'], ['umbrella', '<i class="ti ti-feather"></i>', 'Feather bundle'], ['feather', '<i class="ti ti-feather"></i>', 'Feather'], ['fountain', NIB, 'Fountain'], ['track', '<i class="ti ti-radar"></i>', 'Tracked'], ['zury', '<i class="ti ti-sparkles"></i>', 'Made in Zury']];
 
-/** How an event is tied to Feather or Fountain: brought by an umbrella, synced, only tracked, or made in Zury. */
 export function evSync(c: Any): { kind: string; site: string; on: boolean } {
   const ws = (c && c.wikis) || [];
   for (const site of ['feather', 'fountain']) {
@@ -58,7 +53,6 @@ export function evSrcMark(c: Any, only: string | null, label: string | null = nu
   return one('feather', 'Feather') + one('fountain', 'Fountain');
 }
 
-/** One joined pill: the site's mark, then how the event is tied to it. zury: also for events made here. */
 export function evSrcBadge(c: Any, zury = false): string {
   const sy = evSync(c);
   if (sy.kind === 'zury') return zury ? `<span class="z-srcb is-zury"><span class="z-srcb-k"><i class="ti ti-sparkles"></i>${h(t('Made in Zury'))}</span></span>` : '';
@@ -67,7 +61,6 @@ export function evSrcBadge(c: Any, zury = false): string {
   return `<span class="z-srcb" title="${h(t('Tracked only'))}">${evSrcMark(only, sy.site)}<span class="z-srcb-k is-${sy.kind}"><i class="ti ti-radar"></i>${h(t('Tracked'))}</span></span>`;
 }
 
-/** The filter bar's data on one event: data-lf-* attributes (as an object for v-bind). */
 export function lfEv(c: Any, wikiName: (db: string) => string): Record<string, string | number> {
   const status = Object.keys(STATUS_GROUPS).find((k) => STATUS_GROUPS[k].includes(c.status)) || c.status || '';
   const ws: string[] = (c.wikis || []).map((w: Any) => w.wiki).filter(Boolean);
@@ -80,7 +73,6 @@ export function lfEv(c: Any, wikiName: (db: string) => string): Record<string, s
 }
 
 export interface LfField { key: string; icon: string; label: string; all: string; opts: [string, string][] }
-/** The filter bar's choices: only those the list actually has. */
 export function lfEvFields(list: Any[], wikiName: (db: string) => string): LfField[] {
   const count = (f: (c: Any) => unknown) => { const m = new Map<string, number>(); for (const c of list) for (const v of ([] as unknown[]).concat(f(c))) if (v) m.set(String(v), (m.get(String(v)) || 0) + 1); return m; };
   const wikisOf = (c: Any) => { const ws = (c.wikis || []).map((w: Any) => w.wiki).filter(Boolean); return ws.length ? ws : [c.primaryWiki]; };
@@ -96,14 +88,12 @@ export function lfEvFields(list: Any[], wikiName: (db: string) => string): LfFie
   return f.filter((x) => x.opts.length > 1);
 }
 
-/** Lists as cards or as a table: one choice for every list, kept on this device. */
 export function asTable(): boolean {
   const m = document.cookie.match(/(?:^|;\s*)zury_view=(\w+)/) || document.cookie.match(/(?:^|;\s*)zury_ed_view=(\w+)/);
   return !!m && m[1] === 'table';
 }
 export function setView(v: 'cards' | 'table') { document.cookie = `zury_view=${v}; path=/; max-age=31536000; samesite=lax`; }
 
-/** The organizer page address of a group's name (organizerService.slugOf). */
 export const orgHref = (name: string) => '/organizers/' + encodeURIComponent(String(name).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 120));
 export const userPath = (name: string) => '/users/' + encodeURIComponent(name);
 export const nameInPath = (name: string) => String(name || '').trim().replace(/ /g, '_').replace(/[%?#/&+\\]/g, (c) => encodeURIComponent(c));

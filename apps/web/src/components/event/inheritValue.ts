@@ -1,5 +1,3 @@
-// A series' or edition's setting value in a few words: yes/no, a number, a date (wall time), or a list (marks, rounds, prizes,
-// hashtags…) by its items' names. Used by the series' settings and the event's "From the series" card.
 type T = (s: string, v?: Record<string, unknown>) => string;
 
 const item = (x: unknown): string => {

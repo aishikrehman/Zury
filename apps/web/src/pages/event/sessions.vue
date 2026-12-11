@@ -20,19 +20,16 @@ const tn = (one: string, other: string, n: number) => text.value.tn(one, other, 
 const base = props.event.base as string;
 const fdt = (x: unknown) => text.value.formatDateTime(x, d.value ? d.value.tz : undefined);
 
-// What follows /sessions: '' (the list), a session's number, or 'certificate'.
 const rest = String(props.event.page || route.path.slice(base.length)).split('?')[0].replace(/^\/+|\/+$/g, '').split('/')[1] || '';
 const d = ref<any | null>(null);
 const gen = ref(0);
 const failed = ref('');
-// Sessions are an activity's: elsewhere (or a session that is not there) the page is not found, as on the old site.
 const missing = ref(false);
 
 const statusColor: Record<string, string> = { planned: 'secondary', open: 'green', held: 'blue', cancelled: 'red' };
 const mineLabel: Record<string, [string, string]> = { registered: ['green', "You're registered"], waitlisted: ['yellow', 'On the waiting list'], attended: ['blue', 'You attended'], absent: ['secondary', 'Marked absent'], cancelled: ['secondary', 'Cancelled'] };
 const attColor: Record<string, string> = { registered: 'green', waitlisted: 'yellow', attended: 'blue', absent: 'secondary', cancelled: 'secondary' };
 
-// The list.
 const upcoming = computed(() => (d.value && d.value.sessions ? d.value.sessions.filter((s: any) => s.status !== 'held' && s.status !== 'cancelled') : []));
 const past = computed(() => (d.value && d.value.sessions ? d.value.sessions.filter((s: any) => s.status === 'held' || s.status === 'cancelled') : []));
 const groups = computed(() => [['Upcoming', upcoming.value], ['Past', past.value]].filter(([h, list]) => h !== 'Past' || (list as any[]).length) as [string, any[]][]);
@@ -40,7 +37,6 @@ const me = computed(() => (d.value && d.value.summary && shell.user ? d.value.su
 const v = (k: string) => (d.value.form[k] == null ? '' : d.value.form[k]);
 const err = (k: string) => (d.value.errors && d.value.errors[k]) || '';
 
-// One session.
 const active = computed(() => (d.value && d.value.session ? d.value.session.attendances.filter((a: any) => a.status !== 'cancelled') : []));
 const canRegister = computed(() => !!d.value && !!d.value.session && ['planned', 'open'].includes(d.value.session.status) && new Date(d.value.session.startsAt) > new Date());
 
@@ -54,7 +50,6 @@ async function load() {
     else failed.value = e instanceof ApiError ? e.message : 'Could not load.';
   }
 }
-// A new session with problems comes back with the form as sent; anything else reads the page again.
 const onSubmit = submitter(() => props.event as any, (r: any) => {
   if (r && r.page) { d.value = r.page; gen.value += 1; return; }
   return load();
@@ -75,7 +70,6 @@ onMounted(() => {
   <div v-else class="page-body"><div class="container-xl" @submit="onSubmit">
   <div v-if="failed" class="alert alert-danger">{{ t(failed) }}</div>
 
-  <!-- The list -->
   <div v-if="d && d.sessions" class="row row-cards">
     <div class="col-lg-8">
       <template v-for="[heading, list] in groups" :key="heading">
@@ -151,7 +145,6 @@ onMounted(() => {
     </div>
   </div>
 
-  <!-- One session -->
   <div v-else-if="d && d.session" class="row row-cards">
     <div class="col-lg-8">
       <div class="card mb-3">

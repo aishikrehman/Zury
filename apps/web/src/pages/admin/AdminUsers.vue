@@ -24,7 +24,6 @@ const heads = computed(() => {
     return [key, { on, href: qs({ sort: sort === key ? '-' + key : key, page: '' }), arrow: sort.startsWith('-') ? 'up' : 'down' }];
   }));
 });
-// The roles shown (partials/accessSummary, compact): Superuser already includes the administrator.
 const summary = (row: any) => {
   const keys = row.roles.filter((k: string) => !(row.roles.includes('superuser') && k === 'platform-admin'));
   const wikis = (role: any) => { const w = role.scope === 'wiki' ? row.adminWikis.map(wikiLocal) : []; return w.length > 1 ? tn('{n} wiki', '{n} wikis', w.length) : w[0] || ''; };

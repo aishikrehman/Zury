@@ -1,5 +1,3 @@
-// Where a wiki's language is mostly spoken, roughly (latitude, longitude), to put it on the home page's map.
-// Wikis for every language (Commons, Wikidata, Meta) have no place.
 const PLACES: Record<string, [number, number]> = {
   bn: [23.7, 90.4], en: [51.5, -0.1], hi: [28.6, 77.2], ur: [30.4, 69.3], sd: [25.4, 68.4], pa: [31.1, 75.3], pnb: [31.5, 74.3],
   as: [26.2, 92.9], or: [20.9, 85.1], ta: [11.1, 78.7], te: [17.4, 78.5], ml: [10.5, 76.2], kn: [12.9, 77.6], mr: [19.1, 73], gu: [22.3, 71.2],
@@ -14,7 +12,6 @@ const PLACES: Record<string, [number, number]> = {
 const SUFFIX = /(wiki|wiktionary|wikisource|wikibooks|wikiquote|wikivoyage|wikinews|wikiversity)$/;
 const GLOBAL = new Set(['commonswiki', 'wikidatawiki', 'metawiki', 'specieswiki', 'mediawikiwiki', 'incubatorwiki', 'outreachwiki', 'wikifunctionswiki']);
 
-/** { x, y } as percentages of an equirectangular map, or null. */
 export function placeOf(dbname: string | null | undefined): { x: number; y: number } | null {
   if (!dbname || GLOBAL.has(dbname)) return null;
   const code = dbname.replace(SUFFIX, '').replace(/_/g, '-');

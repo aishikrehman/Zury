@@ -1,5 +1,3 @@
-// Push notifications on this device: the server's public key, then
-// the device's subscription. Loading this file also hands the bell's notify() its push sender.
 import type { FastifyInstance } from 'fastify';
 import { notification } from '@zury/core';
 import { requireAuth } from '../../auth';

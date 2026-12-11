@@ -7,7 +7,6 @@ import { t, fmt } from './kit';
 
 const props = withDefaults(defineProps<{ tab: string; pendingCount?: number | null }>(), { pendingCount: null });
 type Tab = [key: string, href: string, icon: string, label: string];
-// In the order of the day's work: the overview with what to decide, the events, the people, then the site itself.
 const tabs = computed<Tab[]>(() => [
   ['approvals', '/admin', 'chart-bar', t('Overview')],
   ['events', '/admin/events', 'calendar-event', t('All events')],

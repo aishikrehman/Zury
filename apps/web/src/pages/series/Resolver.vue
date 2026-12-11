@@ -23,7 +23,6 @@ const route = useRoute();
 const router = useRouter();
 const v = ref<any>(null);
 const missing = ref(false);
-// A new key each time the data comes: the page is drawn afresh (scripts that changed its parts, pickers and the like, run again).
 const gen = ref(0);
 
 function titleOf(x: any) {
@@ -34,7 +33,6 @@ function titleOf(x: any) {
   return '';
 }
 
-/** Reads the page's data; quiet: after a change on the page, the page stays as it is meanwhile. */
 async function load(quiet = false) {
   try {
     const x = await stubborn(() => api<any>(`/api/series-resolve?path=${encodeURIComponent(route.fullPath.split('#')[0])}`));
@@ -49,7 +47,6 @@ async function load(quiet = false) {
     throw e;
   }
 }
-// The same page shown for another address (links within /series): read again.
 watch(() => route.path, () => { void load(); }, { immediate: true });
 </script>
 

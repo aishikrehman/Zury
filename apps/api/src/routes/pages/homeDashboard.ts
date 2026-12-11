@@ -1,4 +1,3 @@
-// The dashboard.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { wikiApi } from '@zury/core';
@@ -15,7 +14,6 @@ export default async function homeDashboardRoutes(app: FastifyInstance) {
     reply.header('Cache-Control', 'no-store');
     const data = await dashboard(req, req.query, pendingFor);
     const wikiLocal = await wikiLocalFor(languageFor(req));
-    // Wiki names in the page's language, ready.
     const names: Record<string, string> = {};
     const name = (w: string | null | undefined) => { if (w && !(w in names)) names[w] = wikiLocal(w); };
     data.running.forEach((r) => name(r.contest.primaryWiki));
@@ -25,8 +23,6 @@ export default async function homeDashboardRoutes(app: FastifyInstance) {
     return { ...data, wikiNames: names };
   });
 
-  // Improvement hints: quick checks on one's latest accepted articles (sources, categories, links, the wiki's
-  // own lint errors), asked for by the dashboard after the page has loaded.
   app.get('/dashboard/hints.json', { preHandler: requireAuth, config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req) => {
     const subs = await prisma.submission.findMany({
       where: { participantId: req.user!.id, status: 'approved', entryType: 'article', contest: { deletedAt: null } },
@@ -53,7 +49,6 @@ export default async function homeDashboardRoutes(app: FastifyInstance) {
     return { items: out };
   });
 
-  // My goal: accepted words and/or articles, in a year, a month or in all. Empty clears it.
   app.post<{ Body: Loose }>('/account/goal', { preHandler: requireAuth }, async (req) => {
     const body = req.body || {};
     const u = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { uiPrefs: true } });

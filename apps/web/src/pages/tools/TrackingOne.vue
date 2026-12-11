@@ -57,14 +57,12 @@ const V = computed(() => {
   return { tracker, data, isFe, isD, isF, dashUrl, name, start, end, state, st, stc: st ? (st.badge === 'dark' ? 'secondary' : st.badge) : '', tE, now, link, tabs, cw: r.trackers.filter((x: any) => x.kind === 'campwiz' || !['fountain', 'feather', 'dashboard'].includes(x.kind)) };
 });
 
-// Asked first (asked here: the site-wide question would come after this handler).
 async function stop() {
   if (!(await zDialog.confirm(t('Stop tracking this?'), { danger: true }))) return;
   const r = await api(`/api/tools/tracking/${V.value.tracker.id}/remove`, { method: 'POST', body: {} });
   if (r.success) say('success', t(r.success.text));
   void router.push('/tools/tracking');
 }
-// The campaign's own address for a CampWiz tracker (the trackers partial's link).
 const cwLink = (tr: any) => (/^https?:/.test(tr.code) ? tr.code : (tr.code ? 'https://campwiz.toolforge.org/campaign/' + encodeURIComponent(tr.code) : 'https://commons.wikimedia.org/wiki/Category:' + encodeURIComponent((tr.category || '').replace(/ /g, '_'))));
 const cwName = (tr: any) => { const x = tr.data || {}; return (x.info && x.info.name) || x.category || tr.code; };
 </script>

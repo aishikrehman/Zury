@@ -1,6 +1,3 @@
-// An event's end report: its numbers, a day-by-day chart, the winners
-// (once results are open) and the wikis; as a page to print or save as PDF, as wikitext to copy, or put on a wiki
-// page by an organizer with their own login.
 import { prisma, Prisma } from '@zury/db';
 import { eventContext, config } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -10,7 +7,6 @@ import { eventStats, statsPrivacy } from './stats';
 import { leaderboard } from './leaderboard';
 import { publishedBoard } from './resultsCopy';
 
-// The biggest accepted entries (up to 8), each with its picture from the wiki when it has one.
 async function pictures(contestIds: number[]) {
   const rows: Loose[] = await prisma.submission.findMany({
     where: { contestId: { in: contestIds }, status: 'approved' },
@@ -27,7 +23,7 @@ async function pictures(contestIds: number[]) {
       const norm = new Map<string, string>([...(out.query.normalized || []), ...(out.query.redirects || [])].map((n: Loose) => [n.from, n.to]));
       const thumbs = new Map<string, string>((out.query.pages || []).filter((p: Loose) => p.thumbnail).map((p: Loose) => [p.title, p.thumbnail.source]));
       list.forEach((r) => { const t = norm.get(r.title) || r.title; r.thumb = thumbs.get(norm.get(t) || t) || null; });
-    } catch { /* no pictures from this wiki now */ }
+    } catch {}
   }));
   return rows.map((r) => ({ title: r.title, url: r.url, wiki: r.wiki, words: r.wordCount || 0, by: r.participant ? r.participant.username : '', thumb: r.thumb && /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(r.thumb) ? r.thumb.split('?')[0] : null }));
 }
@@ -42,7 +38,6 @@ async function byWiki(contestIds: number[]) {
   return rows.map((r) => ({ wiki: r.wiki as string, entries: Number(r.entries), approved: Number(r.approved), participants: Number(r.participants) }));
 }
 
-/** Same rule as the statistics page. */
 export const canSeeReport = (c: EventContext) => !!c.settings.publicStatisticsEnabled || c.permissions.has('viewStatistics');
 
 export async function gather(c: EventContext) {
@@ -86,7 +81,6 @@ const dateEn = (d: unknown, timeZone = 'UTC') => {
   try { return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone }).format(new Date(d as string)); } catch { return new Date(d as string).toISOString().slice(0, 10); }
 };
 
-// The report as wikitext (plain tables, no local templates).
 export function wikitext(r: Loose, { t, site, base }: { t: (s: string, v?: Loose) => string; site: string; base: string }) {
   const n = (x: unknown) => Number(x || 0).toLocaleString('en');
   const lines: string[] = [];

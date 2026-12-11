@@ -1,6 +1,3 @@
-// Advice for the next edition, read from a finished edition's own numbers:
-// weak wikis, who came back, how long reviews took, a late rush, many rejections.
-// Each tip: { icon, tone: 'good' | 'warn', text, params }.
 import { prisma, Prisma } from '@zury/db';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -12,7 +9,6 @@ const median = (xs: number[]): number | null => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** Finished: every event has ended (or the edition is marked so). */
 export function finished(edition: Loose, events: Loose[], now = new Date()): boolean {
   if (['completed', 'archived'].includes(edition.status)) return true;
   if (!events.length) return false;
@@ -24,14 +20,12 @@ export async function forEdition({ ids, wikiRows = [], carry = null }: { ids: nu
   const inIds = Prisma.join(ids.map(Number));
   const tips: Loose[] = [];
 
-  // Wikis far behind the others (by accepted entries), when there are a few to compare.
   if (wikiRows.length >= 3) {
     const mid = median(wikiRows.map((w) => Number(w.approved) || 0)) || 0;
     const weak = wikiRows.filter((w) => w.participants <= 1 || (mid > 0 && w.approved < mid * 0.25));
     if (weak.length && weak.length < wikiRows.length) tips.push({ icon: 'world-off', tone: 'warn', text: 'Weak on {wikis}: find a local organizer or partner there.', params: { wikis: weak.slice(0, 6).map((w) => w.wiki) }, wikis: true });
   }
 
-  // Who came back from the edition before.
   if (carry && carry.before >= 5) {
     const pct = Math.round((carry.back / carry.before) * 100);
     if (pct < 25) tips.push({ icon: 'repeat-off', tone: 'warn', text: 'Only {pct}% of the last edition’s people came back: invite them before it opens.', params: { pct } });
@@ -39,7 +33,6 @@ export async function forEdition({ ids, wikiRows = [], carry = null }: { ids: nu
   }
 
   const [[late], [dec], waits, [left]] = await Promise.all([
-    // A late rush: entries in the last three days of events that ran ten days or more.
     prisma.$queryRaw<Loose[]>`
       SELECT COUNT(*) AS n, COALESCE(SUM(s.submittedAt >= DATE_SUB(c.endDate, INTERVAL 3 DAY)), 0) AS late
       FROM Submission s JOIN Contest c ON c.id = s.contestId
@@ -47,7 +40,6 @@ export async function forEdition({ ids, wikiRows = [], carry = null }: { ids: nu
     prisma.$queryRaw<Loose[]>`
       SELECT COALESCE(SUM(status = 'approved'), 0) AS ok, COALESCE(SUM(status = 'rejected'), 0) AS no
       FROM Submission WHERE contestId IN (${inIds})`,
-    // Hours from an entry to its first review made in Zury.
     prisma.$queryRaw<Loose[]>`
       SELECT TIMESTAMPDIFF(HOUR, s.submittedAt, MIN(r.createdAt)) AS h
       FROM Submission s JOIN Review r ON r.submissionId = s.id AND r.source = ''

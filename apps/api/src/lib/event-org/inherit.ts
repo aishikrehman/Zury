@@ -1,9 +1,3 @@
-// Settings given on a series or an edition for the events below (locked, default or optional): the parts an event's settings page uses.
-// Most keys are ContestSettings columns. Some are stored elsewhere (def.store): "json" a column holding JSON (the whole
-// list or object is the value), "part" one part of a JSON column (extras.prizes, participation.rules), "contest" a date
-// of the event itself (the value is a wall time, "2026-03-01T00:00", read in each event's own time zone).
-// A default the series changes reaches events that have not started at once; a running or finished event gets it as an
-// update to take or refuse (pending: it follows the key, but its value differs).
 import { prisma } from '@zury/db';
 import { audit, lifecycle, time } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -51,7 +45,6 @@ export const KEYS: Record<string, Loose> = {
   ...Object.fromEntries(FEATURE_FIELDS.map(([key, label]) => [key, { label, type: 'bool' }])),
 };
 
-/** Statuses in which an event has not started: a changed default reaches it at once. */
 export const NOT_STARTED = ['draft', 'published', 'upcoming'];
 
 export class InheritError extends Error {}
@@ -65,10 +58,8 @@ const parseAny = (s: unknown, empty: unknown): unknown => {
 };
 export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const plain = (v: unknown): v is Loose => !!v && typeof v === 'object' && !Array.isArray(v);
-/** Does an event's value agree with a rule's? A set of rules (an object) agrees when every rule it names has the same value. */
 export const matches = (own: unknown, rule: unknown) => (plain(rule) && plain(own) ? Object.keys(rule).every((k) => same(own[k], rule[k])) : same(own, rule));
 
-/** A copied edition's date rules move with it by whole years. */
 export function shiftRuleValue(key: string, value: string, years: number): string {
   if (!years || !KEYS[key] || KEYS[key].type !== 'date') return value;
   let v: unknown = null;
@@ -80,10 +71,8 @@ export function shiftRuleValue(key: string, value: string, years: number): strin
 }
 
 const ENDED = ['completed', 'cancelled', 'archived'];
-/** An event that is over: date rules no longer reach it. */
 const isOver = (contest: Loose) => ENDED.includes(contest.status) || (!!contest.endDate && new Date(contest.endDate).getTime() < Date.now());
 
-/** Writes the event's own part (dates), its status following them when it follows its dates. */
 async function writeContest(client: Db, contest: Loose, settings: Loose, patch: Loose): Promise<void> {
   if (!Object.keys(patch).length) return;
   const data: Loose = { ...patch };
@@ -94,10 +83,8 @@ async function writeContest(client: Db, contest: Loose, settings: Loose, patch: 
   await client.contest.update({ where: { id: contest.id }, data });
 }
 
-/** Where a key's value is: { contest, settings } (an event's rows, or a form's parsed parts). */
 type Target = { contest: Loose; settings: Loose };
 
-/** A key's value as rules hold it. */
 export function readKey(key: string, t: Target): unknown {
   const d = KEYS[key];
   if (!d) return undefined;
@@ -111,7 +98,6 @@ export function readKey(key: string, t: Target): unknown {
   return t.settings?.[key];
 }
 
-/** Does this target (a form's parsed parts) carry the key? */
 function hasKey(key: string, t: Target): boolean {
   const d = KEYS[key];
   if (d.store === 'contest') return !!t.contest && key in t.contest;
@@ -119,7 +105,6 @@ function hasKey(key: string, t: Target): boolean {
   return !!t.settings && key in t.settings;
 }
 
-/** Writes a key's value into patch (stored form); base gives what a part or a date needs (the rest of the JSON, the time zone). */
 function writeKey(key: string, value: unknown, patch: Target, base: Target): void {
   const d = KEYS[key];
   if (d.store === 'contest') {
@@ -129,7 +114,6 @@ function writeKey(key: string, value: unknown, patch: Target, base: Target): voi
     patch.settings[key] = JSON.stringify(value ?? d.empty);
   } else if (d.store === 'part') {
     const whole = parse(d.column in patch.settings ? patch.settings[d.column] : base.settings?.[d.column]);
-    // A set of rules lays its values over the event's others; a list replaces the whole list.
     whole[d.part] = plain(value) ? { ...(plain(whole[d.part]) ? whole[d.part] : {}), ...value } : value ?? d.empty;
     patch.settings[d.column] = JSON.stringify(whole);
   } else {
@@ -137,7 +121,6 @@ function writeKey(key: string, value: unknown, patch: Target, base: Target): voi
   }
 }
 
-/** The form fields a locked key greys out on the event's settings page. */
 export const fieldsOf = (key: string): string[] => (KEYS[key] && KEYS[key].fields) || [key];
 
 async function parentsOf(contest: Loose, client: Db = prisma) {
@@ -151,7 +134,6 @@ async function parentsOf(contest: Loose, client: Db = prisma) {
   return { series, edition };
 }
 
-/** For each key with a rule above the event: { value, mode, level, name }. */
 export async function rulesFor(contest: Loose, client: Db = prisma): Promise<Record<string, Loose>> {
   const { series, edition } = await parentsOf(contest, client);
   const levels: Loose[] = [];
@@ -159,7 +141,6 @@ export async function rulesFor(contest: Loose, client: Db = prisma): Promise<Rec
   if (edition) levels.push({ editionId: edition.id });
   if (!levels.length) return {};
   const rows = await client.levelSetting.findMany({ where: { OR: levels } });
-  // Dates are an edition's only: a series-level one (none can be set now) is ignored.
   const at = (level: string) => (key: string, mode: string) => rows.find((r) => r.key === key && r.mode === mode && (level === 'series' ? r.seriesId && !KEYS[key].editionOnly : r.editionId));
   const S = at('series');
   const E = at('edition');
@@ -177,14 +158,8 @@ export async function rulesFor(contest: Loose, client: Db = prisma): Promise<Rec
 
 const builtIn = (key: string, type: string) => readKey(key, { contest: {}, settings: defaultSettings(type) });
 
-/**
- * Brings one event in line with the rules above it. A changed default for an event already under way is not written:
- * it waits as an update (pushed to pendingOut) until the organizers take it (accept: those keys) or keep their own.
- */
 export async function applyToEvent(
   contestId: number,
-  // adopt: true (every key, as when an event moves) or the keys of a rule just made; noDates: a copied event keeps the
-  // dates chosen for it.
   { actorId = null, fresh = false, adopt = false, accept = [], pendingOut, noDates = false }: { actorId?: number | null; fresh?: boolean; adopt?: boolean | string[]; accept?: string[]; pendingOut?: Loose[]; noDates?: boolean } = {},
   client: Db = prisma,
 ): Promise<Loose[]> {
@@ -202,13 +177,11 @@ export async function applyToEvent(
   for (const [key, rule] of Object.entries(rules)) {
     if (rule.mode === 'optional') continue;
     const isDate = KEYS[key].store === 'contest';
-    // Dates never reach an event that is over, nor a copy whose dates were just chosen.
     if (isDate && (over || noDates)) continue;
     const own = readKey(key, cur);
     const isBuiltIn = same(own, builtIn(key, contest.type));
     const adopting = adopt === true || (Array.isArray(adopt) && adopt.includes(key));
     const untouched = adopting && isBuiltIn;
-    // A new event takes a default only where its own value was left empty or as built in (a date typed in the wizard stays).
     if (rule.mode === 'default' && fresh && !empty(own) && !isBuiltIn) continue;
     if (rule.mode === 'default' && !fresh && !untouched && !(key in followed)) continue;
     followed[key] = rule.level;
@@ -234,7 +207,6 @@ export async function applyToEvent(
         const box = d.store === 'contest' ? o.contest : o.settings;
         if (!box) continue;
         if (d.store === 'part') {
-          // A wiki part keeps the whole column (participation, extras): only the locked part goes.
           if (!(d.column in box)) continue;
           const whole = plain(box[d.column]) ? box[d.column] : parse(box[d.column]);
           if (!(d.part in whole)) continue;
@@ -250,10 +222,6 @@ export async function applyToEvent(
   return changes;
 }
 
-/**
- * Before an event saves its own settings: locked keys keep the locked value (reported back). submittedContest is the
- * form's event part (the dates).
- */
 export async function guardUpdate(contest: Loose, current: Loose, submitted: Loose, submittedContest: Loose = {}): Promise<string[]> {
   const rules = await rulesFor(contest);
   const followed = parse(current.followed);
@@ -275,7 +243,6 @@ export async function guardUpdate(contest: Loose, current: Loose, submitted: Loo
   return refused;
 }
 
-/** Take the parent's value (again, or the update waiting) for one key. */
 export async function follow({ actorId, contest, key }: { actorId: number; contest: Loose; key: string }): Promise<void> {
   const rules = await rulesFor(contest);
   if (!rules[key] || rules[key].mode === 'optional') {
@@ -297,7 +264,6 @@ export async function follow({ actorId, contest, key }: { actorId: number; conte
   await applyToEvent(contest.id, { actorId, accept: [key] });
 }
 
-/** Refuse the update waiting for one key: the event's current value becomes its own. */
 export async function keepOwn({ actorId, contest, key }: { actorId: number; contest: Loose; key: string }): Promise<void> {
   const rules = await rulesFor(contest);
   if (!rules[key]) throw new InheritError('Nothing above this event sets that.');
@@ -310,7 +276,6 @@ export async function keepOwn({ actorId, contest, key }: { actorId: number; cont
   await audit.record({ actorId, contestId: contest.id, action: 'settings.keptOwn', entityType: 'Contest', entityId: contest.id, details: { key, kept: readKey(key, { contest, settings: s || {} }), offered: rules[key].value, source: rules[key].name } });
 }
 
-/** What the settings page shows: each key with a rule, whether the event follows it, and whether an update waits. */
 export async function viewFor(contest: Loose, settings: Loose): Promise<Loose[]> {
   const rules = await rulesFor(contest);
   const followed = parse(settings.followed);

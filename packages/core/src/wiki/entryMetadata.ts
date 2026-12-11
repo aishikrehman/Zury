@@ -1,5 +1,3 @@
-// Looks up one entry on its wiki: what kind of page it is, when it was made and by whom, its
-// size and words; for files the picture's details; for Wikidata the entity.
 import * as wikiApi from './api';
 import { pageUrl } from './urls';
 import * as words from './wordCount';
@@ -63,7 +61,6 @@ export interface EntityMeta {
   forms?: number;
 }
 
-/** What Zury keeps about an entry (Submission.metadata). Later steps add their own fields. */
 export interface EntryMetadata {
   exists: boolean;
   wiki: string;
@@ -83,12 +80,10 @@ export interface EntryMetadata {
   sections?: string[];
   headings?: string[];
   entity?: EntityMeta | null;
-  // Set by improvement.annotate() and the services after it.
   kind?: 'new' | 'improved';
   [key: string]: unknown;
 }
 
-// A photo's details for reviewers: uploader, when taken, author, description and camera settings.
 const plain = (v: unknown) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -124,7 +119,6 @@ export function photoDetails(info: any): PhotoDetails {
     description: plain(ext.ImageDescription?.value).slice(0, 600) || null,
     credit: plain(ext.Credit?.value).slice(0, 200) || null,
     nonFree: ext.NonFree ? String(ext.NonFree.value) === 'true' : false,
-    // Where it was taken, when the file says (for the map).
     lat: Number.isFinite(Number(ext.GPSLatitude?.value)) && ext.GPSLatitude?.value !== '' && ext.GPSLatitude ? Math.round(Number(ext.GPSLatitude.value) * 1e5) / 1e5 : null,
     lon: Number.isFinite(Number(ext.GPSLongitude?.value)) && ext.GPSLongitude?.value !== '' && ext.GPSLongitude ? Math.round(Number(ext.GPSLongitude.value) * 1e5) / 1e5 : null,
     camera: Object.values(camera).some((v) => v != null) ? camera : null,
@@ -133,7 +127,6 @@ export function photoDetails(info: any): PhotoDetails {
 
 const safeThumb = (u: unknown): string | null => {
   try {
-    // Commons serves thumbnails from thumb.wikimedia.org now (upload.wikimedia.org before); no tracking query.
     const url = new URL(String(u));
     return ['upload.wikimedia.org', 'thumb.wikimedia.org'].includes(url.hostname) ? url.origin + url.pathname : null;
   } catch {
@@ -143,7 +136,6 @@ const safeThumb = (u: unknown): string | null => {
 
 export const countWords = words.countPlain;
 
-// Wikitext of the page's current revision, for the ztools rule.
 async function currentWikitext(wiki: string, pageId: number): Promise<string | null> {
   const data = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', pageids: String(pageId), rvprop: 'content', rvslots: 'main' });
   return data.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content ?? null;
@@ -173,10 +165,6 @@ async function fetchEntity(id: string, language: string): Promise<EntityMeta | n
   };
 }
 
-/**
- * Looks up one entry. `ref` is { wiki, title } or { wiki, pageId }.
- * Returns normalized metadata with exists=false for missing pages.
- */
 export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pageId?: number }, { language = 'en', wordCountMethod = 'auto' }: { language?: string; wordCountMethod?: string | null } = {}): Promise<EntryMetadata> {
   const { wiki } = ref;
   const props = ['info', 'revisions', 'categories', 'imageinfo'];
@@ -193,7 +181,6 @@ export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pa
     rvprop: 'timestamp|user',
     cllimit: 'max',
     iiprop: 'size|mime|url|timestamp|user|sha1|extmetadata|commonmetadata',
-    // Commons only serves standard thumbnail widths.
     iiurlwidth: '500',
     iiextmetadatafilter: 'LicenseShortName|DateTimeOriginal|Artist|ImageDescription|Credit|NonFree|GPSLatitude|GPSLongitude',
     ...(isWikipedia(wiki) && { explaintext: '1', exlimit: '1' }),
@@ -239,7 +226,6 @@ export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pa
     };
   }
   if (wikisource && page.proofread) {
-    // Who last changed the page, and when: that change set its current level.
     const latest = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', pageids: String(page.pageid), rvlimit: '1', rvprop: 'timestamp|user' });
     const rev = latest.query?.pages?.[0]?.revisions?.[0];
     meta.proofread = {
@@ -250,11 +236,9 @@ export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pa
       lastEditedAt: rev?.timestamp || null,
     };
   }
-  // Wiktionary: the entry's language sections (level-2 headings).
   if (wiki.endsWith('wiktionary') && page.ns === 0) {
     const text = await currentWikitext(wiki, page.pageid).catch(() => null);
     if (text != null) meta.sections = [...text.matchAll(/^==\s*([^=\n]+?)\s*==\s*$/gm)].map((m) => m[1].trim());
-    // Every heading at any level, for the "required sections" rule (ব্যুৎপত্তি, উচ্চারণ …).
     if (text != null) meta.headings = [...text.matchAll(/^={2,6}\s*([^=\n]+?)\s*={2,6}\s*$/gm)].map((m) => m[1].trim());
   }
   if (wiki === 'wikidatawiki' && WIKIDATA_NS[page.ns]) {

@@ -24,7 +24,6 @@ const fmt = (n: unknown) => text.value.formatNumber(n);
 const data = shallowRef<Record<string, any> | null>(null);
 const calendar = shallowRef<any>(null);
 
-// Like GitHub: the home page is for visitors; people signed in start on their dashboard (their home page is /home).
 const away = shell.user && !props.own ? (route.query.home === '1' ? '/home' : '/dashboard') : !shell.user && props.own ? '/' : null;
 if (away) router.replace(away);
 else {
@@ -40,7 +39,6 @@ const allTime = computed(() => (H.value ? [['align-justified', H.value.totals.wo
 const thisMonth = computed(() => (H.value ? [['upload', H.value.month.entries, 'entries', '#3366cc'], ['align-justified', H.value.month.words, 'words accepted', '#339966'], ['users', H.value.month.people, 'contributors', '#990000']] : []));
 const trendMax = computed(() => Math.max(1, ...((data.value?.trend as number[]) || [])));
 const wikiMax = computed(() => (H.value && H.value.wikis.length ? Math.max(...H.value.wikis.map((w: any) => w.entries)) : 1));
-// The bands keep alternating whether or not the communities show.
 const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.length);
 </script>
 

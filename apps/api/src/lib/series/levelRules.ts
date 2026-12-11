@@ -1,5 +1,3 @@
-// Settings a series or an edition gives the events below: locked, default or optional. The keys and how one event takes them are the event settings'
-// (lib/event-org/inherit.ts); here a level sets or removes a rule and the events below are brought in line.
 import { prisma } from '@zury/db';
 import { audit, notification, time } from '@zury/core';
 import { KEYS, InheritError, applyToEvent, readKey } from '../event-org/inherit';
@@ -10,7 +8,6 @@ type Level = { seriesId?: number | null; editionId?: number | null };
 export { KEYS, InheritError };
 const MODES = ['locked', 'default', 'optional'];
 
-/** A stored rule with its value read. */
 export function ruleView(r: Loose) {
   let value: unknown = null;
   try { value = JSON.parse(r.value); } catch { value = r.value; }
@@ -23,12 +20,10 @@ const eventsBelow = (level: Level) => prisma.contest.findMany({
   orderBy: { id: 'desc' },
 });
 
-/** The events below a level, for "take it from an event" (marks, rounds, rules). */
 export async function eventsFor(level: Level) {
   return (await eventsBelow(level)).map((e) => ({ id: e.id, title: e.title }));
 }
 
-// One item of a list setting, or null when it is not one.
 const ITEM: Record<string, (s: string) => unknown> = {
   ns: (s) => (/^\d{1,4}$/.test(s) ? Number(s) : null),
   tag: (s) => { const x = s.replace(/^#+/, ''); return /^[\p{L}\p{M}\p{N}_-]{2,50}$/u.test(x) ? x : null; },
@@ -47,7 +42,6 @@ async function readValue(key: string, raw: unknown, level: Level): Promise<unkno
   }
   if (def.type === 'date') {
     if (!v) return null;
-    // 2026-02-30 and the like are refused (they would read as no date and clear the events').
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) || !time.zonedLocalToUtc(v.slice(0, 16), 'UTC')) throw new InheritError('Enter a valid date and time.');
     return v.slice(0, 16);
   }
@@ -61,7 +55,6 @@ async function readValue(key: string, raw: unknown, level: Level): Promise<unkno
     return list;
   }
   if (def.type === 'copy') {
-    // The whole value (a list or a set of rules) taken from one event below.
     const id = Number(v);
     if (!(await eventsBelow(level)).some((e) => e.id === id)) throw new InheritError('Choose an event below.');
     const c = await prisma.contest.findUnique({ where: { id }, include: { settings: true } });
@@ -74,7 +67,6 @@ async function readValue(key: string, raw: unknown, level: Level): Promise<unkno
   return n;
 }
 
-// The organizers of events that now have an update waiting are told once per change.
 async function tellOrganizers(pending: Loose[], source: string) {
   const ids = [...new Set(pending.map((p) => p.contestId as number))];
   if (!ids.length) return;
@@ -88,7 +80,6 @@ async function tellOrganizers(pending: Loose[], source: string) {
   }
 }
 
-/** level: { seriesId } or { editionId }. */
 export async function setRule({ actorId, level, key, value, mode }: { actorId: number; level: Level; key: string; value: unknown; mode: string }) {
   if (!KEYS[key]) throw new InheritError('Choose a setting.');
   if (!MODES.includes(mode)) throw new InheritError('Choose how it applies.');
@@ -100,9 +91,6 @@ export async function setRule({ actorId, level, key, value, mode }: { actorId: n
   const data = { value: JSON.stringify(v), mode, updatedById: actorId };
   if (old) await prisma.levelSetting.update({ where: { id: old.id }, data });
   else await prisma.levelSetting.create({ data: { ...where, ...data } });
-  // A new or newly locked rule reaches events that had no say yet; for a changed default only events still
-  // following it move, and of those only events not yet under way: the others get it as an update to take or refuse.
-  // Events with their own value keep it.
   const events = await eventsBelow(level);
   let changed = 0;
   const pending: Loose[] = [];

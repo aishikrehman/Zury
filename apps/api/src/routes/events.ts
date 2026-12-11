@@ -1,4 +1,3 @@
-// An event's context for its pages: by id (/api/events/12?wiki=bn) or by address (/api/resolve?path=/wam/2026/bn/config).
 import type { FastifyInstance } from 'fastify';
 import { byId, resolve, publicView } from '../event';
 import { HttpError } from '../auth';

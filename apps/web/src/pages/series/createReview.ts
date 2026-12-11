@@ -1,10 +1,7 @@
-// The new-event form's last step: everything filled in, step by step, with a link back to each step
-//. The steps themselves are orgFormScripts' initWizard.
 import { text } from '@/lib/shell';
 
 const zt = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 
-// The field's label: the nearest column that has one (pickers move the label's "for").
 function fieldLabel(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
   const col = el.closest('[class*="col-"]:has(> .form-label)');
   const label = col?.querySelector(':scope > .form-label') || el.closest('.z-set-row')?.querySelector('.z-set-label') || el.closest('.z-feat')?.querySelector('.z-feat-txt b');
@@ -27,7 +24,6 @@ export function buildReview(root: ParentNode): void {
       if (el.type === 'hidden' || el.disabled || el.closest('fieldset[disabled]')) return;
       if (el.type === 'checkbox' || el.type === 'radio') {
         if (!el.checked) return;
-        // The option's own words, without its description.
         const label = el.closest('label');
         const part = label && (label.querySelector('strong') || label.querySelector('.form-check-label, .form-selectgroup-label'));
         const name = ((part?.childNodes[0]?.textContent) || label?.textContent || el.value).trim();

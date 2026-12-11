@@ -1,8 +1,3 @@
-// The jury's review: verdicts and points, the queue, holds and locks, saving a review and the
-// entry's decision, progress, settling appeals and handing over.
-// Jury review: each jury member gives an entry a decision (accept or reject)
-// and the event's marks. Once an entry has the reviews it needs, the majority
-// decides, and its score is the average of the points. Also results and appeals.
 import { prisma, Prisma } from '@zury/db';
 import * as audit from './audit';
 import * as notifications from './notification';
@@ -14,7 +9,6 @@ import { hiddenMode, archivedFor, resultsFinal, reviewsLocked } from '../events/
 import type { Loose } from '../types';
 const pathOf = (contest: Loose): string => contest.path || `/contest/${contest.id}`;
 
-// Entries the jury can still decide on.
 const REVIEWABLE = ['pending', 'validated', 'under_review'];
 const DECISIONS = ['accept', 'reject'];
 
@@ -38,7 +32,6 @@ function markScheme(settings: Loose): Loose[] {
   }
 }
 
-// { name: label } → total points; every mark must have one of its values.
 function scoreMarks(scheme: Loose[], chosen: Loose | null | undefined): { marks: Loose; points: number } {
   let points = 0;
   const clean: Loose = {};
@@ -54,9 +47,6 @@ function scoreMarks(scheme: Loose[], chosen: Loose | null | undefined): { marks:
 
 const METHODS = ['yesno', 'stars', 'number', 'marks'];
 
-// A review's verdict and points by the event's method: yes/no (1/0), stars (1–5), a number
-// (in the range when there is one), or the custom marks. With a score, the verdict follows the
-// pass mark, and the entry is decided by the average (decisionRule "score").
 function verdict(settings: Loose, { decision, marks, score }: Loose): { decision: string; marks: Loose; points: number } {
   const method = METHODS.includes(settings.reviewMethod) ? settings.reviewMethod : 'marks';
   const pass = Number(settings.passScore) || 0;
@@ -74,7 +64,6 @@ function verdict(settings: Loose, { decision, marks, score }: Loose): { decision
   return { decision, ...scoreMarks(markScheme(settings), marks) };
 }
 
-// How far apart two reviews' points must be to count as a disagreement (null: by decision only).
 function pointsGap(settings: Loose): number | null {
   const method = METHODS.includes(settings.reviewMethod) ? settings.reviewMethod : 'marks';
   if (method === 'stars') return 2;
@@ -86,7 +75,6 @@ function pointsGap(settings: Loose): number | null {
   return null;
 }
 
-// Reviewers who disagree on an entry: 'decision' (one accepted, another rejected), 'points' (far apart), or ''.
 function disagreement(reviews: Loose[] | null | undefined, settings: Loose): string {
   const rs = (reviews || []).filter((r) => r.decision === 'accept' || r.decision === 'reject');
   if (rs.length < 2) return '';
@@ -97,20 +85,10 @@ function disagreement(reviews: Loose[] | null | undefined, settings: Loose): str
   return Math.max(...pts) - Math.min(...pts) >= gap ? 'points' : '';
 }
 
-/**
- * The next entry for a jury member. wikis: the wikis they may judge (null = all).
- * after: skip entries up to this id (the "skip" button).
- */
-// Reviewers see only the entries given to them: assigned by hand, shared out equally, or a set number each.
 const assignedMode = (settings: Loose): boolean => ['assigned', 'equal', 'fixed'].includes(settings.reviewAssignment);
 
 const DECISION_RULES = ['majority', 'unanimous', 'any', 'veto', 'first', 'last', 'score'];
 
-/**
- * What the reviews so far make of an entry ({ status, score }), by the event's rule.
- * Reviews come oldest first. Until enough reviews are in, it stays under review, except with
- * "first", where the first review decides, and "veto", where one reject is enough.
- */
 function decide(reviews: Loose[], settings: Loose): { status: string; score: number | null } {
   const required = Math.max(1, settings.requiredReviews || 1);
   const rule = ['stars', 'number'].includes(settings.reviewMethod) ? 'score' : DECISION_RULES.includes(settings.decisionRule) ? settings.decisionRule : 'majority';
@@ -120,7 +98,6 @@ function decide(reviews: Loose[], settings: Loose): { status: string; score: num
   const waiting = { status: 'under_review', score: null };
   if (!reviews.length) return waiting;
   if (rule === 'first') return { status: reviews[0].decision === 'accept' ? 'approved' : 'rejected', score };
-  // The last review decides (once enough reviews are in).
   if (rule === 'last' && reviews.length >= required) {
     const last = [...reviews].sort((a, b) => new Date(a.updatedAt || a.createdAt || 0).getTime() - new Date(b.updatedAt || b.createdAt || 0).getTime()).pop() as Loose;
     return { status: last.decision === 'accept' ? 'approved' : 'rejected', score };
@@ -139,7 +116,6 @@ function decide(reviews: Loose[], settings: Loose): { status: string; score: num
     default: {
       if (accepts * 2 > reviews.length) return { status: 'approved', score };
       if (rejects * 2 > reviews.length) return { status: 'rejected', score };
-      // A tie.
       if (settings.tieBreak === 'accept') return { status: 'approved', score };
       if (settings.tieBreak === 'wait') return waiting;
       return { status: 'rejected', score };
@@ -147,11 +123,6 @@ function decide(reviews: Loose[], settings: Loose): { status: string; score: num
   }
 }
 
-// ---- Set by hand: an organizer's final score and/or decision for an entry, with a reason. Kept in the
-// entry's metadata as `override` ({ score, decision, reason, by, byId, at, round, jury }), apart from the
-// reviews; `jury` is what the reviews make of it ({ status, score }). The entry's own status and score
-// columns carry the final value, so results, rankings, statistics and exports read it as they are.
-// An override belongs to the round it was set in: the next round starts from the jury again.
 const OVERRIDABLE = ['pending', 'validated', 'under_review', 'approved', 'rejected'];
 const OVERRIDE_DECISIONS = ['approved', 'rejected'];
 type Override = { score: number | null; decision: string | null; reason: string; by: string; byId: number; at: string; round: number | null; jury: { status: string; score: number | null } };
@@ -163,8 +134,6 @@ function overrideOf(s: Loose): Override | null {
   return o as Override;
 }
 const scoreRule = (settings: Loose): boolean => ['stars', 'number'].includes(settings.reviewMethod) || settings.decisionRule === 'score';
-// The final { status, score } from the jury's: the override's values where it has them. A score set by hand
-// without a decision decides by the pass mark where the event decides by score.
 function finalOf(o: Override, jury: { status: string; score: number | null }, settings: Loose): { status: string; score: number | null } {
   const score = o.score != null ? Number(o.score) : jury.score;
   const status = o.decision && OVERRIDE_DECISIONS.includes(o.decision) ? o.decision
@@ -172,10 +141,6 @@ function finalOf(o: Override, jury: { status: string; score: number | null }, se
     : jury.status;
   return { status, score };
 }
-/**
- * What to write when the reviews decide an entry again: the jury's { status, score }, or, with an override,
- * the override's final values and the jury's kept beside it (metadata). Every place that re-decides uses it.
- */
 function settled(s: Loose, next: { status: string; score: number | null }, settings: Loose): { status: string; score: number | null; metadata?: string } {
   const o = s ? overrideOf(s) : null;
   if (!o) return { status: next.status, score: next.score };
@@ -183,7 +148,6 @@ function settled(s: Loose, next: { status: string; score: number | null }, setti
   m.override = { ...o, jury: { status: next.status, score: next.score } };
   return { ...finalOf(o, next, settings), metadata: JSON.stringify(m) };
 }
-// The jury's own value for an entry right now (from its reviews; none: as it was before any override).
 async function juryValue(db: Prisma.TransactionClient | typeof prisma, s: Loose, settings: Loose): Promise<{ status: string; score: number | null }> {
   const reviews = await db.review.findMany({ where: { submissionId: s.id }, orderBy: { createdAt: 'asc' } });
   if (reviews.length) return decide(reviews, settings);
@@ -191,7 +155,6 @@ async function juryValue(db: Prisma.TransactionClient | typeof prisma, s: Loose,
   return o && o.jury ? o.jury : { status: s.status, score: s.score ?? null };
 }
 const fmtScore = (n: number | null | undefined): string => (n == null ? '–' : String(Math.round(Number(n) * 100) / 100));
-// The score an organizer may set: within the event's range (stars 0–5, a number in its range, marks up to their total).
 function checkScore(settings: Loose, raw: unknown): number | null {
   if (raw === undefined || raw === null || String(raw).trim() === '') return null;
   const n = Number(String(raw).trim().replace(',', '.'));
@@ -203,7 +166,6 @@ function checkScore(settings: Loose, raw: unknown): number | null {
   return Math.round(n * 100) / 100;
 }
 
-/** An organizer sets an entry's final score and/or decision by hand, with a reason (history and audit log). */
 async function setOverride({ actor, contest, settings, submissionId, score, decision, reason, permissions = null }: Loose): Promise<{ status: string; score: number | null }> {
   if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
   const why = String(reason || '').trim();
@@ -233,7 +195,6 @@ async function setOverride({ actor, contest, settings, submissionId, score, deci
   });
 }
 
-/** The override taken away: the entry goes back to the jury's value (history and audit log). */
 async function clearOverride({ actor, contest, settings, submissionId, permissions = null }: Loose): Promise<{ status: string; score: number | null }> {
   if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
   return txRetry(async (tx) => {
@@ -256,12 +217,6 @@ async function clearOverride({ actor, contest, settings, submissionId, permissio
   });
 }
 
-/**
- * The entries a jury member works through, oldest first, and where they are.
- * filters: mode "waiting" (not yet reviewed by them, still needing reviews; the default),
- * "open" (everything not yet decided) or "mine" (what they reviewed, to correct it);
- * participantId, q (title), minWords, wiki (one of theirs).
- */
 async function queue({ contestId, settings, jurorId, wikis = null, after = 0, filters = {} }: Loose): Promise<{ nextId: number | null; remaining: number; reviewedByMe: number; mode: string; ids: number[] }> {
   const required = Math.max(1, settings.requiredReviews || 1);
   const mode = ['open', 'mine'].includes(filters.mode) ? filters.mode : 'waiting';
@@ -271,13 +226,11 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
     ...(onWikis && { wiki: { in: onWikis } }),
     ...(mode === 'mine' ? { reviews: { some: { jurorId } } } : { status: { in: REVIEWABLE } }),
     ...(mode === 'waiting' && { reviews: { none: { jurorId } } }),
-    // Handed out: the entries given to this reviewer, and every entry not given to anyone (open to all, as on Fountain).
     ...(mode !== 'mine' && assignedMode(settings) && { OR: [{ assignments: { some: { jurorId } } }, { assignments: { none: {} } }] }),
     ...(filters.participantId && { participantId: filters.participantId }),
     ...(filters.q && { title: { contains: filters.q } }),
     ...((filters.minWords || filters.maxWords) && { wordCount: { ...(filters.minWords && { gte: filters.minWords }), ...(filters.maxWords && { lte: filters.maxWords }) } }),
     ...((filters.from || filters.to) && { submittedAt: { ...(filters.from && { gte: filters.from }), ...(filters.to && { lte: filters.to }) } }),
-    // The filter's statuses are the ones people see: Pending covers every waiting step, Not accepted both kinds of no.
     ...(filters.status && { status: STATUS_GROUPS[filters.status] ? { in: STATUS_GROUPS[filters.status] } : filters.status }),
     ...(filters.reviews === 'none' && { reviews: { none: {} } }),
     ...(filters.reviews === 'some' && { reviews: { some: {} } }),
@@ -285,27 +238,20 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
     ...(!settings.selfReview && { NOT: { participantId: jurorId } }),
     ...(settings.roundsOn && { round: settings.currentRound }),
   };
-  // Conflicts of interest and banned participants: their entries stay out of this queue.
   const conflicted = (await prisma.reviewConflict.findMany({ where: { contestId, jurorId }, select: { participantId: true } })).map((c) => c.participantId);
   const banned = (await prisma.eventBlock.findMany({ where: { contestId, liftedAt: null }, select: { userId: true } })).map((b) => b.userId);
   const keepOut = [...new Set([...conflicted, ...banned])];
   if (keepOut.length && mode !== 'mine') where.AND = [...(where.AND || []), { participantId: { notIn: keepOut } }];
-  // Entries from organizers or reviewers of this event.
   if (filters.by && filters.by.length) {
     const team = (await prisma.contestMembership.findMany({ where: { contestId, status: 'active', role: { in: filters.by } }, select: { userId: true } })).map((m) => m.userId);
     where.AND = [...(where.AND || []), { participantId: { in: team } }];
   }
-  // On hold: out of the waiting queue; the "On hold" filter shows only them.
   if (filters.held) where.AND = [...(where.AND || []), { metadata: { contains: '"hold":{' } }];
   else if (mode === 'waiting') where.AND = [...(where.AND || []), { NOT: { metadata: { contains: '"hold":{' } } }];
   const order = QUEUE_SORTS[filters.sort] || QUEUE_SORTS.oldest;
-  // Big events: the window works on the first 3000 in this order (enough to move through); the total is counted apart.
   const CAP = 3000;
   const candidates = await prisma.submission.findMany({ where, orderBy: [...order, { id: 'asc' }], select: { id: true }, take: CAP });
   const more = candidates.length === CAP ? await prisma.submission.count({ where }) : null;
-  // Entries that already have all their reviews are waiting to be decided, not for this person.
-  // Counted apart (counting inside the query above is slow on big events).
-  // Entries at the event's most reviews are closed to anyone who hasn't reviewed them.
   let list = candidates;
   const maxReviews = participation.read(settings).rules.maxReviews;
   if ((mode === 'waiting' || (mode === 'open' && maxReviews)) && candidates.length) {
@@ -321,14 +267,12 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
     }
     list = candidates.filter((c) => !full.has(c.id));
   }
-  // The next one is the one after "after" in this order (from the start once past the end).
   const from = after ? list.findIndex((c) => c.id === after) : -1;
   const next = (from >= 0 ? list[from + 1] : null) || (from >= 0 ? list.find((c) => c.id !== after) : list[0]) || null;
   const reviewedByMe = await prisma.review.count({ where: { contestId, jurorId } });
   return { nextId: next ? next.id : null, remaining: more != null ? Math.max(list.length, more - (candidates.length - list.length)) : list.length, reviewedByMe, mode, ids: list.map((c) => c.id) };
 }
 
-// One page of the queue (in its order) for the entry picker, optionally searched by title.
 async function queuePage({ ids, q = '', page = 1, perPage = 30 }: Loose): Promise<Loose> {
   let pool = ids;
   if (q) {
@@ -342,7 +286,6 @@ async function queuePage({ ids, q = '', page = 1, perPage = 30 }: Loose): Promis
   return { items: slice.map((id: number) => byId.get(id)).filter(Boolean).map((r: Loose) => ({ ...r, position: ids.indexOf(r.id) + 1 })), total: pool.length, more: page * perPage < pool.length };
 }
 
-// Orders of the review queue.
 const QUEUE_SORTS: Record<string, Loose[]> = {
   oldest: [{ submittedAt: 'asc' }],
   newest: [{ submittedAt: 'desc' }],
@@ -351,14 +294,11 @@ const QUEUE_SORTS: Record<string, Loose[]> = {
   title: [{ title: 'asc' }],
 };
 
-// Each jury member's work: reviews, accepted and rejected, and when they last reviewed.
 async function juryActivity(contestId: number, { wiki }: Loose = {}): Promise<Loose[]> {
   const where = { contestId, ...(wiki && { submission: { wiki } }) };
   const [byDecision, last, agreeRows] = await Promise.all([
     prisma.review.groupBy({ by: ['jurorId', 'decision'], where, _count: { _all: true } }),
     prisma.review.groupBy({ by: ['jurorId'], where, _max: { updatedAt: true } }),
-    // Agreement: on decided entries that had at least two reviews, how often the reviewer's
-    // verdict matched the decision.
     prisma.$queryRaw<Loose[]>`
       SELECT r.jurorId AS jurorId, COUNT(*) AS n,
              SUM((r.decision = 'accept' AND s.status = 'approved') OR (r.decision = 'reject' AND s.status = 'rejected')) AS agree
@@ -368,7 +308,6 @@ async function juryActivity(contestId: number, { wiki }: Loose = {}): Promise<Lo
         AND (SELECT COUNT(*) FROM Review r2 WHERE r2.submissionId = r.submissionId) >= 2
       GROUP BY r.jurorId`,
   ]);
-  // Assigned to each reviewer, and how many of those still wait for their review.
   const assignedRows = await prisma.$queryRaw<Loose[]>`
     SELECT a.jurorId AS jurorId, COUNT(*) AS assigned,
            SUM(s.status NOT IN ('approved', 'rejected', 'withdrawn') AND NOT EXISTS (SELECT 1 FROM Review r WHERE r.submissionId = a.submissionId AND r.jurorId = a.jurorId)) AS remaining
@@ -401,22 +340,9 @@ async function entryForReview(contestId: number, submissionId: number) {
   });
 }
 
-/**
- * Saves (or updates) one jury member's review, then decides the entry once it
- * has enough reviews. Returns { status, decided }.
- */
-// Why this person can't review this entry (null when they can): already decided, their own,
-// not assigned to them (assigned modes), or it already has the most reviews the event allows.
-// Someone who already reviewed it can always correct their review.
-// Organizers may change any decision; reviewers may change their own at any time.
-// "Under review" (on hold): one reviewer keeps an entry for up to three days; others cannot review it
-// meanwhile. Only where an entry needs one review; at most three per reviewer in an event.
 const HOLD_DAYS = 3;
 const holdOf = (submission: Loose): Loose | null => { let m: Loose = {}; try { m = JSON.parse(submission.metadata || '{}'); } catch { m = {}; } const h = m.hold; const end = h && h.at ? (h.until ? new Date(h.until).getTime() : new Date(h.at).getTime() + HOLD_DAYS * 864e5) : 0; return end && Date.now() < end ? h : null; };
-// The event's limits for it: days one reviewer may keep an entry (0: not allowed) and how many at once; 3 and 3 at most.
 const holdRules = (settings: Loose): { days: number; max: number } => { const r = participation.read(settings).rules; const days = Math.min(HOLD_DAYS, Math.max(0, Number.parseInt(r.holdDays, 10))); const max = Math.min(3, Math.max(1, Number.parseInt(r.holdMax, 10) || 3)); return { days: Number.isFinite(days) ? days : HOLD_DAYS, max }; };
-// Holds older than three days lapse: the entry goes back to the queue.
-// Looked at most every ten minutes per event (the page asks on every view).
 const holdSweeps = new Map<number, number>();
 async function releaseStaleHolds(contestId: number): Promise<void> {
   if (Date.now() - (holdSweeps.get(contestId) || 0) < 600000) return;
@@ -444,7 +370,6 @@ async function reviewBlock(settings: Loose, submission: Loose, actorId: number, 
   if (await prisma.reviewConflict.count({ where: { contestId: submission.contestId, jurorId: actorId, participantId: submission.participantId } })) return 'You have a conflict of interest with this participant.';
   if (assignedMode(settings)) {
     const given = await prisma.reviewAssignment.findMany({ where: { submissionId: submission.id }, select: { jurorId: true, juror: { select: { username: true } } } });
-    // An entry given to no one is open to every reviewer.
     if (given.length && !given.some((a) => a.jurorId === actorId)) return { text: 'This entry is given to {name}.', name: given.map((a) => a.juror.username).join(', ') };
   }
   const maxReviews = participation.read(settings).rules.maxReviews;
@@ -452,9 +377,6 @@ async function reviewBlock(settings: Loose, submission: Loose, actorId: number, 
   return null;
 }
 
-// The review lock: opening an entry in the review window holds it for 15 minutes, so two
-// reviewers don't decide the same one at once. Opening another entry, or deciding, lets it go.
-// Returns who holds it when someone else does ({ username, until }), else null.
 const LOCK_MS = 15 * 60 * 1000;
 async function takeLock(contestId: number, submissionId: number, userId: number): Promise<{ username: string; until: Date | null } | null> {
   const now = new Date();
@@ -472,7 +394,6 @@ async function takeLock(contestId: number, submissionId: number, userId: number)
 function releaseLock(submissionId: number, userId: number) {
   return prisma.submission.updateMany({ where: { id: submissionId, reviewLockBy: userId }, data: { reviewLockBy: null, reviewLockUntil: null } });
 }
-// Entries someone else has open right now, for the queue list: Map(submissionId -> username).
 async function locksAmong(ids: number[], userId: number | null): Promise<Map<number, string>> {
   if (!ids.length) return new Map();
   const rows = await prisma.submission.findMany({ where: { id: { in: ids }, reviewLockBy: { not: null, ...(userId && { not: userId }) }, reviewLockUntil: { gt: new Date() } }, select: { id: true, reviewLockBy: true } });
@@ -480,9 +401,6 @@ async function locksAmong(ids: number[], userId: number | null): Promise<Map<num
   return new Map(rows.filter((r) => r.reviewLockBy !== userId).map((r): [number, string] => [r.id, users.get(r.reviewLockBy as number) || '']));
 }
 
-// Two saves of one review at once (a double click, two tabs): MariaDB says the row changed (1020,
-// Prisma P2034), or the first save of a review lands twice (P2002). The transaction is run again, a few
-// times, before giving up.
 async function txRetry<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, opts?: Loose): Promise<T> {
   for (let i = 0; ; i += 1) {
     try { return await prisma.$transaction(fn, opts); } catch (err) {
@@ -495,9 +413,6 @@ async function txRetry<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, opts
 }
 
 async function saveReview({ actor, contest, settings, submission, decision, marks, score, comment, source = '', notify = 'auto', note = '', permissions = null, checks = null }: Loose): Promise<{ status: string; decided: boolean }> {
-  // The event's checklist comes first: a failing answer rejects the entry (no stars or score needed),
-  // with the question as the reason. Only when every answer passes do the stars or the score decide.
-  // The checklist belongs to Yes / No marking (a photo event's screening round).
   const list: participation.ChecklistItem[] = checks && !['stars', 'number'].includes(settings.reviewMethod) ? participation.read(settings).checklist : [];
   const failed = list.filter((c, i) => checks[i] === c.reject);
   let given: { decision: string; marks: Loose; points: number };
@@ -505,7 +420,6 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
     given = { decision: 'reject', marks: {}, points: 0 };
     if (!String(comment || '').trim()) comment = failed.map((c) => c.q).join(' · ');
   } else {
-    // Accepting counts unanswered checklist questions as passed: only a failing answer stops it.
     given = verdict(settings, { decision, marks, score });
   }
   decision = given.decision;
@@ -517,7 +431,6 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
 
   return txRetry(async (tx) => {
     const data = { decision, marks: JSON.stringify(scored.marks), points: scored.points, comment: String(comment || '').trim().slice(0, 2000), source };
-    // A changed decision keeps the earlier one in the entry's history.
     const earlier = submission.reviews.find((r: Loose) => r.jurorId === actor.id);
     if (earlier && earlier.decision !== decision) {
       await tx.submissionHistory.create({ data: { submissionId: submission.id, actorId: actor.id, action: 'review_changed', previousValue: earlier.decision, newValue: decision, note: data.comment.slice(0, 500) || null } });
@@ -528,11 +441,9 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
       create: { ...data, contestId: contest.id, submissionId: submission.id, jurorId: actor.id },
     });
     const reviews = await tx.review.findMany({ where: { submissionId: submission.id }, orderBy: { createdAt: 'asc' } });
-    // An organizer's override (set by hand) keeps the final value; the jury's is kept beside it.
     const fresh = await tx.submission.findUnique({ where: { id: submission.id }, select: { id: true, metadata: true, round: true, status: true, score: true } });
     const fin = settled(fresh || submission, decide(reviews, settings), settings);
     const { status, score } = fin;
-    // Reviewers newly disagreeing on it: the organizers hear (once, when it starts).
     if (disagreement(reviews, settings) && !disagreement(submission.reviews, settings)) {
       const orgs = await tx.contestMembership.findMany({ where: { contestId: contest.id, role: 'organizer', status: 'active', userId: { not: actor.id } }, select: { userId: true } });
       await notifications.notify(orgs.map((o) => o.userId), {
@@ -556,11 +467,8 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
         },
       });
     }
-    // The participant hears when their entry is decided (if the event notifies participants).
-    // Not accepted: the bell rings by itself. Otherwise the reviewer chooses (bell, on-wiki message or nothing).
     const said = String(comment || '').trim();
     const ring = notify === 'bell' || notify === 'onwiki' || (notify === 'auto' && (status === 'rejected' || said));
-    // Hidden until results: the participant hears nothing before the results are published.
     if (ring && !(hiddenMode(settings) && !contest.resultsPublishedAt) && (status !== submission.status || said) && ['approved', 'rejected'].includes(status) && settings.participantNotificationsEnabled !== false && submission.participantId !== actor.id) {
       await notifications.notify(submission.participantId, {
         kind: 'entry.decided',
@@ -570,13 +478,10 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
         contestId: contest.id,
       }, tx);
     }
-    // No activity-log row per review: the review and the entry's history already record it,
-    // and big events have hundreds of thousands of them.
     return { status, decided: status !== 'under_review' };
   });
 }
 
-// Review progress: totals and each jury member's count.
 async function progress(contestId: number, { wiki }: Loose = {}) {
   const where = { contestId, ...(wiki && { wiki }) };
   const [byStatus, byJuror] = await Promise.all([
@@ -595,8 +500,6 @@ async function progress(contestId: number, { wiki }: Loose = {}) {
   };
 }
 
-// upheld: the entry goes back to the jury; dismissed: the earlier decision stands.
-// Who may settle an appeal: the entry's own reviewers and organizers (manageAppeals), any way.
 async function appealRights({ actor, permissions, appeal }: Loose): Promise<{ accept: boolean; uphold: boolean; dismiss: boolean }> {
   const reviewed = await prisma.review.count({ where: { submissionId: appeal.submissionId, jurorId: actor.id } });
   const superuser = !!(permissions && permissions.has('deleteAnything'));
@@ -605,7 +508,6 @@ async function appealRights({ actor, permissions, appeal }: Loose): Promise<{ ac
   return { accept: may, uphold: may, dismiss: may };
 }
 
-// accept: the entry is accepted; uphold: back to the reviewers; dismiss: the decision stands.
 async function resolveAppeal({ actor, contest, appealId, action, response, permissions = null, settings = null }: Loose): Promise<void> {
   if (!['uphold', 'dismiss', 'accept'].includes(action)) throw new ReviewError('Unknown action.');
   if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
@@ -624,7 +526,6 @@ async function resolveAppeal({ actor, contest, appealId, action, response, permi
     const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: upheld ? 'upheld' : 'dismissed', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
     if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
     if (upheld) await tx.review.deleteMany({ where: { submissionId: appeal.submissionId } });
-    // The appeal won: a score or decision set by hand gives way (kept in the history). Dismissed: it stays.
     if (upheld) await dropOverrideForAppeal(tx, actor, contest, appeal.submission);
     const status = upheld ? 'under_review' : previous;
     await tx.submission.update({
@@ -642,7 +543,6 @@ async function resolveAppeal({ actor, contest, appealId, action, response, permi
   });
 }
 
-// An accepted (or upheld) appeal takes away an organizer's override: an entry-history row and an audit row say so.
 async function dropOverrideForAppeal(tx: Prisma.TransactionClient, actor: Loose, contest: Loose, sub: Loose): Promise<void> {
   const m = metaOf(sub);
   if (!m.override) return;
@@ -652,18 +552,15 @@ async function dropOverrideForAppeal(tx: Prisma.TransactionClient, actor: Loose,
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'submission.override_removed', entityType: 'Submission', entityId: sub.id, details: { title: sub.title, note: 'removed by accepted appeal', removed: { score: o.score, decision: o.decision, reason: o.reason, by: o.by }, byAppeal: true } }, tx);
 }
 
-// The reviewer (or an organizer) accepts the entry: its reviews become "accept" and it is decided as accepted.
 async function acceptOnAppeal({ actor, contest, appealId, response, settings }: Loose): Promise<void> {
   settings = settings || await prisma.contestSettings.findUnique({ where: { contestId: contest.id } });
   return prisma.$transaction(async (tx) => {
     const appeal = await tx.appeal.findFirst({ where: { id: appealId, contestId: contest.id, status: 'open' }, include: { submission: true } });
     if (!appeal || appeal.submission.status !== 'appealed') throw new ReviewError('That appeal is already closed.');
     const sid = appeal.submissionId;
-    // The appeal wins over a score or decision set by hand (kept in the history).
     await dropOverrideForAppeal(tx, actor, contest, appeal.submission);
     const settled = await tx.appeal.updateMany({ where: { id: appeal.id, status: 'open' }, data: { status: 'upheld', response: String(response || '').trim().slice(0, 2000), resolvedById: actor.id, resolvedAt: new Date() } });
     if (settled.count !== 1) throw new ReviewError('That appeal is already closed.');
-    // A reject turned accept gets an accept's points: 1 in Yes/No, at least the pass mark for a score.
     const method = settings.reviewMethod;
     const acceptPoints = (old: unknown): number => (method === 'yesno' ? 1 : ['stars', 'number'].includes(method) ? Math.max(Number(old) || 0, Number(settings.passScore) || 0) : Number(old) || 0);
     const mine = await tx.review.findUnique({ where: { submissionId_jurorId: { submissionId: sid, jurorId: actor.id } } });
@@ -706,15 +603,12 @@ async function handOver({ actor, contest, settings, submissionId, toId }: Loose)
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'review.handover', entityType: 'Submission', entityId: submissionId, details: { title: entry.title, to: toId } });
 }
 
-// Reviewers who could take this entry (for the hand-over list).
 async function handOverChoices({ contest, settings, entry, me }: Loose): Promise<{ id: number; username: string }[]> {
   const ids = (await jurorsFor(contest.id, entry.wiki, settings)).filter((id) => id !== me && id !== entry.participantId);
   if (!ids.length) return [];
   return prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true }, orderBy: { username: 'asc' } });
 }
-// The review window's tools.
 
-// One decision and comment for many entries; what was saved and what stood in the way (as messages).
 async function bulkSave({ actor, contest, settings, ids, decision, marks = {}, comment, source = 'bulk', permissions = null, canJudge = () => true }: Loose): Promise<{ saved: number; problems: string[] }> {
   const list = ([] as unknown[]).concat(ids || []).map(Number).filter(Boolean).slice(0, 500);
   let saved = 0;
@@ -733,7 +627,6 @@ async function bulkSave({ actor, contest, settings, ids, decision, marks = {}, c
   return { saved, problems: [...problems] };
 }
 
-// The entry decided again from the reviews it has (none left: waiting again).
 async function redecide(submissionId: number, settings: Loose): Promise<void> {
   const s = await prisma.submission.findUnique({ where: { id: submissionId } });
   const left = await prisma.review.findMany({ where: { submissionId }, orderBy: { createdAt: 'asc' } });
@@ -741,7 +634,6 @@ async function redecide(submissionId: number, settings: Loose): Promise<void> {
   if (s && ['pending', 'validated', 'under_review', 'approved', 'rejected'].includes(s.status)) await prisma.submission.update({ where: { id: s.id }, data: settled(s, next, settings) });
 }
 
-// One review deleted; the entry is decided again from the reviews left. False when there was no such review.
 async function deleteReview({ actor, contest, settings, submissionId, reviewId }: Loose): Promise<boolean> {
   const r = await prisma.review.findFirst({ where: { id: reviewId, submissionId, contestId: contest.id }, include: { juror: { select: { username: true } } } });
   if (!r) return false;
@@ -752,7 +644,6 @@ async function deleteReview({ actor, contest, settings, submissionId, reviewId }
   return true;
 }
 
-// Patrol: the entry goes back to the reviewers (its reviews cleared), and its "shrunk" flag counts as seen.
 async function reopenEntry({ actor, contestId, submission }: Loose): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.review.deleteMany({ where: { submissionId: submission.id } });
@@ -762,26 +653,21 @@ async function reopenEntry({ actor, contestId, submission }: Loose): Promise<voi
   await audit.record({ actorId: actor.id, contestId, action: 'patrol.reopened', entityType: 'Submission', entityId: submission.id, details: { title: submission.title } });
 }
 
-// A reviewer's favourite photos (a double click adds one once).
 async function setFave({ contestId, userId, submissionId, on }: Loose): Promise<void> {
   if (on) await prisma.fave.createMany({ data: [{ contestId, userId, submissionId }], skipDuplicates: true });
   else await prisma.fave.deleteMany({ where: { userId, submissionId } });
 }
 
-// A reviewer reports a problem with an entry: it goes into the entry's history and to the organizers' bell.
 async function flagEntry({ actor, contest, submission, why, link }: Loose): Promise<void> {
   await prisma.submissionHistory.create({ data: { submissionId: submission.id, actorId: actor.id, action: 'flagged', note: why } });
   const orgs = await prisma.contestMembership.findMany({ where: { contestId: contest.id, role: 'organizer', status: 'active', userId: { not: actor.id } }, select: { userId: true }, distinct: ['userId'] });
   await notifications.notify(orgs.map((o) => o.userId), { kind: 'entry.flagged', message: 'A juror reported a problem with “{title}” in {event}.', params: { title: submission.title, event: contest.title }, link, contestId: contest.id });
 }
 
-// A participant may appeal a decision on their own entry: while the event is not over, once results are
-// out when hidden, when the event takes appeals, for a decided-against entry, before the appeal deadline.
 const APPEALABLE = ['rejected', 'disqualified'];
 function canAppeal({ submission, contest, settings, user, now = new Date() }: Loose): boolean {
   if (!user || submission.participantId !== user.id) return false;
   if (['completed', 'archived', 'cancelled'].includes(contest.status)) return false;
-  // Hidden until results: nothing to appeal against before the results are out.
   if (hiddenMode(settings) && !contest.resultsPublishedAt) return false;
   if (!settings.appealsEnabled || !APPEALABLE.includes(submission.status)) return false;
   const appealRule = participation.read(settings).rules.appeals;
@@ -789,14 +675,12 @@ function canAppeal({ submission, contest, settings, user, now = new Date() }: Lo
   return !contest.appealDeadline || now <= contest.appealDeadline;
 }
 
-/** A participant's appeal: the entry goes to "appealed" and its reviewers are told. */
 async function createAppeal({ user, contest, settings, submission, reason }: Loose): Promise<Loose> {
   if (!canAppeal({ submission, contest, settings, user })) throw new ReviewError('This entry cannot be appealed.');
   reason = String(reason || '').trim();
   if (reason.length < 10 || reason.length > 2000) throw new ReviewError('Explain the appeal in 10 to 2000 characters.');
   const maxAppeals = participation.read(settings).rules.maxAppeals || 1;
   if ((await prisma.appeal.count({ where: { submissionId: submission.id } })) >= maxAppeals) throw new ReviewError('This entry cannot be appealed again.');
-  // While the event runs, the page as it is now replaces the entry's revision; after the end the end-time revision stays.
   if (running(contest) && !resultsFinal(contest, settings)) await repin(submission).catch(() => null);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.submission.updateMany({ where: { id: submission.id, status: submission.status }, data: { status: 'appealed' } });
@@ -812,12 +696,9 @@ async function createAppeal({ user, contest, settings, submission, reason }: Loo
   });
 }
 
-// Many reviews deleted at once (ticked entries): organizers and superusers any, others only their own;
-// each entry touched is decided again from the reviews left. How many reviews went.
 async function deleteReviews({ contestId, settings, ids, actorId, higher }: { contestId: number; settings: Loose; ids: unknown; actorId: number; higher: boolean }): Promise<number> {
   const list = ([] as unknown[]).concat(ids || []).map(Number).filter(Number.isInteger).slice(0, 500);
   const where = { contestId, submissionId: { in: list }, ...(higher ? {} : { jurorId: actorId }) };
-  // Reviewers' own reviews stay once the results are out (until an organizer reopens reviews).
   if (!higher && reviewsLocked(await prisma.contest.findUnique({ where: { id: contestId }, select: { resultsPublishedAt: true } }), settings)) throw new ReviewError('The results are out: reviews are locked.', 409);
   const gone = await prisma.review.findMany({ where, select: { submissionId: true } });
   await prisma.review.deleteMany({ where });

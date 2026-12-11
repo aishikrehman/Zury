@@ -74,7 +74,6 @@ const appealsN = computed(() => (R.value?.appealList || []).reduce((a: number, x
 
         <div v-if="open.length" class="z-rv-grid"><ReviewCard v-for="e in open" :key="e.id" :e="e" /></div>
 
-        <!-- How you are doing: your goal beside your last 30 days (between the open events and the rest). -->
         <div class="z-rv-pair mt-3">
           <div v-if="R.reviewing && R.reviewing.targets.length" class="card mb-3 z-target">
             <div class="card-header"><h3 class="card-title"><i class="ti ti-target-arrow me-2 text-purple"></i>{{ t('My review target') }}</h3>
@@ -100,7 +99,6 @@ const appealsN = computed(() => (R.value?.appealList || []).reduce((a: number, x
           </div>
         </div>
 
-        <!-- A small Patrol room for all your events: what changed on the wikis, and open appeals. -->
         <div v-if="R.patrol.length || R.appealList.length" class="card mt-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-search me-2"></i>{{ t('Patrol room') }}</h3><span class="badge bg-red-lt ms-auto">{{ fmt(R.patrol.length + appealsN) }}</span></div>
           <div class="list-group list-group-flush">

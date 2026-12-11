@@ -17,7 +17,6 @@ const { data: d, missing, load } = useEvData<any>(props.event, 'list');
 const contest = computed(() => props.event.contest as any);
 const base = computed(() => props.event.base as string);
 watch(() => contest.value.title, (title) => setTitle(`List — ${title}`), { immediate: true });
-// No list yet and not the organizers': back to the event's page.
 watch(() => d.value && d.value.redirect, (to) => { if (to) void router.replace(to); });
 
 const thumb = (f: string) => (f ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(f.replace(/ /g, '_')) + '?width=250' : '');

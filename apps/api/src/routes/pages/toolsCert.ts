@@ -1,11 +1,3 @@
-// Recognition: the certificate and wiki-medal designs an event, an edition or a series keeps; for an event,
-// publishing the certificates, posting the medals and every certificate given out; and the certificate tool,
-// which makes a design for any of them with a live preview.
-//   GET  /api/{events/:id | series/:series | series/:series/:edition}/certificates         the page's data
-//   POST …/certificates (add), …/certificates/:tid/update, …/certificates/:tid/delete       { ok, success|danger }
-//   GET  …/certificates/:tid/preview                                                        the design, drawn
-//   POST /api/events/:id/certificates/publish, …/medals; GET …/issued, …/issued/:issueId.svg
-//   GET  /api/tools/certificates (?for=event:12), POST /api/tools/certificates/preview
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
 import { audit, notification } from '@zury/core';
@@ -26,7 +18,6 @@ interface Scope { level: Level; levelId: number; title: string; base: string; ap
 const say = (text: string, params: Loose = {}) => ({ text, params });
 const notFound = () => new HttpError(404, 'Not Found');
 
-// Which thing the page is for, its addresses and whether this person may change its designs.
 async function scopeOf(req: Req, level: Level): Promise<Scope> {
   if (level === 'event') {
     const c = await eventFor(req as unknown as PReq);
@@ -52,7 +43,6 @@ async function allowedScope(req: Req, level: Level): Promise<Scope> {
   return sc;
 }
 
-// The levels above this one, with how many designs each keeps (an event falls back to them).
 async function inherited(sc: Scope): Promise<Loose[]> {
   if (sc.level === 'series') return [];
   const out: Loose[] = [];
@@ -69,7 +59,6 @@ async function inherited(sc: Scope): Promise<Loose[]> {
   return out;
 }
 
-// An event's own details for a preview; for an edition or a series, its latest event's.
 async function previewContest(level: string, id: number): Promise<Loose | null> {
   if (!id) return null;
   if (level === 'event') return cert.loadContest(id);
@@ -79,7 +68,6 @@ async function previewContest(level: string, id: number): Promise<Loose | null> 
   return latest ? cert.loadContest(latest.id) : null;
 }
 
-// A design as an SVG file, served so that nothing in it can run.
 function sendSvg(reply: FastifyReply, svg: string, filename: string, download: boolean) {
   reply.headers({
     'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -115,7 +103,6 @@ export default async function (app: FastifyInstance) {
   const LEVELS: [string, Level][] = [['/events/:id', 'event'], ['/series/:series', 'series'], ['/series/:series/:edition', 'edition']];
 
   for (const [at, level] of LEVELS) {
-    // The page: the designs here, the levels above, and (an event) where publishing stands.
     app.get<{ Params: Loose; Querystring: Loose }>(`${at}/certificates`, async (req, reply) => {
       reply.header('Cache-Control', 'no-store');
       const sc = await allowedScope(req as Req, level);
@@ -153,7 +140,6 @@ export default async function (app: FastifyInstance) {
       };
     });
 
-    // Adding, changing or removing a design.
     const save = async (req: Req) => {
       const sc = await allowedScope(req, level);
       const b = req.body || {};
@@ -184,7 +170,6 @@ export default async function (app: FastifyInstance) {
     app.post<{ Params: Loose; Querystring: Loose; Body: Loose }>(`${at}/certificates`, (req) => save(req as Req));
     app.post<{ Params: Loose; Querystring: Loose; Body: Loose }>(`${at}/certificates/:tid/:action`, (req) => save(req as Req));
 
-    // The design with sample details (the viewer's own name): an SVG, or a medal's wikitext.
     app.get<{ Params: Loose; Querystring: Loose }>(`${at}/certificates/:tid/preview`, async (req, reply) => {
       const sc = await allowedScope(req as Req, level);
       if (!/^\d{1,9}$/.test(String(req.params.tid))) throw notFound();
@@ -200,7 +185,6 @@ export default async function (app: FastifyInstance) {
     });
   }
 
-  // ---- An event's certificates: publishing, medals, and every one given out.
   const manager = async (req: Req) => {
     const c = await eventFor(req as unknown as PReq);
     signedIn(req as unknown as PReq);
@@ -208,7 +192,6 @@ export default async function (app: FastifyInstance) {
     return c;
   };
 
-  // Everyone who qualifies now gets a certificate and a bell; an email or a talk-page message too if chosen.
   app.post<{ Params: Loose; Querystring: Loose; Body: Loose }>('/events/:id/certificates/publish', async (req) => {
     const c = await manager(req as Req);
     const { t } = helpersFor(req);
@@ -235,7 +218,6 @@ export default async function (app: FastifyInstance) {
     return { ok: true, success: say(text) };
   });
 
-  // The wiki medal on the talk page of each certificate holder who hasn't had it yet (100 at a time).
   app.post<{ Params: Loose; Querystring: Loose; Body: Loose }>('/events/:id/certificates/medals', async (req) => {
     const c = await manager(req as Req);
     if (!req.session.wikimediaToken) return { ok: false, danger: say('Log in with your Wikimedia account to send messages.') };
@@ -249,7 +231,6 @@ export default async function (app: FastifyInstance) {
     return out.failed.length ? { ok: true, warning: say(parts.join(' ')) } : { ok: true, success: say(parts.join(' ')) };
   });
 
-  // Every certificate given out, for the organizers to download together (the page fetches the list, then each SVG).
   app.get<{ Params: Loose; Querystring: Loose }>('/events/:id/certificates/issued', async (req, reply) => {
     const c = await manager(req as Req);
     reply.header('Cache-Control', 'no-store');
@@ -271,10 +252,8 @@ export default async function (app: FastifyInstance) {
     return sendSvg(reply, await cert.render(design ? design.body : cert.defaultSvg(r, vals, t), vals), `certificate-${certId}.svg`, false);
   });
 
-  // ---- The certificate tool: a design for any event, edition or series one runs.
   const toolOn = async () => { if ((await features.all()).certificateTool === false) throw notFound(); };
 
-  // Every place this person may give designs to, with the addresses its designs are kept at.
   async function places(req: FastifyRequest): Promise<Loose[]> {
     const user = req.user as Loose;
     const any = req.permissions.has('manageAnyEvent');
@@ -307,7 +286,6 @@ export default async function (app: FastifyInstance) {
     return { places: list, pick: pick ? pick.value : null, groups: cert.PLACEHOLDER_GROUPS, filters: cert.FILTERS, audiences: cert.AUDIENCES };
   });
 
-  // An unsaved design drawn with sample details (the viewer's name).
   app.post<{ Body: Loose }>('/tools/certificates/preview', { preHandler: requireAuth, config: { rateLimit: { max: 120, timeWindow: 60 * 1000 } } }, async (req, reply) => {
     await toolOn();
     const b = req.body || {};

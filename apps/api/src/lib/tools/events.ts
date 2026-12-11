@@ -1,5 +1,3 @@
-// The public list of events (/events, /events/active|upcoming|completed), paged by series cards and by source,
-// with the organizers' names the filter needs.
 import { prisma } from '@zury/db';
 import { organizers } from '@zury/core';
 import { PROJECTS, CONTEST_TYPES } from '../../eventLook';
@@ -49,7 +47,6 @@ export async function listPublic(f: Filters, page = 1, perPage = 12) {
   if (f.wiki) where.wikis = { some: { wiki: f.wiki, status: { not: 'pending' } } };
   else if (f.project) Object.assign(where, projectWhere(f.project));
   if (f.q) where.OR = [{ title: { contains: f.q } }, { organizingCommunity: { contains: f.q } }];
-  // Named by the event (any role), by its exact name: "WMB" doesn't also bring "WMBD Youth".
   if (f.organizer) {
     const want = f.organizer.trim().toLowerCase();
     const near = await prisma.contest.findMany({ where: { ...where, organizingCommunity: { contains: f.organizer } }, select: { id: true, organizingCommunity: true }, take: 5000 });
@@ -63,7 +60,6 @@ export async function listPublic(f: Filters, page = 1, perPage = 12) {
   return { items: items as Loose[], total, page, perPage, pages: Math.max(1, Math.ceil(total / perPage)), wikis: wikis.map((w) => w.wiki) };
 }
 
-// How an event is tied to Feather or Fountain: brought by an umbrella, synced, only tracked, or made in Zury.
 export function evSync(c: Loose): { kind: string; site: string; on: boolean } {
   const ws: Loose[] = c.wikis || [];
   for (const site of ['feather', 'fountain']) {
@@ -75,7 +71,6 @@ export function evSync(c: Loose): { kind: string; site: string; on: boolean } {
   return { kind: 'zury', site: '', on: false };
 }
 
-// The organizers' names for the filter, in order (most events first, then by name).
 const PUBLIC_ORG = { deletedAt: null, visibility: 'public', approval: 'approved', status: { not: 'draft' } };
 const NAMED = [{ organizingCommunity: { not: '' } }, { editionOf: { organizingCommunity: { not: '' } } }, { editionOf: { series: { organizingCommunity: { not: '' } } } }, { series: { organizingCommunity: { not: '' } } }];
 const levelText = (r: Loose) => [r.organizingCommunity, r.editionOf && r.editionOf.organizingCommunity, r.editionOf && r.editionOf.series && r.editionOf.series.organizingCommunity, r.series && r.series.organizingCommunity].filter(Boolean).join('\n');

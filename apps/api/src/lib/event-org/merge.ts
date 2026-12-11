@@ -1,6 +1,3 @@
-// Moving a single event into a multi-wiki event: the source becomes one wiki of the target (a separate
-// Bangla WAM becomes /wam/2026/bn). Everything moves in one transaction; nothing is copied. The source
-// closes and gives up its address.
 import { prisma } from '@zury/db';
 import { audit, effective, eventTypes } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -8,13 +5,11 @@ import { defaultCode, syncPath } from './events';
 
 export class MergeError extends Error {}
 
-// Words an event's own pages use: never a wiki's code.
 export const RESERVED_CODES = new Set([
   'config', 'status', 'delete', 'wikis', 'participants', 'members', 'overrides', 'activity',
   'statistics', 'submit', 'submissions', 'join', 'leave', 'blocks', 'message', 'tracking', 'sessions', 'review', 'results', 'appeals', 'assignments',
 ]);
 
-/** A code for the wiki not yet used in this event (bn, bn-2, …). */
 export async function uniqueCode(tx: Loose, contestId: number, dbname: string): Promise<string> {
   const base = (await defaultCode(dbname, tx)).toLowerCase();
   for (let i = 1; i < 50; i++) {
@@ -27,7 +22,6 @@ export async function uniqueCode(tx: Loose, contestId: number, dbname: string): 
 
 const same = (a: unknown, b: unknown) => (a instanceof Date || b instanceof Date ? (a as Date | null)?.getTime?.() === (b as Date | null)?.getTime?.() : JSON.stringify(a) === JSON.stringify(b));
 
-// The source's own dates, rules and type settings, kept as that wiki's overrides.
 function overridesFrom(source: Loose, sourceSettings: Loose, target: Loose, targetSettings: Loose) {
   const out: { contest: Loose; settings: Loose; typeConfig: Loose } = { contest: {}, settings: {}, typeConfig: {} };
   for (const k of effective.OVERRIDABLE.contest) {
@@ -42,7 +36,6 @@ function overridesFrom(source: Loose, sourceSettings: Loose, target: Loose, targ
 
 export interface Plan { wiki: string; existing: Loose | null; counts: { submissions: number; members: number; sessions: number; contributions: number } }
 
-/** Checks without changing anything: what would move. */
 export async function preview({ source, target }: { source: Loose; target: Loose }): Promise<Plan> {
   if (source.id === target.id) throw new MergeError('Choose another event.');
   if (source.type !== target.type) throw new MergeError('Both events must be of the same type.');
@@ -67,13 +60,11 @@ export async function mergeInto({ actorId, source, target }: { actorId: number; 
       tx.contestSettings.findUnique({ where: { contestId: target.id } }),
     ]);
 
-    // 1. The wiki joins the target, keeping the source's own settings as overrides.
     const overrides = JSON.stringify(overridesFrom(source, sourceSettings || {}, target, targetSettings || {}));
     const eventWiki = existing
       ? await tx.contestWiki.update({ where: { id: existing.id }, data: { status: 'active', overrides } })
       : await tx.contestWiki.create({ data: { contestId: target.id, wiki, code: await uniqueCode(tx, target.id, wiki), status: 'active', overrides } });
 
-    // 2. People: participants keep taking part from this wiki; staff run this wiki only.
     const members = await tx.contestMembership.findMany({ where: { contestId: source.id, status: 'active' } });
     let people = 0;
     for (const m of members) {
@@ -93,7 +84,6 @@ export async function mergeInto({ actorId, source, target }: { actorId: number; 
     }
     await tx.contestMembership.updateMany({ where: { contestId: source.id, status: 'active' }, data: { status: 'removed' } });
 
-    // 3. Entries, sessions, blocks and tracked edits move as they are.
     const { count: submissions } = await tx.submission.updateMany({ where: { contestId: source.id }, data: { contestId: target.id } });
     const { count: sessions } = await tx.eventSession.updateMany({ where: { contestId: source.id }, data: { contestId: target.id, wiki } });
     await tx.eventBlock.updateMany({ where: { contestId: source.id, liftedAt: null }, data: { contestId: target.id } });
@@ -103,7 +93,6 @@ export async function mergeInto({ actorId, source, target }: { actorId: number; 
     if (duplicate.length) await tx.contribution.deleteMany({ where: { id: { in: duplicate } } });
     await tx.contribution.updateMany({ where: { contestId: source.id }, data: { contestId: target.id } });
 
-    // 4. The source closes and gives up its address (no redirect).
     await tx.contest.update({ where: { id: source.id }, data: { deletedAt: new Date(), deletedById: actorId, mergedIntoId: target.id, mergedWikiCode: eventWiki.code } });
     await syncPath(source.id, tx);
     const details = { from: source.title, into: target.title, wiki, code: eventWiki.code, submissions, people, sessions, contributions: contributions.length - duplicate.length };

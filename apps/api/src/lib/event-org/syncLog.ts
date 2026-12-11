@@ -1,12 +1,9 @@
-// The last runs of each event wiki's Fountain/Feather sync (hourly or by hand), for its organizers: when it
-// ran, who started it, what it brought and what went wrong. Kept in SiteSetting under `sync:w<wikiId>`, the
-// newest first, at most KEEP runs; recording never makes a sync fail.
 import { prisma } from '@zury/db';
 
 export interface SyncRun {
-  at: string; // ISO, UTC
+  at: string;
   kind: 'fountain' | 'feather';
-  by: string | null; // who started it by hand; null: the hourly run
+  by: string | null;
   ok: boolean;
   added?: number;
   updated?: number;
@@ -18,13 +15,12 @@ export interface SyncRun {
 
 const KEEP = 20;
 const keyOf = (wikiId: number) => `sync:w${wikiId}`;
-const chains = new Map<string, Promise<void>>(); // one write at a time per key (this process)
+const chains = new Map<string, Promise<void>>();
 
 function parse(value: string | null | undefined): SyncRun[] {
   try { const v = JSON.parse(value || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
-/** One run done: { added, updated, … } when it worked, the error when it did not. */
 export async function record(wikiId: number, kind: SyncRun['kind'], { actorId, started, result, error }: { actorId: number | null; started: number; result?: { added: number; updated: number; decided?: number; total: number } | null; error?: unknown }): Promise<void> {
   const key = keyOf(wikiId);
   const write = async () => {
@@ -41,7 +37,6 @@ export async function record(wikiId: number, kind: SyncRun['kind'], { actorId, s
   if (chains.get(key) === next) chains.delete(key);
 }
 
-/** The runs of these event wikis, newest first. */
 export async function forWikis(ids: number[]): Promise<Map<number, SyncRun[]>> {
   const out = new Map<number, SyncRun[]>();
   if (!ids.length) return out;

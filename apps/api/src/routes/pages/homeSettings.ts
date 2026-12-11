@@ -1,4 +1,3 @@
-// Settings: what the page shows, and saving each part in place.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { config, time, user as userService } from '@zury/core';
@@ -12,10 +11,7 @@ import { erasePersonalData } from '../../lib/home/erase';
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const say = (text: string, params?: Loose) => ({ text, ...(params && { params }) });
 
-// Profile pictures come from Commons: the person types a file name and Zury keeps a link to a small thumbnail.
 class AvatarError extends Error {}
-// A file name, its page on Commons (any language or the mobile site), or a link to the picture itself
-// (upload.wikimedia.org, full size or a thumbnail, or Special:FilePath): all come down to the file name.
 const cleanFile = (input: unknown) => {
   let s = String(input || '').trim();
   const decode = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
@@ -56,7 +52,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     let prefs: Loose = {};
     try { prefs = JSON.parse(u.uiPrefs || '{}') || {}; } catch { prefs = {}; }
     const ui = display.read({ ...prefs, wide: u.uiWide, textLarge: u.uiTextLarge });
-    // One choice per UTC offset in use now, each showing the time there now (as on an event's "Day starts").
     const myTz: string | null = u.timezone || null;
     const opts: Loose[] = time.dayStartOptions().map((o: Loose) => ({ ...o }));
     if (myTz) {
@@ -83,7 +78,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     };
   });
 
-  // Languages for the picker.
   app.get<{ Querystring: { q?: string } }>('/home/languages', async (req) => {
     const term = String(req.query.q || '').trim();
     const lower = term.toLowerCase();
@@ -96,10 +90,8 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     return rows.map((l) => ({ value: l.code, text: l.localName && l.localName !== l.name ? `${l.name} · ${l.localName}` : l.name, local: l.localName || l.name, code: l.code }));
   });
 
-  // Language and time zone.
   app.post<{ Body: Loose }>('/user/settings', { preHandler: requireAuth }, async (req) => {
     const body = { ...(req.body || {}) };
-    // A language by its code, or typed by one of its names (English or its own).
     const typed = String(body.preferredLanguage || '').trim();
     if (typed && !(await prisma.language.findUnique({ where: { code: typed } }))) {
       const byName = await prisma.language.findFirst({ where: { OR: [{ name: typed }, { localName: typed }] }, select: { code: true } });
@@ -112,7 +104,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     return { ok: true, saved: true };
   });
 
-  // Profile picture: a file on Commons, or none.
   app.post<{ Body: Loose }>('/user/settings/avatar', { preHandler: requireAuth }, async (req) => {
     const body = req.body || {};
     try {
@@ -129,7 +120,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     }
   });
 
-  // No mass messages: leaves this person out of wiki messages sent to many people at once.
   app.post<{ Body: Loose }>('/account/mass-messages', { preHandler: requireAuth }, async (req) => {
     const u = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { uiPrefs: true } });
     let p: Loose = {};
@@ -139,7 +129,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     return { ok: true, success: say(p.noMass ? 'You will not get mass messages.' : 'You will get mass messages again.') };
   });
 
-  // Delete my data: the username typed to confirm; then erased at once and signed out everywhere.
   app.post<{ Body: Loose }>('/user/settings/erase', { preHandler: requireAuth, config: { rateLimit: { max: 5, timeWindow: 60 * 60 * 1000 } } }, async (req) => {
     const typed = String((req.body || {}).username || '').trim().replace(/_/g, ' ');
     if (typed !== req.user!.username) return { ok: false, danger: say('Type your username exactly to confirm.') };
@@ -149,7 +138,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     return { ok: true, erased: true };
   });
 
-  // One's deadlines as a calendar feed (signed address; calendar apps fetch it without a login).
   app.get<{ Params: { token: string } }>('/calendar/:token', async (req, reply) => {
     const uid = check(String(req.params.token).replace(/\.ics$/, ''));
     if (!uid) return reply.code(404).type('text/plain').send('Not found');

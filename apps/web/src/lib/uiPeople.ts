@@ -1,10 +1,5 @@
-// Entries "by participant": each person's row folds their entries, which
-// are fetched the first time they open (data-rows-src); the people sort by any heading; every other person is
-// shaded; words / articles / both; the reader's last choices come back on this device.
 import { appear, closestTo, load, store, zt, REFRESHED } from './uiBase';
 
-// Every other person (and their entries) gets the second shade, and each person's last entry is marked, so
-// where one block ends and the next starts is clear. Runs again after a sort or a redraw, since the order changes.
 export function zuryStripe(): void {
   document.querySelectorAll('.z-subs-table.is-people tbody').forEach((body) => {
     let k = 0;
@@ -20,8 +15,6 @@ export function zuryStripe(): void {
   });
 }
 
-// The page comes with the people only; a person's entries are fetched the first time they are opened
-// (ids: those people; null: everyone not loaded yet, in one request).
 const rowsCache = new Map<string, Promise<string>>();
 function rowsFetch(src: string, which: string): Promise<string> {
   const k = src + '|' + which;
@@ -45,7 +38,6 @@ export async function zuryPeopleRows(table: HTMLElement | null, ids: string[] | 
     const tick = !!table.querySelector('thead .z-c-tick');
     const byGroup = new Map<string, Element[]>();
     doc.querySelectorAll<HTMLElement>('.z-subs-table tbody tr[data-group]').forEach((r) => {
-      // The tick column only when this table has one.
       const cell = r.querySelector('td.z-c-tick');
       if (cell && !tick) r.removeChild(cell);
       if (!cell && tick) { const td = document.createElement('td'); td.className = 'z-c-tick'; r.prepend(td); }
@@ -69,7 +61,6 @@ export function installPeople(): void {
   appear('.z-subs-table.is-people tbody', zuryStripe, true);
   document.addEventListener(REFRESHED, zuryStripe);
 
-  // Open or fold everyone's entries at once.
   document.addEventListener('click', (e) => {
     const b = closestTo(e, '[data-pexpand]');
     if (!b) return;
@@ -87,14 +78,12 @@ export function installPeople(): void {
     if (e.isTrusted) store('zury.popen', open ? '1' : '0');
   });
 
-  // A finger or pointer on a closed person starts fetching their entries, so the tap opens them at once.
   (['pointerenter', 'touchstart', 'focusin'] as const).forEach((ev) => document.addEventListener(ev, (e) => {
     const head = closestTo(e, 'tr.z-group-row[data-lazy="1"]');
     const table = head && head.closest<HTMLElement>('.z-subs-table[data-rows-src]');
     if (table && head) rowsFetch(table.dataset.rowsSrc || '', head.dataset.groupToggle || '').catch(() => {});
   }, { capture: true, passive: true }));
 
-  // After a redraw the list comes back without entries: load those of the people left open.
   document.addEventListener(REFRESHED, () => {
     rowsCache.clear();
     document.querySelectorAll<HTMLElement>('.z-subs-table[data-rows-src]').forEach((table) => {
@@ -103,8 +92,6 @@ export function installPeople(): void {
     });
   });
 
-  // The reader's last choices (everyone open, the order) come back on this device.
-  // refreshed: a redraw, which keeps each person open or closed as the reader left them (only the order is set again).
   const apply = (refreshed?: boolean): void => {
     const table = document.querySelector('.z-subs-table.is-people');
     if (!table) return;
@@ -115,17 +102,16 @@ export function installPeople(): void {
     if (ex && open === '1' && refreshed !== true && ex.getAttribute('aria-pressed') !== 'true') ex.click();
     const b = sort && table.querySelector<HTMLElement>(`.z-group-head .z-psort[data-psort="${Number(sort.i)}"]`);
     if (b && sort && b.getAttribute('aria-sort') !== sort.dir) { b.setAttribute('aria-sort', sort.dir === 'descending' ? 'ascending' : 'descending'); b.click(); }
-    // With no order of the reader's own, people stand by rank (first place on top).
     const byRank = !b && table.querySelector<HTMLElement>('.z-group-head .z-psort[data-psort="1"]');
     if (byRank && !byRank.hasAttribute('aria-sort')) byRank.click();
   };
   appear('.z-subs-table.is-people', () => apply());
   document.addEventListener(REFRESHED, () => apply(true));
 
-  // A click on a person's row folds or unfolds their entries.
   document.addEventListener('click', (e) => {
     const head = closestTo(e, '[data-group-toggle]');
     const t = e.target as Element;
+    if (head && t.closest('.z-pg-user') && String(window.getSelection() || '').trim()) return;
     if (!head || t.closest('a, button:not(.z-ptab-all), input, select, label')) return;
     const id = head.dataset.groupToggle || '';
     const rowsOf = (): NodeListOf<HTMLElement> => document.querySelectorAll<HTMLElement>(`tr[data-group="${id}"]`);
@@ -135,9 +121,6 @@ export function installPeople(): void {
       rowsOf().forEach((r) => { r.hidden = false; });
       if (head.dataset.lazy === '1') void zuryPeopleRows(head.closest('table'), [id]);
     };
-    // A tap on one of the person's status cells (accepted, not accepted, pending) shows only those entries;
-    // the same cell again shows them all. Closing the person lets go of it.
-    // The total (সব) does the same as the All tab: with a filter on, it shows all the entries again; with none, it folds or unfolds as the rest of the row.
     const allCell = t.closest('.z-pcell:not(.is-ok):not(.is-bad):not(.is-wait)');
     if (t.closest('.z-ptab-all') || (allCell && head.dataset.only)) {
       delete head.dataset.only;
@@ -159,7 +142,6 @@ export function installPeople(): void {
     if (open && head.dataset.lazy === '1') void zuryPeopleRows(head.closest('table'), [id]);
   });
 
-  // A click on a heading sorts the people (each keeps their entries under them).
   document.addEventListener('click', (e) => {
     const btn = closestTo(e, '.z-psort');
     if (!btn) return;
@@ -171,20 +153,17 @@ export function installPeople(): void {
     head.querySelectorAll('.z-psort').forEach((b) => { b.removeAttribute('aria-sort'); const ic = b.querySelector('.ti'); if (ic) ic.className = 'ti ti-selector'; });
     btn.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
     const ico = btn.querySelector('.ti'); if (ico) ico.className = 'ti ' + (desc ? 'ti-arrow-down' : 'ti-arrow-up');
-    // The sorted figure stands out in every row (phones show it as a tinted chip).
     const tbl = btn.closest<HTMLElement>('table'); if (tbl) tbl.dataset.psorted = String(i);
     if (e.isTrusted) store('zury.psort', JSON.stringify({ i, dir: desc ? 'descending' : 'ascending' }));
     const groups = [...body.querySelectorAll<HTMLElement>('tr.z-group-row')].map((row) => ({ row, rows: [...body.querySelectorAll<HTMLElement>(`tr[data-group="${row.dataset.groupToggle}"]`)] }));
     const key = btn.dataset.key;
     const seen = (r: Element): boolean => { const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; };
     const keep = e.isTrusted && [...body.querySelectorAll<HTMLElement>('tr.z-group-row:not(.is-folded)')].find(seen);
-    // The person's cells in heading order (name, rank, all, accepted, not accepted, pending); the row also holds
-    // phone-only pieces, so cells are found by kind, not by place.
     const cellsOf = (row: Element): HTMLElement[] => [...row.querySelectorAll<HTMLElement>('.z-pgrid > :is(.z-pg-name, [data-v], .z-pcell)')];
     const val = (g: { row: Element }): string | number => {
       const cell = cellsOf(g.row)[i];
       if (!cell) return btn.dataset.kind === 'num' ? 0 : '';
-      if (btn.dataset.kind !== 'num') { const n = cell.querySelector('a, span:not(.z-pg-sub)') || cell; return (n.textContent || '').trim().toLowerCase(); }
+      if (btn.dataset.kind !== 'num') { const n = cell.querySelector('a, span:not(.z-prk)') || cell; return (n.textContent || '').trim().toLowerCase(); }
       return Number((key ? cell.dataset[key] : cell.dataset.v) || 0);
     };
     groups.sort((a, b) => { const x = val(a); const y = val(b); const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)); return desc ? -c : c; });
@@ -193,8 +172,6 @@ export function installPeople(): void {
     if (keep && !seen(keep)) { keep.scrollIntoView({ block: 'center', behavior: 'smooth' }); keep.classList.remove('is-flash'); void keep.offsetWidth; keep.classList.add('is-flash'); }
   });
 
-  // Show words, articles, or both (remembered on this device); the column headings sort by what is shown.
-  // The table and buttons are looked up each time, so this still works after a redraw of the list.
   const set = (v: string, resort: boolean): void => {
     const table = document.querySelector<HTMLElement>('.z-subs-table[data-show]');
     if (!table) return;

@@ -16,7 +16,6 @@ const changed = computed(() => new Set<string>((d.value && d.value.changed) || [
 const has = (r: any, key: string) => r.permissions.includes(key) || r.viaGlobal.includes(key);
 const implied = (r: any, key: string) => !has(r, key) && r.effective.includes(key);
 const onSubmit = submitter(async () => { await load(); });
-// Narrowing: a word in the permission, one kind of role (Wikimedia, Zury, event); groups fold away.
 const q = ref('');
 const kind = ref('');
 const closed = ref(new Set<string>());

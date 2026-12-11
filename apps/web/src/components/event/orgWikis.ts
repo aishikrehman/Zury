@@ -1,8 +1,3 @@
-// The settings page's Wikis card (Database tab): several wikis added at once, and removing a wiki only after
-// seeing what it touches.
-// Adding: each wiki chosen in the picker becomes a chip; Add first asks the API for the codes they would get
-// (POST …/wikis/bulk?dry=1, nothing kept), then sends them all in one request.
-// Removing: GET …/wikis/:id/impact (entries by status, participants, the wiki's organizers and reviewers), then asks.
 import { text } from '@/lib/shell';
 import { zDialog } from '@/lib/dialog';
 import { say } from '@/lib/toast';
@@ -16,7 +11,6 @@ const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n, { n: nf(n) });
 const nf = (n: unknown) => text.value.formatNumber(n);
 
-/** The chips under the picker: a wiki chosen there is added to them (once), the picker is ready for the next. */
 export function initWikiAdd(root: ParentNode, already: string[]): void {
   const form = root.querySelector<HTMLFormElement>('form[data-wikis-add]');
   if (!form || form.dataset.waddOn) return;
@@ -54,7 +48,6 @@ export function initWikiAdd(root: ParentNode, already: string[]): void {
   count();
 }
 
-/** Add: the codes first, then all of them in one request. True when something was added. */
 export async function addWikis(ev: EventRef, form: HTMLFormElement, names: Names): Promise<boolean> {
   const list = [...form.querySelectorAll<HTMLInputElement>('input[name="wikis"]')].map((i) => i.value);
   if (!list.length) return false;
@@ -79,7 +72,6 @@ export async function addWikis(ev: EventRef, form: HTMLFormElement, names: Names
 
 const ROLE: Record<string, string> = { organizer: 'Organizers', jury: 'Reviewers' };
 
-/** Remove: what it touches, then the question. True when the wiki was removed. */
 export async function removeWiki(ev: EventRef, form: HTMLFormElement, wikiId: string, names: Names): Promise<boolean> {
   let d: Any;
   try {

@@ -1,6 +1,3 @@
-// The public home page's picture of everything: totals, this month, wikis, events ending soon, top contributors, the communities, a picture per
-// running photo event, series and projects. Only public, non-draft events; never names from events whose
-// participants are anonymous. Kept a few minutes (the same for everyone).
 import { prisma } from '@zury/db';
 import { organizers } from '@zury/core';
 import { eventProject } from '../../eventLook';
@@ -11,7 +8,6 @@ type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-e
 const PUBLIC = { deletedAt: null, visibility: 'public', status: { not: 'draft' } };
 const DAY = 86400000;
 
-// Counted at most every few minutes (heavy, and slow to change).
 const kept = new Map<string, { at: number; p: Promise<unknown> }>();
 export function every<T>(key: string, ms: number, fn: () => Promise<T>): Promise<T> {
   const k = kept.get(key);
@@ -23,7 +19,6 @@ export function every<T>(key: string, ms: number, fn: () => Promise<T>): Promise
 
 const n = (v: unknown) => Number(v || 0);
 
-/** Entries per day over the last 30 days. */
 export async function entriesPerDay(now = new Date(), days = 30): Promise<{ labels: string[]; values: number[] }> {
   const from = new Date(now.getTime() - (days - 1) * DAY);
   const subs = await prisma.submission.findMany({ where: { submittedAt: { gte: from } }, select: { submittedAt: true } });
@@ -43,7 +38,6 @@ export async function entriesPerDay(now = new Date(), days = 30): Promise<{ labe
   return { labels, values };
 }
 
-// Every organizer named by a public event, with its number of events.
 const NAMED = [{ organizingCommunity: { not: '' } }, { editionOf: { organizingCommunity: { not: '' } } }, { editionOf: { series: { organizingCommunity: { not: '' } } } }, { series: { organizingCommunity: { not: '' } } }];
 const levelText = (r: Loose) => [r.organizingCommunity, r.editionOf && r.editionOf.organizingCommunity, r.editionOf && r.editionOf.series && r.editionOf.series.organizingCommunity, r.series && r.series.organizingCommunity].filter(Boolean).join('\n');
 async function communities() {

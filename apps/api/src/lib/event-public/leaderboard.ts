@@ -1,6 +1,3 @@
-// The ranking of an event's participants. With a jury: approved entries
-// and their scores (1 point each when there are no marks). Proofread-a-thons: points per page level.
-// Otherwise: entries that passed the checks.
 import { prisma } from '@zury/db';
 import { eventTypes, review } from '@zury/core';
 import type { Loose } from './common';
@@ -27,7 +24,6 @@ export async function leaderboard({ contest, settings, wiki }: { contest: Loose;
       rows.set(e.participantId, row);
     }
   } else {
-    // Reviewed events count only what reviewers accepted; any review at all counts as reviewed.
     const jury = settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: contest.id }, take: 1 })) > 0;
     const byPoints = jury && (settings.rankBy ? settings.rankBy === 'points' : review.markScheme(settings).length > 0);
     const [all, counted] = await Promise.all([
@@ -45,7 +41,6 @@ export async function leaderboard({ contest, settings, wiki }: { contest: Loose;
       rows.set(g.participantId, { ...row, entries: g._count._all, points: byPoints ? Number(g._sum.score || 0) : g._count._all, words: g._sum.wordCount || 0 });
     }
   }
-  // Organizers and reviewers aren't ranked unless the event lets them take part.
   const barred = [...(settings.allowJuryParticipation ? [] : ['jury']), ...(settings.allowOrganizerParticipation ? [] : ['organizer'])];
   if (barred.length && rows.size) {
     const staff = await prisma.contestMembership.findMany({ where: { contestId: contest.id, role: { in: barred }, status: 'active', userId: { in: [...rows.keys()] } }, select: { userId: true } });

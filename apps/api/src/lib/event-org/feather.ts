@@ -1,8 +1,3 @@
-// Feather (feather.toolforge.org) contests: import one as a Zury
-// event, put every contest of an umbrella into an existing edition, or let a wiki of an event follow one.
-// Feather's jury does the judging; its articles become entries here with their reviews. Every function takes
-// plain arguments (ids, codes, the actor's id), so the event pages, the series pages and a scheduled job can
-// call them alike.
 import { prisma } from '@zury/db';
 import { config, urls, audit, lifecycle, improvement } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -14,16 +9,15 @@ import { moveEvent } from './structure';
 import { ensureMember, mergeRepeats, pageIds, people, type Placement } from './fountain';
 
 const API = 'https://feather.toolforge.org/api/contests';
-const PAGE = 50; // Feather gives at most 50 articles a request
+const PAGE = 50;
 
 export class FeatherError extends Error {}
 
-/** A code, or any Feather address: https://feather.toolforge.org/contests/<code>[/…]. */
 export function parseCode(input: unknown): string {
   const s = String(input || '').trim();
   const m = s.match(/contests\/([^/?#\s]+)/);
   let code = m ? m[1] : s;
-  try { code = decodeURIComponent(code); } catch { /* as typed */ }
+  try { code = decodeURIComponent(code); } catch {}
   return /^[A-Za-z0-9_-]{2,40}$/.test(code) ? code : '';
 }
 export const contestUrl = (code: string) => `https://feather.toolforge.org/contests/${encodeURIComponent(code)}`;
@@ -46,7 +40,6 @@ export async function fetchContest(code: string): Promise<Loose> {
   return data;
 }
 
-/** Every article of a contest, newest first, a page at a time (Feather pages by the last id seen). */
 export async function fetchArticles(code: string, onPage?: (n: number) => void): Promise<Loose[]> {
   const all: Loose[] = [];
   let before: unknown = null;
@@ -64,13 +57,11 @@ export async function fetchArticles(code: string, onPage?: (n: number) => void):
   return all;
 }
 
-/** A real date, or null (Feather writes year 1 for "the umbrella's dates"). */
 export const dateOf = (v: unknown): Date | null => { const d = v ? new Date(v as string) : null; return d && !Number.isNaN(d.getTime()) && d.getUTCFullYear() > 1900 ? d : null; };
 
 const STATUS: Record<string, string> = { accepted: 'approved', rejected: 'rejected' };
 const statusOf = (a: Loose) => STATUS[a.status] || 'pending';
 
-/** Feather's rules, as far as Zury has them (creator, redirect and disambiguation rules stay with Feather). */
 export function rulesOf(c: Loose): Loose {
   return {
     minBytes: Number(c.min_bytes) || 0,
@@ -96,7 +87,6 @@ async function applyRules(contestId: number, c: Loose): Promise<void> {
   });
 }
 
-/** Feather's jury and organizers as the event's (on this wiki). */
 async function ensurePeople(contestId: number, wiki: string, c: Loose, person: (n: string) => Promise<Loose | null>, actorId: number | null): Promise<void> {
   for (const name of (c.juries || []) as string[]) { const u = await person(name); if (u) await ensureMember(contestId, u.id, 'jury', wiki, actorId, 'feather'); }
   for (const name of (c.organizers || []) as string[]) { const u = await person(name); if (u) await ensureMember(contestId, u.id, 'organizer', '', actorId, 'feather'); }
@@ -123,11 +113,9 @@ async function syncReviews(contestId: number, submissionId: number, a: Loose, pe
   }
 }
 
-// ---- Following a contest
 
-const running = new Set<number>(); // event wiki ids being brought up to date
+const running = new Set<number>();
 
-/** Brings one event wiki up to date with its Feather contest. A wiki that only tracks it: nothing (null). */
 export async function sync(eventWiki: Loose, { actorId = null }: { actorId?: number | null } = {}): Promise<{ added: number; updated: number; total: number } | null> {
   if (eventWiki.featherTrackOnly) return null;
   if (running.has(eventWiki.id)) throw new FeatherError('This Feather contest is being brought in already. Wait for it to finish.');
@@ -147,7 +135,6 @@ export async function sync(eventWiki: Loose, { actorId = null }: { actorId?: num
   }
 }
 
-/** The same, by the event wiki's id (for the series pages and scheduled runs). */
 export async function syncWiki(eventWikiId: number, opts: { actorId?: number | null } = {}) {
   const row = await prisma.contestWiki.findFirst({ where: { id: eventWikiId, featherCode: { not: '' } } });
   if (!row) throw new FeatherError('This wiki does not follow a Feather contest.');
@@ -163,7 +150,6 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
 
   const prog = { done: 0, total: Number(c.total_articles) || 0 };
   setProgress('feather', code, prog);
-  // An umbrella's own list holds every wiki's articles: only this wiki's are this event's.
   const articles = (await fetchArticles(code, (n) => { prog.done = Math.round(n / 2); })).filter((a) => !a.wiki_dbname || a.wiki_dbname === wiki);
   prog.total = articles.length * 2;
 
@@ -175,7 +161,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const ensureJury = async (id: number) => { if (!juryDone.has(id)) { juryDone.add(id); await ensureMember(contestId, id, 'jury', wiki, actorId, 'feather'); } };
   let added = 0;
   let updated = 0;
-  let decided = 0; // of those, how many got a new decision
+  let decided = 0;
 
   for (const a of articles) {
     prog.done = articles.length + added + updated;
@@ -187,9 +173,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     const wordCount = Number(a.word_count) > 0 ? Number(a.word_count) : null;
     const have = byKey.get(pageKey);
     if (have) {
-      // Still waiting on Feather: a decision already here stands.
       if (status === 'pending') status = have.status;
-      // Once Zury reads the article itself, its own count stands; Feather's number is only a first guess.
       let m: Loose = {};
       try { m = JSON.parse(have.metadata || '{}') || {}; } catch { m = {}; }
       const own = m.updatedFromWikiAt || m.pinnedAtEnd ? (m.ownWords ?? improvement.countedWords(m as never)) : null;
@@ -225,7 +209,6 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   return { added, updated, decided, total: articles.length };
 }
 
-/** Lets a wiki of an event follow a Feather contest; adds the wiki to the event when it isn't there yet. */
 export async function link({ actorId, contestId, input, trackOnly = false }: { actorId: number; contestId: number; input: unknown; trackOnly?: boolean }) {
   const code = parseCode(input);
   if (!code) throw new FeatherError('Enter a Feather contest code or address.');
@@ -243,7 +226,6 @@ export async function link({ actorId, contestId, input, trackOnly = false }: { a
   return { eventWiki, result: await sync(eventWiki, { actorId }) };
 }
 
-/** Entries already brought in stay (no more automatic syncing); a wiki that only tracked loses the tracking. */
 export async function unlink({ actorId, contestId, wikiId }: { actorId: number; contestId: number; wikiId: number }): Promise<void> {
   const w = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId } });
   if (!w || !w.featherCode) return;
@@ -252,7 +234,6 @@ export async function unlink({ actorId, contestId, wikiId }: { actorId: number; 
   await audit.record({ actorId, contestId, action: 'feather.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.featherCode } });
 }
 
-/** A wiki that only tracked its contest: from now on its entries are copied (and kept in sync). */
 export async function importTracked({ actorId, contestId, wikiId }: { actorId: number; contestId: number; wikiId: number }) {
   const w = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId, featherCode: { not: '' } } });
   if (!w) throw new FeatherError('Nothing to import.');
@@ -264,11 +245,9 @@ export async function setAuto({ contestId, wikiId, on }: { contestId: number; wi
   await prisma.contestWiki.updateMany({ where: { id: wikiId, contestId }, data: { featherAuto: on } });
 }
 
-// ---- New events from Feather
 
 const importing = new Set<string>();
 
-/** A Zury event for one Feather contest (not an umbrella), following it from then on. */
 export async function importOne(code: string, { actorId, type = 'writing', placement = null, trackOnly = false, parent = null }: { actorId: number | null; type?: string; placement?: Placement; trackOnly?: boolean; parent?: Loose | null }): Promise<{ contest: Loose; existed: boolean }> {
   const linked = await prisma.contestWiki.findFirst({ where: { featherCode: code, contest: { deletedAt: null } }, include: { contest: true } });
   if (linked) return { contest: linked.contest, existed: true };
@@ -297,7 +276,6 @@ export async function importOne(code: string, { actorId, type = 'writing', place
         submissionOpensAt: start,
         submissionDeadline: finish,
       },
-      // Feather's jury decides the entries, so Zury's own review stays off.
       settings: { juryReviewEnabled: false },
     });
     if (start && finish) {
@@ -309,8 +287,6 @@ export async function importOne(code: string, { actorId, type = 'writing', place
     if (!eventWiki) throw new EventWikiError('The event has no wiki.');
     await prisma.contestWiki.update({ where: { id: eventWiki.id }, data: { featherCode: code, featherTrackOnly: !!trackOnly } });
     await audit.record({ actorId: owner, contestId: contest.id, action: trackOnly ? 'feather.tracked' : 'feather.imported', entityType: 'Contest', entityId: contest.id, details: { code } });
-    // People come along even when only tracked; entries only when imported (in the background: a big
-    // contest takes minutes).
     await ensurePeople(contest.id, wiki, c, people(), owner);
     if (!trackOnly) sync({ ...eventWiki, featherCode: code }, { actorId: owner }).catch((err) => console.warn(`Feather import ${code}: ${(err as Error).message}`));
     return { contest, existed: false };
@@ -319,11 +295,6 @@ export async function importOne(code: string, { actorId, type = 'writing', place
   }
 }
 
-/**
- * From the import page (and the series pages). kind 'single' (one contest) or 'umbrella' (all its contests,
- * into the edition named by placement, and new ones on each sync until turned off); '' takes what it is.
- * Answers { contest, existed } for one contest, { umbrella: n, added } for an umbrella. Approval is the caller's.
- */
 export async function importEvent({ actorId, input, type = 'writing', placement = null, trackOnly = false, kind = '' }: { actorId: number; input: unknown; type?: string; placement?: Placement; trackOnly?: boolean; kind?: string }): Promise<{ contest?: Loose; existed?: boolean; umbrella?: number; added?: number }> {
   const code = parseCode(input);
   if (!code) throw new FeatherError('Enter a Feather contest code or address.');
@@ -337,7 +308,6 @@ export async function importEvent({ actorId, input, type = 'writing', placement 
   return linkUmbrella({ actorId, editionId: edition.id, input: code, type, contest: c });
 }
 
-/** An edition follows a Feather umbrella: its contests come in as the edition's events (now, and hourly). */
 export async function linkUmbrella({ actorId, editionId, input, type = null, contest = null }: { actorId: number; editionId: number; input: unknown; type?: string | null; contest?: Loose | null }): Promise<{ umbrella: number; added: number }> {
   const code = parseCode(input);
   if (!code) throw new FeatherError('Enter a Feather contest code or address.');
@@ -351,35 +321,26 @@ export async function linkUmbrella({ actorId, editionId, input, type = null, con
   return { umbrella: r.total, added: r.added };
 }
 
-/**
- * An edition that follows a Feather umbrella: every contest under it not yet in Zury comes in as an event of
- * the edition. Run on import, hourly, and from the edition page.
- */
 export async function syncUmbrella(editionId: number, { actorId = null, type = null, contest = null }: { actorId?: number | null; type?: string | null; contest?: Loose | null } = {}): Promise<{ added: number; total: number }> {
   const edition = await prisma.edition.findUnique({ where: { id: editionId }, include: { series: { select: { slug: true, title: true } } } });
   if (!edition || !edition.featherCode) return { added: 0, total: 0 };
   const c = contest || (await fetchContest(edition.featherCode));
   const subs = (c.sub_contests || []) as Loose[];
-  // New events take the kind of the edition's events (writing unless they say otherwise).
   if (!type) { const one = await prisma.contest.findFirst({ where: { editionId, deletedAt: null }, select: { type: true } }); type = (one && one.type) || 'writing'; }
   const placement = { slug: edition.series.slug, edition: edition.slug, title: edition.series.title };
-  // Run hourly, no one is at the keyboard: new events are made for whoever linked the umbrella.
   const owner = actorId ?? (await prisma.auditLog.findFirst({ where: { action: 'feather.umbrella', entityType: 'Edition', entityId: String(editionId) }, orderBy: { id: 'desc' }, select: { actorId: true } }))?.actorId ?? edition.createdById ?? null;
   let added = 0;
   for (const s of subs) {
     try {
       const r = await importOne(s.code, { actorId: owner, type, placement, parent: c });
-      // Brought in on its own before (a standalone event): it belongs to this edition, so it moves in.
       if (r.existed && !r.contest.editionId && !r.contest.seriesId) {
         try { await moveEvent({ actorId: owner, contest: r.contest, target: { editionId } }); } catch (err) { console.warn(`Feather umbrella ${edition.featherCode}: could not move ${r.contest.path} in: ${(err as Error).message}`); }
       }
       if (!r.existed) {
         added += 1;
-        // While the edition or any of its events waits for approval, a newcomer waits as well.
         const waiting = edition.approval !== 'approved' || (await prisma.contest.count({ where: { editionId, approval: 'pending', deletedAt: null, id: { not: r.contest.id } } })) > 0;
         if (waiting) await prisma.contest.update({ where: { id: r.contest.id }, data: { approval: 'pending', status: 'draft', statusMode: 'manual' } });
       } else if (r.contest) {
-        // A contest that comes along follows its umbrella's on/off.
         await prisma.contestWiki.updateMany({ where: { contestId: r.contest.id, featherCode: s.code }, data: { featherAuto: edition.featherAuto } });
       }
     } catch (err) { console.warn(`Feather umbrella ${edition.featherCode} → ${s.code}: ${(err as Error).message}`); }
@@ -388,7 +349,6 @@ export async function syncUmbrella(editionId: number, { actorId = null, type = n
   return { added, total: subs.length };
 }
 
-/** Turning the umbrella's sync off (or on again) does the same for the events it brought in. */
 export async function setUmbrellaAuto({ actorId, editionId, on }: { actorId: number; editionId: number; on: boolean }): Promise<Loose> {
   const edition = await prisma.edition.update({ where: { id: editionId }, data: { featherAuto: !!on } });
   await prisma.contestWiki.updateMany({ where: { featherCode: { not: '' }, contest: { editionId, deletedAt: null } }, data: { featherAuto: !!on } });
@@ -396,7 +356,6 @@ export async function setUmbrellaAuto({ actorId, editionId, on }: { actorId: num
   return edition;
 }
 
-/** The edition stops following its umbrella: the events it brought stay, their sync turned off. */
 export async function unlinkUmbrella({ actorId, editionId }: { actorId: number; editionId: number }): Promise<void> {
   const before = await prisma.edition.findUnique({ where: { id: editionId }, select: { featherCode: true } });
   await prisma.contestWiki.updateMany({ where: { featherCode: { not: '' }, contest: { editionId, deletedAt: null } }, data: { featherAuto: false } });
@@ -404,7 +363,6 @@ export async function unlinkUmbrella({ actorId, editionId }: { actorId: number; 
   await audit.record({ actorId, action: 'feather.umbrella.unlink', entityType: 'Edition', entityId: editionId, details: { code: before && before.featherCode } });
 }
 
-/** Hourly: umbrellas that are followed (and not over for more than 30 days). */
 export async function syncUmbrellas(): Promise<number> {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
   const rows = await prisma.edition.findMany({ where: { featherCode: { not: '' }, featherAuto: true, deletedAt: null, OR: [{ endDate: null }, { endDate: { gte: since } }] }, select: { id: true, featherCode: true } });
@@ -414,7 +372,6 @@ export async function syncUmbrellas(): Promise<number> {
   return rows.length;
 }
 
-/** Hourly: every followed contest of an event that is running or ended in the last 30 days. */
 export async function syncAll(): Promise<number> {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
   const rows = await prisma.contestWiki.findMany({

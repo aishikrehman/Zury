@@ -1,5 +1,3 @@
-// "Busy now": a reviewer away for a while, optionally until a day. Kept on their profile, so it holds in every
-// event: while busy they get no new entries when entries are shared out (what they have stays). Only they change it.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { assignment } from '@zury/core';

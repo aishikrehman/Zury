@@ -1,7 +1,3 @@
-// The header on top of every event page, worked out here, ready to show: its tabs, buttons, menus, dates,
-// wikis and the "Manage" window. The event's full settings are read on the server and only
-// what the header shows goes out. Text goes as English keys (the page translates them); figures and
-// dates go raw (the page formats them).
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { eventTypes, membership, organizers, eventContext } from '@zury/core';
 import { prisma } from '@zury/db';
@@ -21,16 +17,15 @@ export interface HeadOptions {
   user: Loose | null;
   features: Loose;
   lang: string;
-  site: string; // this server's address, for the calendar links
-  active: string; // the page's tab
-  path: string; // the page's address (forms come back to it)
-  eligible?: boolean; // the overview page's join check
+  site: string;
+  active: string;
+  path: string;
+  eligible?: boolean;
 }
 
 type Tab = { key: string; label: string; href: string; icon: string; team: boolean };
 type MoreItem = { href: string; icon: string; label: string; assign?: { action: string; back: string; mode: string } } | null;
 
-/** The header's model. */
 export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose> {
   const can = (p: string) => c.permissions.has(p);
   const contest = c.effectiveContest;
@@ -46,30 +41,24 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   const entriesOn = typeDef.entries !== false;
   const landing = entriesOn && !typeDef.activity;
 
-  // The tabs: [key, label, suffix, icon, group].
   const tabs: [string, string, string, string, string?][] = landing ? [] : [['overview', 'Overview', '', 'info-circle']];
   if (typeDef.activity) tabs.push(['sessions', 'Sessions', '/sessions', 'calendar-event']);
   if (landing) tabs.push(['about', 'About', '', 'info-circle']);
   if (entriesOn) tabs.push(['submissions', typeDef.activity ? 'Uploads' : 'Submissions', '/submissions', 'files']);
   const tracked = settings.contributionDiscoveryEnabled || settings.trackHashtags !== '[]' || settings.trackCategories !== '[]';
   if (tracked && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['tracking', 'Contributions', '/tracking', 'activity']);
-  // The jury's way in is a button in the header, not a tab.
   const canReview = entriesOn && (can('reviewAssignedEntry') || !!(scope.wikisWith && scope.wikisWith('reviewAssignedEntry').length));
   if (entriesOn && (hiddenNow || contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', 'Results', '/results', 'trophy']);
-  // The event's list: for everyone once it has items; for the organizers to set up before. Off unless turned on.
   const listN = Number((/^{"n":(\d+)/.exec((c.baseSettings && c.baseSettings.worklist) || '') || [])[1] || 0);
   let listX: unknown; try { listX = JSON.parse(settings.extras || '{}').worklist; } catch { listX = undefined; }
   const listOn = typeof listX === 'boolean' ? listX : listN > 0;
   if (listOn && listN) tabs.push(['list', 'List', '/list', 'list-check']);
   tabs.push(['people', 'People', '/participants', 'users', '']);
   if (entriesOn && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['statistics', 'Statistics', '/statistics', 'chart-bar']);
-  let appealsOpen = true; try { appealsOpen = ((JSON.parse(settings.participation || '{}').rules) || {}).appealsPublic !== 'no'; } catch { /* */ }
-  // The Patrol room: staff always; others for appeals.
+  let appealsOpen = true; try { appealsOpen = ((JSON.parse(settings.participation || '{}').rules) || {}).appealsPublic !== 'no'; } catch {}
   const patrolStaff = entriesOn && (can('reviewAppeal') || can('manageAppeals') || can('manageEvent') || canReview);
-  // The chat (not once the event is archived).
-  let chatX: Loose = {}; try { chatX = JSON.parse(settings.extras || '{}'); } catch { /* */ }
+  let chatX: Loose = {}; try { chatX = JSON.parse(settings.extras || '{}'); } catch {}
   const chatHere = currentUser && contest.status !== 'archived' && !c.linkedFrom && ((o.features.chat && chatX.chat !== false) || (o.features.juryChat && patrolStaff && chatX.juryChat !== false));
-  // No tab: a floating chat button on the event's pages opens a small chat box (the page's own /chat still opens).
   if (!hiddenNow && (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser)))) tabs.push(['appeals', 'Patrol room', '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
   if (entriesOn && currentUser && !hiddenNow && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', 'Review statistics', '/review-stats', 'chart-dots', 'team']);
   if (['photo', 'photowalk'].includes(contest.type) && entriesOn && can('manageEvent')) tabs.push(['rounds', 'Rounds', '/rounds', 'stairs']);
@@ -80,7 +69,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
 
   const headProj = eventProject({ wikis: eventWikis, primaryWiki: contest.primaryWiki });
   const shownWikis = wikiScope ? [wikiScope] : eventWikis;
-  // The event's banner and logo, else the edition's, else the series'.
   const banner = contest.bannerUrl || (contest.editionOf && (contest.editionOf.bannerUrl || (contest.editionOf.series && contest.editionOf.series.bannerUrl))) || (contest.series && contest.series.bannerUrl) || (edition && edition.bannerUrl) || (series && series.bannerUrl) || '';
   const logo = contest.logoUrl || (contest.editionOf && (contest.editionOf.logoUrl || (contest.editionOf.series && contest.editionOf.series.logoUrl))) || (contest.series && contest.series.logoUrl) || (edition && edition.logoUrl) || (series && series.logoUrl) || '';
 
@@ -91,13 +79,11 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   const pill = ranged ? (tNow < tS ? { kind: 'starts', n: Math.ceil((tS - tNow) / 86400000) } : tNow <= tE ? { kind: 'left', n: Math.ceil((tE - tNow) / 86400000) } : { kind: 'ended', n: Math.max(1, Math.floor((tNow - tE) / 86400000)) }) : null;
   const cal = contest.startDate ? calLinks(contest, o.site) : null;
 
-  // Feather and Fountain marks (evSrcMark over the event's wikis).
   const srcMarks = (['feather', 'fountain'] as const).flatMap((key) => {
     const had = eventWikis.filter((w) => w[key + 'Code']);
     return had.length ? [{ key, on: had.some((w) => w[key + 'Auto'] || w[key + 'TrackOnly']) }] : [];
   });
 
-  // Taking part: join, then submit.
   const roles: string[] = scope.eventRoles || [];
   const isParticipant = roles.includes('participant');
   const pj = json(settings.participation);
@@ -113,7 +99,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     else join = { kind: 'form', action: `${base}/join` };
   }
 
-  // Kept in step: Review and Submit open the event on its source, after a warning.
   const syncName = syncFrom === 'feather' ? 'Feather' : syncFrom === 'fountain' ? 'Fountain' : '';
   const syncUrl = c.syncSourceUrl;
   const review = canReview && !CLOSED.includes(contest.status) ? (syncFrom ? { href: syncUrl, sync: true } : { href: `${base}/review`, sync: false }) : null;
@@ -129,7 +114,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   else if (!eventOver && viaFountain) submit = { kind: 'fountain', href: `https://fountain.toolforge.org/editathons/${encodeURIComponent(viaFountain.fountainCode)}` };
   else if (!eventOver && canSubmit && !(currentUser && !roles.length && joinable)) submit = { kind: 'submit', href: currentUser ? `${base}/submit` : '/login' };
 
-  // Photo events with a Commons category or campaign: the Upload Wizard, opened with them.
   let upload: Loose | null = null;
   if (['photo', 'photowalk'].includes(contest.type) && !eventOver && !syncFrom) {
     const tcU = json(settings.typeConfig);
@@ -140,7 +124,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     }
   }
 
-  // Every tool of the event for its team, in groups; null marks a line between groups.
   const moreGroups: [string, string, string][][] = [
     [...(can('sendNotifications') ? [['/message', 'mail', 'Send a message'] as [string, string, string]] : []),
       ...(entriesOn && can('manageEvent') ? [['/talk-jobs', 'messages', 'Talk-page templates'] as [string, string, string]] : [])],
@@ -163,8 +146,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   });
   const canManageLife = !wikiScope && (can('manageEvent') || can('publishResults') || can('deleteAnything'));
 
-  // Before the event starts, for its organizers: what is set and what is still missing (a count on Manage,
-  // the list in its window, each line to the place where it is set).
   let checks: Loose[] | null = null;
   const notStarted = !CLOSED.includes(contest.status) && (!contest.startDate || new Date(contest.startDate) > new Date());
   if (canManageLife && can('manageEvent') && notStarted) {
@@ -211,7 +192,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     srcMarks,
     status: { label: st.label, color },
     pill,
-    // The countdown clock (a site switch, off by default): when the event starts or ends.
     clock: o.features.countdown && pill && pill.kind !== 'ended' && !CLOSED.includes(contest.status) ? new Date(pill.kind === 'starts' ? tS : tE).toISOString() : null,
     private: contest.visibility === 'private',
     roundNow,
@@ -231,7 +211,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
       })),
     } : null,
     myPage: currentUser && isParticipant ? `${base}/submissions?view=list&participant=me` : null,
-    // A participant's own registration details (the event asks some), to fix until the event is archived.
     myDetails: currentUser && isParticipant && (pj.ask || []).length && contest.status !== 'archived' ? `${base}/join` : null,
     join,
     sync: syncName ? { name: syncName } : null,
@@ -251,7 +230,6 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   };
 }
 
-// The "Manage" window.
 function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) => string, syncRuns: Map<number, syncLog.SyncRun[]>): Loose {
   const can = (p: string) => c.permissions.has(p);
   const contest = c.effectiveContest;
@@ -275,7 +253,6 @@ function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) 
     if (!['cancelled', 'archived', 'draft'].includes(s)) main.push(act('cancel', 'ban', 'Cancel the event', 'ghost-danger', 'Cancel this event?'));
   }
   const canResults = byHand && can('publishResults') && typeDef.entries !== false && s !== 'archived' && s !== 'draft';
-  // Feather and Fountain, only when this event follows one.
   const srcRows = can('manageEvent') && !c.wikiScope ? c.allWikis.flatMap((w) => (['feather', 'fountain'] as const).filter((k) => w[k + 'Code']).map((k) => [k, w] as const)) : [];
   return {
     base: c.base,
@@ -296,7 +273,6 @@ function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) 
         code: w[k + 'Code'],
         wiki: c.allWikis.length > 1 ? wikiLocal(w.wiki) : null,
         synced: w[k + 'SyncedAt'] || null,
-        // The last runs of this sync (newest first), for the list under it.
         runs: (syncRuns.get(w.id) || []).filter((r) => r.kind === k),
         action: `${c.eventBase}/${k}/${w.id}`,
       };
@@ -317,7 +293,6 @@ export default async function headRoutes(app: FastifyInstance) {
     const active = typeof req.query.active === 'string' && ACTIVE.test(req.query.active) ? req.query.active : '';
     const path = typeof req.query.path === 'string' && req.query.path.startsWith('/') && !req.query.path.startsWith('//') ? req.query.path.slice(0, 500) : c.base;
     const user = req.user as Loose | null;
-    // The overview page checks whether this person may join.
     let eligible: boolean | undefined;
     if (['overview', 'about'].includes(active)) {
       const [roles, participants, blocked] = await Promise.all([

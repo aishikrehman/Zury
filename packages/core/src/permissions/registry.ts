@@ -1,5 +1,3 @@
-// Single source of truth for permissions and the roles that bundle them.
-// Controllers and templates refer to permission keys only, never to role names.
 
 export interface RoleDef {
   label: string;
@@ -57,11 +55,9 @@ const PERMISSIONS: Record<string, string> = {
   managePlatformRoles: 'Grant and revoke Zury roles',
   manageSiteConfig: 'Change Zury site configuration',
   viewAuditLog: 'View the audit log',
-  // Superusers only (every permission): backups and clean-up.
   maintainSite: 'Back up the database and run maintenance',
 };
 
-// Holding the key on the left also grants the keys on the right.
 const IMPLIES: Record<string, string[]> = {
   deleteAnyEvent: ['deleteEvent'],
   deleteOwnEvent: ['deleteEvent'],
@@ -95,9 +91,6 @@ const EVENT_MANAGEMENT = [
   'exportData',
 ];
 
-// source "wikimedia": derived from verified Wikimedia groups, never assignable in Zury.
-// source "zury": assigned inside Zury by someone with managePlatformRoles.
-// scope "wiki": applies only to events whose primary wiki is one where the group is held.
 const PLATFORM_ROLES: Record<string, RoleDef> = {
   steward: {
     label: 'Steward',
@@ -121,7 +114,6 @@ const PLATFORM_ROLES: Record<string, RoleDef> = {
     permissions: ['approveEvents', 'editAnyEvent', 'manageAnyEvent', 'reviewAnyEvent', ...EVENT_MANAGEMENT],
     globalPermissions: ['createEvent', 'importEvents'],
   },
-  // Every permission. Only grantable from the server command line, never the web UI.
   superuser: {
     label: 'Superuser',
     source: 'zury',
@@ -139,7 +131,6 @@ const PLATFORM_ROLES: Record<string, RoleDef> = {
   },
 };
 
-// Keys from Zury and Wikimedia roles that can't be handed out per event.
 const NON_OVERRIDABLE = new Set<string>([
   'viewDatabase',
   'createEvent',
@@ -158,7 +149,6 @@ const NON_OVERRIDABLE = new Set<string>([
 ]);
 const OVERRIDABLE_PERMISSIONS = Object.keys(PERMISSIONS).filter((p) => !NON_OVERRIDABLE.has(p));
 
-// Which event permission is needed to add or remove each event role.
 const ROLE_MANAGEMENT_PERMISSION: Record<string, string> = {
   organizer: 'manageEvent',
   jury: 'manageJury',
@@ -193,7 +183,6 @@ const EVENT_ROLES: Record<string, RoleDef> = {
   },
 };
 
-// Wikimedia groups that map to platform roles. Only these are stored.
 const GLOBAL_GROUP_ROLES: Record<string, string> = { steward: 'steward', 'global-sysop': 'global-sysop' };
 const LOCAL_GROUP_ROLES: Record<string, string> = { sysop: 'local-admin' };
 

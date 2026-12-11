@@ -1,4 +1,3 @@
-// Wikimedia login with the OAuth 1.0a consumer.
 import crypto from 'crypto';
 import OAuth from 'oauth-1.0a';
 import jwt from 'jsonwebtoken';
@@ -30,9 +29,6 @@ function assertConfigured() {
   }
 }
 
-// "oob" tells MediaWiki to send the user back to the consumer's registered
-// callback URL (WIKIMEDIA_CALLBACK_URL). This works whether or not the
-// consumer allows callback overrides; Zury handles the return on that URL.
 const OAUTH_CALLBACK = 'oob';
 
 function specialPageUrl(page: string, params: Record<string, string> = {}): string {
@@ -42,8 +38,6 @@ function specialPageUrl(page: string, params: Record<string, string> = {}): stri
   return url.toString();
 }
 
-// Parameters are carried in the URL query so oauth-1.0a includes them in the
-// signature base string and MediaWiki receives them as request parameters.
 async function signedPost(url: string, token?: Token): Promise<{ text: string; nonce: string }> {
   const oauthData = oauth.authorize({ url, method: 'POST' }, token);
   const response = await fetch(url, {
@@ -54,7 +48,6 @@ async function signedPost(url: string, token?: Token): Promise<{ text: string; n
   return { text: (await response.text()).trim(), nonce: oauthData.oauth_nonce };
 }
 
-// Meta-Wiki answers in JSON when format=json is sent; plain OAuth servers use form encoding.
 function parseCredentials(text: string, step: string): Token & { params: URLSearchParams } {
   let params: URLSearchParams;
   try {
@@ -84,8 +77,6 @@ export async function getRequestToken(): Promise<Token> {
   return { key, secret };
 }
 
-// Special:OAuth/authorize is reached via /wiki/ rather than index.php, which
-// avoids a known redirect problem on mobile domains.
 export function getAuthorizeUrl(requestTokenKey: string): string {
   const url = new URL(oauthBaseUrl);
   url.pathname = '/wiki/Special:OAuth/authorize';
@@ -103,7 +94,6 @@ export async function getAccessToken(requestToken: Token, verifier: string): Pro
   return { key, secret };
 }
 
-// MediaWiki timestamps look like 20130503042305.
 export function parseMediaWikiTimestamp(ts: unknown): Date | null {
   if (typeof ts !== 'string' || !/^\d{14}$/.test(ts)) return null;
   const date = new Date(

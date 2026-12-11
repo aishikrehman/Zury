@@ -1,5 +1,3 @@
-// A person in one event (/wam/2026/bn/user/<name>): someone with entries goes
-// to the entries list filtered to them; otherwise their roles and the reviews they gave.
 import type { FastifyInstance } from 'fastify';
 import { eventContext } from '@zury/core';
 import { eventFor, notFound, type PReq } from '../../lib/event-public/common';
@@ -11,7 +9,6 @@ export default async function seriesPersonRoutes(app: FastifyInstance) {
     const person = await findPerson(String(req.params.username || ''));
     if (!person) throw notFound('Not Found');
     const insider = c.permissions.has('viewAllSubmissions') || c.permissions.has('manageEvent');
-    // Anonymous events: no names until the results are out (except for organizers and the person).
     const namesHidden = (c.settings.anonymousParticipants && !eventContext.resultsOpen(c.contest, c.settings)) || eventContext.blindFor(c.permissions, c.contest, c.settings);
     const isSelf = req.user?.id === person.id;
     if (namesHidden && !insider && !isSelf) throw notFound('Not Found');

@@ -1,12 +1,8 @@
-// What other sites can show of a public event: a small SVG badge (for
-// READMEs and pages that allow outside images) and a tiny HTML card for an iframe. Both are read-only, need no
-// login, hold no script, and use Wikimedia's three colours.
 import type { Totals } from './data';
 
 const WM = { blue: '#3366cc', green: '#339966', red: '#990000', dark: '#202122' };
 
 const esc = (v: unknown) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
-// A rough width for 11px sans text: wide enough for Latin, Bengali and the like.
 const textW = (s: unknown) => [...String(s)].reduce((w, ch) => w + (/[ঀ-෿ऀ-ॿ]/.test(ch) ? 8 : /[A-Z0-9MW]/.test(ch) ? 7.2 : /[　-鿿]/.test(ch) ? 11 : 6.2), 0);
 
 type T = (s: string) => string;
@@ -24,7 +20,7 @@ export function badge({ totals, show = 'entries', t = (s) => s, fmt = (n) => Str
   const [key, label, color] = (Object.prototype.hasOwnProperty.call(SHOWS, show) && SHOWS[show]) || SHOWS.entries;
   const left = 'Zury';
   const right = `${fmt(totals[key] || 0)} ${t(label).toLowerCase()}`;
-  const lw = Math.round(textW(left) + 14 + 16); // + the logo
+  const lw = Math.round(textW(left) + 14 + 16);
   const rw = Math.round(textW(right) + 14);
   const w = lw + rw;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="20" role="img" aria-label="${esc(left)}: ${esc(right)}"><title>${esc(left)}: ${esc(right)}</title>`

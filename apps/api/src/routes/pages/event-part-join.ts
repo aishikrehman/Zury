@@ -1,6 +1,3 @@
-// Joining an event.
-// The form only when the event asks for details, a team or a wiki; otherwise the event page has the
-// button, which posts here too. Answers { redirect, success|danger } for the page to follow.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { membership, participation } from '@zury/core';
@@ -8,10 +5,8 @@ import type { EventContext } from '../../event';
 import { eventFor, signedIn, say, type Loose, type PReq } from '../../lib/event-part/common';
 import * as invitations from '../../lib/event-public/invitations';
 
-// A waiting invitation to take part: joining answers it (and the join is marked as invited).
 const participantInvite = async (c: EventContext, userId: number) => { const i = await invitations.pendingFor(c.contest.id, userId); return i && i.role === 'participant' ? i : null; };
 
-// The wiki one joins from: the one chosen, the part in view, the only one, or one's home wiki.
 function defaultWikiFor(req: PReq, c: EventContext, chosen: unknown): string {
   const open = c.eventWikis.filter((w) => w.status === 'active');
   if (typeof chosen === 'string' && chosen && open.some((w) => w.wiki === chosen)) return chosen;
@@ -25,10 +20,8 @@ export default async function eventPartJoin(app: FastifyInstance) {
     const c = await eventFor(req as PReq);
     signedIn(req as PReq);
     const p = participation.read(c.settings);
-    // Saved details are only shown partly hidden; the server puts the whole one in when the person shares it.
     const saved = participation.profileOf((await prisma.user.findUnique({ where: { id: req.user!.id }, select: { profile: true } }))?.profile);
     const masked = Object.fromEntries(p.ask.filter((k) => saved[k]).map((k) => [k, participation.maskDetail(k, saved[k])]));
-    // A participant: their own registration details, to fix (until the event is archived).
     const mine = await prisma.contestMembership.findFirst({ where: { contestId: c.contest.id, userId: req.user!.id, role: 'participant', status: 'active' }, select: { details: true } });
     if (mine) {
       if (!p.ask.length || c.contest.status === 'archived') return { redirect: c.base };
@@ -72,7 +65,6 @@ export default async function eventPartJoin(app: FastifyInstance) {
     }
   });
 
-  // A participant changes their own registration details (same checks as joining).
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/join/details', async (req) => {
     const c = await eventFor(req as PReq);
     signedIn(req as PReq);

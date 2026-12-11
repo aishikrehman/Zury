@@ -1,8 +1,3 @@
-// The Patrol room as an API. GET /api/events/:id/patrol is the page's data: the
-// appeals (and who may settle each), and for the event's staff the watch list (articles deleted, redirected,
-// moved, much shorter or longer since their decision, reviewers who disagree) and the views My decisions,
-// Activity and Missing sections. The actions answer { ok, success|danger }. Settling an appeal and
-// "Review again" are routes/appeals.ts (POST …/appeals/:aid/(accept|uphold|dismiss), …/patrol/:sid/reopen).
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { review as svc, participation, eventTypes, eventContext, articleWatch, submission as subSvc } from '@zury/core';
@@ -16,12 +11,9 @@ import { untemplateLater } from '../../lib/event-part/untemplate';
 
 type R = { Params: { id: string; sid?: string; aid?: string }; Querystring: Loose; Body: Loose };
 const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
-// The Patrol room's people: appeal reviewers and managers, organizers, and the event's jury.
 const patrolStaff = (c: EventContext) => c.permissions.has('reviewAppeal') || c.permissions.has('manageAppeals') || c.permissions.has('manageEvent') || (c.scope.eventRoles || []).includes('jury');
 const SHOWS = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'appeals', 'mine'];
 
-// The watch list: articles deleted, redirected, moved, or much shorter since their decision, and entries
-// whose reviewers disagree (one accepted, another didn't; in scored events, points far apart).
 async function flaggedFor(c: EventContext): Promise<Loose[]> {
   const wikis = judgedWikis(c);
   const rows = await prisma.submission.findMany({
@@ -41,7 +33,6 @@ async function flaggedFor(c: EventContext): Promise<Loose[]> {
     const have = flagged.find((x) => x.id === r.id);
     if (have) { have.flags.push('split'); have.votes = r.reviews; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews });
   }
-  // Scored events: reviewers who both accepted (or both rejected) but gave points far apart.
   const st = c.eventSettings || c.settings;
   if (svc.pointsGap(st) != null) {
     const scored: Loose[] = await prisma.submission.findMany({
@@ -56,11 +47,9 @@ async function flaggedFor(c: EventContext): Promise<Loose[]> {
       if (have) { have.flags.push('split'); have.votes = r.reviews; have.gap = true; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews, gap: true });
     }
   }
-  // The page needs no stored details beyond the watch.
   return flagged.map(({ metadata, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
 }
 
-// The views beside the patrol list (reviewers and organizers): my decisions, the activity log, missing sections.
 async function viewData(c: EventContext, view: string, q: string, query: Loose, userId: number): Promise<Loose | null> {
   if (view === 'decided') {
     const rows = await prisma.review.findMany({
@@ -96,7 +85,6 @@ async function viewData(c: EventContext, view: string, q: string, query: Loose, 
   return null;
 }
 
-// An action's guards: the event, "this event is over" (CLOSED_POST), signed in, takes entries.
 async function actionEvent(req: PReq): Promise<EventContext> {
   const c = await eventFor(req);
   notOver(c);
@@ -108,7 +96,6 @@ async function actionEvent(req: PReq): Promise<EventContext> {
 export default async function eventPartPatrol(app: FastifyInstance) {
   app.get<R>('/events/:id/patrol', async (req) => {
     const c = await eventFor(req as PReq);
-    // Hidden until results: the Patrol room (appeals, decided entries' changes) is the organizers' alone.
     if (c.hiddenNow) throw new HttpError(404, 'Not Found');
     const staff = patrolStaff(c);
     const open = participation.read(c.settings).rules.appealsPublic !== 'no';
@@ -118,12 +105,10 @@ export default async function eventPartPatrol(app: FastifyInstance) {
       signedIn(req as PReq);
       list = list.filter((a) => a.userId === req.user!.id);
     }
-    // Anonymous or blind before the results: no participant names (but one's own appeals).
     const { hideNames } = statsPrivacy(c);
     const noName = { username: '' };
     const flagged = staff ? (await flaggedFor(c)).map((r) => (hideNames ? { ...r, participant: noName } : r)) : [];
     const show = SHOWS.includes(req.query.show) ? req.query.show : 'all';
-    // Who may do what on each open appeal (reviewers of the entry, organizers).
     const rights: Record<number, Loose> = {};
     if (req.user) for (const a of list.filter((x) => x.status === 'open')) rights[a.id] = await svc.appealRights({ actor: req.user, permissions: c.permissions, appeal: a });
     const view = (hideNames ? ['decided', 'sections'] : ['decided', 'log', 'sections']).includes(req.query.view) && staff ? req.query.view : '';
@@ -139,7 +124,6 @@ export default async function eventPartPatrol(app: FastifyInstance) {
     };
   });
 
-  // The whole event checked against the wikis now (in the background).
   app.post<R>('/events/:id/patrol/check', { config: { rateLimit: { max: 5, timeWindow: 60 * 1000 } } }, async (req) => {
     const c = await actionEvent(req as PReq);
     if (!patrolStaff(c)) throw forbidden();
@@ -148,7 +132,6 @@ export default async function eventPartPatrol(app: FastifyInstance) {
     return { ok: true, success: say('Checking the articles against the wikis; reload in a minute.') };
   });
 
-  // One entry of the watch list: looked at, brought up to date from the wiki, or removed from the event.
   for (const action of ['seen', 'refresh', 'withdraw'] as const) {
     app.post<R>(`/events/:id/patrol/:sid/${action}`, async (req) => {
       const c = await actionEvent(req as PReq);
@@ -175,7 +158,6 @@ export default async function eventPartPatrol(app: FastifyInstance) {
     });
   }
 
-  // Higher levels clear an appeal from the log; an open one taken away puts the entry back where it was.
   app.post<R>('/events/:id/appeals/:aid/delete', async (req) => {
     const c = await eventFor(req as PReq);
     notOver(c);

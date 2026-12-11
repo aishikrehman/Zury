@@ -1,5 +1,3 @@
-// The front page: running events,
-// what ended lately, events by project, series, the numbers, top contributors, communities and the calendar.
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { i18n } from '@zury/shared';
@@ -26,11 +24,9 @@ export default async function homeRoutes(app: FastifyInstance) {
       listByGroup('completed', 6).catch(() => [] as Loose[]),
       month(req.query.month, { visibility: 'public' }),
     ]);
-    // Running now: the same series and edition side by side; ten at most (the rest under "See all").
     const groupKey = (c: Loose) => (c.editionOf && c.editionOf.series ? c.editionOf.series.slug : c.series ? c.series.slug : '~' + c.title) + '|' + (c.editionId || 0);
     const activeAll = [...active].sort((a, b) => groupKey(a).localeCompare(groupKey(b)) || a.title.localeCompare(b.title));
     const wikiLocal = await wikiLocalFor(code);
-    // Entries and accepted per event, for the cards' numbers.
     const shown = activeAll.slice(0, 10);
     const counts: Record<number, { e: number; a: number }> = {};
     const ids = [...shown, ...recentDone].map((c: Loose) => c.id);
@@ -54,6 +50,5 @@ export default async function homeRoutes(app: FastifyInstance) {
     };
   });
 
-  // The calendar alone, for its month buttons (the page stays as it is).
   app.get<{ Querystring: { month?: string } }>('/home/calendar', async (req) => month(req.query.month, { visibility: 'public' }));
 }

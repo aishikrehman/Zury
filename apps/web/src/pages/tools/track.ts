@@ -1,11 +1,3 @@
-// Tracking, done in the browser: Zury passes along the editathon's
-// article list (Fountain and Feather can't be read from here); everything else — reading each article from the
-// wiki, counting its words (ztools' rule, the shared wikitext module), Wikidata, the figures and tables — happens on
-// this device, and what was read is kept here (IndexedDB "zury-track"). A revision never changes, so an article is
-// read again only after it was edited. The last result shows at once while the new one is made.
-// The parts are drawn as HTML into the page's boxes ([data-track], [data-track-dash], [data-track-words],
-// [data-track-cw]); trackInit() sets up those on the page (call it after they appear).
-// The pane links, sortable tables, row filter and copy/CSV buttons are the site-wide ones (lib/ui.ts).
 // @ts-nocheck -- its shapes are plain JSON kept on the device.
 /* eslint-disable */
 import * as wikitext from '../../../../../packages/core/src/wiki/wikitext';
@@ -15,7 +7,6 @@ import { drawCharts } from './charts';
 const POOL = 4;
 const DAY = 86400000;
 
-// --- kept on this device --------------------------------------------------------------
 let dbp = null;
 function db() {
   if (!dbp) {
@@ -50,7 +41,6 @@ async function putMany(store, entries) {
     tx.oncomplete = ok; tx.onerror = ok; tx.onabort = ok;
   });
 }
-// Revisions not used for 60 days are dropped (once a day at most).
 async function prune() {
   try {
     if (Number(localStorage.getItem('zury.track.pruned') || 0) > Date.now() - DAY) return;
@@ -69,7 +59,6 @@ async function prune() {
   });
 }
 
-// --- reading the wikis -------------------------------------------------------------------
 async function pool(jobs, n) {
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, jobs.length) }, async () => { while (i < jobs.length) { const k = i; i += 1; await jobs[k](); } }));
@@ -85,7 +74,6 @@ async function api(host, params) {
     await new Promise((ok) => setTimeout(ok, 1500 * (tries + 1)));
   }
 }
-// Titles in groups of at most 50, short enough for the address (Bangla grows ninefold encoded).
 function titleBatches(titles) {
   const out = []; let cur = []; let len = 0;
   for (const t of titles) {
@@ -96,7 +84,6 @@ function titleBatches(titles) {
   if (cur.length) out.push(cur);
   return out;
 }
-// Title → { id, title, rev, qid } as the wiki has it now (following renames and redirects).
 async function pagesOf(host, titles) {
   const out = new Map();
   await pool(titleBatches(titles).map((b) => async () => {
@@ -112,7 +99,6 @@ async function pagesOf(host, titles) {
   }), POOL);
   return out;
 }
-// The text of revisions not read before, 20 a request; each counted and kept.
 async function readRevs(host, wiki, revs, onStep) {
   const W = wikitext;
   const groups = [];
@@ -132,7 +118,6 @@ async function readRevs(host, wiki, revs, onStep) {
   }), POOL);
   return got;
 }
-// Wikidata: a person? which gender? what kind of thing, where. One query for up to 300 items.
 const FEMALE = ['Q6581072', 'Q1052281', 'Q15145779'];
 const MALE = ['Q6581097', 'Q2449503', 'Q15145778'];
 async function wikidataOf(qids, lang) {
@@ -174,7 +159,6 @@ async function wikidataOf(qids, lang) {
   return out;
 }
 
-// Pageviews of the last 30 days (Wikimedia's numbers; a few at a time).
 async function viewsOf(host, titles) {
   const out = new Map();
   const day = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
@@ -191,7 +175,6 @@ async function viewsOf(host, titles) {
   return out;
 }
 
-// A wiki as typed (bnwiki, bn.wikipedia.org) → its address.
 function hostOf(w) {
   const s = String(w || '').trim().toLowerCase();
   if (s.includes('.')) return s.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
@@ -199,7 +182,6 @@ function hostOf(w) {
   return m ? m[1].replace(/_/g, '-') + '.' + (m[2] === 'wiki' ? 'wikipedia' : m[2]) + '.org' : '';
 }
 
-// The word count's own sources, read from the wiki: titles given, a category, a user's new articles.
 async function wordList(q, T) {
   const host = hostOf(q.wiki);
   if (!host) throw new Error(T['Give the wiki (bnwiki, enwiki…).']);
@@ -235,7 +217,6 @@ async function wordList(q, T) {
   return { host, pages: pages.slice(0, 1000), views: Boolean(q.views) };
 }
 
-// What was opened lately, on this device only: events by their page, counts by what was asked.
 const RECENT = 'zury.track.recent';
 function recent() { try { return JSON.parse(localStorage.getItem(RECENT) || '[]'); } catch { return []; } }
 function remember(item) {
@@ -243,7 +224,7 @@ function remember(item) {
     const id = item.href || JSON.stringify(item.q);
     const list = [item, ...recent().filter((x) => (x.href || JSON.stringify(x.q)) !== id)].slice(0, 20);
     localStorage.setItem(RECENT, JSON.stringify(list));
-  } catch { /* no storage */ }
+  } catch {}
 }
 function showRecent() {
   const box = document.querySelector('[data-track-recent]');
@@ -265,7 +246,6 @@ function showRecent() {
   box.hidden = !list.length;
 }
 
-// --- putting it together -----------------------------------------------------------------
 function summarise(L) {
   const n = L.length || 1;
   const pct = (f) => Math.round((L.filter(f).length / n) * 100);
@@ -284,12 +264,10 @@ function summarise(L) {
   };
 }
 
-// A wiki's address → its database name (bn.wikipedia.org → bnwiki), for the counting rule.
 const dbOf = (host) => { const [l, p] = host.split('.'); return l.replace(/-/g, '_') + (p === 'wikipedia' ? 'wiki' : p); };
 
 async function make(box, list, say) {
   const W = wikitext;
-  // Articles may be on several wikis (a Dashboard course): each wiki is read on its own.
   for (const p of list.pages) p.host = p.host || list.host;
   const hosts = [...new Set(list.pages.map((p) => p.host).filter(Boolean))];
   const pages = new Map(); const known = new Map(); const fresh = new Map(); const wd = new Map();
@@ -315,10 +293,8 @@ async function make(box, list, say) {
     for (const [k, v] of f) fresh.set(k, v);
     for (const [k, v] of w) wd.set(k, v);
   }
-  // Pageviews, when asked.
   const views = new Map();
   if (list.views) for (const host of hosts) { const v = await viewsOf(host, list.pages.filter((p) => p.host === host).map((p) => p.title)); for (const [t, n] of v) views.set(host + '|' + t, n); }
-  // Revisions read before are marked as still in use.
   putMany('rev', [...known].map(([k, v]) => [k, { ...v, at: Date.now() }]));
   const rows = list.pages.map((p) => {
     const host = p.host || '';
@@ -357,12 +333,10 @@ async function make(box, list, say) {
   };
 }
 
-// The page's words in its language (put there by the server), read when needed.
 function strings() {
   return new Proxy({}, { get: (_, k) => zt(String(k)) });
 }
 
-// --- drawing (the same parts and look as the event page) --------------------------------
 function draw(box, R) {
   const T = strings();
   const nf = new Intl.NumberFormat(locale());
@@ -434,24 +408,20 @@ function draw(box, R) {
   const rejected = R.status && R.status.rejected ? card('circle-x', `${e(t('Not accepted'))} <span class="badge bg-secondary-lt ms-2">${n(R.status.rejected)}</span>`,
     `<ol class="list-group list-group-flush list-group-numbered">${R.rows.filter((r) => r.status === 'rejected').map((r) => `<li class="list-group-item d-flex gap-2"><a class="me-auto" href="${e(r.url)}" target="_blank" rel="noopener">${e(r.title)}</a><span class="small text-secondary">${e(r.user)}</span></li>`).join('')}</ol>`) : '';
 
-  // Which part is showing stays as it is when the numbers are drawn again.
   const showing = (box.querySelector('[data-pane]:not([hidden])') || {}).dataset;
   const fromHash = location.hash.slice(1);
   const cur = ['overview', 'entries', 'results', 'statistics'].includes(fromHash) ? fromHash : (showing && showing.pane) || 'overview';
   const when = new Date(R.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
   const bar = `<div class="d-flex align-items-center gap-2 small text-secondary mb-2" data-track-bar><i class="ti ti-device-laptop" title="${e(t('Kept on this device'))}"></i><span>${e(when)}</span><span data-track-state></span><button type="button" class="btn btn-sm btn-ghost-secondary btn-icon ms-auto" data-track-refresh title="${e(t('Refresh'))}" aria-label="${e(t('Refresh'))}"><i class="ti ti-refresh"></i></button></div>`;
-  // A count on the tracking page has its own title and tabs (an event page has them in its header).
   const panes = ['overview', 'entries', ...(R.hasUser ? ['results'] : []), 'statistics'];
   const head = box.dataset.trackWords != null ? `<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h3 m-0 me-auto text-truncate">${e(R.name)}</h2><nav class="z-seg">${panes.map((k) => `<a href="#${k}" data-pane-link="${k}">${e(t({ overview: 'Overview', entries: 'Articles', results: 'Results', statistics: 'Statistics' }[k]))}</a>`).join('')}</nav></div>` : '';
   box.innerHTML = head + bar + ['overview', 'entries', 'results', 'statistics'].map((k) => `<div data-pane="${k}"${k === cur ? '' : ' hidden'}>${{ overview, entries, results, statistics: card('gauge', e(t('Quality')), quality) + places + rejected }[k]}</div>`).join('');
   if (!['overview', 'entries', 'results', 'statistics'].includes(cur)) box.querySelector('[data-pane="overview"]').hidden = false;
-  // The header's tab for the part showing (as if clicked: the tabs and the address agree).
   const tab = document.querySelector(`${head ? '[data-track-words] .z-seg' : '.z-evhead-tabs'} [data-pane-link="${['overview', 'entries', 'results', 'statistics'].includes(cur) ? cur : 'overview'}"]`);
   if (tab) tab.click();
   drawCharts(box);
 }
 
-// --- the page ----------------------------------------------------------------------------
 async function start(box, again) {
   const T = strings();
   const nf = new Intl.NumberFormat(locale());
@@ -471,7 +441,6 @@ async function start(box, again) {
       const first = String(q.titles || '').trim().split(/\r?\n/);
       list.name = q.source === 'category' ? q.category : q.source === 'user' ? q.user : first[0] + (first.length > 1 ? ' …' : '');
     } else if (box.dataset.trackDash) {
-      // A Dashboard course is read straight from the Dashboard: its articles and who wrote them.
       const get = (part) => fetch(`${box.dataset.trackDash}/${part}.json`, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(T['Could not read it.']))));
       const [a, u] = await Promise.all([get('articles'), get('users').catch(() => ({ course: { users: [] } }))]);
       const names = new Map(((u.course || {}).users || []).map((x) => [x.id, x.username]));
@@ -501,8 +470,6 @@ async function start(box, again) {
   prune();
 }
 
-// The tracking tool's form: an event opens its page (the server only points there); a count is
-// made here, below the form. The count's question goes in the address (not titles: too long).
 function count(q) {
   const box = document.querySelector('[data-track-words]');
   box.hidden = false;
@@ -520,19 +487,15 @@ function setUp() {
   const read = () => ({ source: src(), wiki: form.elements.wiki.value.trim(), titles: src() === 'titles' ? form.elements.titles.value : '', category: src() === 'category' ? form.elements.category.value.trim() : '', user: src() === 'user' ? form.elements.user.value.trim() : '', from: src() === 'user' ? form.elements.from.value : '', to: src() === 'user' ? form.elements.to.value : '', views: form.elements.views.checked ? '1' : '' });
   const fill = (q) => { Object.entries(q).forEach(([k, v]) => { const el = form.elements[k]; if (!el) return; if (el.type === 'checkbox') el.checked = Boolean(v); else el.value = v || ''; }); };
   form.addEventListener('submit', (e) => {
-    if (!['titles', 'category', 'user'].includes(src())) return; // an event: the server points to its page
+    if (!['titles', 'category', 'user'].includes(src())) return;
     e.preventDefault();
     count(read());
   });
-  // A count named in the address runs at once (a shared link, a reload).
   const p = new URLSearchParams(location.search);
   if (['category', 'user'].includes(p.get('source'))) { const q = { source: p.get('source'), wiki: p.get('wiki') || '', titles: '', category: p.get('category') || '', user: p.get('user') || '', from: p.get('from') || '', to: p.get('to') || '', views: p.get('views') || '' }; fill(q); count(q); }
   form.zFill = fill;
 }
 
-// --- CampWiz: the campaign's name and dates (through Zury), its files from Commons ---------
-// Every entry is a file in the campaign's Commons category: files, uploaders, top uploaders
-// (the first 5,000 files). Kept here; read again after 30 minutes or on Refresh.
 async function campwiz(el) {
   const id = el.dataset.trackCw; const cat = el.dataset.cwCat;
   const key = 'cw:' + id + '|' + cat;
@@ -567,7 +530,6 @@ async function campwiz(el) {
   if (last && Date.now() - last.at < 1800000) return;
   try {
     const [info, nums] = await Promise.all([
-      // The campaign's name and dates, passed along by Zury (CampWiz can't be read from here).
       id ? fetch(id, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((c) => (c && c.name ? c : null)).catch(() => null) : null,
       cat ? (async () => {
         const ci = await api('commons.wikimedia.org', { action: 'query', prop: 'categoryinfo', titles: 'Category:' + cat });
@@ -610,7 +572,6 @@ function init() {
 }
 
 let installed = false;
-/** Sets up the tracking boxes on the page (and, once, the buttons that act on them). */
 export function trackInit(): void {
   if (!installed) {
     installed = true;
@@ -621,7 +582,7 @@ export function trackInit(): void {
       const form = document.querySelector('[data-track-form]');
       if (r && form) { const x = recent()[Number(r.dataset.trackRecentRun)]; if (x && x.q) { form.zFill(x.q); count(x.q); } }
       const c = e.target.closest && e.target.closest('[data-track-recent-clear]');
-      if (c) { try { localStorage.removeItem(RECENT); } catch { /* none */ } showRecent(); }
+      if (c) { try { localStorage.removeItem(RECENT); } catch {} showRecent(); }
     });
   }
   init();

@@ -1,6 +1,3 @@
-// Invitations: an organizer invites one Wikimedia user by name to an event with a role. Kept as site
-// settings rows `invite:c<contestId>:u<userId>` (JSON), one per person and event; a new invitation
-// replaces an answered, withdrawn or expired one. Expiry is worked out when read.
 import { prisma } from '@zury/db';
 import { membership, registry, notification, audit, participation, permission } from '@zury/core';
 import { setupEvent, EVENT_INCLUDE, type EventContext } from '../../event';
@@ -18,7 +15,6 @@ export interface Invitation {
 
 export const keyOf = (contestId: number, userId: number) => `invite:c${contestId}:u${userId}`;
 const parse = (v: string | null | undefined): Invitation | null => { try { const x = JSON.parse(String(v || '')); return x && typeof x === 'object' && x.userId ? x : null; } catch { return null; } };
-/** pending, accepted, declined, withdrawn or expired (pending past its date). */
 export const stateOf = (inv: Invitation, now = Date.now()) => (inv.status === 'pending' && new Date(inv.until).getTime() < now ? 'expired' : inv.status);
 
 export async function get(contestId: number, userId: number): Promise<Invitation | null> {
@@ -29,7 +25,6 @@ async function put(inv: Invitation) {
   const value = JSON.stringify(inv);
   await prisma.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
-/** The person's invitation to this event while it can still be answered. */
 export async function pendingFor(contestId: number, userId: number): Promise<Invitation | null> {
   const inv = await get(contestId, userId);
   return inv && stateOf(inv) === 'pending' ? inv : null;
@@ -46,7 +41,6 @@ const NOTE: Record<string, string> = {
   organizer: '{by} invited you to organize {event}.',
 };
 
-/** Sends one. The caller has checked the inviter may give this role. */
 export async function send(c: EventContext, actor: Loose, user: Loose, { role, wiki, message }: { role: string; wiki: string; message: string }) {
   if (!ROLES.includes(role)) fail('Unknown role.');
   if (user.id === actor.id) fail("You can't invite yourself.");
@@ -70,7 +64,6 @@ export async function send(c: EventContext, actor: Loose, user: Loose, { role, w
   return inv;
 }
 
-/** Withdrawn by an organizer who may give its role. */
 export async function withdraw(c: EventContext, actorId: number, inv: Invitation) {
   if (stateOf(inv) !== 'pending') fail('This invitation can no longer be withdrawn.');
   await put({ ...inv, status: 'withdrawn', answeredAt: new Date().toISOString() });
@@ -84,19 +77,16 @@ export async function decline(c: EventContext, user: Loose) {
   await audit.record({ actorId: user.id, contestId: c.contest.id, action: 'invitation.declined', entityType: 'User', entityId: user.id, details: { username: user.username, role: inv!.role, invitedBy: inv!.byName } });
 }
 
-/** Marks it accepted once the role is held (by the join form, or by accept() below). */
 export async function accepted(c: EventContext, user: Loose, inv: Invitation) {
   await put({ ...inv, status: 'accepted', answeredAt: new Date().toISOString() });
   await audit.record({ actorId: user.id, contestId: c.contest.id, action: 'invitation.accepted', entityType: 'User', entityId: user.id, details: { username: user.username, role: inv.role, invitedBy: inv.byName } });
 }
 
-/** Does the participant's join need the form (details, a team or a wiki to choose)? */
 export function needsForm(c: EventContext) {
   const p = participation.read(c.settings);
   return p.ask.length > 0 || c.settings.participationMode !== 'individual' || (c.eventWikis.length > 1 && !c.wikiScope);
 }
 
-/** Whether the one who sent it may still give its role here. */
 async function inviterMayGive(c: EventContext, inv: Invitation): Promise<boolean> {
   const raw = await prisma.contest.findUnique({ where: { id: c.contest.id }, include: EVENT_INCLUDE });
   if (!raw) return false;
@@ -107,10 +97,6 @@ async function inviterMayGive(c: EventContext, inv: Invitation): Promise<boolean
   return !!ctx && ctx.permissions.has(registry.ROLE_MANAGEMENT_PERMISSION[inv.role]);
 }
 
-/**
- * Accepting: a reviewer or organizer gets the role at once; a participant joins by the event's own rules
- * (straight away, or on the join form when it asks for something). { redirect } says where to go next.
- */
 export async function accept(c: EventContext, user: Loose): Promise<{ redirect: string; form: boolean }> {
   const inv = await pendingFor(c.contest.id, user.id);
   if (!inv) fail('This invitation is no longer open.');
@@ -122,7 +108,6 @@ export async function accept(c: EventContext, user: Loose): Promise<{ redirect: 
     await membership.join({ user, contest: c.contest, settings: c.settings, wiki, details: {}, source: 'invited' });
   } else {
     if (!registry.EVENT_ROLES[inv!.role]) fail('Unknown role.');
-    // The inviter must still be able to give this role (they may have lost it since sending).
     if (!(await inviterMayGive(c, inv!))) fail('This invitation is no longer open.');
     await membership.addMember({ actorId: user.id, contest: c.contest, settings: c.settings, user, role: inv!.role, wiki: inv!.wiki, source: 'invited' });
   }
@@ -130,5 +115,4 @@ export async function accept(c: EventContext, user: Loose): Promise<{ redirect: 
   return { redirect: c.base, form: false };
 }
 
-/** What the invited person sees on the event page. */
 export const forInvitee = (inv: Invitation) => ({ role: inv.role, roleLabel: registry.EVENT_ROLES[inv.role]?.label || inv.role, by: inv.byName, message: inv.message, wiki: inv.wiki, until: inv.until });

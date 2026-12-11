@@ -1,4 +1,3 @@
-// Administration. Every page asks the API, which checks the permissions.
 import type { RouteRecordRaw } from 'vue-router';
 
 const routes: RouteRecordRaw[] = [

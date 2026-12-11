@@ -1,4 +1,3 @@
-// A wiki's project and language from its database name (bnwiktionary → wiktionary, bn).
 const PROJECTS = ['wiktionary', 'wikibooks', 'wikinews', 'wikiquote', 'wikisource', 'wikiversity', 'wikivoyage'];
 const SPECIAL: Record<string, string> = { commonswiki: 'commons', wikidatawiki: 'wikidata', metawiki: 'meta', specieswiki: 'species', mediawikiwiki: 'mediawiki' };
 

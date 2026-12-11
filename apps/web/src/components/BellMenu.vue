@@ -9,14 +9,12 @@ const { t, unread, noteIcon } = useNav();
 const root = ref<HTMLElement | null>(null);
 closeOnPageChange(root);
 
-// Everything read, here and now: the count and the dots go without a reload.
 async function readAll() {
   try { await api('/api/notifications/read-all', { method: 'POST', body: {} }); } catch { return; }
   shell.unreadNotifications = 0;
   for (const n of shell.bellNotes || []) n.unread = false;
 }
 
-// The menu around this list: its list is fetched again each time it opens.
 let box: Element | null = null;
 const onShow = () => { void loadBell(); };
 onMounted(() => {

@@ -1,6 +1,3 @@
-// One popup for every question and warning, instead of the browser's own alert, confirm and prompt boxes
-//: zDialog.confirm(text) and zDialog.prompt(text, { min }) give a
-// Promise; zDialog.alert(text) shows a note.
 import { zt } from './uiBase';
 
 type Kind = 'confirm' | 'prompt' | 'alert';
@@ -16,7 +13,6 @@ function build(): HTMLDialogElement {
   return d;
 }
 
-// Resolves with true/false (confirm), the text typed or null (prompt), or nothing (alert).
 function open(kind: Kind, text: string, o: DialogOptions = {}): Promise<unknown> {
   return new Promise((resolve) => {
     if (!dlg || !dlg.isConnected) dlg = build();
@@ -49,7 +45,6 @@ function open(kind: Kind, text: string, o: DialogOptions = {}): Promise<unknown>
   });
 }
 
-// A form or button that removes or deletes something gets a red button.
 const looksDanger = (el: Element | null | undefined): boolean => !!(el && (el.matches('.btn-danger, .btn-ghost-danger, .is-danger, .text-danger') || el.querySelector('.ti-trash, .ti-x')));
 
 export const zDialog = {

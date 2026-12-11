@@ -10,7 +10,6 @@ import UserMenu from '@/components/UserMenu.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 
 const { t, fmt, navItems, unread } = useNav();
-// Once for the tab: the bell's quiet check, and the app's service worker (install, push).
 startBell();
 startPwa();
 </script>
@@ -26,7 +25,7 @@ startPwa();
         <span>{{ t('Zury') }}</span>
       </a>
 
-      <form action="/events" method="get" role="search" class="z-search">
+      <form action="/events" method="get" role="search" class="z-search" data-z-top-search>
         <i class="ti ti-search"></i>
         <input type="search" name="q" :placeholder="t('Search events…')" :aria-label="t('Search events')" data-hotkey="/">
         <kbd>/</kbd>

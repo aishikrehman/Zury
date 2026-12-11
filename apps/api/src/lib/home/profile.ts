@@ -1,6 +1,3 @@
-// A person's profile: who they are, their numbers, badges,
-// teams and public events. Only for the person themself (and platform administrators); anyone else goes on to
-// the person's Wikimedia account.
 import { prisma } from '@zury/db';
 import { permission, registry } from '@zury/core';
 import type { i18n } from '@zury/shared';
@@ -13,7 +10,6 @@ type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-e
 
 const ROLE: Record<string, string> = { organizer: 'Organizer', member: 'Member', jury: 'Reviewer', viewer: 'Viewer', admin: 'Administrator' };
 
-/** The person asked for by an address name; wiki style, "Aishik_Rehman" is "Aishik Rehman". Active ones only. */
 export async function findUser(asked: string) {
   const include = { globalRoles: true, wikiRoles: true } as const;
   const u = (await prisma.user.findUnique({ where: { username: asked }, include }))
@@ -25,9 +21,7 @@ export const centralAuth = (username: string) => `https://meta.wikimedia.org/wik
 
 export async function profile(u: NonNullable<Awaited<ReturnType<typeof findUser>>>, own: boolean, h: i18n.Helpers, wikiLocal: (db: string | null | undefined) => string) {
   const uid = u.id;
-  // Public page: only public events are listed, even to the person themself.
   const events = await listForUser(uid, { publicOnly: true });
-  // Events hidden until results: their accepted entries are not counted yet.
   const hiddenIds = await hiddenEventIds();
   const [subs, acc, words, reviews, perEvent, perEventRev, joined, organizedN, groupRows, levelRows] = await Promise.all([
     prisma.submission.count({ where: { participantId: uid, status: { not: 'withdrawn' } } }),
@@ -36,10 +30,8 @@ export async function profile(u: NonNullable<Awaited<ReturnType<typeof findUser>
     prisma.review.count({ where: { jurorId: uid } }),
     prisma.submission.groupBy({ by: ['contestId', 'status'], where: { participantId: uid, status: { not: 'withdrawn' } }, _count: { _all: true } }),
     prisma.review.groupBy({ by: ['contestId'], where: { jurorId: uid }, _count: { _all: true } }),
-    // Badges and level count every event, not only the public ones listed.
     prisma.contestMembership.groupBy({ by: ['contestId'], where: { userId: uid, role: 'participant', contest: { deletedAt: null } } }).then((r) => r.length),
     prisma.contestMembership.groupBy({ by: ['contestId'], where: { userId: uid, role: 'organizer', contest: { deletedAt: null } } }).then((r) => r.length),
-    // The teams they are in: organizer groups, series and editions (with their role there).
     prisma.organizerMember.findMany({ where: { userId: uid }, include: { organizer: { select: { slug: true, name: true, localName: true, logoUrl: true } } } }),
     prisma.scopeRole.findMany({ where: { userId: uid }, include: { series: { select: { slug: true, title: true, deletedAt: true } }, edition: { select: { slug: true, title: true, deletedAt: true, series: { select: { slug: true } } } } } }),
   ]);
@@ -62,7 +54,6 @@ export async function profile(u: NonNullable<Awaited<ReturnType<typeof findUser>
       : { icon: 'calendar-stats', logo: null, name: r.edition!.title, href: `/${r.edition!.series.slug}/${r.edition!.slug}`, role: ROLE[r.role] || r.role })),
   ];
 
-  // The roles shown (partials/accessSummary): Superuser already includes the administrator.
   const subj = permission.buildSubject(u);
   const roleKeys = [...subj.platformRoles].filter((k) => !(subj.platformRoles.has('superuser') && k === 'platform-admin'));
   const roles = roleKeys.map((k) => {

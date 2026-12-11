@@ -13,7 +13,6 @@ import ChatAvatar from './ChatAvatar.vue';
 
 const props = defineProps<{ channel: string; dock?: boolean }>();
 const emit = defineEmits<{ menu: []; open: [channel: string, title: string] }>();
-// A row: a link to the chat page, or in the dock a link that opens the conversation in the box.
 const Row = computed(() => (props.dock ? 'a' : RouterLink));
 const rowAttrs = (to: string) => (props.dock ? { href: to } : { to });
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
@@ -27,7 +26,6 @@ const tab = ref<Filter>(FILTERS.some(([k]) => k === kept) ? (kept as Filter) : '
 watch(tab, (v) => store('zury.chat.tab', v));
 const isStaff = (r: Room) => r.kind === 'jury';
 const inTab = (r: Room, f: Filter): boolean => (f === 'all' ? true : f === 'unread' ? r.unread > 0 : f === 'people' ? isPeople(r) : f === 'staff' ? isStaff(r) : !isPeople(r) && !isStaff(r));
-// The open conversation stays in sight: a filter that hides it gives way to All.
 watch([() => props.channel, () => chat.loaded], ([c]) => {
   if (!c) return;
   const r = chat.rooms.find((x) => x.channel === c);
@@ -35,7 +33,7 @@ watch([() => props.channel, () => chat.loaded], ([c]) => {
 }, { immediate: true });
 
 const q = ref('');
-const finding = ref(false); // the new chat: the box searches people
+const finding = ref(false);
 const box = ref<HTMLInputElement | null>(null);
 
 const unreadOf = (f: Filter) => (f === 'all' || f === 'unread' ? 0 : chat.rooms.filter((r) => inTab(r, f) && r.unread > 0).length);
@@ -51,7 +49,6 @@ const preview = (r: Room) => {
   return (who ? `${who}: ` : '') + r.last.body.replace(/\s+/g, ' ');
 };
 
-// People search for a new chat: one request at a time, the latest wins.
 const people = ref<Person[]>([]);
 const searching = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -69,7 +66,7 @@ watch([q, finding], () => {
       const d = await res.json();
       if (mine === ctl) people.value = (d.people || []).filter((p: Person) => p.id !== chat.me);
       needPresence(people.value.map((p) => p.id));
-    } catch { /* stopped or failed: the list stays */ } finally {
+    } catch {} finally {
       if (mine === ctl) searching.value = false;
     }
   }, 250);

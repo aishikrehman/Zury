@@ -1,8 +1,3 @@
-// Fountain (fountain.toolforge.org) editathons: import one as a
-// Zury event, or let a wiki of an event follow one. Its articles become entries and the Fountain jury's
-// marks decide them, so all results sit in Zury next to entries judged here. Every function takes plain
-// arguments (ids, codes, the actor's id), so the event pages, the series pages and a scheduled job can
-// call them alike.
 import { prisma } from '@zury/db';
 import { config, wikiApi, wordCount as words, urls, audit, lifecycle, userDirectory } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -12,20 +7,17 @@ import { addWiki, EventWikiError } from './wikis';
 import { createEvent } from './events';
 import type { Parsed } from './form';
 
-/** Where an imported event goes: a series ({ slug, edition: null }) or an edition of it; null on its own. */
 export type Placement = Parsed['series'];
 
 const API = 'https://fountain.toolforge.org/api/editathons';
 export class FountainError extends Error {}
 
-// ---- Reading Fountain
 
-/** A code, or any Fountain address: https://fountain.toolforge.org/editathons/<code>. */
 export function parseCode(input: unknown): string {
   const s = String(input || '').trim();
   const m = s.match(/editathons\/([^/?#\s]+)/);
   let code = m ? m[1] : s;
-  try { code = decodeURIComponent(code); } catch { /* as typed */ }
+  try { code = decodeURIComponent(code); } catch {}
   return /^[\w.-]{1,100}$/.test(code) ? code : '';
 }
 
@@ -43,7 +35,6 @@ export async function fetchEditathon(code: string): Promise<Loose> {
   return data;
 }
 
-// Fountain names wikis by language code ("bn"); Zury by database name ("bnwiki").
 const FOUNTAIN_PROJECTS: Record<string, string> = { voy: 'wikivoyage', s: 'wikisource', q: 'wikiquote', b: 'wikibooks', n: 'wikinews', v: 'wikiversity', wikt: 'wiktionary' };
 export function wikiOf(editathon: Loose): string {
   const raw = String(editathon.wiki || '');
@@ -52,9 +43,6 @@ export function wikiOf(editathon: Loose): string {
   return urls.hostToDbname(`${lang}.${project}.org`) || `${lang.replace(/-/g, '_')}${project === 'wikipedia' ? 'wiki' : project}`;
 }
 
-// Fountain stores, per criterion, the position of the chosen option (0 = the first, "Yes"). No marks yet is
-// pending; a juror choosing option 1 or 2 of the first criterion ("No", or "needs work") rejects; otherwise
-// accepted. Points are the chosen options' values, averaged over the jurors.
 export function decision(article: Loose, marksConfig: Loose = {}): { status: string; score: number | null } {
   const marks = ((article.marks || []) as Loose[]).filter((m) => m && m.marks && Object.keys(m.marks).length);
   if (!marks.length) return { status: 'pending', score: null };
@@ -64,19 +52,15 @@ export function decision(article: Loose, marksConfig: Loose = {}): { status: str
   return { status: rejected ? 'rejected' : 'approved', score: points.reduce((a, b) => a + b, 0) / points.length };
 }
 
-/** One juror's marks on an article as a review: rejected when the first criterion is option 1 or 2. */
 export function reviewOf(mark: Loose, marksConfig: Loose = {}) {
   const valueOf = (criterion: string, pos: unknown) => Number(marksConfig[criterion]?.values?.[Number(pos)]?.value) || 0;
   const reject = [1, 2].includes(Number(mark.marks['0']));
   return { decision: reject ? 'reject' : 'accept', points: Object.entries(mark.marks).reduce((a: number, [c, pos]) => a + valueOf(c, pos), 0), comment: String(mark.comment || '').slice(0, 2000) };
 }
 
-// ---- Helpers shared with Feather
 
-/** Page ids by title (and by the title asked for, when the wiki normalised or redirected it). */
 export async function pageIds(wiki: string, titles: string[]): Promise<Map<string, number>> {
   const ids = new Map<string, number>();
-  // At most 50 titles a request, and short enough for the address (Bangla titles grow ninefold when encoded).
   const batches: string[][] = [];
   let cur: string[] = [];
   let len = 0;
@@ -101,7 +85,6 @@ export async function pageIds(wiki: string, titles: string[]): Promise<Map<strin
   return ids;
 }
 
-/** Word counts by page id, from the current wikitext. */
 export async function wordCounts(wiki: string, pageids: number[], method?: string): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   const ztools = words.methodFor(wiki, method) === 'ztools';
@@ -118,7 +101,6 @@ export async function wordCounts(wiki: string, pageids: number[], method?: strin
   return out;
 }
 
-/** Word counts of each page as it was at `at` (one request per page). Pages that did not exist yet count 0. */
 export async function finalCounts(wiki: string, pageids: number[], at: Date, method?: string): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   const ztools = words.methodFor(wiki, method) === 'ztools';
@@ -128,13 +110,11 @@ export async function finalCounts(wiki: string, pageids: number[], at: Date, met
       const text = data.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content;
       out.set(String(id), text == null ? 0 : ztools ? words.countZtools(text, wiki) : words.countPlain(String(text).replace(/<[^>]+>|\{\{[^}]*\}\}|\[\[|\]\]|'''?/g, ' ')));
     } catch {
-      // Left for the next sync.
     }
   }
   return out;
 }
 
-// source: where they came from ('fountain' or 'feather'), kept in the history when they are new here.
 export async function ensureMember(contestId: number, userId: number, role: string, wiki: string, actorId: number | null, source = 'fountain'): Promise<void> {
   const key = { contestId, userId, role, wiki };
   if (await prisma.contestMembership.findUnique({ where: { contestId_userId_role_wiki: key }, select: { id: true } })) return;
@@ -142,7 +122,6 @@ export async function ensureMember(contestId: number, userId: number, role: stri
   await audit.record({ actorId, contestId, action: 'membership.added', entityType: 'User', entityId: userId, details: { role, wiki: wiki || undefined, source } }).catch(() => null);
 }
 
-/** The same page twice (two imports at once): the oldest entry stays, the others are withdrawn. */
 export async function mergeRepeats(contestId: number, wiki: string): Promise<void> {
   const rows = await prisma.submission.groupBy({ by: ['pageKey'], where: { contestId, wiki, status: { not: 'withdrawn' } }, _count: { _all: true }, having: { pageKey: { _count: { gt: 1 } } } });
   for (const r of rows) {
@@ -153,7 +132,6 @@ export async function mergeRepeats(contestId: number, wiki: string): Promise<voi
   }
 }
 
-/** Finds (or brings in from the wikis) people by name, once per run. */
 export function people() {
   const seen = new Map<string, Loose | null>();
   return async (name: string): Promise<Loose | null> => {
@@ -183,14 +161,9 @@ async function syncReviews(contestId: number, submissionId: number, article: Loo
   }
 }
 
-// ---- Following an editathon
 
-const running = new Set<number>(); // event wiki ids being brought up to date
+const running = new Set<number>();
 
-/**
- * Brings one event wiki up to date with its Fountain editathon. Entries are matched by page, so running it
- * again only adds new articles and updates decisions. A wiki that only tracks its editathon: nothing (null).
- */
 export async function sync(eventWiki: Loose, { actorId = null }: { actorId?: number | null } = {}): Promise<{ added: number; updated: number; total: number } | null> {
   if (eventWiki.fountainTrackOnly) return null;
   if (running.has(eventWiki.id)) throw new FountainError('This Fountain editathon is being brought in already. Wait for it to finish.');
@@ -210,7 +183,6 @@ export async function sync(eventWiki: Loose, { actorId = null }: { actorId?: num
   }
 }
 
-/** The same, by the event wiki's id (for the series pages and scheduled runs). */
 export async function syncWiki(eventWikiId: number, opts: { actorId?: number | null } = {}) {
   const row = await prisma.contestWiki.findFirst({ where: { id: eventWikiId, fountainCode: { not: '' } } });
   if (!row) throw new FountainError('This wiki does not follow a Fountain editathon.');
@@ -235,8 +207,6 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const existing = await prisma.submission.findMany({ where: { contestId, wiki }, select: { id: true, pageKey: true, status: true, score: true, wordCount: true, metadata: true } });
   const settings = await prisma.contestSettings.findUnique({ where: { contestId }, select: { wordCountMethod: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
-  // While it runs, articles are counted as they are now. Once it has ended, as they were at the finish
-  // (like ztools), once per article; that count then stays.
   const finish = editathon.finish ? new Date(editathon.finish) : null;
   const ended = !!finish && Date.now() > finish.getTime();
   const isFinal = (s: Loose) => { try { return Boolean(JSON.parse(s.metadata || '{}').wordsAtFinish); } catch { return false; } };
@@ -246,7 +216,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     : await wordCounts(wiki, allIds, settings?.wordCountMethod || undefined).catch(() => new Map<string, number>());
   let added = 0;
   let updated = 0;
-  let decided = 0; // of those, how many got a new decision or score
+  let decided = 0;
   const juryDone = new Set<number>();
   const ensureJury = async (id: number) => { if (!juryDone.has(id)) { juryDone.add(id); await ensureMember(contestId, id, 'jury', wiki, actorId); } };
 
@@ -255,14 +225,12 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     const pageid = ids.get(a.name);
     const u = await person(a.user);
     if (!pageid || !u) continue;
-    // Word counts come by page id; the entry's key is wiki:pageid, like any entry's.
     const idKey = String(pageid);
     const pageKey = `${wiki}:${pageid}`;
     let { status, score } = decision(a, editathon.marks);
     const wordCount = counts.has(idKey) ? counts.get(idKey)! : null;
     const have = byKey.get(pageKey);
     if (have) {
-      // Not marked on Fountain yet: a decision made in Zury stands.
       if (status === 'pending') { status = have.status; score = have.score; }
       const newWords = wordCount ?? have.wordCount;
       const markFinal = ended && counts.has(idKey);
@@ -297,7 +265,6 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   return { added, updated, decided, total: articles.length };
 }
 
-/** Lets a wiki of an event follow a Fountain editathon; adds the wiki to the event when it isn't there yet. */
 export async function link({ actorId, contestId, input, trackOnly = false }: { actorId: number; contestId: number; input: unknown; trackOnly?: boolean }) {
   const code = parseCode(input);
   if (!code) throw new FountainError('Enter a Fountain editathon code or address.');
@@ -309,15 +276,10 @@ export async function link({ actorId, contestId, input, trackOnly = false }: { a
   if (!eventWiki) eventWiki = await addWiki({ actorId, contest, wiki });
   eventWiki = await prisma.contestWiki.update({ where: { id: eventWiki!.id }, data: { fountainCode: code, fountainTrackOnly: !!trackOnly } });
   await audit.record({ actorId, contestId, action: trackOnly ? 'fountain.tracked' : 'fountain.linked', entityType: 'ContestWiki', entityId: eventWiki.id, details: { code, wiki } });
-  // Tracking only: nothing is copied; the numbers come from Fountain when they are shown.
   if (trackOnly) return { eventWiki, result: null };
   return { eventWiki, result: await sync(eventWiki, { actorId }) };
 }
 
-/**
- * Stops following: no more automatic syncing. The imported entries stay (they are the event's now), and the
- * code stays so the organizers can still update by hand. A wiki that only tracked: the tracking goes entirely.
- */
 export async function unlink({ actorId, contestId, wikiId }: { actorId: number; contestId: number; wikiId: number }): Promise<void> {
   const w = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId } });
   if (!w) return;
@@ -326,14 +288,12 @@ export async function unlink({ actorId, contestId, wikiId }: { actorId: number; 
   await audit.record({ actorId, contestId, action: 'fountain.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.fountainCode } });
 }
 
-/** Every wiki of the event stops following Fountain at once (entries stay). */
 export async function unlinkAll({ actorId, contestId }: { actorId: number; contestId: number }): Promise<number> {
   const rows = await prisma.contestWiki.findMany({ where: { contestId, fountainCode: { not: '' } }, select: { id: true } });
   for (const r of rows) await unlink({ actorId, contestId, wikiId: r.id });
   return rows.length;
 }
 
-/** A wiki that only tracked its editathon: from now on its entries are copied (and kept in sync). */
 export async function importTracked({ actorId, contestId, wikiId }: { actorId: number; contestId: number; wikiId: number }) {
   const w = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId } });
   if (!w || !w.fountainCode) throw new FountainError('Nothing to import.');
@@ -345,19 +305,12 @@ export async function setAuto({ contestId, wikiId, on }: { contestId: number; wi
   await prisma.contestWiki.updateMany({ where: { id: wikiId, contestId }, data: { fountainAuto: on } });
 }
 
-// ---- A new event from an editathon
 
 const importing = new Set<string>();
 
-/**
- * A new Zury event from a Fountain editathon, following it from then on (or only tracking it). placement:
- * optional { slug, edition, title } to put it in a series or edition. Answers { contest, existed }; an
- * editathon already in Zury is not brought in twice. Approval (approvals.hold) is the caller's.
- */
 export async function importEvent({ actorId, input, type = 'writing', placement = null, trackOnly = false }: { actorId: number; input: unknown; type?: string; placement?: Placement | null; trackOnly?: boolean }): Promise<{ contest: Loose; existed: boolean }> {
   const code = parseCode(input);
   if (!code) throw new FountainError('Enter a Fountain editathon code or address.');
-  // Two tabs importing the same editathon: the second waits for the first.
   if (importing.has(code)) throw new FountainError('This Fountain editathon is being brought in already. Wait for it to finish.');
   importing.add(code);
   try {
@@ -381,10 +334,8 @@ export async function importEvent({ actorId, input, type = 'writing', placement 
         submissionOpensAt: start,
         submissionDeadline: finish,
       },
-      // Fountain's jury decides the entries, so Zury's own review stays off.
       settings: { juryReviewEnabled: false },
     });
-    // The editathon is already running on Fountain: publish it straight away.
     if (start && finish) {
       const status = lifecycle.computeAutoStatus({ startDate: start, endDate: finish, submissionDeadline: finish }, { juryReviewEnabled: false });
       await prisma.contest.update({ where: { id: contest.id }, data: { status, statusMode: 'auto' } });
@@ -400,11 +351,6 @@ export async function importEvent({ actorId, input, type = 'writing', placement 
   }
 }
 
-/**
- * Every followed editathon of the events in a series or an edition brought up to date (the series' "Update
- * all from Fountain"). By default it runs in the background and answers at once with how many wikis it
- * updates ('Updating {n} from Fountain…'); wait: true answers when done, with the totals.
- */
 export async function syncLevel({ actorId, seriesId = null, editionId = null, wait = false }: { actorId: number | null; seriesId?: number | null; editionId?: number | null; wait?: boolean }): Promise<{ wikis: number; added: number; updated: number; failed: string[] }> {
   const where = editionId ? { editionId } : { OR: [{ seriesId: seriesId! }, { editionOf: { seriesId: seriesId! } }] };
   const rows = await prisma.contestWiki.findMany({ where: { fountainCode: { not: '' }, fountainTrackOnly: false, contest: { deletedAt: null, ...where } } });
@@ -425,7 +371,6 @@ export async function syncLevel({ actorId, seriesId = null, editionId = null, wa
   return { wikis: rows.length, added: 0, updated: 0, failed: [] };
 }
 
-/** Hourly: every followed editathon of an event that is running or ended in the last 30 days. */
 export async function syncAll(): Promise<number> {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
   const rows = await prisma.contestWiki.findMany({

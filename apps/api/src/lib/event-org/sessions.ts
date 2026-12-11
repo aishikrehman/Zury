@@ -1,5 +1,3 @@
-// Sessions of an activity (workshop, training, photowalk): people register, organizers record who came,
-// and attendance can earn a certificate.
 import { prisma } from '@zury/db';
 import { audit, membership, time } from '@zury/core';
 import type { Loose } from '@zury/core';
@@ -65,7 +63,6 @@ export async function update({ actorId, contest, session, data }: { actorId: num
   await audit.record({ actorId, contestId: contest.id, action: 'session.updated', entityType: 'EventSession', entityId: session.id, details: { title: data.title ?? session.title, status: data.status } });
 }
 
-// Moves the earliest waitlisted people up while there is room.
 async function promote(tx: Loose, session: Loose) {
   if (session.capacity == null) {
     await tx.sessionAttendance.updateMany({ where: { sessionId: session.id, status: 'waitlisted' }, data: { status: 'registered' } });
@@ -76,7 +73,6 @@ async function promote(tx: Loose, session: Loose) {
   for (const w of waiting) await tx.sessionAttendance.update({ where: { id: w.id }, data: { status: 'registered' } });
 }
 
-/** Registers someone: people who aren't participants yet join the event first. 'registered' or 'waitlisted'. */
 export async function register({ user, contest, settings, session, wiki, now = new Date() }: { user: Loose; contest: Loose; settings: Loose; session: Loose; wiki: string; now?: Date }): Promise<string> {
   if (!['planned', 'open'].includes(session.status)) throw new SessionError('Registration for this session is closed.');
   if (session.startsAt < now) throw new SessionError('This session has already started.');
@@ -107,7 +103,6 @@ export async function cancel({ user, contest, session }: { user: Loose; contest:
   });
 }
 
-// present: ids of people who attended; everyone else registered is marked absent.
 export async function recordAttendance({ actorId, contest, session, present }: { actorId: number; contest: Loose; session: Loose; present: unknown[] }): Promise<number> {
   const ids = new Set(present.map(Number));
   return prisma.$transaction(async (tx) => {
@@ -123,7 +118,6 @@ export async function recordAttendance({ actorId, contest, session, present }: {
   });
 }
 
-// How many sessions each person attended, and who has earned a certificate.
 export async function attendanceSummary(contestId: number, minForCertificate: number) {
   const rows = await prisma.sessionAttendance.groupBy({ by: ['userId'], where: { status: 'attended', session: { contestId } }, _count: { _all: true } });
   const users = await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, username: true } });

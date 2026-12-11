@@ -21,7 +21,6 @@ const base = computed(() => props.event.base as string);
 const wikiLabel = (w: { name: string; localName: string }, db: string) => `<span title="${escapeHtml(db)}">${escapeHtml(w.name)}</span>${w.localName ? ` <span class="text-secondary">${escapeHtml(w.localName)}</span>` : ''}`;
 const wikiLocal = computed(() => (d.value ? (text.value.lang.code === 'en' || !d.value.wikiName.localName ? d.value.wikiName.name : d.value.wikiName.localName) : ''));
 
-// A problem (another event, not allowed): back to the settings' Move part with the note.
 function back(r: Reply) { flashNext(r); router.replace(`${base.value}/config#move`); }
 
 onMounted(async () => {

@@ -9,13 +9,11 @@ import { chat, chatPath, loadRooms, roomRead } from '@/lib/chat';
 import ChatThread from '@/components/chat/ChatThread.vue';
 import '@/components/chat/chat.css';
 
-// compact (a chat window at the foot of the screen): the conversation only. The lock switch sits before the write box.
 const props = defineProps<{ event: Record<string, any>; room?: string; compact?: boolean }>();
 const emit = defineEmits<{ room: [key: string]; close: [] }>();
 const t = (s: string) => text.value.t(s);
 const id = computed(() => props.event.contest.id as number);
 
-// The event's rooms the viewer is in (from the chat list); the event's own room if the list says nothing.
 const ROOMS = [
   { key: 'event', prefix: 'e', label: 'Everyone', icon: 'messages' },
   { key: 'jury', prefix: 'j', label: 'Reviewers and organizers', icon: 'lock' },
@@ -33,7 +31,6 @@ watch(() => props.room, (v) => { picked.value = v === 'jury' ? 'jury' : 'event';
 const staff = computed(() => rooms.value.find((r) => r.key === 'jury'));
 const other = computed(() => rooms.value.find((r) => r.key !== room.value.key));
 
-// The conversation on screen: its news is not unread.
 watch(channel, (c) => { chat.open = c; if (c) roomRead(c); }, { immediate: true });
 onMounted(() => { if (shell.user && !chat.loaded) loadRooms(); });
 onBeforeUnmount(() => { if (chat.open === channel.value) chat.open = ''; });
@@ -49,7 +46,6 @@ onBeforeUnmount(() => { if (chat.open === channel.value) chat.open = ''; });
   </div>
   <ChatThread v-if="shell.user && channel" :key="channel" :channel="channel" :room="chat.rooms.find((x) => x.channel === channel)" :info="null" :info-open="false" bare>
     <template #compose-start>
-      <!-- The lock: everyone's room (open) or the reviewers' and organizers' own (shut); a number when the other has news. -->
       <button v-if="staff" type="button" :class="['z-chat2-lock', { 'is-on': room.key === 'jury' }]" :aria-pressed="room.key === 'jury'" :title="t(staff.label)" :aria-label="t(staff.label)" @click="pick(room.key === 'jury' ? 'event' : 'jury')"><i :class="`ti ti-${room.key === 'jury' ? 'lock' : 'lock-open'}`"></i><b v-if="other && unreadOf(other.channel)" class="z-chat2-dot">{{ text.digits(unreadOf(other.channel)) }}</b></button>
     </template>
   </ChatThread>

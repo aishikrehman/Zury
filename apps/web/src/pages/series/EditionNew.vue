@@ -43,7 +43,6 @@ const onSubmit = submitter(async (r) => {
   if (r && r.ok !== false && typeof r.to === 'string') await router.push(r.to);
 });
 
-// ---- A copy's summary: what will be made and every date (in the viewer's own time), each to change before Create.
 const plan = ref<any>(null);
 const busy = ref(false);
 const formEl = ref<HTMLFormElement | null>(null);
@@ -74,7 +73,6 @@ async function onFormSubmit(e: Event) {
 async function create(e: Event) {
   if (!formEl.value || !plan.value) return;
   const box = e.target as HTMLFormElement;
-  // Only a date changed here is sent; the rest are moved by the years on the server (keeping their seconds).
   const value = (name: string, was: string | null): string | null => {
     const el = box.querySelector<HTMLInputElement>(`[name="${CSS.escape(name)}"]`);
     if (!el || el.value === toLocal(was)) return null;
@@ -153,7 +151,6 @@ async function create(e: Event) {
     </div>
   </form>
 
-  <!-- The copy's summary: what will be made, and every date to check or change -->
   <form v-if="plan && d.method === 'copy'" ref="summaryEl" class="card mt-3 z-copy-plan" @submit.prevent="create">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-list-check me-2"></i>{{ t('Summary') }}</h3></div>
     <div class="card-body">

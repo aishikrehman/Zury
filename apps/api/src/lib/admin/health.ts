@@ -1,6 +1,3 @@
-// Upkeep, for Administration › Database and maintenance: how the database, Redis and the background jobs are
-// doing, and the actions on them (run the Commons intake now, retry or clear failed jobs, tidy old notifications).
-// Redis is shared on Toolforge: only this tool's keys (its prefix) are touched; INFO is read-only.
 import { Queue } from 'bullmq';
 import { prisma } from '@zury/db';
 import { audit, live } from '@zury/core';
@@ -48,7 +45,6 @@ export async function health() {
   };
 }
 
-/** One upkeep action; returns how many things it touched. */
 export async function act(actorId: number, task: string): Promise<number> {
   const q = intakeQueue();
   let n = 0;
