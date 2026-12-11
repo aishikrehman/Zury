@@ -1,6 +1,6 @@
 // Sessions in the database's Session table, in express-session's format
 // (cookie "zuryv2.sid" = "s:" + id + "." + HMAC-SHA256 signature; the row's data is the session as JSON,
-// with its cookie). The cookie name is ZuryV2's own, so it never shares a sign-in with another site on the host.
+// with its cookie). The cookie name is Zury's own, so it never shares a sign-in with another site on the host.
 // saveUninitialized false (a visitor gets no session until something is put in it),
 // rolling (every answer to a signed-in visitor moves the expiry 30 days on).
 import crypto from 'crypto';

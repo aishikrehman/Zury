@@ -10,7 +10,7 @@ The look stays the same: the same markup classes and the same stylesheet
 | | |
 |---|---|
 | Zury 1 | Branch `v1` and tag `v1.0.0` on GitHub and GitLab (the code as deployed on 2026-12-08). `main` stays Zury 1 until the switch. |
-| ZuryV2 | Branch `v2`; on this computer the folder `D:\@Claude\ZuryV2` (a git worktree of the Zury repository). |
+| Zury | Branch `main`; on this computer the folder `D:\@Claude\Zury`. Zury 1 is only the branch `v1` (tag `v1.0.0`). |
 | Database | One MariaDB for both. `packages/db/prisma` is Zury 1's schema and migrations, unchanged. |
 
 ## Layout
