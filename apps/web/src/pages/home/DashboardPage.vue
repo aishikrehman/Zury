@@ -187,7 +187,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
         <ellipse rx="28" ry="66" fill="none" stroke="#3366cc" stroke-opacity=".55" stroke-width="2"/>
         <ellipse rx="54" ry="66" fill="none" stroke="#3366cc" stroke-opacity=".3" stroke-width="1.6"/>
         <path d="M-66 0 H66 M-58 -32 H58 M-58 32 H58" stroke="#3366cc" stroke-opacity=".4" stroke-width="1.6"/>
-        <circle cx="-20" cy="-22" r="5" fill="#3366cc"/><circle cx="26" cy="14" r="5" fill="#14a073"/><circle cx="-8" cy="38" r="4" fill="#f59f00"/>
+        <circle cx="-20" cy="-22" r="5" fill="#3366cc"/><circle cx="26" cy="14" r="5" fill="#339966"/><circle cx="-8" cy="38" r="4" fill="#3366cc"/>
         <path d="M-20 -22 L26 14 L-8 38" fill="none" stroke="#3366cc" stroke-width="1.6" stroke-opacity=".7"/>
       </g>
       <g transform="translate(78 40) rotate(-6)">
@@ -195,26 +195,26 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
         <rect x="14" y="16" width="56" height="7" rx="3.5" fill="#3366cc" fill-opacity=".8"/>
         <rect x="14" y="31" width="76" height="5" rx="2.5" fill="#3366cc" fill-opacity=".22"/>
         <rect x="14" y="43" width="64" height="5" rx="2.5" fill="#3366cc" fill-opacity=".22"/>
-        <circle cx="88" cy="58" r="14" fill="#14a073"/><path d="M81 58 l5 5 l9 -10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="88" cy="58" r="14" fill="#339966"/><path d="M81 58 l5 5 l9 -10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
       </g>
       <g transform="translate(52 128) rotate(4)">
         <rect width="92" height="64" rx="10" fill="#fff" stroke="#3366cc" stroke-width="2"/>
         <path d="M10 54 L34 30 L50 44 L62 34 L82 54 Z" fill="#3366cc" fill-opacity=".18" stroke="#3366cc" stroke-width="1.6" stroke-linejoin="round"/>
-        <circle cx="68" cy="18" r="7" fill="#f59f00" fill-opacity=".85"/>
+        <circle cx="68" cy="18" r="7" fill="#3366cc" fill-opacity=".85"/>
       </g>
       <g transform="translate(376 26)">
-        <path d="M14 4 H50 V24 a18 18 0 0 1 -36 0 Z" fill="#f59f00" fill-opacity=".9" stroke="#c77700" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M14 10 H4 a10 10 0 0 0 10 14 M50 10 H60 a10 10 0 0 1 -10 14" fill="none" stroke="#c77700" stroke-width="2"/>
-        <rect x="26" y="42" width="12" height="10" fill="#c77700"/><rect x="18" y="52" width="28" height="7" rx="3" fill="#c77700"/>
+        <path d="M14 4 H50 V24 a18 18 0 0 1 -36 0 Z" fill="#3366cc" fill-opacity=".9" stroke="#3366cc" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M14 10 H4 a10 10 0 0 0 10 14 M50 10 H60 a10 10 0 0 1 -10 14" fill="none" stroke="#3366cc" stroke-width="2"/>
+        <rect x="26" y="42" width="12" height="10" fill="#3366cc"/><rect x="18" y="52" width="28" height="7" rx="3" fill="#3366cc"/>
       </g>
       <g transform="translate(360 128)">
         <rect width="96" height="70" rx="12" fill="#fff" stroke="#3366cc" stroke-width="2"/>
         <rect x="16" y="38" width="12" height="20" rx="3" fill="#3366cc" fill-opacity=".35"/>
         <rect x="34" y="26" width="12" height="32" rx="3" fill="#3366cc" fill-opacity=".6"/>
         <rect x="52" y="16" width="12" height="42" rx="3" fill="#3366cc"/>
-        <rect x="70" y="30" width="12" height="28" rx="3" fill="#14a073"/>
+        <rect x="70" y="30" width="12" height="28" rx="3" fill="#339966"/>
       </g>
-      <g fill="#3366cc"><path d="M330 30 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 Z" fill-opacity=".7"/><circle cx="196" cy="24" r="3" fill-opacity=".5"/><circle cx="460" cy="96" r="3" fill-opacity=".5"/><circle cx="168" cy="196" r="4" fill="#14a073" fill-opacity=".6"/></g>
+      <g fill="#3366cc"><path d="M330 30 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 Z" fill-opacity=".7"/><circle cx="196" cy="24" r="3" fill-opacity=".5"/><circle cx="460" cy="96" r="3" fill-opacity=".5"/><circle cx="168" cy="196" r="4" fill="#339966" fill-opacity=".6"/></g>
     </svg>
   </section>
 

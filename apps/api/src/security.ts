@@ -7,7 +7,7 @@ import { env } from './config';
 export const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  // ApexCharts and Tabler set inline styles.
+  // ApexCharts and Zury's base script set inline styles.
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://maps.wikimedia.org https://upload.wikimedia.org https://commons.wikimedia.org https://thumb.wikimedia.org",
   "font-src 'self' data:",

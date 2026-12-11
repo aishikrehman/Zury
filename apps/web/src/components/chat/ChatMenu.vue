@@ -50,10 +50,10 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc, true); docu
     <div v-if="dock.listOpen" class="z-chatmenu-panel card">
       <ChatList channel="" dock @open="pick">
         <template #tools>
+          <button v-if="push === 'off' || push === 'busy'" type="button" class="zc-ib" :disabled="push === 'busy'" :title="t('Get new messages as notifications on this device')" :aria-label="t('Get new messages as notifications on this device')" @click="pushNow"><i class="ti ti-bell-ringing"></i></button>
           <RouterLink class="zc-ib" to="/chat" :title="t('Open in full chat')" :aria-label="t('Open in full chat')" @click="dock.listOpen = false"><i class="ti ti-arrows-maximize"></i></RouterLink>
         </template>
       </ChatList>
-      <button v-if="push === 'off' || push === 'busy'" type="button" class="z-chatmenu-push" :disabled="push === 'busy'" @click="pushNow"><i class="ti ti-bell-ringing"></i><span>{{ t('Get new messages as notifications on this device') }}</span><b>{{ t('Turn on') }}</b></button>
     </div>
   </div>
 </template>

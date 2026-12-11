@@ -1,4 +1,4 @@
-// Charts put in as HTML ([data-chart] with its spec as JSON), drawn with ApexCharts and Tabler's defaults
+// Charts put in as HTML ([data-chart] with its spec as JSON), drawn with ApexCharts and Zury's defaults
 //. drawCharts(root) draws those in root not drawn yet; ApexCharts is fetched once.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { text } from '@/lib/shell';
@@ -10,7 +10,7 @@ function build(spec: any): any {
   const ZERO = NUM.format(0).charCodeAt(0) - 48;
   const digits = (s: unknown) => (ZERO ? String(s).replace(/[0-9]/g, (d) => String.fromCharCode(d.charCodeAt(0) + ZERO)) : String(s));
   const DAY = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const color = (name: string) => (name.startsWith('#') || name.startsWith('var(') ? name : `var(--tblr-${name})`);
+  const color = (name: string) => (name.startsWith('#') || name.startsWith('var(') ? name : `var(--zury-${name})`);
   const sparkline = Boolean(spec.sparkline);
   const config: any = {
     chart: {
@@ -69,7 +69,7 @@ function build(spec: any): any {
     config.legend.show = spec.legend !== false;
   }
   if (spec.type === 'radialBar') {
-    config.plotOptions = { radialBar: { hollow: { size: '62%' }, track: { background: 'var(--tblr-gray-200)' }, dataLabels: { name: { show: Boolean(spec.label), offsetY: 20 }, value: { offsetY: -8, fontSize: '1.5rem', fontWeight: 600, formatter: (v: number) => `${num(Math.round(v))}%` } } } };
+    config.plotOptions = { radialBar: { hollow: { size: '62%' }, track: { background: 'var(--zury-gray-200)' }, dataLabels: { name: { show: Boolean(spec.label), offsetY: 20 }, value: { offsetY: -8, fontSize: '1.5rem', fontWeight: 600, formatter: (v: number) => `${num(Math.round(v))}%` } } } };
     config.labels = [spec.label || ''];
     config.stroke = { lineCap: 'round' };
   }

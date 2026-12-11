@@ -1,4 +1,4 @@
-// Starts the app: the frame's data and the language first, then the pages. Tabler's script (the dropdowns,
+// Starts the app: the frame's data and the language first, then the pages. Zury's base script (the dropdowns,
 // collapses and the like) comes in its own file right after the first draw: it answers clicks through the
 // document, so it works on everything drawn before it too, and the page does not wait for it.
 import './styles/app.css';
@@ -45,7 +45,7 @@ loadShell().finally(() => {
   const app = createApp(App);
   app.config.errorHandler = (err) => { if (!told(err)) console.error(err); };
   app.use(router).mount('#app');
-  void import('@tabler/core/dist/js/tabler.min.js');
+  void import('../vendor/zury-base.js');
 });
 
 // A preloaded code file gone after a new build: load the address afresh (once a minute at most).

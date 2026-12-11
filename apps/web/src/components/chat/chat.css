@@ -236,7 +236,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-rail-label { display: inline; }
   .zc-rail-count { position: static; margin-left: auto; }
   .zc-rail-menu { margin-left: 0 !important; }
-  .zc-scrim { display: block; position: absolute; inset: 0; z-index: 9; background: rgba(16, 24, 40, .35); }
+  .zc-scrim { display: block; position: absolute; inset: 0; z-index: 9; background: rgba(28, 28, 28, .35); }
   .zc-scroll { padding: 0 .5rem .5rem; }
   .zc-msg-col { max-width: 85%; }
   .zc-compose { padding-left: .5rem; padding-right: .5rem; }
@@ -261,7 +261,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 }
 /* @ in the write box: the names to pick from, just above it. */
 .zc-compose { position: relative; }
-.zc-mention { position: absolute; inset-inline: .75rem; bottom: calc(100% - .25rem); z-index: 5; margin: 0; padding: .3rem; list-style: none; background: #fff; border: 1px solid var(--z-border); border-radius: .75rem; box-shadow: 0 8px 24px rgba(16, 24, 40, .12); max-height: 15rem; overflow-y: auto; }
+.zc-mention { position: absolute; inset-inline: .75rem; bottom: calc(100% - .25rem); z-index: 5; margin: 0; padding: .3rem; list-style: none; background: #fff; border: 1px solid var(--z-border); border-radius: .75rem; box-shadow: 0 8px 24px rgba(28, 28, 28, .12); max-height: 15rem; overflow-y: auto; }
 .zc-mention li { display: flex; align-items: center; gap: .55rem; padding: .35rem .5rem; border-radius: .5rem; cursor: pointer; font-weight: 500; min-width: 0; }
 .zc-mention li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zc-mention li.on { background: var(--z-brand-soft, rgba(51, 102, 204, .1)); color: var(--z-brand); }
@@ -273,14 +273,14 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   background: #fff; color: var(--z-fg-muted); font-size: .84rem; font-weight: 600; white-space: nowrap; transition: background .12s, color .12s, border-color .12s; }
 .zc-filter:hover { background: var(--z-hover); color: var(--z-fg); }
 .zc-filter.active { background: var(--z-brand); border-color: var(--z-brand); color: #fff; }
-.zc-filter-dot { min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; border-radius: 999px; background: var(--z-red, #d63939); color: #fff; font-size: .68rem; line-height: 1.15rem; text-align: center; }
+.zc-filter-dot { min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; border-radius: 999px; background: var(--z-red, #bb5454); color: #fff; font-size: .68rem; line-height: 1.15rem; text-align: center; }
 .zc-filter.active .zc-filter-dot { background: #fff; color: var(--z-brand); }
 
 /* A room's kind, on its picture (staff rooms: a lock). */
 .zc-row-av { position: relative; flex: none; display: inline-flex; }
 .zc-row-kind { position: absolute; inset-inline-end: -.15rem; bottom: -.15rem; width: 1.15rem; height: 1.15rem; display: grid; place-items: center; border-radius: 50%;
   background: var(--z-brand); color: #fff; font-size: .62rem; box-shadow: 0 0 0 2px var(--z-surface); }
-.zc-row-kind.is-staff { background: #b54708; }
+.zc-row-kind.is-staff { background: #264c97; }
 .zc-row { transition: background-color .12s, transform .12s; }
 .zc-row:active { transform: scale(.985); }
 .zc-row.unread .zc-row-name { font-weight: 750; }

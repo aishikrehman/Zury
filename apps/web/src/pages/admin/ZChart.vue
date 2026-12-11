@@ -1,4 +1,4 @@
-<!-- A chart: ApexCharts with Tabler's defaults,
+<!-- A chart: ApexCharts with Zury's defaults,
      its script fetched only on pages that have a chart. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -31,7 +31,7 @@ function build(spec: Record<string, any>): Record<string, any> {
   const ZERO = NUM.format(0).charCodeAt(0) - 48;
   const digits = (s: unknown) => (ZERO ? String(s).replace(/[0-9]/g, (d) => String.fromCharCode(d.charCodeAt(0) + ZERO)) : String(s));
   const DAY = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const color = (name: string) => (name.startsWith('#') || name.startsWith('var(') ? name : `var(--tblr-${name})`);
+  const color = (name: string) => (name.startsWith('#') || name.startsWith('var(') ? name : `var(--zury-${name})`);
   const sparkline = Boolean(spec.sparkline);
   const config: Record<string, any> = {
     chart: {

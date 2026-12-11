@@ -21,7 +21,7 @@ const popper = JSON.stringify({ strategy: 'fixed' });
   <nav :class="['zc-rail', { 'is-open': open }]" :aria-label="props.inEvent ? t('Event') : t('Primary')" @click="($event.target as HTMLElement).closest('a[href]:not([data-bs-toggle])') && emit('close')">
     <a v-if="props.back" :href="props.back.href" class="zc-rail-logo zc-rail-back" :title="props.back.label" :aria-label="props.back.label" @click="props.back.go && props.back.go($event)"><i class="ti ti-arrow-left" aria-hidden="true"></i><span v-if="props.back.name" class="zc-rail-label">{{ props.back.name }}</span></a>
     <a v-else :href="shell.user ? '/dashboard' : '/'" class="zc-rail-logo" :title="t('Zury')" :aria-label="t('Zury')">
-      <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="13"><path d="M12 52 L49 15" /><path d="M42 53 L52 43" /></g><circle cx="15" cy="15" r="8" fill="currentColor" /></svg>
+      <svg viewBox="-1.09 0 23.56 23.56" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M0 0V23.56H20.62C20.32 22.92 20.03 22.4 19.74 22.01 18.73 20.66 17.54 19.48 16.16 18.48 14.83 17.44 13.34 16.63 11.69 16.04 10.08 15.4 8.41 15 6.67 14.82l-5.71-5.84c1.83-1.31 3.58-2.51 5.23-3.6 1.7-1.13 3.28-2.11 4.75-2.92-1.19-.91-2.43-1.54-3.71-1.9-.68-.22-1.37-.4-2.06-.55zm14.84 0c1.3 1.42 2.57 3.1 3.8 5.03l-8.25 4.69c1.19.59 2.29 1.2 3.3 1.83 1.01.63 1.95 1.34 2.82 2.11.87.72 1.7 1.54 2.48 2.45.78.86 1.58 1.81 2.41 2.85V0z" /></svg>
       <span class="zc-rail-label">{{ t('Zury') }}</span>
     </a>
 

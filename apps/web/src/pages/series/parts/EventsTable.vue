@@ -20,7 +20,7 @@ const sh = (d: unknown, tz: string) => new Date(d as string).toLocaleDateString(
 const rows = computed(() => props.events.map((c) => {
   const sync = evSync(c);
   const L = langOf(c.primaryWiki);
-  const P = c.proj || { key: 'wikimedia', color: '#54595d' };
+  const P = c.proj || { key: 'wikimedia', color: '#595959' };
   const lf = lfEv(c, props.wikiName);
   lf['data-lf-text'] = [L && L.own, L && L.en, L && L.code, PROJECT_LABELS[P.key] || P.key].filter(Boolean).join(' ').toLowerCase() + ' ' + lf['data-lf-text'];
   const SK = SRC.findIndex(([k]) => k === sync.kind);

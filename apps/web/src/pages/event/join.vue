@@ -143,5 +143,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.z-join-saved { border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); padding: .5rem .75rem; background: #fff; }
+.z-join-saved { border: 1px solid var(--zury-border-color); border-radius: var(--zury-border-radius); padding: .5rem .75rem; background: #fff; }
 </style>

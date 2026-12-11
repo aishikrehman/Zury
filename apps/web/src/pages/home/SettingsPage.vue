@@ -326,8 +326,8 @@ function findLangs(q: string) {
 .z-erase-row { grid-template-columns: minmax(0, 1fr) auto; }
 .z-erase-row .z-set-ctl { align-self: center; }
 @media (max-width: 575.98px) { .z-erase-row { grid-template-columns: minmax(0, 1fr); } .z-erase-row .z-set-ctl { justify-self: start; } }
-.z-erase-dlg { width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--z-card-line, #d9dee7); border-radius: .5rem; padding: 1.25rem; background: var(--z-surface, #fff); color: inherit; }
+.z-erase-dlg { width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--z-card-line, #e0e0e0); border-radius: .5rem; padding: 1.25rem; background: var(--z-surface, #fff); color: inherit; }
 .z-erase-dlg::backdrop { background: rgba(0, 0, 0, .4); }
-.z-erase-dlg h3 { font-size: 1.1rem; margin: 0 0 .5rem; display: flex; align-items: center; color: var(--z-red, #d63939); }
+.z-erase-dlg h3 { font-size: 1.1rem; margin: 0 0 .5rem; display: flex; align-items: center; color: var(--z-red, #bb5454); }
 .z-erase-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 </style>

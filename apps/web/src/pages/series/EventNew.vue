@@ -250,7 +250,7 @@ async function onSubmit(e: Event) {
 
 <style scoped>
 /* The unfinished event: one line (two on a phone), plain white. */
-.z-unfinished { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .625rem .875rem; background: #fff; border: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 8px; }
+.z-unfinished { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .625rem .875rem; background: #fff; border: 1px solid var(--zury-border-color, #e6e7e9); border-radius: 8px; }
 .z-unfinished-t { display: flex; align-items: center; gap: .5rem; min-width: 0; flex: 1 1 12rem; font-weight: 500; }
 .z-unfinished-t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .z-unfinished-acts { display: flex; flex-wrap: wrap; gap: .5rem; }

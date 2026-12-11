@@ -6,6 +6,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { injectBoot, type Boot } from '../../packages/shared/src/boot';
+import { execSync } from 'node:child_process';
+
+// The version shown in the foot: the project's version, the commit it was built from (when git is there) and the build day.
+const ver = (() => {
+  const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')) as { version?: string };
+  let commit = (process.env.SOURCE_VERSION || '').slice(0, 7);
+  try { commit = commit || execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* no git: no commit */ }
+  return { v: String(pkg.version || '').replace(/-.*$/, ''), commit, built: new Date().toISOString().slice(0, 10) };
+})();
 
 const api = process.env.ZURY_API || 'http://127.0.0.1:5100';
 // Addresses that are not pages of the app: the API's own, Vite's module files, and anything with a file ending.
@@ -29,6 +38,7 @@ async function page(server: ViteDevServer, req: IncomingMessage, res: ServerResp
 }
 
 export default defineConfig({
+  define: { __ZURY_VER__: JSON.stringify(ver) },
   // Whitespace between tags is kept, as the EJS pages had it: inline elements keep the same gaps.
   plugins: [
     vue({ template: { compilerOptions: { whitespace: 'preserve' } } }),

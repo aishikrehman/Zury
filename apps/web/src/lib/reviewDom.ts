@@ -439,7 +439,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     return out;
   };
   const flash = (doc: Document, el: Element): void => {
-    if (!doc.getElementById('z-flash-css')) { const st = doc.createElement('style'); st.id = 'z-flash-css'; st.textContent = '.z-flash{outline:3px solid #f59f00!important;outline-offset:2px;background:#fff3bf!important;transition:background .4s}'; doc.head.appendChild(st); }
+    if (!doc.getElementById('z-flash-css')) { const st = doc.createElement('style'); st.id = 'z-flash-css'; st.textContent = '.z-flash{outline:3px solid #3366cc!important;outline-offset:2px;background:#ccd9f2!important;transition:background .4s}'; doc.head.appendChild(st); }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     el.classList.add('z-flash');
     later(() => el.classList.remove('z-flash'), 2200);

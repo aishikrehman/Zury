@@ -1136,14 +1136,14 @@ onBeforeUnmount(() => {
 .z-bdg-why > .text-truncate { min-width: 0; }
 /* The entry's final value; "set by hand" with the jury's beside it and the reason. */
 .z-final-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
-.z-final-hand { display: inline-flex; align-items: center; gap: .2rem; cursor: help; color: var(--tblr-orange, #f76707); }
+.z-final-hand { display: inline-flex; align-items: center; gap: .2rem; cursor: help; color: var(--zury-orange, #3366cc); }
 .z-final-why { font-size: .75rem; margin-top: .2rem; overflow-wrap: anywhere; }
 .z-final-set > summary { cursor: pointer; font-size: .78rem; margin-top: .35rem; }
 .z-final-form { display: grid; gap: .35rem; margin-top: .35rem; min-width: 0; }
 .z-final-btns { display: flex; flex-wrap: wrap; gap: .35rem; }
 /* An assigned entry's due time in the queue: small, red once past. */
-.z-due { flex: none; font-size: .7rem; color: var(--tblr-secondary, #667085); white-space: nowrap; margin-left: .25rem; }
-.z-due.is-late { color: var(--tblr-red, #d63939); font-weight: 600; }
+.z-due { flex: none; font-size: .7rem; color: var(--zury-secondary, #767676); white-space: nowrap; margin-left: .25rem; }
+.z-due.is-late { color: var(--zury-red, #bb5454); font-weight: 600; }
 /* A criterion's guidance for reviewers, under its name (phone and PC alike). */
-.z-mark-guide { display: flex; gap: .25rem; align-items: baseline; font-weight: 400; color: var(--tblr-secondary, #667085); overflow-wrap: anywhere; margin-top: .1rem; }
+.z-mark-guide { display: flex; gap: .25rem; align-items: baseline; font-weight: 400; color: var(--zury-secondary, #767676); overflow-wrap: anywhere; margin-top: .1rem; }
 </style>

@@ -182,6 +182,6 @@ async function create(e: Event) {
 
 <style scoped>
 .z-copy-plan-ev { min-width: 0; }
-.z-copy-plan-ev + .z-copy-plan-ev { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--tblr-border-color); }
+.z-copy-plan-ev + .z-copy-plan-ev { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--zury-border-color); }
 .z-copy-plan-ev .fw-medium { overflow-wrap: anywhere; }
 </style>

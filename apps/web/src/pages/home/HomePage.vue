@@ -36,7 +36,7 @@ async function loadMonth(m: string | null) {
 }
 
 const H = computed(() => data.value?.home);
-const allTime = computed(() => (H.value ? [['align-justified', H.value.totals.words, 'words accepted', '#3366cc'], ['file-text', H.value.totals.articles, 'articles accepted', '#339966'], ['users', H.value.totals.people, 'contributors', '#990000'], ['world', H.value.totals.wikis, 'wikis', '#006699'], ['calendar-event', data.value!.eventCount, 'public events', '#2a4b8d']] : []));
+const allTime = computed(() => (H.value ? [['align-justified', H.value.totals.words, 'words accepted', '#3366cc'], ['file-text', H.value.totals.articles, 'articles accepted', '#339966'], ['users', H.value.totals.people, 'contributors', '#990000'], ['world', H.value.totals.wikis, 'wikis', '#006699'], ['calendar-event', data.value!.eventCount, 'public events', '#254992']] : []));
 const thisMonth = computed(() => (H.value ? [['upload', H.value.month.entries, 'entries', '#3366cc'], ['align-justified', H.value.month.words, 'words accepted', '#339966'], ['users', H.value.month.people, 'contributors', '#990000']] : []));
 const trendMax = computed(() => Math.max(1, ...((data.value?.trend as number[]) || [])));
 const wikiMax = computed(() => (H.value && H.value.wikis.length ? Math.max(...H.value.wikis.map((w: any) => w.entries)) : 1));

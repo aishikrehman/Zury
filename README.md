@@ -76,7 +76,7 @@ Everyone signs in with their **Wikimedia account**. Zury reads edits, articles a
 | Background work | BullMQ worker on Redis (wiki checks, syncs, messages) |
 | Database | MariaDB through Prisma (ToolsDB on Toolforge) |
 | Sign-in | Wikimedia OAuth |
-| UI | Tabler, Tabler Icons (subset at build time), ApexCharts |
+| UI | Zury's base styles and icons (vendor/, icons subset at build time), ApexCharts |
 | Hosting | Wikimedia Toolforge, Build Service (web service + continuous worker job) |
 
 ## Run it locally
@@ -155,7 +155,7 @@ kubectl get pods                     # the new pods must be Running
 ```
 apps/
   web/        Vue app: pages/ (one folder per area), components/, lib/ (API calls, links, shell),
-              styles/zury.css (built with Tabler into public/css/style.css by scripts/build-assets.cjs)
+              styles/zury.css (built with Zury's base styles into public/css/style.css by scripts/build-assets.cjs)
   api/        Fastify server: routes/, the page data (routes/pages/), sign-in, sessions; serves the built site
   worker/     BullMQ jobs: wiki checks, syncs, notifications
 packages/

@@ -4,4 +4,6 @@ declare module '*.vue' {
   const component: DefineComponent<object, object, unknown>;
   export default component;
 }
-declare module '@tabler/core/dist/js/tabler.min.js';
+
+// The version the app was built as (vite.config.ts).
+declare const __ZURY_VER__: { v: string; commit: string; built: string };

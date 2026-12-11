@@ -62,11 +62,11 @@ const SCRIPT_CUT: Record<string, string> = { bn: 'bengali', as: 'bengali', hi: '
 function fontPreloads(lang: unknown): string {
   const cuts = ['latin', SCRIPT_CUT[String(lang || '').split('-')[0]]].filter(Boolean);
   const fonts = cuts.map((c) => `<link rel="preload" href="/fonts/google-sans/${c}.woff2" as="font" type="font/woff2" crossorigin>\n`).join('');
-  // The page's words (its language's file) and Tabler's script, fetched alongside the app's own script
+  // The page's words (its language's file) and Zury's base script, fetched alongside the app's own script
   // instead of after it: the first draw waits for the words.
   const files = builtFiles();
   const code = String(lang || '').split('-')[0];
-  const mods = [files[`../../packages/shared/i18n/${code}.json`], ...Object.entries(files).filter(([k]) => /tabler\.min/.test(k)).map(([, v]) => v)].filter(Boolean);
+  const mods = [files[`../../packages/shared/i18n/${code}.json`], ...Object.entries(files).filter(([k]) => /zury-base/.test(k)).map(([, v]) => v)].filter(Boolean);
   return fonts + mods.map((f) => `<link rel="modulepreload" href="/${f}">\n`).join('');
 }
 // The build's list of its files (vite's manifest), read again when a new build replaces it.
@@ -105,7 +105,7 @@ function indexHtml(): string {
 export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   const pathname = req.url.split('?')[0];
   // Browsers ask for /favicon.ico on pages with no icon link (a JSON answer, a file): the site logo.
-  if (pathname === '/favicon.ico') return reply.header('Cache-Control', 'public, max-age=86400').redirect('/images/logo.svg?v=2', 301);
+  if (pathname === '/favicon.ico') return reply.header('Cache-Control', 'public, max-age=86400').redirect("/images/logo.svg?v=3", 301);
   if (servesWeb() && req.method === 'GET' && !NOT_A_PAGE.test(pathname)) {
     const data = await bootFor(req, req.url);
     return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(indexHtml(), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));

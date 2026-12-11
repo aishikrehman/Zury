@@ -7,7 +7,7 @@ What Zury 1 (branch `v1`) has, for writing ZuryV2. Paths are Zury 1's.
 | Part | Today |
 |---|---|
 | Server | Node 20+, Express 4, one process (`src/server.js` → `src/app.js`) |
-| Pages | EJS + express-ejs-layouts, Tabler CSS + Tabler icons, `src/styles/zury.css` → `public/css/style.css` |
+| Pages | EJS + express-ejs-layouts, Zury's base CSS + Zury icons, `src/styles/zury.css` → `public/css/style.css` |
 | Browser code | Plain JS in `public/js` (`ui.js`, `review.js`, `load.js`, `inbox.js` …), partial page swaps over `fetch` |
 | Database | MariaDB (Toolforge ToolsDB), Prisma 5, 43 models, 55 migrations |
 | Login | Wikimedia OAuth 1.0a (`oauth-1.0a`), sessions in the `Session` table (`PrismaSessionStore`), cookie `zury.sid` |

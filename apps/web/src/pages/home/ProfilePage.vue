@@ -147,7 +147,7 @@ const wikisOf = (r: any) => (r.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', r.
               <span v-if="P.badges.goal" class="small text-secondary ms-auto text-truncate"><i class="ti ti-target-arrow me-1"></i>{{ t('Next: {n} {what}', { n: fmt(P.badges.goal.next), what: t(P.badges.goal.label).toLowerCase() }) }}</span>
             </div>
             <div class="card-body z-badge-row">
-              <div v-for="b in P.badges.list" :key="b.key" :class="['z-badge', { 'is-locked': !b.step }, `text-${b.color}`]" :style="`--c: var(--tblr-${b.color})`" :title="`${t(b.label)}: ${fmt(b.n)}${b.next ? ' → ' + fmt(b.next) : ''}`">
+              <div v-for="b in P.badges.list" :key="b.key" :class="['z-badge', { 'is-locked': !b.step }, `text-${b.color}`]" :style="`--c: var(--zury-${b.color})`" :title="`${t(b.label)}: ${fmt(b.n)}${b.next ? ' → ' + fmt(b.next) : ''}`">
                 <span class="z-badge-ring" :style="`--p: ${b.pct}`"><i :class="`ti ti-${b.icon}`"></i><b v-if="b.step">{{ fmt(b.step) }}</b></span>
                 <small>{{ t(b.label) }}</small>
                 <button v-if="b.wiki" type="button" class="z-badge-wiki" :data-copy="b.wiki" :title="t('Copy as a wiki medal for your user page')" :aria-label="t('Copy as a wiki medal for your user page')"><i class="ti ti-medal"></i></button>

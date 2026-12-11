@@ -153,9 +153,9 @@ onMounted(async () => {
 
 <style>
 .cert-wrap { max-width: 1100px; margin: 1.5rem auto 1rem; padding: 0 1rem; }
-.cert-img { display: block; width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 10px 40px -12px rgba(15, 23, 42, .35); }
+.cert-img { display: block; width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 10px 40px -12px rgba(28, 28, 28, .35); }
 .cert-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; margin: 1.25rem auto 2rem; padding: 0 1rem; }
-.cert-id { font-size: .8rem; color: var(--tblr-secondary); }
+.cert-id { font-size: .8rem; color: var(--zury-secondary); }
 @page { size: A4 landscape; margin: 0; }
 /* Printed: the certificate alone (the site's frame around it stays off the page). */
 @media print {

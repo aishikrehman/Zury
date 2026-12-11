@@ -176,7 +176,7 @@ const commons = computed(() => {
 
 <style>
 /* Set by hand: the jury's score beside the final one, and the organizers' buttons. */
-.z-win-hand { display: inline-flex; align-items: center; gap: .15rem; color: var(--tblr-orange, #f76707); cursor: help; font-size: .8em; }
+.z-win-hand { display: inline-flex; align-items: center; gap: .15rem; color: var(--zury-orange, #3366cc); cursor: help; font-size: .8em; }
 .z-win-handbtns { display: flex; flex-wrap: wrap; gap: .25rem; width: 100%; }
 .z-win figcaption:has(.z-win-hand, .z-win-handbtns) { flex-wrap: wrap; }
 .z-win-hand { white-space: nowrap; }

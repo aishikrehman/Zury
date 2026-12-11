@@ -32,7 +32,7 @@ export function of(numbers: Record<string, number>) {
 export function wikitext(badge: Badge, { username, t = (s: string) => s, fmt = (n: number) => String(n), site = 'https://zury.toolforge.org' }: { username: string; t?: (s: string, v?: Record<string, unknown>) => string; fmt?: (n: number) => string; site?: string }) {
   const line = t('{n} {what}', { n: fmt(badge.at), what: t(badge.label).toLowerCase() });
   return [
-    '{| style="border:1px solid #c8ccd1; background:#f8f9fa; border-radius:6px; padding:4px; margin:4px 0"',
+    '{| style="border:1px solid #cdcdcd; background:#f8f9fa; border-radius:6px; padding:4px; margin:4px 0"',
     '| style="vertical-align:middle; padding:4px" | [[File:Original Barnstar Hires.png|48px|link=]]',
     `| style="vertical-align:middle; padding:4px 8px" | '''${t('Zury badge')}: ${line}'''<br /><small>${username} · ${t('Step {n} of {m}', { n: fmt(badge.step), m: fmt(badge.of) })} · [${site} ${t('Zury')}]</small>`,
     '|}',

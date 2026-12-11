@@ -32,7 +32,7 @@ const DAY = 86400000;
 const D = computed(() => {
   const c = props.c;
   const st = STATUSES[c.status] || { label: c.status, badge: 'secondary' };
-  const proj = c.proj || { color: '#54595d', label: 'Wikimedia', logo: 'https://upload.wikimedia.org/wikipedia/commons/8/81/Wikimedia-logo.svg' };
+  const proj = c.proj || { color: '#595959', label: 'Wikimedia', logo: 'https://upload.wikimedia.org/wikipedia/commons/8/81/Wikimedia-logo.svg' };
   const stColor = st.badge === 'dark' ? 'secondary' : st.badge;
   const parentSeries = (c.editionOf && c.editionOf.series) || c.series || null;
   const logo = c.logoUrl || (c.editionOf && c.editionOf.logoUrl) || (parentSeries && parentSeries.logoUrl) || null;

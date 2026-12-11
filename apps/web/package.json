@@ -2,7 +2,7 @@
   "name": "@zury/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Zury's pages in the browser: Vue 3 with Zury 1's look (its stylesheet, icons and Tabler).",
+  "description": "Zury's pages in the browser: Vue 3 with Zury 1's look (its stylesheet, icons and base styles).",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -13,13 +13,11 @@
   },
   "dependencies": {
     "@fontsource-variable/noto-serif-bengali": "^5.3.0",
-    "@tabler/core": "1.7.1",
     "@zury/shared": "*",
     "vue": "^3.5.0",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@tabler/icons-webfont": "^3.56.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "subset-font": "^2.10.0",
     "typescript": "^5.6.0",

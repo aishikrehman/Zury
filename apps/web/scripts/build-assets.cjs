@@ -1,8 +1,8 @@
 // Builds the one stylesheet, public/css/style.css, and the icon font. Runs before every web build
 // (npm run build); run alone after changing src/styles/zury.css: npm run build:assets
-//   style.css = fonts (Google Sans, Noto Serif Bengali) + @tabler/core trimmed to the classes the code
+//   style.css = fonts (Google Sans, Noto Serif Bengali) + Zury's base styles (vendor/zury-base.css) trimmed to the classes the code
 //               uses + src/styles/zury.css (its unused rules dropped too)
-//   public/icons/icons.css + tabler-icons.woff2 = only the icons the code names
+//   public/icons/icons.css + zury-icons.woff2 = only the icons the code names
 const fs = require('fs');
 const path = require('path');
 
@@ -27,7 +27,7 @@ const text = SOURCES.map(read).join('\n');
 const words = new Set(text.match(/[A-Za-z0-9_-]+/g));
 // Classes made from pieces, e.g. bg-<%= color %>-lt or `btn-${kind}`: keep every class with that start.
 const dynamicPrefixes = [...new Set([...text.matchAll(/([a-z][a-z0-9-]*-)(?:<%[=-]|\$\{|'\s*\+|"\s*\+)/g)].map((m) => m[1]))];
-// Classes that Bootstrap's and Tabler's scripts add or need at run time.
+// Classes that Bootstrap's and Zury's base scripts add or need at run time.
 const RUNTIME = ['show', 'showing', 'hiding', 'collapsing', 'collapse', 'fade', 'active', 'disabled', 'dropdown-menu-end', 'dropdown-menu-start', 'dropstart', 'dropend', 'dropup',
   'modal', 'modal-open', 'modal-backdrop', 'modal-static', 'offcanvas', 'offcanvas-backdrop', 'tooltip', 'tooltip-inner', 'tooltip-arrow', 'bs-tooltip-auto', 'popover', 'is-invalid', 'is-valid', 'was-validated',
   'focus', 'form-select', 'form-control', 'tab-pane', 'nav-link'];
@@ -162,30 +162,30 @@ function fonts() {
 // ── Icons: only the ones named in the code, in a small font of their own ──
 async function icons() {
   const subsetFont = require('subset-font');
-  const dist = pkg('@tabler/icons-webfont/dist');
-  const css = fs.readFileSync(path.join(dist, 'tabler-icons.min.css'), 'utf8');
+  const dist = path.join(ROOT, 'vendor/icons');
+  const css = fs.readFileSync(path.join(dist, 'zury-icons.min.css'), 'utf8');
   const all = [...css.matchAll(/\.ti-([a-z0-9-]+):before\{content:"\\([0-9a-f]+)"\}/g)].map((m) => ({ name: m[1], code: m[2] }));
   const keep = all.filter((i) => words.has(i.name) || words.has(`ti-${i.name}`));
-  const font = await subsetFont(fs.readFileSync(path.join(dist, 'fonts/tabler-icons.woff2')), keep.map((i) => String.fromCodePoint(parseInt(i.code, 16))).join(''), { targetFormat: 'woff2' });
+  const font = await subsetFont(fs.readFileSync(path.join(dist, 'zury-icons.woff2')), keep.map((i) => String.fromCodePoint(parseInt(i.code, 16))).join(''), { targetFormat: 'woff2' });
   fs.mkdirSync(path.join(ROOT, 'public/icons'), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, 'public/icons/tabler-icons.woff2'), font);
+  fs.writeFileSync(path.join(ROOT, 'public/icons/zury-icons.woff2'), font);
   console.log(`icons: ${all.length} → ${keep.length} (${Math.round(font.length / 1024)} KB font)`);
   const base = css.slice(css.indexOf('.ti{'), css.indexOf('}', css.indexOf('.ti{')) + 1);
-  return '@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("/icons/tabler-icons.woff2?v=' + require('crypto').createHash('md5').update(font).digest('hex').slice(0, 8) + '") format("woff2")}'
+  return '@font-face{font-family:"zury-icons";font-style:normal;font-weight:400;font-display:block;src:url("/icons/zury-icons.woff2?v=' + require('crypto').createHash('md5').update(font).digest('hex').slice(0, 8) + '") format("woff2")}'
     + base + keep.map((i) => `.ti-${i.name}:before{content:"\\${i.code}"}`).join('');
 }
 
 async function main() {
   // Only the short licence notice that the MIT and OFL licences require in copies; never shown on a page.
-  const banner = '/*! Built from src/styles/zury.css by apps/web/scripts/build-assets.cjs; edit that, not this. Contains MIT-licensed code (c) codecalm and OFL-licensed fonts. */\n';
-  const style = banner + fonts() + build('node_modules/@tabler/core/dist/css/tabler.css', 'tabler') + build('src/styles/zury.css', 'zury');
+  const banner = '/*! Built from src/styles/zury.css by apps/web/scripts/build-assets.cjs; edit that, not this. Contains MIT-licensed code and OFL-licensed fonts. */\n';
+  const style = banner + fonts() + build('vendor/zury-base.css', 'base') + build('src/styles/zury.css', 'zury');
   // Icons keep a stylesheet of their own next to their font.
-  fs.writeFileSync(path.join(ROOT, 'public/icons/icons.css'), `/*! Tabler Icons, MIT licence. Built by apps/web/scripts/build-assets.cjs. */\n${await icons()}`);
+  fs.writeFileSync(path.join(ROOT, 'public/icons/icons.css'), `/*! Zury icons. Built by apps/web/scripts/build-assets.cjs. */\n${await icons()}`);
   fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), dropOverridden(dropUnusedVars(style)));
   // A built site already there (a server running on it): it gets the new files at once, without a full rebuild.
   const dist = path.join(ROOT, 'dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
-    for (const rel of ['css/style.css', 'icons/icons.css', 'icons/tabler-icons.woff2']) {
+    for (const rel of ['css/style.css', 'icons/icons.css', 'icons/zury-icons.woff2']) {
       fs.mkdirSync(path.dirname(path.join(dist, rel)), { recursive: true });
       fs.copyFileSync(path.join(ROOT, 'public', rel), path.join(dist, rel));
     }

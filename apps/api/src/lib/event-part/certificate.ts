@@ -56,7 +56,7 @@ const verifyUrl = (req, id) => `${origin(req)}/verify/${id}`;
 async function qrSvg(url) {
   await qrLib;
   if (!QRCode) return '';
-  return QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1d273b', light: '#0000' } });
+  return QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#2c2c2c', light: '#0000' } });
 }
 
 const CONTEST_INCLUDE = { settings: true, series: { select: { id: true, title: true } }, editionOf: { select: { id: true, title: true, seriesId: true, series: { select: { id: true, title: true } } } } };
@@ -547,21 +547,21 @@ function defaultSvg(r, v, t = (x) => x) {
   const sub = [v.SERIES && v.SERIES !== v.EVENT ? xml(v.SERIES) : '', xml(v.EVENT_DATES)].filter(Boolean).join(' · ');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 297 210" width="297mm" height="210mm" font-family="'Google Sans', 'Noto Sans Bengali', sans-serif">
   <rect width="297" height="210" fill="#ffffff"/>
-  <rect x="8" y="8" width="281" height="194" rx="3" fill="none" stroke="#206bc4" stroke-width="1.6"/>
-  <rect x="11" y="11" width="275" height="188" rx="2" fill="none" stroke="#206bc4" stroke-width=".4"/>
-  <g transform="translate(138.5 22) scale(.32)" fill="none" stroke="#1d273b" stroke-linecap="round"><path d="M12 52 L49 15 M42 53 L52 43" stroke-width="13"/><circle cx="15" cy="15" r="8" fill="#1d273b" stroke="none"/></g>
-  <text x="148.5" y="52" text-anchor="middle" font-size="7" font-weight="700" letter-spacing="1.6" fill="#667382">${tr(title).toUpperCase()}</text>
-  <text x="148.5" y="66" text-anchor="middle" font-size="5" fill="#667382">${tr('This certifies that')}</text>
-  <text x="148.5" y="86" text-anchor="middle" font-size="15" font-weight="700" fill="#1d273b">${xml(v.NAME)}</text>
-  ${v.NAME !== v.USERNAME ? `<text x="148.5" y="94" text-anchor="middle" font-size="4.2" fill="#667382">${xml(v.USERNAME)}</text>` : ''}
-  <text x="148.5" y="106" text-anchor="middle" font-size="5" fill="#667382">${what}</text>
-  <text x="148.5" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#1d273b">${xml(v.EVENT)}</text>
-  <text x="148.5" y="132" text-anchor="middle" font-size="4.5" fill="#667382">${sub}</text>
-  ${facts.length ? `<text x="148.5" y="146" text-anchor="middle" font-size="5" fill="#1d273b">${facts.join('  ·  ')}</text>` : ''}
-  <text x="24" y="186" font-size="4.2" fill="#667382">${xml(v.ISSUE_DATE)}</text>
+  <rect x="8" y="8" width="281" height="194" rx="3" fill="none" stroke="#3366cc" stroke-width="1.6"/>
+  <rect x="11" y="11" width="275" height="188" rx="2" fill="none" stroke="#3366cc" stroke-width=".4"/>
+  <path transform="translate(139.4 22) scale(.85)" fill="#2c2c2c" d="M0 0V23.56H20.62C20.32 22.92 20.03 22.4 19.74 22.01 18.73 20.66 17.54 19.48 16.16 18.48 14.83 17.44 13.34 16.63 11.69 16.04 10.08 15.4 8.41 15 6.67 14.82l-5.71-5.84c1.83-1.31 3.58-2.51 5.23-3.6 1.7-1.13 3.28-2.11 4.75-2.92-1.19-.91-2.43-1.54-3.71-1.9-.68-.22-1.37-.4-2.06-.55zm14.84 0c1.3 1.42 2.57 3.1 3.8 5.03l-8.25 4.69c1.19.59 2.29 1.2 3.3 1.83 1.01.63 1.95 1.34 2.82 2.11.87.72 1.7 1.54 2.48 2.45.78.86 1.58 1.81 2.41 2.85V0z"/>
+  <text x="148.5" y="52" text-anchor="middle" font-size="7" font-weight="700" letter-spacing="1.6" fill="#747474">${tr(title).toUpperCase()}</text>
+  <text x="148.5" y="66" text-anchor="middle" font-size="5" fill="#747474">${tr('This certifies that')}</text>
+  <text x="148.5" y="86" text-anchor="middle" font-size="15" font-weight="700" fill="#2c2c2c">${xml(v.NAME)}</text>
+  ${v.NAME !== v.USERNAME ? `<text x="148.5" y="94" text-anchor="middle" font-size="4.2" fill="#747474">${xml(v.USERNAME)}</text>` : ''}
+  <text x="148.5" y="106" text-anchor="middle" font-size="5" fill="#747474">${what}</text>
+  <text x="148.5" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#2c2c2c">${xml(v.EVENT)}</text>
+  <text x="148.5" y="132" text-anchor="middle" font-size="4.5" fill="#747474">${sub}</text>
+  ${facts.length ? `<text x="148.5" y="146" text-anchor="middle" font-size="5" fill="#2c2c2c">${facts.join('  ·  ')}</text>` : ''}
+  <text x="24" y="186" font-size="4.2" fill="#747474">${xml(v.ISSUE_DATE)}</text>
   <rect id="qr" x="249" y="160" width="26" height="26"/>
-  <text x="246" y="182" text-anchor="end" font-size="3.4" fill="#667382">${tr('Scan to check')}</text>
-  <text x="246" y="186.5" text-anchor="end" font-size="3.2" font-family="monospace" fill="#667382">${xml(v.CERT_ID)}</text>
+  <text x="246" y="182" text-anchor="end" font-size="3.4" fill="#747474">${tr('Scan to check')}</text>
+  <text x="246" y="186.5" text-anchor="end" font-size="3.2" font-family="monospace" fill="#747474">${xml(v.CERT_ID)}</text>
 </svg>`;
 }
 
