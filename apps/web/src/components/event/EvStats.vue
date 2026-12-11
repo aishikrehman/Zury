@@ -194,7 +194,7 @@ const stColor = (st: string) => (SUBMISSION_STATUSES[st] || ({} as any)).color |
           <div class="col-12">
             <h4 class="mb-2">{{ t('Longest articles') }}</h4>
             <div class="table-responsive"><table class="table table-sm table-vcenter mb-0"><thead><tr><th>{{ t('Article') }}</th><th class="text-end">{{ t('Words') }}</th><th>{{ t('Status') }}</th></tr></thead><tbody>
-              <tr v-for="x in s.wordStats.biggest" :key="x.id"><td><a :href="entryUrl(x)" target="_blank" rel="noopener">{{ x.title }}</a><div class="small text-secondary">{{ x.username }}</div></td><td class="text-end">{{ fmt(x.words) }}</td><td><span :class="`badge bg-${stColor(x.status)}-lt`">{{ (SUBMISSION_STATUSES[x.status] || {}).label || x.status }}</span></td></tr>
+              <tr v-for="x in s.wordStats.biggest" :key="x.id"><td><a :href="entryUrl(x)" target="_blank" rel="noopener">{{ x.title }}</a><div class="small text-secondary">{{ x.username }}</div></td><td class="text-end">{{ fmt(x.words) }}</td><td><span :class="`badge bg-${stColor(x.status)}-lt`">{{ t((SUBMISSION_STATUSES[x.status] || {}).label || x.status) }}</span></td></tr>
               <tr v-if="!s.wordStats.biggest.length"><td colspan="3" class="text-secondary">{{ t('No entries yet.') }}</td></tr>
             </tbody></table></div>
           </div>

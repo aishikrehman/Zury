@@ -176,4 +176,4 @@ Bug reports, ideas and pull requests are welcome! Please:
 
 ## License
 
-[MIT](https://opensource.org/licenses/MIT). Made with ❤️ for the Wikimedia movement by [Aishik Rehman](https://meta.wikimedia.org/wiki/User:Aishik_Rehman), with support from Wikimedia Bangladesh.
+[MIT](https://opensource.org/licenses/MIT). Made with ❤️ for the Wikimedia movement by [Aishik Rehman](https://meta.wikimedia.org/wiki/User:Aishik_Rehman).
