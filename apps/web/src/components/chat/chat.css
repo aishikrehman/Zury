@@ -123,7 +123,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .zc-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 0 1.25rem .75rem; }
 .zc-top { display: flex; justify-content: center; min-height: 1px; padding-top: .5rem; }
-.zc-msgs { list-style: none; margin: 0 auto; padding: 0; max-width: 860px; display: flex; flex-direction: column; }
+.zc-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .zc-day { align-self: center; margin: .9rem 0 .5rem; }
 .zc-day span { display: inline-block; padding: .2rem .75rem; border: 1px solid var(--z-border); border-radius: 999px; background: var(--z-surface); color: var(--z-fg-muted); font-size: .78rem; font-weight: 600; }
 .zc-msg { display: flex; align-items: flex-start; gap: .5rem; margin-top: 2px; max-width: 100%; }
@@ -131,7 +131,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-msg.is-mine { justify-content: flex-end; }
 .zc-msg-av { flex: none; width: 28px; }
 .zc-bubble {
-  position: relative; min-width: 2.5rem; max-width: min(36rem, 78%); padding: .4rem .75rem; border-radius: 16px;
+  position: relative; min-width: 2.5rem; max-width: min(46rem, 78%); padding: .4rem .75rem; border-radius: 16px;
   border: 1px solid var(--z-border); background: var(--z-surface-2); overflow-wrap: anywhere;
 }
 .zc-msg.is-mine .zc-bubble { background: var(--z-brand-soft); border-color: color-mix(in srgb, var(--z-brand) 22%, var(--z-border)); }
@@ -142,7 +142,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-msg-name { display: block; margin-bottom: .1rem; color: var(--z-brand-ink); font-size: .8rem; font-weight: 650; text-decoration: none; }
 .zc-msg-body { white-space: pre-wrap; line-height: 1.45; }
 .zc-msg-body a { color: var(--z-brand); text-decoration: underline; }
-.zc-msg-col { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: min(36rem, 78%); }
+.zc-msg-col { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: min(46rem, 78%); }
 .zc-msg.is-mine .zc-msg-col { align-items: flex-end; }
 .zc-msg-col > .zc-bubble { max-width: 100%; }
 .zc-msg-meta { display: inline-flex; align-items: center; gap: .2rem; margin: .2rem .5rem 0; color: var(--z-fg-muted); font-size: .7rem; line-height: 1; white-space: nowrap; }
