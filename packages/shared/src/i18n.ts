@@ -41,6 +41,13 @@ const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 const PATTERNS: [RegExp, string][] = PATTERN_KEYS.map((key) => [new RegExp('^' + key.split(/\{[a-d]\}/).map(escapeRe).join('(.+?)') + '$'), key]);
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
+const lowers = new WeakMap<object, Map<string, string>>();
+function lowerOf(dict: Record<string, string>): Map<string, string> {
+  let m = lowers.get(dict);
+  if (!m) { m = new Map(); for (const k of Object.keys(dict)) { const l = k.toLowerCase(); if (!m.has(l)) m.set(l, dict[k]); } lowers.set(dict, m); }
+  return m;
+}
+
 export function translator(code: string, dict: Dictionary) {
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const number = new Intl.NumberFormat(lang.locale);
@@ -48,6 +55,7 @@ export function translator(code: string, dict: Dictionary) {
     if (text == null) return '';
     const source = String(text);
     let out = has(dict, source) ? dict[source] : null;
+    if (out == null) { const lc = lowerOf(dict).get(source.toLowerCase()); if (lc != null) out = lc; }
     if (out == null) {
       out = source;
       for (const [re, key] of PATTERNS) {

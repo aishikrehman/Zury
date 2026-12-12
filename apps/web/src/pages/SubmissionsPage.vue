@@ -293,6 +293,8 @@ const searchEl = ref<HTMLInputElement | null>(null);
 const qText = ref('');
 let seq = 0;
 let lastJson = '';
+let memoKey = '';
+let lastY = 0;
 let alive = true;
 
 function apiQuery(add: Record<string, string> = {}, from: Record<string, unknown> = route.query): string {
@@ -311,7 +313,8 @@ async function reload(mode: Mode, { push = false } = {}) {
   const wait = window.setTimeout(() => card && card.classList.add('is-loading'), 150);
   let data: Any;
   try {
-    data = await api(apiQuery());
+    memoKey = apiQuery();
+    data = await api(memoKey);
   } catch (e) {
     clearTimeout(wait); card && card.classList.remove('is-loading');
     if (my === seq && mode !== 'quiet') say('error', e instanceof ApiError ? t(e.message) : t('Could not load.'));
@@ -500,7 +503,8 @@ const setTimer = () => {
   });
 };
 function restore(): boolean {
-  const m = recall(apiQuery());
+  memoKey = apiQuery();
+  const m = recall(memoKey);
   if (!m) return false;
   extra.value = m.extra;
   d.value = m.data;
@@ -546,13 +550,14 @@ onMounted(() => {
   }, { signal });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && liveOn()) quiet(); }, { signal });
   window.addEventListener('focus', () => { if (liveOn()) quiet(); }, { signal });
+  window.addEventListener('scroll', () => { lastY = window.scrollY; }, { signal, passive: true });
   document.addEventListener('zury:live', () => { setTimer(); if (liveTimer) quiet(); }, { signal });
   setTimer();
   if (!restore()) void reload('nav');
   else if (liveOn()) window.setTimeout(quiet, 400);
 });
 onBeforeUnmount(() => {
-  if (d.value) remember(apiQuery(), { data: d.value, json: lastJson, extra: extra.value, open: openPeople(), y: window.scrollY });
+  if (d.value && memoKey) remember(memoKey, { data: d.value, json: lastJson, extra: extra.value, open: openPeople(), y: lastY });
   if (liveOff) liveOff();
   clearTimeout(liveWait);
   alive = false;
