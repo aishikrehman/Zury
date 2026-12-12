@@ -124,7 +124,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
   </div>
   <div v-if="d.team.length" class="z-org-people mb-3" :aria-label="t('Team')">
     <i class="ti ti-users" :title="t('Team')"></i>
-    <a v-for="u in d.team" :key="u.username" :href="`/users/${encodeURIComponent(u.username)}`" :title="`${u.username} · ${t(u.role)}`"><UserAvatar class="z-org-av" :name="u.username" :url="u.avatarUrl" /><span class="z-org-pn">{{ u.username }}<small>{{ t(u.role) }}</small></span></a>
+    <a v-for="u in d.team" :key="u.username" :href="`/users/${encodeURIComponent(u.username).replace(/%20/g, '_')}`" :title="`${u.username} · ${t(u.role)}`"><UserAvatar class="z-org-av" :name="u.username" :url="u.avatarUrl" /><span class="z-org-pn">{{ u.username }}<small>{{ t(u.role) }}</small></span></a>
   </div>
   <div v-if="H.places.length" class="z-org-eds mb-3"><i class="ti ti-stack-2 text-secondary" :title="t('Series')"></i><a v-for="l in H.places" :key="l.href" :href="l.href" :title="l.title">{{ l.title }}</a></div>
   <h2 class="z-ev-section-head z-sr-head"><span class="z-ev-ico"><i class="ti ti-calendar-event"></i></span><span class="z-ev-ht"><span class="z-ev-title">{{ t('Events') }}<span class="z-ev-count">{{ fmt(events.length) }}</span></span></span><span class="z-ev-rule"></span></h2>

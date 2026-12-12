@@ -345,7 +345,7 @@ async function send() {
             <span v-if="!r.mine && !direct" class="zc-msg-av"><ChatAvatar v-if="r.head" :name="r.m.user?.username" :url="r.m.user?.avatarUrl" :size="28" /></span>
             <div class="zc-msg-col">
             <div class="zc-bubble" :title="r.tail ? undefined : timeOf(r.m.createdAt)">
-              <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username)}`">{{ r.m.user.username }}</a>
+              <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username).replace(/%20/g, '_')}`">{{ r.m.user.username }}</a>
               <span class="zc-msg-body" dir="auto"><template v-for="(p, i) in pieces(r.m.body)" :key="i"><a v-if="p.href" :href="p.href" target="_blank" rel="noopener noreferrer nofollow">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></span>
               <div v-if="mayHide(r.m) || mayDelete(r.m)" class="dropdown zc-msg-menu">
                 <button type="button" class="zc-msg-more" data-bs-toggle="dropdown" :data-bs-popper-config="JSON.stringify({ strategy: 'fixed' })" aria-expanded="false" :aria-label="t('More')" :title="t('More')"><i class="ti ti-chevron-down"></i></button>

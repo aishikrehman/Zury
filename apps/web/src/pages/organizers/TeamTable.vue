@@ -62,7 +62,7 @@ defineExpose({ clear: () => { who.value = ''; } });
             <div class="d-flex align-items-center">
               <span class="me-2"><EvAvatar :u="r.u" size="sm" /></span>
               <div class="min-w-0">
-                <a :href="`/users/${encodeURIComponent(r.u.username)}`" class="fw-medium">{{ r.u.username }}</a>
+                <a :href="`/users/${encodeURIComponent(r.u.username).replace(/%20/g, '_')}`" class="fw-medium">{{ r.u.username }}</a>
                 <div v-if="r.sub" class="small text-secondary">{{ r.sub }}</div>
               </div>
             </div>

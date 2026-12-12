@@ -251,7 +251,7 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
     if (!F.directMessages || !ch.users.includes(me.id)) return { status: 403 };
     const other = ch.users.find((id) => id !== me.id)!;
     const peer = (await prisma.user.findUnique({ where: { id: other }, select: { id: true, username: true, avatarUrl: true } })) || { id: other, username: '?', avatarUrl: null };
-    return { channel, kind: 'direct', read: true, write: await mayWrite(me.id, peer.id), moderate: false, contest: null, link: chatHref(channel), title: peer.username, href: `/users/${encodeURIComponent(peer.username)}`, avatarUrl: peer.avatarUrl ?? null, peer: { id: peer.id, username: peer.username, avatarUrl: peer.avatarUrl ?? null } };
+    return { channel, kind: 'direct', read: true, write: await mayWrite(me.id, peer.id), moderate: false, contest: null, link: chatHref(channel), title: peer.username, href: `/users/${encodeURIComponent(peer.username).replace(/%20/g, '_')}`, avatarUrl: peer.avatarUrl ?? null, peer: { id: peer.id, username: peer.username, avatarUrl: peer.avatarUrl ?? null } };
   }
   if (ch.kind === 'event' || ch.kind === 'jury') {
     const contest = await prisma.contest.findFirst({ where: { id: ch.id, deletedAt: null }, include: { settings: true, wikis: true, series: true, editionOf: { include: { series: true } } } });
@@ -347,7 +347,7 @@ export async function myRooms(userId: number, F: Features): Promise<Room[]> {
     const others = await prisma.user.findMany({ where: { id: { in: pairs.map(([, p]) => p.users.find((id) => id !== userId)!) } }, select: { id: true, username: true, avatarUrl: true } });
     for (const [c, p] of pairs) {
       const o = others.find((u) => u.id === p.users.find((id) => id !== userId));
-      if (o) rooms.set(c, { channel: c, title: o.username, path: `/users/${encodeURIComponent(o.username)}`, room: 'direct', person: { id: o.id, username: o.username, avatarUrl: o.avatarUrl ?? null } });
+      if (o) rooms.set(c, { channel: c, title: o.username, path: `/users/${encodeURIComponent(o.username).replace(/%20/g, '_')}`, room: 'direct', person: { id: o.id, username: o.username, avatarUrl: o.avatarUrl ?? null } });
     }
   }
   return [...rooms.values()];
@@ -387,7 +387,7 @@ export async function rooms(userId: number, F: Features): Promise<RoomView[]> {
       const channel = directChannel(pin.id, userId);
       const had = list.find((r) => r.channel === channel);
       if (had) had.pinned = true;
-      else list.push({ channel, room: 'direct', title: pin.username, path: `/users/${encodeURIComponent(pin.username)}`, person: { id: pin.id, username: pin.username, avatarUrl: pin.avatarUrl ?? null }, pinned: true });
+      else list.push({ channel, room: 'direct', title: pin.username, path: `/users/${encodeURIComponent(pin.username).replace(/%20/g, '_')}`, person: { id: pin.id, username: pin.username, avatarUrl: pin.avatarUrl ?? null }, pinned: true });
     }
   }
   if (!list.length) return [];
@@ -504,6 +504,7 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
   const onEvent = (ev: live.LiveEvent) => {
     queue = queue.then(async () => {
       if (!open) return;
+      if (ev.type === 'entries') { write('entries', { contestId: ev.contestId }); return; }
       if (ev.type === 'allow') { if (ev.userId === me) allowed.add(ev.channel); return; }
       if (ev.type === 'presence') { if (ev.to.includes(me)) write('presence', { userId: ev.userId, online: ev.online, lastSeen: ev.lastSeen }); return; }
       if (ev.type === 'read') {

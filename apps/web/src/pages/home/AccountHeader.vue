@@ -9,7 +9,7 @@ import UserAvatar from '@/components/UserAvatar.vue';
 const props = defineProps<{ tab: 'profile' | 'dashboard' | 'settings' }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tabs = computed(() => [
-  ['profile', `/users/${encodeURIComponent(shell.user?.username || '')}`, 'user', t('Profile')],
+  ['profile', `/users/${encodeURIComponent(shell.user?.username || '').replace(/%20/g, '_')}`, 'user', t('Profile')],
   ['dashboard', '/dashboard', 'layout-dashboard', t('Dashboard')],
   ['settings', '/user/settings', 'settings', t('Settings')],
 ]);

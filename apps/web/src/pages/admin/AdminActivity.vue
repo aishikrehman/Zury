@@ -61,7 +61,7 @@ function onWho(e: Event) { const v = (e.target as HTMLInputElement).value.trim()
           <div v-if="gist(r.details)" class="small text-secondary text-truncate">{{ gist(r.details) }}</div>
         </div>
         <div class="text-end small text-nowrap">
-          <a v-if="r.actor" :href="`/users/${encodeURIComponent(r.actor.username)}`" class="d-block">{{ r.actor.username }}</a>
+          <a v-if="r.actor" :href="`/users/${encodeURIComponent(r.actor.username).replace(/%20/g, '_')}`" class="d-block">{{ r.actor.username }}</a>
           <span v-else class="d-block text-secondary">{{ t('Zury') }}</span>
           <span class="text-secondary">{{ when(r.at) }}</span>
         </div>

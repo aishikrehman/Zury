@@ -106,7 +106,7 @@ const waiting = computed(() => (d.value ? d.value.items.filter((x: any) => x.sta
       <div v-for="x in d.items" :key="x.userId" class="list-group-item d-flex flex-wrap align-items-center gap-2">
         <EvAvatar :u="{ username: x.username, avatarUrl: x.avatarUrl }" />
         <div class="flex-fill" style="min-width: 10rem">
-          <a :href="`/users/${encodeURIComponent(x.username)}`" class="fw-medium">{{ x.username }}</a>
+          <a :href="`/users/${encodeURIComponent(x.username).replace(/%20/g, '_')}`" class="fw-medium">{{ x.username }}</a>
           <div class="small text-secondary">{{ t(x.roleLabel) }}<template v-if="x.wiki"> · {{ x.wiki }}</template> · {{ t('by {user}', { user: x.by }) }} · {{ fd(x.at) }}</div>
           <div v-if="x.message" class="small text-secondary text-break">“{{ x.message }}”</div>
         </div>

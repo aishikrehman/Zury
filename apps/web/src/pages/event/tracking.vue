@@ -122,7 +122,7 @@ onMounted(() => { setTitle(`Contributions — ${props.event.contest.title}`); vo
           <tr v-if="rk && !rk.rows.length"><td :colspan="showWikis ? 7 : 6" class="text-secondary">{{ rq.q ? t('No matches') : t('Nothing yet.') }}</td></tr>
           <tr v-for="u in rk ? rk.rows : []" :key="u.username">
             <td class="text-secondary">{{ n(u.place) }}</td>
-            <td><a :href="`/users/${encodeURIComponent(u.username)}`">{{ u.username }}</a></td>
+            <td><a :href="`/users/${encodeURIComponent(u.username).replace(/%20/g, '_')}`">{{ u.username }}</a></td>
             <td class="text-end fw-bold">{{ n(u.edits) }}</td>
             <td class="text-end">{{ n(u.added) }}</td>
             <td class="text-end" :class="{ 'text-danger': u.net < 0 }">{{ (u.net > 0 ? '+' : '') + n(u.net) }}</td>

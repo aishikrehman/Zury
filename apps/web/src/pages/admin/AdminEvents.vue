@@ -67,7 +67,7 @@ const pendingCount =computed(() => (d.value && d.value.approvals && d.value.appr
             <td><span :class="`badge bg-${(STATUSES[c.status] || { badge: 'secondary' }).badge === 'dark' ? 'secondary' : (STATUSES[c.status] || { badge: 'secondary' }).badge}-lt`">{{ t((STATUSES[c.status] || { label: c.status }).label) }}</span></td>
             <td class="text-end">{{ fmt(c._count.submissions) }}</td>
             <td class="text-end">{{ fmt(c._count.memberships) }}</td>
-            <td v-if="E.deleted" class="text-secondary small text-nowrap">{{ fdt(c.deletedAt) }}<template v-if="c.deletedBy"><br><a :href="`/users/${encodeURIComponent(c.deletedBy.username)}`" class="text-reset">{{ c.deletedBy.username }}</a></template></td>
+            <td v-if="E.deleted" class="text-secondary small text-nowrap">{{ fdt(c.deletedAt) }}<template v-if="c.deletedBy"><br><a :href="`/users/${encodeURIComponent(c.deletedBy.username).replace(/%20/g, '_')}`" class="text-reset">{{ c.deletedBy.username }}</a></template></td>
             <td v-else class="text-secondary small text-nowrap">{{ fd(c.createdAt) }}</td>
             <td class="text-nowrap">
               <template v-if="can('deleteAnything')">
@@ -95,7 +95,7 @@ const pendingCount =computed(() => (d.value && d.value.approvals && d.value.appr
           <tr v-for="l in levels" :key="`${l.kind}-${l.id}`">
             <td><span class="badge bg-secondary-lt me-1">{{ l.kind === 'series' ? t('Series') : t('Edition') }}</span><span class="fw-medium">{{ l.title }}</span><div v-if="l.kind === 'edition'" class="text-secondary small">{{ l.seriesTitle }}<template v-if="l.seriesDeleted"> · {{ t('series deleted') }}</template></div></td>
             <td class="text-secondary small text-break">{{ l.path }}</td>
-            <td class="text-secondary small text-nowrap">{{ fdt(l.deletedAt) }}<template v-if="l.by"><br><a :href="`/users/${encodeURIComponent(l.by)}`" class="text-reset">{{ l.by }}</a></template></td>
+            <td class="text-secondary small text-nowrap">{{ fdt(l.deletedAt) }}<template v-if="l.by"><br><a :href="`/users/${encodeURIComponent(l.by).replace(/%20/g, '_')}`" class="text-reset">{{ l.by }}</a></template></td>
             <td class="text-nowrap"><form v-if="can('deleteAnything')" method="post" :action="`/admin/${l.kind === 'series' ? 'series' : 'editions'}/${l.id}/restore`" class="d-inline"><button class="btn btn-sm btn-ghost-success" type="submit" :title="t('Restore')"><i class="ti ti-restore me-1"></i>{{ t('Restore') }}</button></form></td>
           </tr>
           <tr v-if="!levels.length"><td colspan="4" class="text-secondary text-center py-4">{{ t('Nothing matches these filters') }}</td></tr>

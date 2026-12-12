@@ -226,7 +226,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
           <div v-for="p in g.items" :key="p.user.id" class="z-tm z-pc">
             <EvAvatar :u="p.user" size="lg" />
             <span class="z-tm-body">
-              <a class="z-tm-name" :href="`/users/${encodeURIComponent(p.user.username)}`">{{ p.user.username }}</a>
+              <a class="z-tm-name" :href="`/users/${encodeURIComponent(p.user.username).replace(/%20/g, '_')}`">{{ p.user.username }}</a>
               <span class="z-tm-rights"><span v-for="m in p.roles.filter((r: any) => r.role !== g.key)" :key="m.id" :class="`badge bg-${m.color}-lt`">{{ t(m.label) }}{{ m.wiki ? ` · ${m.wiki}` : '' }}</span><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span><span v-if="p.busy" class="badge bg-orange-lt" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span></span>
               <span v-if="!d.staffView && (p.progress.entries || p.progress.accepted)" class="z-pc-nums"><a :href="`${base}/submissions?view=list&participant=${p.user.id}`" :title="t('Entries')"><i class="ti ti-files"></i>{{ fmt(p.progress.entries) }}</a><span class="text-green" :title="t('Accepted')"><i class="ti ti-circle-check"></i>{{ fmt(p.progress.accepted) }}</span></span>
             </span>
@@ -301,7 +301,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                   <div class="dropdown">
                     <button class="btn btn-sm btn-ghost-secondary btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('Actions')"><i class="ti ti-dots-vertical"></i></button>
                     <div class="dropdown-menu dropdown-menu-end">
-                      <a class="dropdown-item" :href="`/users/${encodeURIComponent(p.user.username)}`"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
+                      <a class="dropdown-item" :href="`/users/${encodeURIComponent(p.user.username).replace(/%20/g, '_')}`"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
                       <a class="dropdown-item" :href="`${base}/submissions?view=list&participant=${p.user.id}`"><i class="ti ti-files me-2"></i>{{ t('Entries') }}</a>
                       <button v-if="d.team" class="dropdown-item" type="button" @click="openNote(p)"><i class="ti ti-note me-2"></i>{{ p.note ? t('Edit note') : t('Add a note') }}</button>
                       <a class="dropdown-item" :href="p.talk" target="_blank" rel="noopener"><i class="ti ti-message-circle me-2"></i>{{ t('Talk page on the wiki') }}</a>

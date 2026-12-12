@@ -10,6 +10,8 @@
 import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
+import { remember, recall, liveOn } from '@/lib/pageMemo';
+import { onLive } from '@/lib/live';
 import { shell, text } from '@/lib/shell';
 import EvAvatar from '@/components/event/EvAvatar.vue';
 import { setTitle } from '@/lib/title';
@@ -483,7 +485,47 @@ function quiet() {
   void reload('quiet');
 }
 let liveTimer = 0;
-const setTimer = () => { clearInterval(liveTimer); liveTimer = loadKey('zury.live') === '1' ? window.setInterval(quiet, 20000) : 0; };
+let liveOff: (() => void) | null = null;
+let liveWait = 0;
+const setTimer = () => {
+  clearInterval(liveTimer); liveTimer = 0;
+  if (liveOff) { liveOff(); liveOff = null; }
+  if (!liveOn()) return;
+  liveTimer = window.setInterval(quiet, 60000);
+  const id = Number(contest.value && contest.value.id);
+  liveOff = onLive('entries', (x: { contestId: number }) => {
+    if (!x || Number(x.contestId) !== id) return;
+    clearTimeout(liveWait);
+    liveWait = window.setTimeout(quiet, 800);
+  });
+};
+function restore(): boolean {
+  const m = recall(apiQuery());
+  if (!m) return false;
+  extra.value = m.extra;
+  d.value = m.data;
+  lastJson = m.json;
+  if (m.data && m.data.title) setTitle(m.data.title);
+  const reopen = () => {
+    if (!alive || !m.open.length) return;
+    peopleHeads().forEach((h) => {
+      const id = h.dataset.groupToggle || '';
+      if (!m.open.includes(id)) return;
+      h.classList.remove('is-folded');
+      if (m.extra[id]) h.dataset.lazy = '0';
+    });
+    afterDraw();
+    tbodyEl()?.querySelectorAll<HTMLElement>('tr[data-group]').forEach((r) => { r.hidden = !m.open.includes(r.dataset.group || ''); });
+  };
+  void nextTick(() => {
+    reopen();
+    const miss = m.open.filter((id) => !m.extra[id]);
+    if (miss.length) void loadRows(miss);
+    window.scrollTo({ top: m.y, behavior: 'instant' as ScrollBehavior });
+    window.setTimeout(() => { reopen(); window.scrollTo({ top: m.y, behavior: 'instant' as ScrollBehavior }); }, 250);
+  });
+  return true;
+}
 
 onMounted(() => {
   const signal = ac.signal;
@@ -502,13 +544,17 @@ onMounted(() => {
       if (head && !head.classList.contains('is-folded') && head.dataset.lazy === '1') void loadRows([head.dataset.groupToggle || '']);
     }, 0);
   }, { signal });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) quiet(); }, { signal });
-  window.addEventListener('focus', quiet, { signal });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && liveOn()) quiet(); }, { signal });
+  window.addEventListener('focus', () => { if (liveOn()) quiet(); }, { signal });
   document.addEventListener('zury:live', () => { setTimer(); if (liveTimer) quiet(); }, { signal });
   setTimer();
-  void reload('nav');
+  if (!restore()) void reload('nav');
+  else if (liveOn()) window.setTimeout(quiet, 400);
 });
 onBeforeUnmount(() => {
+  if (d.value) remember(apiQuery(), { data: d.value, json: lastJson, extra: extra.value, open: openPeople(), y: window.scrollY });
+  if (liveOff) liveOff();
+  clearTimeout(liveWait);
   alive = false;
   ac.abort();
   clearInterval(liveTimer);
@@ -559,7 +605,7 @@ onBeforeUnmount(() => {
     <div class="min-w-0">
       <div class="z-person-name">{{ onePerson.username }}<span v-for="r in onePerson.roles || []" :key="r" :class="`z-chat-role is-${r}`">{{ t(EVENT_ROLE_LABELS[r] || r) }}</span></div>
       <div class="z-person-links">
-        <a :href="`/users/${encodeURIComponent(onePerson.username)}`" :title="t('Profile')"><i class="ti ti-user"></i></a>
+        <a :href="`/users/${encodeURIComponent(onePerson.username).replace(/%20/g, '_')}`" :title="t('Profile')"><i class="ti ti-user"></i></a>
         <a :href="personWikiUrl('User talk:' + onePerson.username)" target="_blank" rel="noopener" :title="t('Talk page on the wiki')"><i class="ti ti-message-circle"></i></a>
         <a :href="personWikiUrl('Special:Contributions/' + onePerson.username)" target="_blank" rel="noopener" :title="t('Contributions')"><i class="ti ti-history"></i></a>
       </div>
@@ -697,7 +743,7 @@ onBeforeUnmount(() => {
             <tr v-for="r in flat" :key="r.k" v-bind="r.attrs">
               <td v-if="r.kind === 'rg'" colspan="20"><i class="ti ti-chevron-down z-group-caret"></i><span class="fw-bold">{{ r.group || t('Not reviewed yet') }}</span><span class="text-secondary small ms-2">{{ tn('{n} entry', '{n} entries', r.count || 0) }}</span></td>
               <td v-else-if="r.kind === 'pg'" colspan="20"><div :class="['z-pgrid z-pgrid2', wc && 'has-words']">
-                  <span class="z-pg-name" :data-rank="r.pp.rank ? fmt(r.pp.rank) : ''" :data-top="r.pp.rank && r.pp.rank <= 3 ? r.pp.rank : ''"><i class="ti ti-chevron-down z-group-caret" aria-hidden="true"></i><span class="z-pg-user"><i class="ti ti-chevron-right z-pu-cv" aria-hidden="true"></i>{{ r.named ? r.s.participant.username : t('Anonymous') }}</span><span class="dropdown z-pmore"><button class="z-pname" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :title="t('Profile')" :aria-label="t('Profile')"><i class="ti ti-user" aria-hidden="true"></i></button><span class="dropdown-menu z-picons"><template v-if="r.named"><a class="dropdown-item z-pi-zury" :href="`/users/${encodeURIComponent(r.s.participant.username)}`" :title="t('Zury user page')" :aria-label="t('Zury user page')"><i class="ti ti-user" aria-hidden="true"></i><span class="z-pi-l">{{ t('Profile') }}</span></a><a class="dropdown-item z-pi-zury" :href="personChat(r.s.participant.username)" @click="chatWith($event, { id: r.s.participantId, username: r.s.participant.username, avatarUrl: r.s.participant.avatarUrl })" :title="t('Zury chat')" :aria-label="t('Zury chat')"><i class="ti ti-messages" aria-hidden="true"></i><span class="z-pi-l">{{ t('Zury chat') }}</span></a></template><a class="dropdown-item z-pi-zury" :href="qs({ view: 'list', participant: r.s.participantId, page: null })" :title="t('Entries')" :aria-label="t('Entries')"><i class="ti ti-list" aria-hidden="true"></i><span class="z-pi-l">{{ t('Entries') }}</span></a><template v-if="r.named"><span class="z-picons-sep" aria-hidden="true"></span><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Wiki page')" :aria-label="t('Wiki page')"><i class="ti ti-brand-wikipedia" aria-hidden="true"></i><span class="z-pi-l">{{ t('Wiki page') }}</span></a><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User talk:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Talk page')" :aria-label="t('Talk page')"><i class="ti ti-message-circle" aria-hidden="true"></i><span class="z-pi-l">{{ t('Talk page') }}</span></a></template></span></span><i :class="['z-prk', prk(r.pp).dom, prk(r.pp).empty && 'is-empty']" :title="t('Rank')"><svg class="z-prk-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100" class="is-track" /><circle v-for="(g, k) in prk(r.pp).segs" :key="k" cx="18" cy="18" r="16.5" pathLength="100" :class="'is-' + g.k" :stroke-dasharray="g.dash" :stroke-dashoffset="g.off" /></svg><b>{{ r.pp.rank ? fmt(r.pp.rank) : '–' }}</b><i v-if="r.pp.rank && r.pp.rank <= 3" class="ti ti-medal z-prk-md" aria-hidden="true"></i></i></span>
+                  <span class="z-pg-name" :data-rank="r.pp.rank ? fmt(r.pp.rank) : ''" :data-top="r.pp.rank && r.pp.rank <= 3 ? r.pp.rank : ''"><i class="ti ti-chevron-down z-group-caret" aria-hidden="true"></i><span class="z-pg-user"><i class="ti ti-chevron-right z-pu-cv" aria-hidden="true"></i>{{ r.named ? r.s.participant.username : t('Anonymous') }}</span><span class="dropdown z-pmore"><button class="z-pname" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :title="t('Profile')" :aria-label="t('Profile')"><i class="ti ti-user" aria-hidden="true"></i></button><span class="dropdown-menu z-picons"><template v-if="r.named"><a class="dropdown-item z-pi-zury" :href="`/users/${encodeURIComponent(r.s.participant.username).replace(/%20/g, '_')}`" :title="t('Zury user page')" :aria-label="t('Zury user page')"><i class="ti ti-user" aria-hidden="true"></i><span class="z-pi-l">{{ t('Profile') }}</span></a><a class="dropdown-item z-pi-zury" :href="personChat(r.s.participant.username)" @click="chatWith($event, { id: r.s.participantId, username: r.s.participant.username, avatarUrl: r.s.participant.avatarUrl })" :title="t('Zury chat')" :aria-label="t('Zury chat')"><i class="ti ti-messages" aria-hidden="true"></i><span class="z-pi-l">{{ t('Zury chat') }}</span></a></template><a class="dropdown-item z-pi-zury" :href="qs({ view: 'list', participant: r.s.participantId, page: null })" :title="t('Entries')" :aria-label="t('Entries')"><i class="ti ti-list" aria-hidden="true"></i><span class="z-pi-l">{{ t('Entries') }}</span></a><template v-if="r.named"><span class="z-picons-sep" aria-hidden="true"></span><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Wiki page')" :aria-label="t('Wiki page')"><i class="ti ti-brand-wikipedia" aria-hidden="true"></i><span class="z-pi-l">{{ t('Wiki page') }}</span></a><a class="dropdown-item z-pi-wiki" :href="entryUrl({ wiki: r.s.wiki || contest.primaryWiki, url: '', title: 'User talk:' + r.s.participant.username })" target="_blank" rel="noopener" :title="t('Talk page')" :aria-label="t('Talk page')"><i class="ti ti-message-circle" aria-hidden="true"></i><span class="z-pi-l">{{ t('Talk page') }}</span></a></template></span></span><i :class="['z-prk', prk(r.pp).dom, prk(r.pp).empty && 'is-empty']" :title="t('Rank')"><svg class="z-prk-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100" class="is-track" /><circle v-for="(g, k) in prk(r.pp).segs" :key="k" cx="18" cy="18" r="16.5" pathLength="100" :class="'is-' + g.k" :stroke-dasharray="g.dash" :stroke-dashoffset="g.off" /></svg><b>{{ r.pp.rank ? fmt(r.pp.rank) : '–' }}</b><i v-if="r.pp.rank && r.pp.rank <= 3" class="ti ti-medal z-prk-md" aria-hidden="true"></i></i></span>
                   <span class="z-pring" aria-hidden="true" :style="pring(r.pp).style"><b class="z-pr-n">{{ fmt(pring(r.pp).n) }}%</b><b class="z-pr-w">{{ fmt(pring(r.pp).w) }}%</b></span><span class="text-secondary z-pg-rank" :data-v="r.pp.rank || 99999" :data-label="t('Rank')"><b v-if="r.pp.rank" :data-top="r.pp.rank <= 3 ? r.pp.rank : ''">{{ fmt(r.pp.rank) }}</b><template v-else>—</template></span>
                   <span class="z-pbreak" aria-hidden="true"></span><button type="button" class="z-ptab-all">{{ t('All') }} <b>{{ fmt(r.pp.entries || 0) }}</b><small v-if="wc">{{ fmt(r.pp.words || 0) }}</small></button>
                     <span v-for="c in pcells(r.pp)" :key="c.cls" :class="['z-pcell', c.cls]" :data-n="c.n" :data-w="c.w" :style="`--vn: ${c.n}; --vw: ${c.w}`" :data-label="c.label"><b><template v-if="c.n">{{ fmt(c.n) }}<span class="z-unit-n">{{ ' ' + t('Articles') }}</span></template><template v-else>—</template></b><small v-if="wc"><template v-if="c.w">{{ fmt(c.w) }}<span class="z-unit">{{ ' ' + wordsUnit }}</span></template><template v-else>—</template></small></span>

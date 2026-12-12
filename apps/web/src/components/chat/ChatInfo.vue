@@ -50,7 +50,7 @@ const counts = computed(() => Object.entries(props.info?.counts || {}).filter(([
         <span v-if="peer" :class="['zc-who-status', { 'is-on': presence[peer.id]?.online }]">{{ presenceLine(presence[peer.id]) }}</span>
         <span v-if="sub" class="zc-info-sub">{{ sub }}</span>
         <div class="zc-info-links">
-          <a v-if="peer" class="zc-ib" :href="`/users/${encodeURIComponent(peer.username)}`" :title="t('Profile')" :aria-label="t('Profile')"><i class="ti ti-user"></i></a>
+          <a v-if="peer" class="zc-ib" :href="`/users/${encodeURIComponent(peer.username).replace(/%20/g, '_')}`" :title="t('Profile')" :aria-label="t('Profile')"><i class="ti ti-user"></i></a>
           <a v-if="href" class="zc-ib" :href="href" :title="kind === 'event' || kind === 'jury' ? t('Event') : t('Open page')" :aria-label="kind === 'event' || kind === 'jury' ? t('Event') : t('Open page')"><i :class="`ti ti-${kind === 'series' ? 'stack-2' : 'calendar-event'}`"></i></a>
         </div>
       </div>
@@ -70,7 +70,7 @@ const counts = computed(() => Object.entries(props.info?.counts || {}).filter(([
                 <span v-if="m.role" class="zc-member-role">{{ roleName(m.role) }}</span>
               </button>
               <div class="dropdown-menu dropdown-menu-end">
-                <a class="dropdown-item" :href="`/users/${encodeURIComponent(m.username)}`"><i class="ti ti-user me-2"></i>{{ t('User page') }}</a>
+                <a class="dropdown-item" :href="`/users/${encodeURIComponent(m.username).replace(/%20/g, '_')}`"><i class="ti ti-user me-2"></i>{{ t('User page') }}</a>
                 <button v-if="m.id !== me" type="button" class="dropdown-item" @click="mention(m.username)"><i class="ti ti-at me-2"></i>{{ t('Mention here') }}</button>
                 <a v-if="m.id !== me && me && chat.can.directMessages" class="dropdown-item" :href="personChat(m.username)"><i class="ti ti-message-circle me-2"></i>{{ t('Inbox') }}</a>
               </div>

@@ -96,7 +96,7 @@ async function onSubmit(e: SubmitEvent) {
       <div class="card">
         <div class="card-header"><h3 class="card-title">{{ t("Recipients") }}</h3><div class="card-actions text-secondary small">{{ t('{n} / {max} max', { n: d.people ? d.people.length : 0, max: d.maxRecipients }) }}</div></div>
         <div v-if="d.people && d.people.length" class="list-group list-group-flush" style="max-height: 420px; overflow: auto">
-          <div v-for="u in d.people" :key="u.username" class="list-group-item py-2 d-flex justify-content-between"><a :href="`/users/${encodeURIComponent(u.username)}`">{{ u.username }}</a><span class="text-secondary small">{{ u.wiki }}</span></div>
+          <div v-for="u in d.people" :key="u.username" class="list-group-item py-2 d-flex justify-content-between"><a :href="`/users/${encodeURIComponent(u.username).replace(/%20/g, '_')}`">{{ u.username }}</a><span class="text-secondary small">{{ u.wiki }}</span></div>
         </div>
         <div v-else class="card-body text-secondary">{{ t("Nobody yet.") }}</div>
       </div>

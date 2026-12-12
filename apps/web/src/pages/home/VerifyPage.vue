@@ -36,7 +36,7 @@ function check(e: Event) {
         <span class="z-verify-ic"><i class="ti ti-rosette-discount-check"></i></span>
         <div class="h3 mt-3 mb-1 text-green">{{ t('Valid certificate') }}</div>
         <div class="text-secondary small mb-3"><code>{{ result.id }}</code> · {{ t('Given on {date}', { date: text.formatDate(result.issuedAt, result.contest.timezone) }) }}</div>
-        <div class="display-6 fw-bold mb-1"><a :href="`/users/${encodeURIComponent(result.user.username)}`" class="text-reset">{{ result.user.username }}</a></div>
+        <div class="display-6 fw-bold mb-1"><a :href="`/users/${encodeURIComponent(result.user.username).replace(/%20/g, '_')}`" class="text-reset">{{ result.user.username }}</a></div>
         <div class="text-secondary mb-2">{{ ({ sessions: t('attended'), reviewer: t('reviewed the entries of'), organizer: t('organized') } as Record<string, string>)[result.kind] || t('took part in the event') }}</div>
         <a class="h2 d-block mb-3 text-reset" :href="result.contest.path">{{ result.contest.title }}</a>
         <div class="z-verify-facts">

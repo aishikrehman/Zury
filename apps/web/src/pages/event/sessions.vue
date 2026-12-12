@@ -136,7 +136,7 @@ onMounted(() => {
           <div class="list-group list-group-flush">
             <div v-if="!d.summary.length" class="list-group-item text-secondary">{{ t('No attendance recorded yet.') }}</div>
             <div v-for="s in d.summary" :key="s.userId" class="list-group-item d-flex justify-content-between">
-              <a :href="`/users/${encodeURIComponent(s.username)}`">{{ s.username }}</a>
+              <a :href="`/users/${encodeURIComponent(s.username).replace(/%20/g, '_')}`">{{ s.username }}</a>
               <span>{{ s.attended }}<template v-if="s.certified"> <i class="ti ti-certificate text-green" :title="t('Certificate earned')"></i></template></span>
             </div>
           </div>

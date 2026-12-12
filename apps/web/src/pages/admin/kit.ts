@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Router } from 'vue-router';
 import { text, shell } from '@/lib/shell';
+import { noteChange } from '@/lib/pageMemo';
 import { sayReply } from '@/components/event/orgPost';
 
 export const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
@@ -27,6 +28,7 @@ export async function postTo(path: string, body: URLSearchParams | Record<string
   const params = body instanceof URLSearchParams ? body : new URLSearchParams(body);
   if (!params.has('_csrf')) params.set('_csrf', shell.csrfToken || '');
   try {
+    noteChange('/api' + path);
     const res = await fetch('/api' + path, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
     const data = await res.json().catch(() => ({}));
     if (!res.ok && !(data && typeof data === 'object' && 'ok' in data)) return { ok: false, danger: (data && data.error) || res.statusText };

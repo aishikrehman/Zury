@@ -8,7 +8,7 @@ const { t } = useNav();
 
 <template>
   <template v-if="shell.user">
-    <a :href="`/users/${encodeURIComponent(shell.user.username)}`" class="dropdown-item"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
+    <a :href="`/users/${encodeURIComponent(shell.user.username).replace(/%20/g, '_')}`" class="dropdown-item"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
     <a href="/user/settings" class="dropdown-item"><i class="ti ti-settings me-2"></i>{{ t('Settings') }}</a>
     <div class="dropdown-divider"></div>
     <form action="/logout" method="post" class="m-0">

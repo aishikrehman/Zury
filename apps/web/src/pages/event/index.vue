@@ -194,7 +194,7 @@ async function announce() {
               <section v-if="list.length" :class="`z-team-sec is-${kind}`">
                 <h4 class="z-team-h"><i :class="`ti ti-${icon}`"></i>{{ t(label) }}<span class="z-team-n">{{ fmt(list.length) }}</span></h4>
                 <div class="z-team-grid">
-                  <a v-for="u in list" :key="u.id" class="z-tm" :href="`/users/${encodeURIComponent(u.username)}`">
+                  <a v-for="u in list" :key="u.id" class="z-tm" :href="`/users/${encodeURIComponent(u.username).replace(/%20/g, '_')}`">
                     <EvAvatar :u="u" size="lg" />
                     <span class="z-tm-body"><span class="z-tm-name">{{ u.username }}</span><span v-if="u.rights.length" class="z-tm-rights"><span v-for="r in u.rights" :key="r.key" :class="`z-tm-right is-${r.key}`">{{ t(r.label) }}</span></span></span>
                   </a>
@@ -225,7 +225,7 @@ async function announce() {
             <template v-if="d.contact.orgs.length">
               <div class="subheader mt-3 mb-2">{{ t('Organizers') }}</div>
               <ul class="z-contact-people">
-                <li v-for="u in d.contact.orgs" :key="u.id"><EvAvatar :u="u" size="xs" /><a class="text-truncate" :href="`/users/${encodeURIComponent(u.username)}`">{{ u.username }}</a>
+                <li v-for="u in d.contact.orgs" :key="u.id"><EvAvatar :u="u" size="xs" /><a class="text-truncate" :href="`/users/${encodeURIComponent(u.username).replace(/%20/g, '_')}`">{{ u.username }}</a>
                   <span class="z-p-links ms-auto"><a :href="u.talk" target="_blank" rel="noopener" :title="t('Talk page on the wiki')" :aria-label="t('Talk page on the wiki')"><i class="ti ti-message-circle"></i></a><form v-if="u.chat" method="get" :action="u.chat" class="d-inline" target="_blank"><button type="submit" :title="t('Chat')" :aria-label="t('Chat')"><i class="ti ti-messages"></i></button></form></span></li>
               </ul>
             </template>

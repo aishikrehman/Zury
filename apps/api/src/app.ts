@@ -3,6 +3,7 @@ import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
 import { env } from './config';
+import { live as liveBus } from '@zury/core';
 import sessions from './session';
 import users, { HttpError } from './auth';
 import csrf from './csrf';
@@ -45,6 +46,18 @@ export async function buildApp({ logger = true, prune = true }: { logger?: boole
   app.get('/healthz', async () => ({ ok: true }));
   await app.register(authRoutes);
   await app.register(async (api) => {
+    const changedAt = new Map<number, number>();
+    api.addHook('onResponse', async (req, reply) => {
+      if (req.method === 'GET' || req.method === 'HEAD' || reply.statusCode >= 400) return;
+      const m = /^\/api\/events\/(\d+)\//.exec(req.url);
+      if (!m) return;
+      const contestId = Number(m[1]);
+      const now = Date.now();
+      if (now - (changedAt.get(contestId) || 0) < 3000) return;
+      changedAt.set(contestId, now);
+      if (changedAt.size > 500) changedAt.clear();
+      liveBus.publish({ type: 'entries', contestId }).catch(() => undefined);
+    });
     api.addHook('onRequest', api.rateLimit({ max: Number(process.env.ZURY_API_RATE) || (env.production ? 600 : 6000), timeWindow: 60 * 1000 }));
     await api.register(eventRoutes);
     await api.register(reviewRoutes);

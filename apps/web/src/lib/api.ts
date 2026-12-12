@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { noteChange } from './pageMemo';
 import { shell } from './shell';
 
 export class ApiError extends Error {
@@ -75,6 +76,7 @@ export function prefetch(url: string): void {
 }
 
 export async function api<T = any>(url: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (method !== 'GET') noteChange(url);
   if (method === 'GET') {
     const first = Date.now() - openedAt < WINDOW;
     if (first) learn(url);

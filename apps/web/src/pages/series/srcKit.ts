@@ -95,5 +95,5 @@ export function asTable(): boolean {
 export function setView(v: 'cards' | 'table') { document.cookie = `zury_view=${v}; path=/; max-age=31536000; samesite=lax`; }
 
 export const orgHref = (name: string) => '/organizers/' + encodeURIComponent(String(name).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 120));
-export const userPath = (name: string) => '/users/' + encodeURIComponent(name);
+export const userPath = (name: string) => '/users/' + encodeURIComponent(name).replace(/%20/g, '_');
 export const nameInPath = (name: string) => String(name || '').trim().replace(/ /g, '_').replace(/[%?#/&+\\]/g, (c) => encodeURIComponent(c));

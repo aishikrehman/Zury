@@ -77,7 +77,7 @@ const pagesList = computed(() => Array.from({ length: d.value ? d.value.pages : 
           <tbody>
             <tr v-if="!d.rows.length"><td colspan="6" class="text-secondary">{{ t("No users found.") }}</td></tr>
             <tr v-for="row in d.rows" :key="row.user.id">
-              <td><div class="d-flex align-items-center gap-2"><EvAvatar :u="row.user" size="xs" /><a :href="`/users/${encodeURIComponent(row.user.username)}`" class="text-reset fw-medium">{{ row.user.username }}</a></div></td>
+              <td><div class="d-flex align-items-center gap-2"><EvAvatar :u="row.user" size="xs" /><a :href="`/users/${encodeURIComponent(row.user.username).replace(/%20/g, '_')}`" class="text-reset fw-medium">{{ row.user.username }}</a></div></td>
               <td class="text-secondary">{{ row.user.homeWiki ? wikiLocal(row.user.homeWiki) : '' }}</td>
               <td class="z-uroles"><span v-if="summary(row)">{{ summary(row) }}</span></td>
               <td class="text-end text-secondary text-nowrap">{{ row.user.firstLoginAt ? fd(row.user.firstLoginAt) : '—' }}</td>

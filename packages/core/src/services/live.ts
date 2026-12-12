@@ -6,7 +6,8 @@ export type LiveEvent =
   | { type: 'hide'; channel: string; id: number }
   | { type: 'read'; channel: string; userId: number; lastId: number }
   | { type: 'presence'; userId: number; online: boolean; lastSeen: string | null; to: number[] }
-  | { type: 'allow'; userId: number; channel: string };
+  | { type: 'allow'; userId: number; channel: string }
+  | { type: 'entries'; contestId: number };
 
 type Listener = (ev: LiveEvent) => void;
 
