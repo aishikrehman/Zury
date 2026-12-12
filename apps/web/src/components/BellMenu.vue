@@ -35,6 +35,6 @@ onBeforeUnmount(() => box?.removeEventListener('show.bs.dropdown', onShow));
   </div>
   <div class="z-bell-foot">
     <button class="z-bell-readall" type="button" data-bell-read-all :hidden="!unread" @click="readAll"><i class="ti ti-checks me-1"></i>{{ t('Mark all as read') }}</button>
-    <a class="z-bell-link ms-auto" href="/notifications">{{ t('All notifications') }}</a>
+    <a class="z-bell-link ms-auto" href="/notifications"><i class="ti ti-list me-1"></i>{{ t('All notifications') }}</a>
   </div>
 </template>

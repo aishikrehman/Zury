@@ -8845,3 +8845,6 @@ html body .z-bell-menu .z-note-good .z-note-icon { color: #14866d; }
 html body .z-bell-menu .z-note-urgent .z-note-icon { color: #d73333; }
 html.z-theme-dark body .z-bell-menu .z-note-good .z-note-icon { color: #7fc49a; } html.z-theme-dark body .z-bell-menu .z-note-urgent .z-note-icon { color: #e08a8a; } html.z-theme-dark body .z-bell-menu .z-note-normal .z-note-icon, html.z-theme-dark body .z-bell-menu .z-unread::after { color: #8fb0ee; }
 html.z-theme-dark body .z-bell-menu .z-unread::after { background: #8fb0ee; }
+html body .z-bell-menu.show { display: flex !important; flex-direction: column; }
+html body .z-bell-menu.show > .z-bell-head, html body .z-bell-menu.show > .z-bell-foot { flex: none; }
+html body .z-bell-menu.show > [data-bell-list] { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }

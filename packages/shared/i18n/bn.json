@@ -3511,5 +3511,7 @@
   "In {event}, {n} entries are waiting too long for a review.": "{event}-এ {n}টি জমা অনেকদিন ধরে পর্যালোচনার অপেক্ষায়।",
   "{n} entries in {m} events are waiting too long for a review.": "{m}টি ইভেন্টে মোট {n}টি জমা অনেকদিন ধরে পর্যালোচনার অপেক্ষায়।",
   "You have {n} entries in {event} waiting too long for your review.": "{event}-এ আপনার {n}টি জমা অনেকদিন ধরে পর্যালোচনার অপেক্ষায়।",
-  "You have {n} entries in {m} events waiting too long for your review.": "{m}টি ইভেন্টে আপনার মোট {n}টি জমা অনেকদিন ধরে পর্যালোচনার অপেক্ষায়।"
+  "You have {n} entries in {m} events waiting too long for your review.": "{m}টি ইভেন্টে আপনার মোট {n}টি জমা অনেকদিন ধরে পর্যালোচনার অপেক্ষায়।",
+  "In {event}, {n} entries have waited more than {days} days without a review.": "{event}-এ {n}টি জমা {days} দিনের বেশি ধরে কোনো পর্যালোচনা ছাড়া পড়ে আছে।",
+  "You have {n} entries in {event} waiting more than {days} days for your review.": "{event}-এ আপনার {n}টি জমা {days} দিনের বেশি ধরে পর্যালোচনার অপেক্ষায়।"
 }
