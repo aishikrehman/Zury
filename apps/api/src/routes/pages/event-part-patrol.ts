@@ -47,7 +47,8 @@ async function flaggedFor(c: EventContext): Promise<Loose[]> {
       if (have) { have.flags.push('split'); have.votes = r.reviews; have.gap = true; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews, gap: true });
     }
   }
-  return flagged.map(({ metadata, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
+  const secret = !!(c.eventSettings || {}).secretBallot && !c.permissions.has('manageEvent');
+  return flagged.map(({ metadata, ...r }) => (secret && r.status === 'under_review' ? { ...r, votes: (r.votes || []).map((v: Loose) => ({ ...v, juror: null, jurorId: null, decision: null, points: null, comment: null })) } : r)); // eslint-disable-line @typescript-eslint/no-unused-vars
 }
 
 async function viewData(c: EventContext, view: string, q: string, query: Loose, userId: number): Promise<Loose | null> {
@@ -66,7 +67,8 @@ async function viewData(c: EventContext, view: string, q: string, query: Loose, 
       orderBy: { createdAt: 'desc' }, take: 300,
       select: { id: true, action: true, details: true, createdAt: true, entityId: true, entityType: true, actor: { select: { username: true } } },
     });
-    return { rows: rows.map(({ details, ...r }) => ({ ...r, d: parse(details) })), kind };
+    const secret = !!(c.eventSettings || {}).secretBallot && !c.permissions.has('manageEvent');
+    return { rows: rows.filter((r) => !secret || !r.action.startsWith('review')).map(({ details, ...r }) => ({ ...r, d: parse(details) })), kind };
   }
   if (view === 'sections') {
     const tc = eventTypes.readTypeConfig(c.contest.type, c.eventSettings.typeConfig);

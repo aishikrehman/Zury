@@ -280,7 +280,7 @@ export async function summary(contestId: number, { wiki }: { wiki?: string | nul
 export const RANK_SORTS: Record<string, string> = { edits: 'edits', added: 'added', net: 'net', newPages: 'newPages', username: 'username' };
 export const RANK_PER = 50;
 export async function ranking(contestId: number, { wiki = null, sort = 'edits', dir = '', page = 1, q = '' }: { wiki?: string | null; sort?: string; dir?: string; page?: number; q?: string } = {}) {
-  const by = RANK_SORTS[sort] || 'edits';
+  const by = Object.hasOwn(RANK_SORTS, sort) ? RANK_SORTS[sort] : 'edits';
   const desc = dir ? dir !== 'asc' : by !== 'username';
   const measure = by === 'username' ? 'edits' : by;
   const name = String(q || '').trim().slice(0, 100);

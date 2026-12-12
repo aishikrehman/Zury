@@ -61,15 +61,42 @@ const content = (s: SessionData) => {
   return JSON.stringify(rest);
 };
 
+const TOKEN_KEY = crypto.createHash('sha256').update('zury-token:' + env.sessionSecret).digest();
+const sealToken = (v: unknown): unknown => {
+  if (v == null || (typeof v === 'object' && (v as { sealed?: string }).sealed)) return v;
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', TOKEN_KEY, iv);
+  const body = Buffer.concat([c.update(JSON.stringify(v), 'utf8'), c.final()]);
+  return { sealed: Buffer.concat([iv, c.getAuthTag(), body]).toString('base64') };
+};
+const openToken = (v: unknown): unknown => {
+  const sealed = v && typeof v === 'object' ? (v as { sealed?: string }).sealed : undefined;
+  if (!sealed) return v;
+  try {
+    const b = Buffer.from(sealed, 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', TOKEN_KEY, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
+  } catch { return undefined; }
+};
+
 export async function save(id: string, s: SessionData) {
-  const data = JSON.stringify(s);
+  const data = JSON.stringify(s.wikimediaToken == null ? s : { ...s, wikimediaToken: sealToken(s.wikimediaToken) });
   const expiresAt = expiry(s);
   await prisma.$executeRaw`INSERT INTO Session (sid, data, expiresAt) VALUES (${id}, ${data}, ${expiresAt}) ON DUPLICATE KEY UPDATE data = VALUES(data), expiresAt = VALUES(expiresAt)`;
 }
 
+const reseal = new WeakSet<SessionData>();
+
 export async function load(id: string): Promise<SessionData | null> {
   const row = await prisma.session.findUnique({ where: { sid: id } });
-  return row && row.expiresAt > new Date() ? (JSON.parse(row.data) as SessionData) : null;
+  if (!row || row.expiresAt <= new Date()) return null;
+  const s = JSON.parse(row.data) as SessionData;
+  if (s.wikimediaToken != null) {
+    if (!(s.wikimediaToken as { sealed?: string }).sealed) reseal.add(s);
+    s.wikimediaToken = openToken(s.wikimediaToken);
+  }
+  return s;
 }
 
 export const prune = async () => (await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } })).count;
@@ -91,7 +118,7 @@ async function sessions(app: FastifyInstance, opts: { prune?: boolean }) {
     let id: string | null = null;
     if (raw && raw.startsWith('s:')) id = unsign(raw.slice(2), env.sessionSecret) || null;
     const found = id ? await load(id) : null;
-    const state: State = { id: found ? id : null, stored: found ? content(found) : null, destroyed: false, oldId: null };
+    const state: State = { id: found ? id : null, stored: found && !reseal.has(found) ? content(found) : null, destroyed: false, oldId: null };
     req.session = found ? { ...found, cookie: freshCookie() } : { cookie: freshCookie() };
     (req as unknown as Record<symbol, State>)[STATE] = state;
     req.sessionControl = {

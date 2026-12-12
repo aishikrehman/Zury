@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import IORedis, { type Redis } from 'ioredis';
 
 export type LiveEvent =
@@ -69,7 +70,7 @@ function subscribe() {
   s.on('message', (ch: string, raw: string) => {
     if (ch !== CHANNEL()) return;
     let ev: LiveEvent;
-    try { ev = JSON.parse(raw); } catch { return; }
+    try { ev = JSON.parse(openLive(raw)); } catch { return; }
     dispatch(ev);
   });
 }
@@ -93,11 +94,26 @@ export function listen(fn: Listener): () => void {
 }
 export const subscriberReady = () => !!sub && subOk && sub.status === 'ready';
 
+let liveKey: Buffer | null = null;
+const keyOf = (): Buffer => (liveKey ||= crypto.createHash('sha256').update('zury-live:' + (process.env.SESSION_SECRET || process.env.SECRET_KEY || '')).digest());
+const sealLive = (text: string): string => {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', keyOf(), iv);
+  const body = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
+};
+const openLive = (raw: string): string => {
+  const b = Buffer.from(raw, 'base64');
+  const d = crypto.createDecipheriv('aes-256-gcm', keyOf(), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+};
+
 export async function publish(ev: LiveEvent): Promise<void> {
   const r = redis();
   let sent = false;
   if (ready(r)) {
-    try { await r.publish(CHANNEL(), JSON.stringify(ev)); sent = true; } catch { sent = false; }
+    try { await r.publish(CHANNEL(), sealLive(JSON.stringify(ev))); sent = true; } catch { sent = false; }
   }
   if (!sent || !subscriberReady()) dispatch(ev);
 }

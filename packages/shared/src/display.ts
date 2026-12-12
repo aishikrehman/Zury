@@ -21,7 +21,7 @@ export const REVIEW_MODE_LOOK: Record<string, { label: string; icon: string }> =
 export type Ui = { theme: string; palette: string; reviewMode: string } & Record<string, string | boolean>;
 
 export function read(source: Record<string, unknown> = {}): Ui {
-  const ui: Ui = { theme: THEMES.includes(source.theme as string) ? (source.theme as string) : 'auto', palette: PALETTES.includes(source.palette as string) ? (source.palette as string) : 'multi', reviewMode: REVIEW_MODES.includes(source.reviewMode as string) ? (source.reviewMode as string) : 'full' };
+  const ui: Ui = { theme: 'light', palette: PALETTES.includes(source.palette as string) ? (source.palette as string) : 'multi', reviewMode: REVIEW_MODES.includes(source.reviewMode as string) ? (source.reviewMode as string) : 'full' };
   for (const key of Object.keys(SWITCHES)) ui[key] = Boolean(source[key]);
   return ui;
 }

@@ -18,12 +18,6 @@ closeOnPageChange(root);
       </select>
     </div>
     <div class="z-dpick-row">
-      <span class="z-dpick-k"><i class="ti ti-sun-moon"></i>{{ t('Mode') }}</span>
-      <div class="z-dpick-seg" role="group" :aria-label="t('Mode')">
-        <a v-for="[key, label, ic] in [['auto', t('Automatic'), 'device-desktop'], ['light', t('Light'), 'sun'], ['dark', t('Dark'), 'moon']]" :key="key" :href="`/preferences/display?theme=${key}&next=${encodeURIComponent(route.fullPath)}`" :class="shell.ui?.theme === key ? 'active' : ''" :data-ui-theme="key" :aria-pressed="shell.ui?.theme === key" :title="label" :aria-label="label"><i :class="`ti ti-${ic}`"></i></a>
-      </div>
-    </div>
-    <div class="z-dpick-row">
       <span class="z-dpick-k"><i class="ti ti-palette"></i>{{ t('Colours') }}</span>
       <div class="z-dpick-seg" role="group" :aria-label="t('Colours')">
         <a v-for="[key, label] in [['multi', t('Colourful')], ['soft', t('Simple')], ['mono', t('Black and white')]]" :key="key" :href="`/preferences/display?palette=${key}&next=${encodeURIComponent(route.fullPath)}`" :class="shell.ui?.palette === key ? 'active' : ''" :data-ui-palette="key" :aria-pressed="shell.ui?.palette === key" :title="label" :aria-label="label"><span :class="`z-dpick-sw is-${key}`" aria-hidden="true"><i></i><i></i><i></i></span></a>

@@ -886,7 +886,7 @@ onBeforeUnmount(() => {
     <div v-if="!(w.myList || []).length" class="z-qfoot">{{ t('No reviews yet.') }}</div>
   </div>
   <div :class="['z-qside-list', { 'z-swapping': listBusy }]" data-qside-list :hidden="sideTab !== 'queue'">
-    <a v-for="s in w.pickList" :key="s.id" :class="['z-qsrow', s.id === E.e.id ? 'is-current' : '', picked.has(s.id) ? 'is-picked' : '']" :href="`${base}/review?${fq({ entry: s.id })}`" data-qrow :data-id="s.id" :data-find="findOf(s)" :aria-current="s.id === E.e.id ? 'true' : undefined" :hidden="!shows(findOf(s))">
+    <a v-for="s in w.pickList" :key="s.id" :class="['z-qsrow', s.id === E.e.id ? 'is-current' : '', picked.has(s.id) ? 'is-picked' : '', s.heldMine ? 'is-held-mine' : '']" :href="`${base}/review?${fq({ entry: s.id })}`" data-qrow :data-id="s.id" :data-find="findOf(s)" :aria-current="s.id === E.e.id ? 'true' : undefined" :hidden="!shows(findOf(s))">
       <img v-if="isPhoto && s.thumb && s.thumb.thumbUrl" class="z-qsrow-img" :data-view="vurl(s.thumb)" :data-view-title="nm(s, true)" :src="s.thumb.thumbUrl.replace(/\/500px-/, '/250px-')" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="z-qsrow-t" v-html="rowTitle(s)"></span><span v-if="s.participant" class="z-qsrow-p">{{ s.participant.username }}</span><i v-if="w.pickLocks && w.pickLocks[s.id]" class="ti ti-lock z-qsrow-lock" :title="t('{name} is reviewing', { name: w.pickLocks[s.id] })"></i><i v-if="s.hold && s.hold.at" class="ti ti-clock-pause z-qsrow-hold" :title="t('{name} is considering this entry.', { name: s.hold.by })"></i>
     </a>
     <div v-if="!w.pickList.length" class="z-qfoot">{{ t('Nothing is waiting for you.') }}</div>

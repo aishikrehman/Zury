@@ -64,7 +64,7 @@ export default async function orgSessionsRoutes(app: FastifyInstance) {
     const user = req.user as Loose | null;
     const local = await wikiLocalFor(languageFor(req));
     return {
-      session: { ...session, wikiName: session.wiki ? local(session.wiki) : '' },
+      session: { ...session, attendances: c.permissions.has('manageEvent') ? session.attendances : session.attendances.filter((a) => !!user && a.userId === user.id), wikiName: session.wiki ? local(session.wiki) : '' },
       mine: (user && session.attendances.find((a) => a.userId === user.id)?.status) || null,
       canManage: c.permissions.has('manageEvent'),
       tz: c.effectiveContest.timezone,

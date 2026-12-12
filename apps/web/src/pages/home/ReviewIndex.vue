@@ -72,6 +72,16 @@ const appealsN = computed(() => (R.value?.appealList || []).reduce((a: number, x
           </div>
         </div>
 
+        <div v-if="R.held && R.held.length" class="card mb-3 z-rv-held">
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-clock-pause me-2"></i>{{ t('Considering') }}</h3><span class="badge z-hold-tag ms-auto">{{ fmt(R.held.length) }}</span></div>
+          <div class="list-group list-group-flush">
+            <RouterLink v-for="x in R.held" :key="x.id" class="list-group-item list-group-item-action d-flex align-items-center gap-2" :to="`${x.path}/review?entry=${x.id}`">
+              <i class="ti ti-clock-pause z-rv-held-i"></i>
+              <span class="flex-fill min-w-0"><span class="d-block text-truncate">{{ x.title }}</span><span class="d-block text-truncate small text-secondary">{{ x.eventTitle }}<template v-if="x.until"> · {{ t('until {date}', { date: text.formatDate(x.until) }) }}</template></span></span>
+              <i class="ti ti-chevron-right text-secondary"></i>
+            </RouterLink>
+          </div>
+        </div>
         <div v-if="open.length" class="z-rv-grid"><ReviewCard v-for="e in open" :key="e.id" :e="e" /></div>
 
         <div class="z-rv-pair mt-3">

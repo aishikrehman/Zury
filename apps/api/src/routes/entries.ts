@@ -6,6 +6,8 @@ import { judgedWikis, notFound } from './review';
 import { languageFor } from './shell';
 import { wikiLocalFor } from '../eventLook';
 
+const OPEN_REVIEW = ['pending', 'validated', 'under_review'];
+
 const YEAR = 365 * 24 * 3600;
 const PER = [25, 50, 100, 200];
 const CLOSED = ['completed', 'archived', 'cancelled'];
@@ -108,6 +110,7 @@ export async function entriesData(c: EventContext, { user, query, cookie, back, 
     try { m = (typeof metadata === 'string' ? JSON.parse(metadata) : metadata) || {}; } catch { m = {}; }
     const meta: Loose = {};
     for (const k of LIST_META) if (m[k] !== undefined && m[k] !== null) meta[k] = m[k];
+    if (meta.hold && !staffView) meta.hold = { at: meta.hold.at, until: meta.hold.until };
     const url = entryUrl(s);
     return { ...keep, url, metadata: JSON.stringify(meta), ...(tc.entryTemplate && { templateLink: templateLink(s) }), canWithdraw: canWithdraw(s), canAppeal: canAppeal(s) };
   });
@@ -117,7 +120,8 @@ export async function entriesData(c: EventContext, { user, query, cookie, back, 
     for (const s of result.items) if (!own(s.participantId)) s.participant = null;
     result.participants = (result.participants || []).map((p: Loose) => (own(p.id) ? p : { ...p, username: '' }));
   }
-  if (!showReviewers) for (const s of result.items) s.reviews = (s.reviews || []).map((r: Loose) => (own(r.jurorId) ? r : { ...r, juror: null }));
+  if (!showReviewers) for (const s of result.items) s.reviews = (s.reviews || []).map((r: Loose) => (own(r.jurorId) ? r : { ...r, juror: null, jurorId: null }));
+  if (c.eventSettings.secretBallot && !can('manageEvent')) for (const s of result.items) if (OPEN_REVIEW.includes(s.status)) s.reviews = (s.reviews || []).filter((r: Loose) => own(r.jurorId));
   const showWiki = !c.wikiScope && (c.eventWikis || []).length > 1;
   const wikiLocal = showWiki ? await wikiLocalFor(lang) : null;
   let reviewWikis: string[] | null;

@@ -127,5 +127,13 @@ export async function myQueue(userId: number, startToday: Date) {
     .map((x) => ({ id: x.s.id, title: x.s.title, flags: x.flags, eventTitle: x.ev!.title, path: x.ev!.path }));
   const appealList = cards.filter((e) => e.appeals && !e.finished).map((e) => ({ eventTitle: e.title, n: e.appeals, path: e.path }));
   const reviewing = await targetsFor(userId, events.filter((e) => !OVER.includes(e.contest.status)).map((e) => e.contest));
-  return { events: cards, stats, patrol, appealList, reviewing };
+  const heldRows = running.length ? await prisma.submission.findMany({ where: { contestId: { in: running }, status: { in: ['pending', 'validated', 'under_review'] }, metadata: { contains: `"byId":${userId}` } }, select: { id: true, title: true, contestId: true, metadata: true }, take: 50 }) : [];
+  const evById = new Map(events.map((e) => [e.contest.id, e]));
+  const held = heldRows.flatMap((r) => {
+    const h = review.holdOf(r);
+    const ev = evById.get(r.contestId);
+    if (!h || Number(h.byId) !== userId || !ev) return [];
+    return [{ id: r.id, title: r.title, path: ev.path, eventTitle: ev.contest.title, until: h.until || null }];
+  });
+  return { events: cards, stats, patrol, appealList, reviewing, held };
 }

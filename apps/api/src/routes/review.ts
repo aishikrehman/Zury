@@ -183,6 +183,11 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     const heldRows = await prisma.submission.findMany({ where: { contestId: c.contest.id, status: { in: OPEN }, metadata: { contains: '"hold":{' }, id: { notIn: pickList.map((r) => r.id) }, ...(wikis && { wiki: { in: wikis } }) }, select: rowSelect, orderBy: { id: 'asc' }, take: 100 }).catch(() => []);
     pickList.push(...heldRows.filter((r) => svc.holdOf(r)));
   }
+  {
+    const holder = viewer ? viewer.id : user.id;
+    const mineHeld = pickList.filter((r) => { const h = svc.holdOf(r); return h && Number(h.byId) === holder; });
+    if (mineHeld.length) { const set = new Set(mineHeld.map((r) => r.id)); pickList.splice(0, pickList.length, ...mineHeld, ...pickList.filter((r) => !set.has(r.id))); }
+  }
   const pickLocks = await svc.locksAmong(ids, user.id).catch(() => new Map<number, string>());
   const openAp = c.settings.appealsEnabled || (await prisma.appeal.count({ where: { contestId: c.contest.id, status: 'open' } }).catch(() => 0)) ? (await svc.appeals(c.contest.id).catch(() => [] as Loose[])).filter((a: Loose) => a.status === 'open') : [];
   const mineAp: { a: Loose; r: Loose }[] = [];
@@ -224,7 +229,14 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     faveList = fv.length ? await prisma.submission.findMany({ where: { id: { in: myFaves } }, select: { id: true, title: true, metadata: true } }) : [];
   }
   if (blind) {
-    const strip = (s: Loose) => { if (s && typeof s === 'object') { if ('participant' in s) s.participant = null; if ('submittedBy' in s) s.submittedBy = null; } };
+    const strip = (s: Loose) => {
+      if (!s || typeof s !== 'object') return;
+      if ('participant' in s) s.participant = null;
+      if ('submittedBy' in s) s.submittedBy = null;
+      if ('participantId' in s) s.participantId = null;
+      if ('submittedById' in s) s.submittedById = null;
+      if (typeof s.metadata === 'string') { const m = parse(s.metadata); delete m.creator; delete m.behalf; if (m.file && typeof m.file === 'object') delete m.file.user; s.metadata = JSON.stringify(m); }
+    };
     strip(entry as Loose);
     pickList.forEach(strip);
     assignedList.forEach(strip);
@@ -248,7 +260,7 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     .then(async (rs) => (await prisma.user.findMany({ where: { id: { in: rs.map((r) => r.participantId) } }, select: { id: true, username: true } })).sort((x, y) => x.username.localeCompare(y.username)));
   return {
     viewingAs: viewer,
-    pickList: pickList.map(slim),
+    pickList: pickList.map((r) => { const h = svc.holdOf(r); return { ...slim(r), heldMine: !!h && Number(h.byId) === meId }; }),
     pickLocks: Object.fromEntries(pickLocks),
     pickMore: Math.max(0, q.ids.length - 300),
     holdLimit: svc.holdRules(c.eventSettings),
@@ -272,7 +284,7 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     hiddenEvent: eventContext.hiddenMode(c.eventSettings) && !c.contest.resultsPublishedAt,
     handTo,
     blocked,
-    entry,
+    entry: entry && (hidden || (c.eventSettings.secretBallot && OPEN.includes(entry.status) && !c.scope.permissions.has('manageEvent'))) ? { ...entry, reviews: entry.reviews.filter((r: Loose) => r.jurorId === user.id) } : entry,
     final: finalBox,
     meta: entry ? (({ behalf, ...m }: Loose) => (behalf && org ? { ...m, behalf } : m))(parse(entry.metadata)) : null,
     preview: entry && !['file', 'item', 'property', 'lexeme'].includes(entry.entryType) && urls.dbnameToHost(entry.wiki) ? previewPath(c, entry.id) : null,
