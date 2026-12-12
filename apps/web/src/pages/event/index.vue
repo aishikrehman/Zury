@@ -316,6 +316,7 @@ async function announce() {
             <div><h3 class="card-title"><i class="ti ti-message-exclamation me-2"></i>{{ t('My entries') }}</h3><div class="text-secondary small">{{ t('Not accepted, with feedback or appealed') }}</div></div>
             <div class="card-actions"><a class="small" :href="`${base}/submissions?view=list&participant=me`"><i class="ti ti-user me-1"></i>{{ t('My entries') }}</a></div>
           </div>
+          <div v-if="d.myReasons" class="z-my-rsn"><span class="text-secondary small">{{ t('Most common reasons') }}</span><span v-for="r in d.myReasons" :key="r.reason" class="z-my-rsn-chip">{{ r.reason }}<b>{{ fmt(r.n) }}</b></span></div>
           <div class="list-group list-group-flush">
             <div v-for="e in d.myEntries" :key="e.id" class="list-group-item">
               <div class="d-flex align-items-center gap-2">

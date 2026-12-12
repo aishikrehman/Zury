@@ -2,7 +2,7 @@ import { Queue, Worker, type Job } from 'bullmq';
 import IORedis from 'ioredis';
 import { QUEUES, type IntakeJob, type IntakeProgress, type IntakeResult } from '@zury/shared';
 import { prisma } from '@zury/db';
-import { commonsIntake as intake } from '@zury/core';
+import { commonsIntake as intake, assignment } from '@zury/core';
 import { redisConnection, redisPrefix, SWEEP_EVERY_MS, REQUESTS_EVERY_MS } from './config';
 import { redisIntakeStore } from './intakeStore';
 
@@ -56,10 +56,14 @@ async function pickUpRequests(): Promise<void> {
 async function main(): Promise<void> {
   await queue.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep', data: { contestId: null } });
   const timer = setInterval(() => pickUpRequests().catch((err) => console.error('Intake requests:', err.message)), REQUESTS_EVERY_MS);
+  const staleCheck = () => assignment.staleSweep().then((n) => { if (n) console.log(`Waiting-entry alerts sent for ${n} events.`); }).catch((err) => console.error('Waiting-entry alerts:', err.message));
+  const staleTimer = setInterval(staleCheck, 6 * 3600 * 1000);
+  setTimeout(staleCheck, 60_000);
   console.log(`Zury worker: ${QUEUES.intake} ready.`);
 
   const stop = async () => {
     clearInterval(timer);
+    clearInterval(staleTimer);
     await worker.close();
     await queue.close();
     redis.disconnect();

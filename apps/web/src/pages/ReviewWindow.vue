@@ -3,6 +3,7 @@
      entry, filter) happens in place: the address follows with ?entry= / ?after=, the page never reloads.
      Layout-only behaviour (full screen, frame sizing, phone sheet, zoom, contents…) is lib/reviewDom.ts. -->
 <script setup lang="ts">
+import { READY_REASONS } from '@zury/shared';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter, type LocationQuery } from 'vue-router';
@@ -149,6 +150,7 @@ async function post(path: string, body: Record<string, unknown> = {}, { quiet = 
 
 const form = reactive({ decision: '', comment: '', notify: 'auto', marks: {} as Record<string, string>, score: '' as string | number, checks: {} as Record<number, string>, to: '', appeal: '', rev: '' });
 const commentInvalid = ref(false);
+const rsnOpen = ref(false);
 const handoverShown = ref(false);
 const awardState = ref('');
 let autoComment = '';
@@ -159,6 +161,7 @@ function resetForm() {
   const mine = d && d.mine;
   form.decision = mine ? mine.decision || '' : '';
   form.comment = (mine && mine.comment) || '';
+  rsnOpen.value = false;
   form.notify = d && d.hiddenEvent ? 'none' : 'auto';
   form.marks = mine ? { ...parse(mine.marks) } : {};
   form.score = mine && mine.points != null ? mine.points : '';
@@ -246,7 +249,7 @@ const E = computed(() => {
     lookUrl: encodeURIComponent(ph.thumbUrl ? ph.thumbUrl.replace(/\/500px-/, '/1280px-') : ph.url || ''),
     isAudio: !!(ph.url && (String(ph.mime || '').startsWith('audio/') || ['application/ogg'].includes(ph.mime) || /\.(ogg|oga|opus|mp3|wav|flac)$/i.test(e.title))),
     big: ph.thumbUrl ? (ph.width >= 1280 ? ph.thumbUrl.replace(/\/\d+px-/, '/1280px-') : (ph.url || ph.thumbUrl)) : '',
-    readyReasons: (e.entryType === 'file' ? ['Blurry or out of focus', 'Watermark or signature', 'Resolution too low', 'Copyright problem', 'Not the uploader’s own work', 'Heavily edited', 'Off topic', 'Uploaded before the event'] : ['Too short', 'Not enough words', 'Created before the event', 'Machine translation', 'Not encyclopedic', 'No references', 'Copied text', 'Wrong namespace']).map((r) => t(r)),
+    readyReasons: (e.entryType === 'file' ? READY_REASONS.file : READY_REASONS.text).map((r) => t(r)),
     myPick: d.mine && d.mine.decision,
     prevEntry: pi > 0 ? pl[pi - 1] : null,
     held: meta.hold, hl,
@@ -290,6 +293,7 @@ function askComment() {
   if (!box) return;
   if (window.innerWidth < 768) document.documentElement.classList.add('z-note-open'); else box.scrollIntoView({ block: 'center' });
   commentInvalid.value = true;
+  rsnOpen.value = true;
   setTimeout(() => box.focus(), 250);
 }
 
@@ -960,6 +964,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <textarea ref="commentBox" :class="['form-control form-control-sm mt-1', commentInvalid ? 'is-invalid' : '']" id="comment" name="comment" rows="2" maxlength="2000" :placeholder="t('Comment')" v-model="form.comment" @input="onComment"></textarea>
+                <div v-if="rsnOpen && E.readyReasons.length" class="z-rsn-chips"><button v-for="r in E.readyReasons" :key="r" type="button" :class="['z-rsn-chip', reasonOn(r) ? 'is-on' : '']" :aria-pressed="reasonOn(r)" @click="toggleReason(r)">{{ r }}</button></div>
               </div>
                 <input v-if="w.hiddenEvent" type="hidden" name="notify" id="notify" value="none">
                 <div v-else class="dropdown dropup z-notify">

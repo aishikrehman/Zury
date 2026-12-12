@@ -203,3 +203,34 @@ async function handOutWaiting({ contest, settings }: { contest: Loose; settings:
 }
 
 export { REVIEWABLE, dueDays, dueAt, overdue, busyOf, busyIds, pathOf, jurorsFor, plan, apply, distribute, autoAssign, handOutWaiting };
+
+const STALE_KEY = 'stale-alert:';
+const STALE_DEFAULT_DAYS = 7;
+const STALE_GAP_DAYS = 3;
+export async function staleSweep(now = Date.now()): Promise<number> {
+  const events = await prisma.contest.findMany({ where: { status: { in: ['active', 'submission_closed', 'under_review'] }, deletedAt: null }, select: { id: true, title: true, path: true, settings: true } });
+  let sent = 0;
+  for (const contest of events) {
+    const key = STALE_KEY + contest.id;
+    const last = await prisma.siteSetting.findUnique({ where: { key } });
+    if (last && now - Date.parse(last.value) < STALE_GAP_DAYS * 864e5) continue;
+    const set = dueDays(contest.settings);
+    const days = set || STALE_DEFAULT_DAYS;
+    const before = new Date(now - days * 864e5);
+    const waiting = await prisma.submission.count({ where: { contestId: contest.id, status: { in: REVIEWABLE }, submittedAt: { lt: before }, reviews: { none: {} } } });
+    const late = set ? await prisma.reviewAssignment.findMany({ where: { contestId: contest.id, createdAt: { lt: before }, submission: { status: { in: REVIEWABLE } } }, select: { jurorId: true, submissionId: true } }) : [];
+    const done = late.length ? new Set((await prisma.review.findMany({ where: { contestId: contest.id, submissionId: { in: late.map((a) => a.submissionId) } }, select: { jurorId: true, submissionId: true } })).map((r) => `${r.jurorId}:${r.submissionId}`)) : new Set<string>();
+    const perJuror = new Map<number, number>();
+    for (const a of late) if (!done.has(`${a.jurorId}:${a.submissionId}`)) perJuror.set(a.jurorId, (perJuror.get(a.jurorId) || 0) + 1);
+    if (!waiting && !perJuror.size) continue;
+    const link = `${pathOf(contest)}/review`;
+    if (waiting) {
+      const orgs = await prisma.contestMembership.findMany({ where: { contestId: contest.id, role: 'organizer', status: 'active' }, select: { userId: true } });
+      await notifications.notify(orgs.map((o) => o.userId), { kind: 'review.stale', message: 'In {event}, {n} entries have waited more than {days} days without a review.', params: { event: contest.title, n: waiting, days }, link: `${pathOf(contest)}/review-stats`, contestId: contest.id });
+    }
+    for (const [jurorId, n] of perJuror) await notifications.notify(jurorId, { kind: 'review.late', message: 'You have {n} entries in {event} waiting more than {days} days for your review.', params: { event: contest.title, n, days }, link, contestId: contest.id });
+    await prisma.siteSetting.upsert({ where: { key }, update: { value: new Date(now).toISOString() }, create: { key, value: new Date(now).toISOString() } });
+    sent += 1;
+  }
+  return sent;
+}

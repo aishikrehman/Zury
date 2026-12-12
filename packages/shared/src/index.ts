@@ -6,6 +6,12 @@ export type EventStatus = (typeof EVENT_STATUSES)[number];
 export const EVENT_TYPES = ['photo', 'writing', 'data', 'audio', 'editathon', 'workshop', 'training', 'photowalk', 'proofread', 'glam', 'digitization'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
+export const READY_REASONS = {
+  file: ['Blurry or out of focus', 'Watermark or signature', 'Resolution too low', 'Copyright problem', 'Not the uploader’s own work', 'Heavily edited', 'Off topic', 'Uploaded before the event'],
+  text: ['Too short', 'Not enough words', 'Created before the event', 'Machine translation', 'Not encyclopedic', 'No references', 'Copied text', 'Wrong namespace'],
+} as const;
+export const ALL_REASONS: readonly string[] = [...READY_REASONS.file, ...READY_REASONS.text];
+
 export const PHOTO_TYPES: readonly EventType[] = ['photo', 'photowalk'];
 
 export interface EventSummary {

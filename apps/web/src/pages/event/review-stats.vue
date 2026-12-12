@@ -157,6 +157,31 @@ const onSubmit = submitter(async () => { await load(); });
             </div>
           </div>
         </div>
+        <div v-if="d.reasons && d.reasons.list.length" class="card mt-3 z-reasons-card">
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-list-check me-2"></i>{{ t('Why entries were not accepted') }}</h3><span class="ms-auto small text-secondary">{{ t('{n} not accepted', { n: fmt(d.reasons.rejected) }) }}</span></div>
+          <div class="card-body">
+            <div v-for="r in d.reasons.list" :key="r.reason" class="z-rsn-row">
+              <span class="z-rsn-t" dir="auto" :title="r.reason">{{ r.reason }}</span>
+              <span class="z-rsn-bar"><span :style="`width: ${Math.round((r.n / d.reasons.list[0].n) * 100)}%`"></span></span>
+              <b>{{ fmt(r.n) }}</b>
+            </div>
+          </div>
+        </div>
+        <div v-if="d.pairs && d.pairs.length" class="card mt-3 z-pairs">
+          <div class="card-header"><h3 class="card-title"><i class="ti ti-users-group me-2"></i>{{ t('Which reviewers agree') }}</h3></div>
+          <div class="card-body pb-1 small text-secondary">{{ t('Entries two reviewers both decided, and how often they made the same decision.') }}</div>
+          <div class="table-responsive"><table class="table table-vcenter card-table">
+            <thead><tr><th>{{ t('Reviewers') }}</th><th class="text-end">{{ t('Both reviewed') }}</th><th class="text-end">{{ t('Same decision') }}</th><th class="w-25">{{ t('Agreement') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="p in d.pairs" :key="p.a + '|' + p.b">
+                <td class="z-pairs-who"><span dir="auto">{{ p.a }}</span><i class="ti ti-arrows-exchange text-secondary"></i><span dir="auto">{{ p.b }}</span></td>
+                <td class="text-end">{{ fmt(p.n) }}</td>
+                <td class="text-end">{{ fmt(p.agree) }}</td>
+                <td><div class="z-pairs-bar"><span :class="p.pct >= 80 ? 'is-hi' : p.pct >= 60 ? 'is-mid' : 'is-lo'" :style="`width: calc((100% - 3rem) * ${p.pct / 100})`"></span><b>{{ fmt(p.pct) }}%</b></div></td>
+              </tr>
+            </tbody>
+          </table></div>
+        </div>
       </template>
     </div>
     <div v-else class="empty"><p class="empty-title">{{ t('No reviews yet.') }}</p></div>

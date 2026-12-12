@@ -24,7 +24,21 @@ const drawn = (): number => {
   const head = [...el.querySelectorAll<HTMLElement>('.z-evhead')].reduce((h, x) => h + x.offsetHeight, 0);
   return parts.reduce((h, c) => h + (c as HTMLElement).offsetHeight, 0) - head;
 };
+const first = ref(true);
 const check = () => { skel.value = pageLoading.value > 0 && drawn() < 160; };
+let firstTimer = 0;
+onMounted(() => {
+  const t0 = Date.now();
+  let calm = 0;
+  const step = () => {
+    const d = drawn();
+    calm = pageLoading.value === 0 && d > 0 ? calm + 1 : 0;
+    if (d >= 160 || failed.value || calm >= 5 || Date.now() - t0 > 15000) { first.value = false; clearInterval(firstTimer); }
+  };
+  step();
+  if (first.value) firstTimer = window.setInterval(step, 60);
+});
+onBeforeUnmount(() => clearInterval(firstTimer));
 watch(pageLoading, (n) => {
   clearInterval(timer);
   if (!n) { skel.value = false; return; }
@@ -51,14 +65,14 @@ onBeforeUnmount(() => { window.removeEventListener('online', onNet); window.remo
     <main id="content" ref="main" class="z-main">
       <ToastNote />
       <RouterView v-slot="{ Component, route }"><component :is="Component" :key="pageKey(route)" /></RouterView>
-      <div v-if="skel" class="z-skel container-xl" aria-busy="true">
+      <div v-if="skel || first" :class="['z-skel container-xl', first ? 'is-now' : '']" aria-busy="true">
         <div class="z-skel-line is-title"></div>
         <div class="z-skel-line is-short"></div>
         <div class="z-skel-row"><div class="z-skel-card"></div><div class="z-skel-card"></div><div class="z-skel-card"></div></div>
         <div class="z-skel-card is-wide"></div>
         <div class="z-skel-card is-wide"></div>
       </div>
-      <div v-if="failed && !skel" class="z-failed container-xl" role="alert">
+      <div v-if="failed && !skel && !first" class="z-failed container-xl" role="alert">
         <div class="z-failed-card"><i class="ti ti-cloud-off"></i><span>{{ text.t('Could not load') }}</span><button type="button" class="btn btn-sm" @click="again"><i class="ti ti-refresh me-1"></i>{{ text.t('Try again') }}</button></div>
       </div>
     </main>

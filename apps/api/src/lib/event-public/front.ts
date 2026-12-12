@@ -1,4 +1,5 @@
 import { prisma } from '@zury/db';
+import { ALL_REASONS } from '@zury/shared';
 import { permission, eventTypes, membership, participation, organizers, effective, registry, review, submission, eventContext } from '@zury/core';
 import type { EventContext } from '../../event';
 import { eventProject, CONTEST_STATUSES } from '../../eventLook';
@@ -254,12 +255,21 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
       const m = await submission.myEntries(user.id, c.contest.id);
       const mm = hiddenNow && m ? submission.maskMine(m) : m;
       const needs = (mm.entries as Loose[]).filter((e) => ['rejected', 'disqualified', 'appealed'].includes(e.status) || (e.comments && e.comments.length));
+      if (!needs.length) return [];
       return needs.slice(0, 50).map((e) => ({ id: e.id, title: e.title, url: entryUrl(e), status: e.status, words: settings.wordCountEnabled ? e.wordCount || 0 : 0, comments: e.comments || [] }));
     };
     const seeStats = !c.hiddenNow && (!!settings.publicStatisticsEnabled || can('viewStatistics'));
     const [stats, jury, myEntries] = await Promise.all([seeStats && entriesOn ? eventStats(c.contest, { wiki, ...statsPrivacy(c) }) : Promise.resolve(null), juryShown(), mineOf()]);
+    const myReasons = (() => {
+      if (!myEntries || !myEntries.length) return null;
+      const keyOf = new Map<string, string>();
+      for (const r of ALL_REASONS) { keyOf.set(r.toLowerCase(), r); keyOf.set(t(r).toLowerCase(), r); }
+      const n = new Map<string, number>();
+      for (const e of myEntries) for (const cm of e.comments as unknown[]) for (const part of String(cm || '').split(/;\s*|\n/)) { const k = keyOf.get(part.trim().toLowerCase()); if (k) n.set(k, (n.get(k) || 0) + 1); }
+      return n.size ? [...n.entries()].sort((a, b) => b[1] - a[1]).map(([k, c]) => ({ reason: t(k), n: c })) : null;
+    })();
     const teamPeople = Object.keys(registry.EVENT_ROLES).some((r) => can(registry.ROLE_MANAGEMENT_PERMISSION[r]));
-    return { ...common, hasSide, rules, stats, jury, myEntries: myEntries && myEntries.length ? myEntries : null, teamPeople };
+    return { ...common, hasSide, rules, stats, jury, myEntries: myEntries && myEntries.length ? myEntries : null, myReasons, teamPeople };
   }
 
   const extras = extrasOf(settings);
