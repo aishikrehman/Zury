@@ -8758,7 +8758,8 @@ html.z-theme-dark { --z-on-brand: #111; }
 @media (prefers-color-scheme: dark) { html:not(.z-theme-light) { --z-on-brand: #111; } }
 html.z-theme-dark .z-decide > .btn.z-decide-tool.is-danger, html.z-theme-dark .z-decide > .btn.z-decide-tool.is-danger > .ti { color: #e08a8a !important; }
 @media (prefers-color-scheme: dark) { html:not(.z-theme-light) .z-decide > .btn.z-decide-tool.is-danger, html:not(.z-theme-light) .z-decide > .btn.z-decide-tool.is-danger > .ti { color: #e08a8a !important; } }
-html, html.z-theme-dark { color-scheme: light !important; }
+html.z-theme-dark { color-scheme: dark; }
+html.z-theme-light { color-scheme: light; }
 @media (max-width: 991.98px) {
   html body .z-review-side > #review-form.card.z-review-panel:not(.is-foot) { border: 0 !important; background: none !important; box-shadow: none !important; margin: 0 !important; min-height: 0 !important; }
   html body .z-review-side > #review-form.card.z-review-panel:not(.is-foot) > .card-body { padding: 0 !important; }
@@ -8792,3 +8793,37 @@ html body .z-subs-table .z-c-status .badge.z-hold-tag.z-hold-tag { background: n
 .z-rsn-chip:hover { border-color: var(--z-red); }
 .z-rsn-chip.is-on { background: var(--z-red); border-color: var(--z-red); color: #fff; }
 .z-skel.is-now { animation: none; }
+html.z-theme-dark .text-red, html.z-theme-dark .text-danger { color: #e08a8a !important; }
+html.z-theme-dark .text-green, html.z-theme-dark .text-success { color: #7fc49a !important; }
+html.z-theme-dark .z-team-n, html.z-theme-dark .z-tm-right { color: #c9d6f2 !important; background: rgba(120,150,220,.18) !important; }
+html.z-theme-dark .z-tm-right.is-superuser, html.z-theme-dark .z-tm-right.is-steward, html.z-theme-dark .z-tm-right.is-local-admin { color: #f0c58c !important; background: rgba(220,160,80,.16) !important; }
+html.z-theme-dark .z-camp-langs > i.is-more { background: #3a3a3a !important; color: #ddd !important; }
+html.z-theme-dark .page-link { background: var(--z-surface) !important; color: var(--z-fg) !important; border-color: var(--z-border) !important; }
+html.z-theme-dark .page-item.active .page-link { background: var(--z-brand) !important; color: var(--z-on-brand) !important; }
+@media (prefers-color-scheme: dark) {
+  html:not(.z-theme-light) .text-red, html:not(.z-theme-light) .text-danger { color: #e08a8a !important; }
+  html:not(.z-theme-light) .text-green, html:not(.z-theme-light) .text-success { color: #7fc49a !important; }
+  html:not(.z-theme-light) .z-team-n, html:not(.z-theme-light) .z-tm-right { color: #c9d6f2 !important; background: rgba(120,150,220,.18) !important; }
+  html:not(.z-theme-light) .z-tm-right.is-superuser, html:not(.z-theme-light) .z-tm-right.is-steward, html:not(.z-theme-light) .z-tm-right.is-local-admin { color: #f0c58c !important; background: rgba(220,160,80,.16) !important; }
+  html:not(.z-theme-light) .z-camp-langs > i.is-more { background: #3a3a3a !important; color: #ddd !important; }
+  html:not(.z-theme-light) .page-link { background: var(--z-surface) !important; color: var(--z-fg) !important; border-color: var(--z-border) !important; }
+  html:not(.z-theme-light) .page-item.active .page-link { background: var(--z-brand) !important; color: var(--z-on-brand) !important; }
+}
+html.z-theme-dark body .z-review-shell .z-review-entry > #review-form .z-decide > .z-decide-tool.is-danger, html.z-theme-dark body .z-decide > .btn.z-decide-tool.is-danger { color:#e08a8a !important; }
+html.z-theme-dark body .z-rstat-row > span.is-no b, html.z-theme-dark body .z-hub-tile.is-no b, html.z-theme-dark body .z-hub-tile.is-no span { color:#e08a8a !important; }
+html.z-theme-dark body .z-cmpx-delta, html.z-theme-dark body .z-cmpx-delta small { color:#ddd !important; }
+html.z-theme-dark body .apexcharts-legend-text { color:#ccc !important; }
+html.z-theme-dark body .zc-filter { background:var(--z-surface) !important;color:var(--z-fg) !important; }
+html.z-theme-dark body .zc-filter > span { color:#bbb !important; }
+html.z-theme-dark body .zc-filter.active { background:var(--z-brand) !important;color:var(--z-on-brand) !important; }
+@media (prefers-color-scheme: dark) {
+  html:not(.z-theme-light) body .z-review-shell .z-review-entry > #review-form .z-decide > .z-decide-tool.is-danger, html:not(.z-theme-light) body .z-decide > .btn.z-decide-tool.is-danger { color:#e08a8a !important; }
+  html:not(.z-theme-light) body .z-rstat-row > span.is-no b, html:not(.z-theme-light) body .z-hub-tile.is-no b, html:not(.z-theme-light) body .z-hub-tile.is-no span { color:#e08a8a !important; }
+  html:not(.z-theme-light) body .z-cmpx-delta, html:not(.z-theme-light) body .z-cmpx-delta small { color:#ddd !important; }
+  html:not(.z-theme-light) body .apexcharts-legend-text { color:#ccc !important; }
+  html:not(.z-theme-light) body .zc-filter { background:var(--z-surface) !important;color:var(--z-fg) !important; }
+  html:not(.z-theme-light) body .zc-filter > span { color:#bbb !important; }
+  html:not(.z-theme-light) body .zc-filter.active { background:var(--z-brand) !important;color:var(--z-on-brand) !important; }
+}
+html.z-theme-dark body .zc-filter.active > span { color: var(--z-on-brand) !important; }
+@media (prefers-color-scheme: dark) { html:not(.z-theme-light) body .zc-filter.active > span { color: var(--z-on-brand) !important; } }
