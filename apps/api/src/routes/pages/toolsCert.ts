@@ -128,8 +128,8 @@ export default async function (app: FastifyInstance) {
         const [now, given, medals, medalFails, have] = await Promise.all([
           cert.holders(contest),
           prisma.certificateIssue.groupBy({ by: ['kind'], where: { contestId: sc.levelId }, _count: { _all: true } }),
-          prisma.certificateIssue.count({ where: { contestId: sc.levelId, medalAt: { not: null } } }),
-          prisma.certificateIssue.findMany({ where: { contestId: sc.levelId, medalAt: null, medalError: { not: '' } }, select: { medalError: true, user: { select: { username: true } } }, take: 20 }),
+          prisma.medalPost.count({ where: { contestId: sc.levelId, postedAt: { not: null } } }),
+          prisma.medalPost.findMany({ where: { contestId: sc.levelId, postedAt: null, error: { not: '' } }, select: { error: true, user: { select: { username: true } } }, take: 20 }),
           prisma.certificateIssue.findMany({ where: { contestId: sc.levelId }, select: { userId: true, kind: true } }),
         ]);
         const by = (k: string) => (given.find((g) => g.kind === k) || { _count: { _all: 0 } })._count._all;
@@ -141,7 +141,8 @@ export default async function (app: FastifyInstance) {
           waiting: now.filter((h) => !haveSet.has(h.user.id + ':' + h.kind)).length,
           qualify: { p: qualify('p'), j: qualify('j'), o: qualify('o'), s: qualify('s') },
           medals,
-          medalFails: medalFails.map((f) => ({ username: f.user.username, error: f.medalError })),
+          medalFails: medalFails.map((f) => ({ username: f.user.username, error: f.error })),
+          medalsDue: now.length,
           certificateMin: contest.settings ? contest.settings.certificateMin : 1,
           canPost: !!req.session.wikimediaToken,
         };

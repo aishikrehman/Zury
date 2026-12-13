@@ -8,22 +8,17 @@ import { submitter } from '@/pages/admin/kit';
 import SpotArt from '@/components/SpotArt.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 import { t, tn, fmt, fd, digits, userPath } from './srcKit';
-import LevelHeader from './parts/LevelHeader.vue';
 import Trackers from './parts/Trackers.vue';
 import LevelAnalysis from './parts/LevelAnalysis.vue';
 import LevelStats from './parts/LevelStats.vue';
 import ImpactCard from './parts/ImpactCard.vue';
+import EditionAbout from './parts/EditionAbout.vue';
 
 const props = defineProps<{ v: any }>();
 const emit = defineEmits<{ (e: 'reload'): void }>();
 const sr = computed(() => props.v.sr);
 const ed = computed(() => props.v.edition);
 const base = computed(() => `/series/${sr.value.slug}/${ed.value.slug}`);
-const tabs = computed<[string, string, string, string?][]>(() => [
-  ['overview', 'layout-dashboard', t('Overview')],
-  ['statistics', 'chart-bar', t('Statistics'), `${base.value}/statistics`],
-  ...(props.v.canRun ? [['settings', 'settings', t('Settings')] as [string, string, string]] : []),
-]);
 const events = computed<any[]>(() => props.v.events || []);
 const wikiName = (db: string) => (props.v.wikiNames && props.v.wikiNames[db]) || db;
 const cur = computed(() => ({ startDate: ed.value.startDate, endDate: ed.value.endDate, events: events.value, ...(props.v.totals || {}) }));
@@ -43,11 +38,9 @@ const onSubmit = submitter(async (r) => { if (r && r.ok !== false) emit('reload'
 
 <template>
 <div @submit="onSubmit">
-<LevelHeader :crumbs="[[t('Events'), '/events'], [sr.title, `/${sr.slug}`]]" :heading="ed.title" :logo="ed.logoUrl || sr.logoUrl || ''" logo-icon="stack-2" :status="ed.status" :base="base" tab="statistics" :tabs="tabs">
-  <span class="badge bg-primary-lt fs-4">{{ digits(ed.identifier || ed.slug) }}</span><span v-if="ed.startDate"><i class="ti ti-calendar"></i>{{ fd(ed.startDate) }}{{ ed.endDate ? ` – ${fd(ed.endDate)}` : '' }}</span><span><i class="ti ti-calendar-event"></i>{{ tn('{n} event', '{n} events', events.length) }}</span>
-</LevelHeader>
 <div class="page-body">
-  <div class="container-xl">
+  <div class="container-xl z-sec-gap">
+    <EditionAbout :v="v" />
     <div v-if="events.length" class="d-flex justify-content-end gap-2 mb-3">
       <form v-if="v.canRun && v.fountainCount" method="post" :action="`${base}/fountain-sync`"><input type="hidden" name="_csrf" :value="csrf"><button class="btn btn-sm" type="submit"><i class="ti ti-refresh me-1"></i>{{ t('Update all from Fountain') }} ({{ fmt(v.fountainCount) }})</button></form>
       <a class="btn btn-sm" :href="`${base}/report`" target="_blank" rel="noopener"><i class="ti ti-report-analytics me-1"></i>{{ t('Report') }}</a>

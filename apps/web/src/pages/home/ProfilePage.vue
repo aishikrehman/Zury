@@ -14,6 +14,8 @@ import NotFound from '@/pages/NotFound.vue';
 import AccountHeader from './AccountHeader.vue';
 import PillSelect from '@/components/PillSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
+import SecHead from '@/components/SecHead.vue';
+import ZChart from '@/pages/admin/ZChart.vue';
 
 const Frame: FunctionalComponent<{ own: boolean }> = (props, { slots }) => (props.own
   ? h(AccountHeader, { tab: 'profile' }, slots)
@@ -100,6 +102,21 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 const mine = (id: number) => (P.value!.mine[id] || { entries: 0, accepted: 0, reviews: 0 }) as { entries: number; accepted: number; reviews: number };
 const away = computed(() => P.value?.user.lastLoginAt === null);
 const avatarLabel = computed(() => (away.value ? t('{name} · has not logged in to Zury yet', { name: P.value!.user.username }) : P.value!.user.username));
+const perEvent = computed(() => {
+  if (!P.value) return null;
+  const rows = (P.value.participated as any[]).map((c) => ({ c, m: mine(c.id) })).filter((r) => r.m.entries).sort((a, b) => b.m.entries - a.m.entries).slice(0, 10);
+  if (!rows.length) return null;
+  return { type: 'bar', horizontal: true, stacked: true, legend: true, height: Math.max(180, rows.length * 34 + 60), labels: rows.map((r) => r.c.title), series: [{ name: t('Accepted'), data: rows.map((r) => r.m.accepted) }, { name: t('Other entries'), data: rows.map((r) => Math.max(0, r.m.entries - r.m.accepted)) }], colors: ['green', 'primary'] };
+});
+const monthly = computed(() => {
+  const a = P.value && P.value.activity;
+  if (!a) return null;
+  const f = new Intl.DateTimeFormat(text.value.lang.locale || undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const withReviews = (a.reviews as number[]).some((n) => n > 0);
+  const withEntries = (a.entries as number[]).some((n) => n > 0);
+  if (!withReviews && !withEntries) return null;
+  return { type: 'bar', height: 240, legend: withReviews && withEntries, labels: (a.labels as string[]).map((l) => f.format(new Date(l))), series: [...(withEntries ? [{ name: t('Entries'), data: a.entries }] : []), ...(withReviews ? [{ name: t('Reviews'), data: a.reviews }] : [])], colors: [...(withEntries ? ['primary'] : []), ...(withReviews ? ['green'] : [])] };
+});
 const wikisOf = (r: any) => (r.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', r.wikis.length) : r.wikis[0] || '');
 </script>
 
@@ -135,7 +152,7 @@ const wikisOf = (r: any) => (r.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', r.
     </template>
     <template #default>
         <section id="prof-badges" class="mb-4">
-          <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-medal"></i></span><span class="z-dash-sep-t">{{ t('Badges') }}</span></div>
+          <SecHead icon="medal" :title="t('Badges')" />
           <div class="card z-badges">
             <div class="card-header">
               <span class="z-level" :title="t('{n} of {m} steps', { n: fmt(P.badges.steps), m: fmt(P.badges.all) })"><i class="ti ti-crown"></i>{{ t('Level {n}', { n: fmt(P.badges.level) }) }}</span>
@@ -151,13 +168,26 @@ const wikisOf = (r: any) => (r.wikis.length > 1 ? tn('{n} wiki', '{n} wikis', r.
           </div>
         </section>
         <section v-if="P.teams.length" id="prof-team" class="mb-4">
-          <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-users-group"></i></span><span class="z-dash-sep-t">{{ t('Team') }}</span></div>
+          <SecHead icon="users-group" :title="t('Team')" />
           <nav class="z-prof-teams" :aria-label="t('Team')">
             <RouterLink v-for="x in P.teams" :key="x.href" :to="x.href" :title="`${x.name} · ${t(x.role)}`"><span class="z-prof-team-av"><img v-if="x.logo" :src="x.logo" alt="" loading="lazy"><i v-else :class="`ti ti-${x.icon}`"></i></span><span class="min-w-0"><span class="z-prof-team-n">{{ x.name }}</span><small>{{ t(x.role) }}</small></span><i class="ti ti-chevron-right z-prof-team-go"></i></RouterLink>
           </nav>
         </section>
+        <section v-if="monthly || perEvent" id="prof-activity" class="mb-4">
+          <SecHead icon="chart-bar" :title="t('Activity')" />
+          <div class="row row-cards">
+            <div v-if="monthly" :class="perEvent ? 'col-xl-6' : 'col-12'"><div class="card h-100">
+              <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-month me-2"></i>{{ t('Each month') }}</h3></div>
+              <div class="card-body"><ZChart tools :spec="monthly" :label="t('Each month')" /></div>
+            </div></div>
+            <div v-if="perEvent" :class="monthly ? 'col-xl-6' : 'col-12'"><div class="card h-100">
+              <div class="card-header"><h3 class="card-title"><i class="ti ti-files me-2"></i>{{ t('Entries per event') }}</h3></div>
+              <div class="card-body"><ZChart tools :spec="perEvent" :label="t('Entries per event')" /></div>
+            </div></div>
+          </div>
+        </section>
         <section id="prof-events">
-          <div class="z-dash-sep"><span class="z-dash-sep-ic"><i class="ti ti-calendar-event"></i></span><span class="z-dash-sep-t">{{ t('Events') }}</span></div>
+          <SecHead icon="calendar-event" :title="t('Events')" />
           <div class="z-prof-chips" role="group" :aria-label="t('Events')">
             <RouterLink v-for="g in groups" :key="g.key" :class="['z-prof-chip', { 'is-on': g.key === pick!.key }]" :to="q({ show: g.key })" replace>{{ g.heading }}<b>{{ fmt(g.items.length) }}</b></RouterLink>
           </div>

@@ -97,3 +97,17 @@ export function setView(v: 'cards' | 'table') { document.cookie = `zury_view=${v
 export const orgHref = (name: string) => '/organizers/' + encodeURIComponent(String(name).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 120));
 export const userPath = (name: string) => '/users/' + encodeURIComponent(name).replace(/%20/g, '_');
 export const nameInPath = (name: string) => String(name || '').trim().replace(/ /g, '_').replace(/[%?#/&+\\]/g, (c) => encodeURIComponent(c));
+
+// The tabs of a series' and an edition's page, in the same row and style as an event's.
+type LevelTab = { key: string; icon: string; label: string; href: string; team?: string; divider?: boolean };
+const settingsTab = (base: string): LevelTab => ({ key: 'settings', icon: 'settings', label: 'Settings', href: `${base}/settings`, team: 'team', divider: true });
+export const seriesTabs = (slug: string, canRun: boolean): LevelTab[] => [
+  { key: 'editions', icon: 'calendar', label: 'Editions', href: `/${slug}` },
+  { key: 'statistics', icon: 'chart-bar', label: 'Statistics', href: `/${slug}/statistics` },
+  ...(canRun ? [settingsTab(`/${slug}`)] : []),
+];
+export const editionTabs = (base: string, canRun: boolean): LevelTab[] => [
+  { key: 'events', icon: 'calendar-event', label: 'Events', href: base },
+  { key: 'statistics', icon: 'chart-bar', label: 'Statistics', href: `${base}/statistics` },
+  ...(canRun ? [settingsTab(base)] : []),
+];

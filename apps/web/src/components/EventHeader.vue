@@ -2,30 +2,23 @@
      part, reviewing and running it, and its tabs What it shows is
      worked out by the API (/api/events/:id/head), so the event's settings stay on the server. -->
 <script setup lang="ts">
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { text, shell } from '@/lib/shell';
 import { useEventHead, type HeadModel } from '@/lib/eventHead';
 import RoundNow from '@/components/RoundNow.vue';
+import HeadTabs from '@/components/HeadTabs.vue';
+import SignArt from '@/components/SignArt.vue';
+import { defineAsyncComponent } from 'vue';
 import EventControls from '@/components/EventControls.vue';
+const ShareItems = defineAsyncComponent(() => import('@/components/ShareItems.vue'));
 
 const props = defineProps<{ event: Record<string, any>; active: string }>(); // eslint-disable-line @typescript-eslint/no-explicit-any
-const { head, activeKey } = useEventHead(() => props.event, () => props.active, async () => {
-  if (typeof document === 'undefined') return;
-  await nextTick();
-  centerTabs();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(centerTabs);
-});
+const { head, activeKey } = useEventHead(() => props.event, () => props.active);
+const artDone = computed(() => { const d = head.value && head.value.dates; if (!d || !d.start || !d.end) return null; const a = new Date(d.start).getTime(); const b = new Date(d.end).getTime(); return b > a ? (Date.now() - a) / (b - a) : null; });
 
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const missing = (h: HeadModel): number => (h.checks || []).filter((c) => !c.ok).length;
-const shared = ref('');
-async function shareEvent(title: string) {
-  const url = location.origin + (props.event.base || location.pathname);
-  const touch = matchMedia('(pointer: coarse)').matches;
-  if (touch && navigator.share) { try { await navigator.share({ title, url }); } catch {} return; }
-  try { await navigator.clipboard.writeText(url); shared.value = 'check'; } catch { shared.value = 'x'; }
-  setTimeout(() => { shared.value = ''; }, 1500);
-}
+const sharing = ref(false);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const fd = (d: unknown, tz?: string | null) => text.value.formatDate(d, tz as string);
 const fdt = (d: unknown, tz?: string | null) => text.value.formatDateTime(d, tz as string);
@@ -34,36 +27,6 @@ const syncAsk = (name: string) => t('This event is run on {name}. Open it there?
 const srcTip = (key: string, on: boolean) => `${t(key === 'feather' ? 'Feather' : 'Fountain')} · ${t(on ? 'Linked' : 'Unlinked')}`;
 const pillText = (p: NonNullable<HeadModel['pill']>) => (p.kind === 'starts' ? tn('Starts in {n} day', 'Starts in {n} days', p.n) : p.kind === 'left' ? tn('{n} day left', '{n} days left', p.n) : tn('Ended {n} day ago', 'Ended {n} days ago', p.n));
 
-const tabsNav = ref<HTMLElement | null>(null);
-const tabEdges = ref({ l: false, r: false });
-const rtl = () => !!tabsNav.value && getComputedStyle(tabsNav.value).direction === 'rtl';
-function edges() {
-  const nav = tabsNav.value;
-  if (!nav) return;
-  const max = nav.scrollWidth - nav.clientWidth;
-  const x = rtl() ? -nav.scrollLeft : nav.scrollLeft;
-  tabEdges.value = { l: max > 2 && x > 2, r: max > 2 && x < max - 2 };
-}
-const NUDGED = 'z-tabs-nudged';
-function nudge() {
-  const nav = tabsNav.value;
-  if (!nav || !tabEdges.value.r || window.innerWidth >= 768 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  try { if (localStorage.getItem(NUDGED)) return; localStorage.setItem(NUDGED, '1'); } catch { return; }
-  const step = (rtl() ? -1 : 1) * 36;
-  setTimeout(() => { nav.scrollBy({ left: step, behavior: 'smooth' }); setTimeout(() => nav.scrollBy({ left: -step, behavior: 'smooth' }), 550); }, 500);
-}
-function centerTabs() {
-  const nav = tabsNav.value;
-  if (!nav) return;
-  const on = nav.querySelector('a.active, a[aria-current="page"]');
-  if (!on || nav.scrollWidth <= nav.clientWidth) { edges(); return; }
-  const nr = nav.getBoundingClientRect();
-  const r = on.getBoundingClientRect();
-  nav.scrollLeft += (r.left - nr.left) - (nr.width - r.width) / 2;
-  edges();
-  nudge();
-}
-const slide = (dir: 'l' | 'r') => { const nav = tabsNav.value; if (nav) nav.scrollBy({ left: (dir === 'l' ? -1 : 1) * (rtl() ? -1 : 1) * nav.clientWidth * 0.7, behavior: 'smooth' }); };
 const now = ref(Date.now());
 let tick = 0;
 const clockText = (to: string) => {
@@ -71,26 +34,19 @@ const clockText = (to: string) => {
   const d = Math.floor(left / 86400); const pad = (n: number) => String(n).padStart(2, '0');
   return (d ? tn('{n} day', '{n} days', d) + ' ' : '') + text.value.digits(`${pad(Math.floor((left % 86400) / 3600))}:${pad(Math.floor((left % 3600) / 60))}:${pad(left % 60)}`);
 };
-onMounted(() => { window.addEventListener('resize', edges); tick = window.setInterval(() => { if (head.value && head.value.clock) now.value = Date.now(); }, 1000); });
-onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterval(tick); });
+onMounted(() => { tick = window.setInterval(() => { if (head.value && head.value.clock) now.value = Date.now(); }, 1000); });
+onBeforeUnmount(() => { clearInterval(tick); });
 </script>
 
 <template>
   <template v-if="head">
-    <header :class="`z-evhead d-print-none${' has-cover'}`" :style="`--z-proj: ${head.proj.color}`">
-      <div v-if="head.banner" class="z-evhead-cover" :style="`background-image: url('${head.banner}')`"></div>
-      <div v-else class="z-evhead-cover is-art" aria-hidden="true"></div>
+    <header :class="`z-evhead is-kind-event d-print-none${' has-cover'}`" :style="`--z-proj: ${head.proj.color}`">
+      <div :class="`z-evhead-cover${head.banner ? '' : ' is-art has-art'}`" :style="head.banner ? `background-image: url('${head.banner}')` : undefined"><div class="container-xl z-kind-row"><nav class="z-crumbs" :aria-label="t('Breadcrumb')"><a href="/events">{{ t('Events') }}</a><span class="z-crumb-sep" aria-hidden="true">/</span><template v-if="head.path.series"><a :href="head.path.series.href">{{ head.path.series.title }}</a><span class="z-crumb-sep" aria-hidden="true">/</span></template><template v-if="head.path.edition"><a :href="head.path.edition.href">{{ text.digits(head.path.edition.text) }}</a><span class="z-crumb-sep" aria-hidden="true">/</span></template><template v-if="head.path.event"><a :href="head.path.event.href">{{ head.path.event.title }}</a><span class="z-crumb-sep" aria-hidden="true">/</span></template><span class="z-kind-here is-event" aria-current="page"><i class="ti ti-calendar-event" aria-hidden="true"></i>{{ t('Event') }}</span></nav></div><SignArt v-if="!head.banner" kind="event" :art="head.art" :progress="artDone" /></div>
       <div class="container-xl">
         <div class="z-evhead-main">
           <span v-if="head.logo" class="z-evhead-logo" :style="`background-image: url('${head.logo}')`"></span>
           <span v-else class="z-evhead-logo is-proj" :title="`${head.proj.label} · ${t(head.typeName)}`" :style="`background-image: url('${head.proj.logo}')`"></span>
           <div class="z-evhead-text">
-            <nav class="z-evhead-path" :aria-label="t('Breadcrumb')">
-              <a href="/events"><i class="ti ti-calendar-event" aria-hidden="true"></i>{{ t('Events') }}</a>
-              <template v-if="head.path.series"><i class="ti ti-chevron-right" aria-hidden="true"></i><a :href="head.path.series.href">{{ head.path.series.title }}</a></template>
-              <template v-if="head.path.edition"><i class="ti ti-chevron-right" aria-hidden="true"></i><a :href="head.path.edition.href">{{ text.digits(head.path.edition.text) }}</a></template>
-              <template v-if="head.path.event"><i class="ti ti-chevron-right" aria-hidden="true"></i><a :href="head.path.event.href">{{ head.path.event.title }}</a></template>
-            </nav>
             <h1 class="z-evhead-title">{{ head.title }}<template v-if="head.scopeCode"> <span class="z-evhead-wiki">/{{ head.scopeCode }}</span></template></h1>
             <div class="z-evhead-meta">
               <span v-for="m in head.srcMarks" :key="m.key" :class="m.on ? `z-evsrc z-evsrc-${m.key}` : `z-evsrc z-evsrc-off z-evsrc-${m.key}`" :title="srcTip(m.key, m.on)" :aria-label="srcTip(m.key, m.on)"><span class="z-evsrc-i"><i v-if="m.key === 'feather'" class="ti ti-feather"></i><svg v-else class="z-nib" viewBox="0 0 24 24" aria-hidden="true"><path class="z-nib-cap" d="M14.2 2.6l7.2 7.2-3.1 3.1-7.2-7.2z" /><path class="z-nib-body" d="M10.4 6.4l7.2 7.2-4.4 5L2.6 21.4l2.8-10.6z" /><path class="z-nib-slit" d="M2.9 21.1l6.6-6.6" /><circle class="z-nib-hole" cx="10.6" cy="13.4" r="1.4" /></svg></span>{{ t(m.key === 'feather' ? 'Feather' : 'Fountain') }}</span>
@@ -159,7 +115,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
             <div class="dropdown">
               <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
               <div class="dropdown-menu dropdown-menu-end">
-                <button class="dropdown-item" type="button" @click.stop="shareEvent(head.title)"><i :class="`ti ti-${shared || 'share'} me-2`"></i>{{ shared === 'check' ? t('Link copied') : t('Share') }}</button>
+                <button class="dropdown-item" type="button" @click="sharing = true"><i class="ti ti-share me-2"></i>{{ t('Share') }}</button>
                 <div v-if="head.more.length" class="dropdown-divider"></div>
                 <template v-for="(m, i) in head.more" :key="i">
                   <div v-if="!m" class="dropdown-divider"></div>
@@ -178,14 +134,10 @@ onBeforeUnmount(() => { window.removeEventListener('resize', edges); clearInterv
             </div>
           </div>
         </div>
-        <div :class="`z-tabs-wrap${tabEdges.l ? ' has-l' : ''}${tabEdges.r ? ' has-r' : ''}`"><nav ref="tabsNav" class="z-evhead-tabs" :aria-label="t('Event')" @scroll.passive="edges">
-          <template v-for="tab in head.tabs" :key="tab.key + tab.href + tab.team">
-            <span v-if="tab.divider" class="z-tabs-divider" aria-hidden="true"></span>
-            <a :class="`${activeKey === tab.key ? 'active' : ''}${tab.team ? ' is-team' : ''}`" :href="tab.href" :title="t(tab.label)" :aria-current="activeKey === tab.key ? 'page' : undefined"><i :class="`ti ti-${tab.icon}`" aria-hidden="true"></i><span class="z-tab-label">{{ t(tab.label) }}</span></a>
-          </template>
-        </nav><button type="button" class="z-tabs-more is-l" tabindex="-1" aria-hidden="true" @click="slide('l')"><i class="ti ti-arrow-left"></i></button><button type="button" class="z-tabs-more is-r" tabindex="-1" aria-hidden="true" @click="slide('r')"><i class="ti ti-arrow-right"></i></button></div>
+        <HeadTabs :tabs="head.tabs" :active="activeKey" :label="t('Event')" />
       </div>
     </header>
+    <ShareItems v-if="sharing" :open="sharing" :title="head.title" :path="event.base || '/'" :event-id="event.contest.id" :scope="event.wikiScope && event.wikiScope.code" @close="sharing = false" />
     <EventControls v-if="head.controls" :controls="head.controls" :checks="head.checks" />
   </template>
 </template>

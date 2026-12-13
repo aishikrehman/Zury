@@ -1,5 +1,5 @@
 import { prisma } from '@zury/db';
-import { config } from '@zury/core';
+import { config, eventTypes } from '@zury/core';
 import type { EventContext } from '../../event';
 import { notFound, type Loose } from './common';
 import { eventStats, statsPrivacy } from './stats';
@@ -53,6 +53,7 @@ export async function statisticsModel(c: EventContext): Promise<Loose> {
   return {
     embed: contest.visibility !== 'private' && contest.status !== 'draft',
     wordCount: !!c.settings.wordCountEnabled,
+    guide: { ...(eventTypes.EVENT_TYPES[c.contest.type]?.guide || { rules: '', judging: '' }), reviewing: !!c.settings.juryReviewEnabled, entries: eventTypes.EVENT_TYPES[c.contest.type] ? eventTypes.takesEntries(c.contest.type) : true },
     compare,
     stats,
   };

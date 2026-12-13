@@ -11,10 +11,10 @@ export function setPushSender(fn: typeof pushSender) {
 const KEEP_DAYS = 90;
 
 export const MUTE_GROUPS: Record<string, string[]> = {
-  entries: ['entry.accepted', 'entry.rejected', 'appeal.resolved', 'certificate.ready', 'event.disqualified'],
-  review: ['review.assigned', 'review.late', 'review.handover', 'review.split', 'review.stale', 'appeal.created', 'entry.flagged', 'conflict.declared'],
+  entries: ['entry.accepted', 'entry.rejected', 'entry.needs_fix', 'appeal.resolved', 'certificate.ready', 'event.disqualified'],
+  review: ['review.assigned', 'review.late', 'review.handover', 'review.resubmitted', 'review.split', 'review.stale', 'appeal.created', 'entry.flagged', 'conflict.declared'],
   events: ['event.announcement', 'event.invite', 'edition.invite', 'role.given', 'settings.update', 'event.approval', 'event.awaiting'],
-  chat: ['chat.message'],
+  chat: ['chat.message', 'entry.discussion'],
 };
 export const MUTE_KEYS = Object.values(MUTE_GROUPS).flat();
 const keyOf = (kind: string, params: Record<string, unknown>) => (kind === 'entry.decided' ? (params.decision === 'rejected' ? 'entry.rejected' : 'entry.accepted') : kind);

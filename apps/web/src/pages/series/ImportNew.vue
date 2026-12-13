@@ -11,6 +11,7 @@ import { submitter } from '@/pages/admin/kit';
 import { toLogin } from '@/pages/home/signIn';
 import { t } from './srcKit';
 import CreateTabs from './parts/CreateTabs.vue';
+import SignArt from '@/components/SignArt.vue';
 
 const router = useRouter();
 const d = ref<any | null>(null);
@@ -72,6 +73,7 @@ const onSubmit = submitter(async (r) => {
       </div>
     </div>
   </div>
+  <SignArt kind="create" />
 </div>
 </div>
 </template>

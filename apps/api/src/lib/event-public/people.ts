@@ -6,6 +6,8 @@ import { json } from './common';
 import { entryUrl } from './front';
 import { SOURCES, sourcesFor, notesFor } from './peopleExtras';
 import { autoKind } from '../event-org/discipline';
+import { leaderboard, rankingFor, figureOf, type Row } from './leaderboard';
+import { publishedBoard } from './resultsCopy';
 
 const PER = 50;
 const SEC_ICON: Record<string, string> = { organizer: 'crown', jury: 'gavel', participant: 'users', viewer: 'eye', blocked: 'ban', none: 'user' };
@@ -32,8 +34,36 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   }
   const pg = await prisma.submission.groupBy({ by: ['participantId', 'status'], where: { contestId: c.contest.id, status: { not: 'withdrawn' }, ...(wiki ? { wiki } : {}) }, _count: { _all: true } });
   const hidden = eventContext.hiddenFor(c.permissions, c.contest, c.settings);
-  const progress: Record<number, { entries: number; accepted: number }> = {};
-  for (const g of pg) { const r = (progress[g.participantId] ||= { entries: 0, accepted: 0 }); r.entries += g._count._all; if (g.status === 'approved' && !hidden) r.accepted += g._count._all; }
+  const progress: Record<number, { entries: number; accepted: number; pending: number }> = {};
+  for (const g of pg) {
+    const r = (progress[g.participantId] ||= { entries: 0, accepted: 0, pending: 0 });
+    r.entries += g._count._all;
+    if (g.status === 'approved' && !hidden) r.accepted += g._count._all;
+    else if (!['approved', 'rejected', 'disqualified', 'invalid'].includes(g.status)) r.pending += g._count._all;
+  }
+  const boardOn = o.only === '' && rankingFor(c).visible;
+  const [live, pub] = boardOn ? await Promise.all([leaderboard({ contest: c.contest, settings: c.eventSettings, wiki }), publishedBoard(c.contest, c.settings, wiki || null).catch(() => null)]) : [[] as Row[], null];
+  const liveOf = new Map(live.map((r) => [r.participantId, r]));
+  const rankOf = new Map((pub || live).map((r) => [r.username, r]));
+  const figure = figureOf(c.contest.type);
+  const sort = boardOn && o.query.sort === 'points' ? 'points' : 'name';
+  const scoreOf = (u: Loose) => {
+    const r = rankOf.get(u.username);
+    const l = liveOf.get(u.id);
+    const pr = progress[u.id];
+    if (!r && !pr) return null;
+    const proof = l && l.proof;
+    return {
+      rank: r ? r.rank : null,
+      entries: pr ? pr.entries : r ? r.submitted ?? r.entries : 0,
+      accepted: proof ? proof.accepted : pr ? pr.accepted : 0,
+      pending: proof ? proof.pending : pr ? pr.pending : 0,
+      points: r ? r.points : 0,
+      words: r ? r.words : 0,
+      photos: r ? r.entries : 0,
+      ...(proof && { proofread: proof.proofread, validated: proof.validated, reverted: proof.reverted }),
+    };
+  };
   const importable = (pp.mode === 'onwiki' && !!pp.page) || (pp.mode === 'campaign' && !!(pp as Loose).event) || pp.mode === 'list';
   const canBlock = (c.wikiScope || c.eventWikis.length > 1 ? c.scope.global : c.permissions).has('manageParticipants');
   const members = (wiki ? allMembers.filter((m) => !m.wiki || m.wiki === wiki) : allMembers).filter((m) => staff || !(c.settings.anonymousParticipants && m.role === 'participant'));
@@ -55,7 +85,8 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const inList = (p: P) => (only === 'staff' ? p.roles.some((m) => m.role !== 'participant') : only === 'participants' ? (!p.roles.length || p.roles.some((m) => m.role === 'participant')) : true);
   const peopleClosed = ['completed', 'archived', 'cancelled'].includes(contest.status);
   const roleOpts = peopleClosed ? [] : roleOptions.filter(([key]) => (only === 'staff' ? key !== 'participant' : only === 'participants' ? key === 'participant' : true));
-  const rows = [...people.values()].filter(inList).sort((a, b) => rank(a) - rank(b) || a.user.username.localeCompare(b.user.username));
+  const placeOf = (p: P) => rankOf.get(p.user.username)?.rank ?? Number.MAX_SAFE_INTEGER;
+  const rows = [...people.values()].filter(inList).sort((a, b) => (sort === 'points' ? placeOf(a) - placeOf(b) : 0) || rank(a) - rank(b) || a.user.username.localeCompare(b.user.username));
   const qShow = typeof o.query.show === 'string' ? o.query.show : '';
   const show = ['blocked', ...roleOrder].includes(qShow) ? qShow : '';
   const matches = (p: P) => !show || (show === 'blocked' ? !!p.block : p.roles.some((m) => m.role === show));
@@ -90,7 +121,7 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   for (const p of pageRows) {
     const u = p.user;
     const sec = secOf(p);
-    if (sec !== lastSec) {
+    if (sort === 'name' && sec !== lastSec) {
       lastSec = sec;
       out.push({ section: sec, icon: SEC_ICON[sec] || 'user', label: sec === 'blocked' ? 'Blocked' : EVENT_ROLES[sec] ? EVENT_ROLES[sec].label : 'Others', n: secCount[sec] || 0 });
     }
@@ -111,7 +142,8 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
       via: team && p.roles.length ? via.get(u.id) || 'unknown' : '',
       note: team ? notes.get(u.id) || null : undefined,
       since: p.since,
-      progress: staffView ? null : progress[u.id] || { entries: 0, accepted: 0 },
+      progress: staffView ? null : progress[u.id] || { entries: 0, accepted: 0, pending: 0 },
+      score: boardOn ? scoreOf(u) : null,
       talk: entryUrl({ wiki: pw, title: 'User talk:' + u.username }),
       contribs: entryUrl({ wiki: pw, title: 'Special:Contributions/' + u.username }),
       chat: me && o.features.directMessages && u.id !== me.id ? `/chat/@${String(u.username).replace(/ /g, '_')}` : null,
@@ -130,7 +162,8 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
     team,
     sources: team ? Object.entries(SOURCES).map(([key, [label, icon, color]]) => ({ key, label, icon, color, n: rows.filter((p) => p.roles.length && via.get(p.user.id) === key).length })).filter((x) => x.n || x.key === qVia) : [],
     ids: team ? shown.map((p) => p.user.id) : [],
-    filter: { via: qVia, show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
+    board: boardOn ? { figure, sort } : null,
+    filter: { sort: boardOn ? sort : '', via: qVia, show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
     page: { no: pageNo, pages, per: PER, shown: shown.length },
     rows: out,
   };

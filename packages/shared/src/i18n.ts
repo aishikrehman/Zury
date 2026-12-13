@@ -36,6 +36,9 @@ const PATTERN_KEYS = [
   '{a} words were added during the event; at least {b} needed.',
   '{a} bytes were added during the event; at least {b} needed.',
   'The participant added {a}% of the new text; at least {b}% needed.',
+  'Has {a} references; at least {b} needed.',
+  '“{a}” is a redirect to “{b}”; redirects are not accepted.',
+  'The page was created by {a}; only its creator can submit it.',
 ];
 const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 const PATTERNS: [RegExp, string][] = PATTERN_KEYS.map((key) => [new RegExp('^' + key.split(/\{[a-d]\}/).map(escapeRe).join('(.+?)') + '$'), key]);

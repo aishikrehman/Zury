@@ -12,6 +12,8 @@ import { sayReply } from '@/components/event/orgPost';
 import SpotArt from '@/components/SpotArt.vue';
 import AccountHeader from './AccountHeader.vue';
 import { toLogin } from './signIn';
+import SignArt from '@/components/SignArt.vue';
+import SecHead from '@/components/SecHead.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -147,6 +149,8 @@ const certKind: Record<string, [string, string, string]> = { p: ['', 'award', 'P
 const certHref = (c: any) => (c.kind === 's' ? `${c.contest.path}/sessions/certificate` : `${c.contest.path}/certificate${(certKind[c.kind] || certKind.p)[0]}`);
 const daysLeft = (end: unknown) => (end ? Math.ceil((new Date(end as string).getTime() - Date.now()) / 86400000) : null);
 const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), nocat: t('No categories'), fewlinks: t('Few links to other articles'), lint: t('{n} markup errors'), edit: t('Edit') }));
+const artRings = computed(() => { const d = D.value as any; if (!d) return undefined; const cells = (d.streak && d.streak.cells) || []; return [d.myNumbers && d.myNumbers.rate != null ? d.myNumbers.rate / 100 : 0, cells.length ? cells.filter((x: any) => x.n > 0).length / cells.length : 0, d.streak && d.streak.best ? Math.min(1, d.streak.current / d.streak.best) : 0]; });
+const artBars = computed(() => { const cells = ((D.value as any)?.streak?.cells || []) as { n: number }[]; const out: number[] = []; for (let i = 0; i < cells.length; i += 7) out.push(cells.slice(i, i + 7).reduce((s, x) => s + x.n, 0)); return out.length ? out : undefined; });
 </script>
 
 <template>
@@ -162,6 +166,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
 </template>
 <template v-if="D" #default>
   <section class="z-hero mb-3" id="dash-top">
+    <SignArt kind="dashboard" :rings="artRings" :bars="artBars" />
     <div class="z-hero-text">
       <h1 class="z-hero-hello">{{ t('Welcome back, {name}', { name: shell.user?.username }) }}</h1>
       <div class="z-hero-acts">
@@ -170,45 +175,9 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
         <a class="btn" href="/events/active"><i class="ti ti-search me-1"></i>{{ t('Find an event') }}</a>
       </div>
     </div>
-    <svg class="z-hero-art" viewBox="0 0 480 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-      <path d="M40 170 C 110 120, 150 200, 230 150 S 360 70, 440 110" fill="none" stroke="#3366cc" stroke-opacity=".25" stroke-width="2" stroke-dasharray="4 7"/>
-      <g transform="translate(250 104)">
-        <circle r="66" fill="#3366cc" fill-opacity=".07" stroke="#3366cc" stroke-width="2.5"/>
-        <ellipse rx="28" ry="66" fill="none" stroke="#3366cc" stroke-opacity=".55" stroke-width="2"/>
-        <ellipse rx="54" ry="66" fill="none" stroke="#3366cc" stroke-opacity=".3" stroke-width="1.6"/>
-        <path d="M-66 0 H66 M-58 -32 H58 M-58 32 H58" stroke="#3366cc" stroke-opacity=".4" stroke-width="1.6"/>
-        <circle cx="-20" cy="-22" r="5" fill="#3366cc"/><circle cx="26" cy="14" r="5" fill="#339966"/><circle cx="-8" cy="38" r="4" fill="#3366cc"/>
-        <path d="M-20 -22 L26 14 L-8 38" fill="none" stroke="#3366cc" stroke-width="1.6" stroke-opacity=".7"/>
-      </g>
-      <g transform="translate(78 40) rotate(-6)">
-        <rect width="104" height="74" rx="12" fill="#fff" stroke="#3366cc" stroke-width="2"/>
-        <rect x="14" y="16" width="56" height="7" rx="3.5" fill="#3366cc" fill-opacity=".8"/>
-        <rect x="14" y="31" width="76" height="5" rx="2.5" fill="#3366cc" fill-opacity=".22"/>
-        <rect x="14" y="43" width="64" height="5" rx="2.5" fill="#3366cc" fill-opacity=".22"/>
-        <circle cx="88" cy="58" r="14" fill="#339966"/><path d="M81 58 l5 5 l9 -10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      </g>
-      <g transform="translate(52 128) rotate(4)">
-        <rect width="92" height="64" rx="10" fill="#fff" stroke="#3366cc" stroke-width="2"/>
-        <path d="M10 54 L34 30 L50 44 L62 34 L82 54 Z" fill="#3366cc" fill-opacity=".18" stroke="#3366cc" stroke-width="1.6" stroke-linejoin="round"/>
-        <circle cx="68" cy="18" r="7" fill="#3366cc" fill-opacity=".85"/>
-      </g>
-      <g transform="translate(376 26)">
-        <path d="M14 4 H50 V24 a18 18 0 0 1 -36 0 Z" fill="#3366cc" fill-opacity=".9" stroke="#3366cc" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M14 10 H4 a10 10 0 0 0 10 14 M50 10 H60 a10 10 0 0 1 -10 14" fill="none" stroke="#3366cc" stroke-width="2"/>
-        <rect x="26" y="42" width="12" height="10" fill="#3366cc"/><rect x="18" y="52" width="28" height="7" rx="3" fill="#3366cc"/>
-      </g>
-      <g transform="translate(360 128)">
-        <rect width="96" height="70" rx="12" fill="#fff" stroke="#3366cc" stroke-width="2"/>
-        <rect x="16" y="38" width="12" height="20" rx="3" fill="#3366cc" fill-opacity=".35"/>
-        <rect x="34" y="26" width="12" height="32" rx="3" fill="#3366cc" fill-opacity=".6"/>
-        <rect x="52" y="16" width="12" height="42" rx="3" fill="#3366cc"/>
-        <rect x="70" y="30" width="12" height="28" rx="3" fill="#339966"/>
-      </g>
-      <g fill="#3366cc"><path d="M330 30 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 Z" fill-opacity=".7"/><circle cx="196" cy="24" r="3" fill-opacity=".5"/><circle cx="460" cy="96" r="3" fill-opacity=".5"/><circle cx="168" cy="196" r="4" fill="#339966" fill-opacity=".6"/></g>
-    </svg>
   </section>
 
-  <div class="z-dash-sep" id="dash-progress"><span class="z-dash-sep-ic"><i class="ti ti-chart-line"></i></span><span class="z-dash-sep-t">{{ t('My progress') }}</span></div>
+  <SecHead id="dash-progress" icon="chart-line" :title="t('My progress')" />
   <div v-if="D.mine.total" class="row row-cards mb-3 z-mine-stats">
     <div v-for="[label, value, icon, color, s] in mineCards" :key="label" class="col-6 col-sm-4">
       <a class="card card-sm card-link text-reset" :href="s ? qs({ status: s }) : qs({ status: null })" @click.prevent="goQs(s ? qs({ status: s }) : qs({ status: null }))"><div class="card-body d-flex align-items-center">
@@ -271,7 +240,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
     </div>
   </div>
 
-  <div class="z-dash-sep" id="dash-todo"><span class="z-dash-sep-ic"><i class="ti ti-checklist"></i></span><span class="z-dash-sep-t">{{ t('Things to do') }}</span></div>
+  <SecHead id="dash-todo" icon="checklist" :title="t('Things to do')" />
   <div class="z-dash-todos">
       <div v-if="D.appealable.length" class="card mb-3">
         <div class="card-header"><h3 class="card-title"><i class="ti ti-message-reply me-2 text-orange"></i>{{ t('Your turn') }}</h3><span class="badge bg-orange-lt ms-auto">{{ fmt(D.appealable.length) }}</span></div>
@@ -417,7 +386,7 @@ const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), noca
       </div>
   </div>
   <section v-if="D.certificates.length" class="z-certs" id="dash-certs">
-    <div class="z-certs-head"><i class="ti ti-certificate text-yellow"></i><h3 class="m-0">{{ t('Certificates') }}</h3><span class="badge bg-yellow-lt">{{ fmt(D.certificates.length) }}</span></div>
+    <SecHead icon="certificate" :title="t('Certificates')" :count="D.certificates.length" />
     <div class="z-certs-grid">
       <a v-for="(c, i) in D.certificates" :key="i" class="card card-link z-cert" :href="certHref(c)" target="_blank" rel="noopener">
         <span :class="`z-cert-ic is-${c.kind}`" :title="t((certKind[c.kind] || certKind.p)[2])"><i :class="`ti ti-${(certKind[c.kind] || certKind.p)[1]}`"></i></span>

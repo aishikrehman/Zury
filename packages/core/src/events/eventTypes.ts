@@ -60,6 +60,12 @@ export const EVENT_TYPES: Record<string, EventTypeDef> = {
       { key: 'minWordCount', label: 'Minimum word count', type: 'int', min: 0, max: 100000, default: 300 },
       { key: 'minBytes', label: 'Minimum article size (bytes)', type: 'int', min: 0, max: 10000000, default: 3000 },
       { key: 'createdDuringEventOnly', label: 'Only articles created during the event', type: 'bool', default: true },
+      { key: 'createdFrom', label: 'Created from', type: 'string', maxLength: 16, default: '', help: 'Leave blank to use the event start.' },
+      { key: 'createdUntil', label: 'Created until', type: 'string', maxLength: 16, default: '', help: 'Leave blank to use the event end.' },
+      { key: 'minRefs', label: 'Minimum references', type: 'int', min: 0, max: 10000, default: 0 },
+      { key: 'noDisambig', label: 'No disambiguation pages', type: 'bool', default: false },
+      { key: 'rejectRedirects', label: 'Reject redirects (else the page they lead to is taken)', type: 'bool', default: false },
+      { key: 'mustBeCreator', label: 'Only the page creator can submit it', type: 'bool', default: false },
       { key: 'allowExpansions', label: 'Also accept substantial expansions of existing articles', type: 'bool', default: false },
       { key: 'minAddedWords', label: 'Words added at least (improvements)', type: 'int', min: 0, max: 100000, default: 0, help: 'Blank or 0: the same as for a new article.' },
       { key: 'minAddedBytes', label: 'Bytes added at least (improvements)', type: 'int', min: 0, max: 10000000, default: 0, help: 'Blank or 0: the same as for a new article.' },
@@ -242,7 +248,7 @@ for (const [type, guide] of Object.entries(GUIDES)) EVENT_TYPES[type].guide = gu
 const WARN_ONLY: Record<string, Record<string, string>> = {
   photo: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date', licence: 'Licence', ownWork: 'Own work', duplicate: 'Same photo twice', team: 'Jury or organizer' },
   photowalk: { resolution: 'Resolution', category: 'Category', uploadDate: 'Upload date' },
-  writing: { size: 'Size', words: 'Word count', created: 'Created during the event', namespace: 'Namespace', eligible: 'Eligible list', language: 'Language section', sections: 'Required sections' },
+  writing: { size: 'Size', words: 'Word count', created: 'Created during the event', namespace: 'Namespace', eligible: 'Eligible list', language: 'Language section', sections: 'Required sections', refs: 'References', disambig: 'Disambiguation page', redirect: 'Redirect', creator: 'Page creator' },
   data: { properties: 'Required properties', statements: 'Number of statements', language: 'Language', senses: 'Senses', forms: 'Forms', created: 'Created during the event' },
   proofread: { level: 'Proofreading level', book: 'Book', edited: 'Changed during the event' },
   glam: { category: 'Batch category', license: 'Licence', uploadDate: 'Upload date' },
@@ -262,6 +268,13 @@ for (const [type, choices] of Object.entries(WARN_ONLY)) {
 }
 
 export const takesEntries = (type: string): boolean => EVENT_TYPES[type].entries !== false;
+export type ReviewKind = 'proofread' | 'media' | 'data' | 'text';
+export function reviewKind(type: string): ReviewKind {
+  if (type === 'proofread') return 'proofread';
+  if (['photo', 'photowalk', 'audio'].includes(type)) return 'media';
+  if (type === 'data') return 'data';
+  return 'text';
+}
 
 export function typeDefaults(type: string): Loose {
   return Object.fromEntries(EVENT_TYPES[type].fields.map((f) => [f.key, f.default]));

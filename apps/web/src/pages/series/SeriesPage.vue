@@ -9,7 +9,6 @@ import { submitter, inPlaceLinks } from '@/pages/admin/kit';
 import { initPickers } from '@/components/event/orgFormScripts';
 import { t, tn, fmt, fd, digits, CONTEST_TYPES, statusOf, badgeOf, srcKinds, evSync, evSrcBadge, lfEv, lfEvFields, asTable } from './srcKit';
 import { srcChip } from './behave';
-import LevelHeader from './parts/LevelHeader.vue';
 import InlineEdit from './parts/InlineEdit.vue';
 import TeamStrip from './parts/TeamStrip.vue';
 import PrizeList from './parts/PrizeList.vue';
@@ -27,11 +26,6 @@ const root = ref<HTMLElement | null>(null);
 
 const sr = computed(() => props.v.series);
 const base = computed(() => `/${sr.value.slug}`);
-const tabs = computed<[string, string, string, string?][]>(() => [
-  ['overview', 'layout-dashboard', t('Overview')],
-  ['statistics', 'chart-bar', t('Statistics'), `/${sr.value.slug}/statistics`],
-  ...(props.v.canRun ? [['settings', 'settings', t('Settings')] as [string, string, string]] : []),
-]);
 const summary = computed<any[]>(() => props.v.summary || []);
 const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];
 const directEvents = computed<any[]>(() => props.v.directEvents || []);
@@ -46,7 +40,7 @@ const DAY = 86400000;
 const dayLeft = (d: unknown) => Math.ceil((new Date(d as string).getTime() - Date.now()) / DAY);
 const span = (e: any) => [e.startDate, e.endDate].filter(Boolean).map((d) => fd(d)).join(' – ');
 const allEvents = computed(() => directEvents.value.length + summary.value.reduce((n, e) => n + (e.events || []).length, 0));
-const others = computed(() => summary.value.filter((e) => !featured.value || e.id !== featured.value.id));
+const others = summary;
 const headStatus = computed(() => (['archived', 'draft', 'paused'].includes(sr.value.status) ? sr.value.status : ''));
 const wikiName = (db: string) => (props.v.wikiNames && props.v.wikiNames[db]) || db;
 const toStart = computed(() => (featured.value && featured.value.startDate ? dayLeft(featured.value.startDate) : null));
@@ -65,7 +59,7 @@ const edRows = computed(() => others.value.map((e) => {
   const sd = e.startDate || ev0.startDate; const ed = e.endDate || ev0.endDate;
   const own = (e.events || []).find((ev: any) => (ev.wikis || []).some((w: any) => String(w.wiki || '').replace(/_/g, '-') === text.value.lang.code + 'wiki'));
   return {
-    e, sd, ed, nW: new Set((e.wikis || []).map((w: any) => w.wiki)).size, kinds: kindsOfEd(e).join(' ') || 'zury', st: statusOf(e.status), badge: badgeOf(e.status),
+    e, sd, ed, nW: new Set((e.wikis || []).map((w: any) => w.wiki)).size, kinds: kindsOfEd(e).join(' ') || 'zury', st: statusOf(e.status), badge: badgeOf(e.status), pct: spanPct(sd, ed),
     ownTitle: own && own.title !== e.title ? own.title : '', lf: lfEv({ title: e.title, startDate: sd, status: e.status, wikis: e.wikis, type: ev0.type || '' }, wikiName),
   };
 }));
@@ -83,66 +77,21 @@ const onSubmit = submitter(async (r) => {
 });
 const onClick = (e: MouseEvent) => { srcChip(e); inPlaceLinks(router, [base.value, `/series/${sr.value.slug}`])(e); };
 onMounted(() => { if (root.value) initPickers(root.value); });
+function spanPct(a: unknown, b: unknown): number | null {
+  const s = a ? Date.parse(String(a)) : NaN, e = b ? Date.parse(String(b)) : NaN, now = Date.now();
+  if (!(e > s) || now < s || now > e) return null;
+  return (now - s) / (e - s);
+}
 </script>
 
 <template>
 <div ref="root" @submit="onSubmit" @click="onClick">
-<LevelHeader :crumbs="[[t('Events'), '/events']]" :heading="sr.title" :logo="sr.logoUrl || ''" logo-icon="stack-3" :status="headStatus" :base="base" :tab="v.tab" :tabs="tabs">
-  <span><i class="ti ti-calendar"></i>{{ tn('{n} edition', '{n} editions', summary.length) }}</span><span v-if="allEvents"><i class="ti ti-calendar-event"></i>{{ tn('{n} event', '{n} events', allEvents) }}</span><span v-if="sr.visibility !== 'public'"><i class="ti ti-eye-off"></i>{{ t(sr.visibility === 'private' ? 'Members only' : 'Link only') }}</span>
-</LevelHeader>
 <div class="page-body">
   <div class="container-xl">
 
-    <template v-if="v.tab === 'overview'">
-      <div v-if="sr.bannerUrl" class="card mb-3 overflow-hidden"><img :src="sr.bannerUrl" alt="" class="w-100" style="max-height:220px;object-fit:cover"></div>
-      <div class="d-flex gap-3 align-items-start mb-3">
-        <div class="min-w-0 flex-fill">
-          <p v-if="sr.shortDescription" class="lead mb-1">{{ sr.shortDescription }}</p>
-          <InlineEdit v-if="v.canRun" :action="`/series/${sr.slug}/update`" name="description" :value="sr.description" :label="t('Description')" multiline :maxlength="2000" :hidden="{ title: sr.title, back: 'overview' }" view-tag="p" view-class="text-secondary m-0" :empty-text="t('Add a description')" />
-          <p v-else-if="sr.description" class="text-secondary m-0" style="white-space: pre-line">{{ sr.description }}</p>
-        </div>
-      </div>
-      <TeamStrip :team="v.team || []" :groups="sr.orgs" />
-      <div v-if="sr.prizesList.length" class="mb-3"><PrizeList :groups="[{ label: sr.title, icon: 'stack-2', prizes: sr.prizesList }]" /></div>
-      <div class="row row-cards mb-3">
-        <div v-if="featured" :class="`col-lg-${hasInfo ? 8 : 12}`">
-          <div class="card h-100 z-current">
-            <div class="card-body">
-              <div class="z-current-top">
-                <span class="text-secondary small"><i class="ti ti-star me-1"></i>{{ featured.featured ? t('Featured edition') : t('Current edition') }}</span>
-                <span :class="`badge bg-${badgeOf(featured.status)}-lt ms-auto`">{{ t(statusOf(featured.status).label) }}</span>
-              </div>
-              <a class="z-current-name" :href="edHref(featured)">{{ featured.title || edName(featured) }}</a>
-              <div class="z-current-when">
-                <span v-if="span(featured)"><i class="ti ti-calendar"></i>{{ span(featured) }}</span>
-                <span v-if="toStart != null && toStart > 0"><i class="ti ti-hourglass-high"></i>{{ tn('Starts in {n} day', 'Starts in {n} days', toStart) }}</span>
-                <span v-else-if="toEnd != null && toEnd >= 0 && live(featured.status)" class="text-green"><i class="ti ti-hourglass-low"></i>{{ toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', toEnd) }}</span>
-              </div>
-              <div class="z-current-figs">
-                <div><b>{{ fmt(featured.participants) }}</b><span>{{ t('Participants') }}</span></div>
-                <div><b>{{ fmt(featured.entries) }}</b><span>{{ t('Entries') }}</span></div>
-                <div><b class="text-green">{{ fmt(featured.approved) }}</b><span>{{ t('Approved') }}</span></div>
-                <div v-if="featured.approvedWords"><b>{{ fmt(featured.approvedWords) }}</b><span>{{ t('Words accepted') }}</span></div>
-                <template v-if="featured.contributions"><div v-for="[k, label] in CONTRIB" :key="k"><b>{{ fmt(featured.contributions[k]) }}</b><span>{{ t(label) }}</span></div></template>
-              </div>
-              <div class="d-flex flex-wrap gap-2 mt-3">
-                <a class="btn btn-primary" :href="edHref(featured)">{{ live(featured.status) ? t('Take part') : t('Open') }} <i class="ti ti-arrow-right ms-1"></i></a>
-                <a v-if="v.canRun && v.latest" class="btn" :href="`/series/${sr.slug}/new-edition?method=copy&from=${encodeURIComponent(v.latest.slug)}`"><i class="ti ti-copy me-1"></i>{{ t('Prepare the next edition') }}</a>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-if="hasInfo" class="col-lg-4">
-          <div class="card h-100"><div class="card-body small">
-            <div v-if="sr.defaultLanguage || langs.length" class="mb-2"><i class="ti ti-language me-1"></i>{{ [sr.defaultLanguage, ...langs.filter((l) => l !== sr.defaultLanguage)].filter(Boolean).join(', ') }}</div>
-            <div v-if="communities.length" class="mb-2"><i class="ti ti-users-group me-1"></i>{{ communities.join(' · ') }}</div>
-            <div v-for="l in links" :key="l.url"><a :href="l.url" target="_blank" rel="noopener"><i class="ti ti-external-link me-1"></i>{{ l.label }}</a></div>
-          </div></div>
-        </div>
-      </div>
-
-      <section v-if="others.length || !summary.length" class="mb-3">
-        <h2 class="z-ev-section-head z-sr-head"><span class="z-ev-ico"><i class="ti ti-calendar"></i></span><span class="z-ev-ht"><span class="z-ev-title">{{ t(v.current ? 'Other editions' : 'Editions') }}<span v-if="others.length" class="z-ev-count">{{ fmt(others.length) }}</span></span></span><span class="z-ev-rule"></span></h2>
+    <template v-if="v.tab === 'editions'">
+      <section class="mb-3">
+        <h2 class="z-ev-section-head z-sr-head"><span class="z-ev-ico"><i class="ti ti-calendar"></i></span><span class="z-ev-ht"><span class="z-ev-title">{{ t('Editions') }}<span v-if="others.length" class="z-ev-count">{{ fmt(others.length) }}</span></span></span><span class="z-ev-rule"></span></h2>
         <nav v-if="showChips" class="z-msg-chips z-src-chips mb-3" :aria-label="t('Source')" data-src-filter="#sr-eds, #sr-evs"><template v-for="([k, ic, label], i) in SRC" :key="k"><button v-if="k === 'all' || srcN(k)" type="button" :class="i ? '' : 'is-on'" :data-src-k="k"><span style="display: contents" v-html="ic"></span>{{ t(label) }}<b>{{ fmt(srcN(k)) }}</b></button></template></nav>
         <ListFilter v-if="others.length" target="#sr-eds" views :fields="[]" :sorts="SORTS" @view="(x) => (table = x === 'table')" />
         <div v-if="!summary.length" class="text-secondary">{{ t('No editions yet') }}</div>
@@ -172,40 +121,29 @@ onMounted(() => { if (root.value) initPickers(root.value); });
         </table></div></div>
         <div v-else-if="others.length" class="z-ed-tiles" id="sr-eds">
           <a v-for="x in edRows" :key="x.e.id" :class="`z-ed-tile is-${x.badge}`" :href="edHref(x.e)" :data-src="x.kinds" v-bind="x.lf">
-            <span class="z-ed-tile-dot" :title="t(x.st.label)"></span>
-            <b class="z-ed-tile-name">{{ edName(x.e) }}</b>
+            <span class="z-ed-tile-head"><b class="z-ed-tile-name">{{ edName(x.e) }}</b><span class="z-ed-tile-state"><i></i>{{ t(x.st.label) }}</span></span>
             <span v-if="x.ownTitle" class="z-ed-tile-own" :title="x.ownTitle">{{ x.ownTitle }}</span>
             <span class="z-ed-tile-title" :title="x.e.title">{{ x.e.title }}</span>
             <span v-if="x.sd" class="z-ed-tile-when"><i class="ti ti-calendar"></i>{{ sh(x.sd) }}{{ x.ed ? ' – ' + sh(x.ed) : '' }}</span>
+            <span v-if="x.pct != null" class="z-ed-tile-bar" :title="digits(Math.round(x.pct * 100) + '%')"><i :style="{ width: (x.pct * 100).toFixed(1) + '%' }"></i></span>
             <span class="z-ed-tile-figs">
-              <span :title="t('Events')"><i class="ti ti-calendar-event"></i>{{ fmt(x.e.events.length) }}</span>
-              <span v-if="x.nW > 1" :title="t('Wikis')"><i class="ti ti-world"></i>{{ fmt(x.nW) }}</span>
-              <span :title="t('Participants')"><i class="ti ti-users"></i>{{ fmt(x.e.participants || 0) }}</span>
-              <span :title="t('Entries')"><i class="ti ti-files"></i>{{ fmt(x.e.entries || 0) }}</span>
-              <span :title="t('Accepted')" class="text-green"><i class="ti ti-circle-check"></i>{{ fmt(x.e.approved || 0) }}</span>
+              <span><b>{{ fmt(x.e.events.length) }}</b><small><i class="ti ti-calendar-event"></i>{{ t('Events') }}</small></span>
+              <span v-if="x.nW > 1"><b>{{ fmt(x.nW) }}</b><small><i class="ti ti-world"></i>{{ t('Wikis') }}</small></span>
+              <span><b>{{ fmt(x.e.participants || 0) }}</b><small><i class="ti ti-users"></i>{{ t('Participants') }}</small></span>
+              <span><b>{{ fmt(x.e.entries || 0) }}</b><small><i class="ti ti-files"></i>{{ t('Entries') }}</small></span>
+              <span class="is-ok"><b>{{ fmt(x.e.approved || 0) }}</b><small><i class="ti ti-circle-check"></i>{{ t('Accepted') }}</small></span>
             </span>
           </a>
         </div>
       </section>
 
       <template v-if="v.canRun">
-        <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
-          <a v-if="summary.length" class="btn" :href="`/series/${sr.slug}/new-edition?method=copy`" :title="t('Copy an earlier edition')" :aria-label="t('Copy an earlier edition')"><i class="ti ti-copy"></i></a>
-          <a class="btn" :href="`/series/${sr.slug}/new-edition`"><i class="ti ti-calendar-plus me-1"></i>{{ t('New edition') }}</a>
-          <div class="dropdown">
-            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus me-1"></i>{{ t('Add event') }}</button>
-            <div class="dropdown-menu dropdown-menu-end">
-              <a class="dropdown-item" :href="`/create/event?series=${sr.slug}`"><i class="ti ti-file-plus me-2"></i>{{ t('New event') }}</a>
-              <button v-if="directEvents.length" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-clone"><i class="ti ti-copy me-2"></i>{{ t('Clone an event') }}</button>
-              <button class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-track"><i class="ti ti-radar me-2"></i>{{ t('Track') }}<span class="badge bg-azure-lt ms-2">beta</span></button>
-            </div>
-          </div>
-        </div>
-        <div v-if="directEvents.length" class="collapse mb-3" id="add-clone"><div class="z-clone-pick">
+        
+<div v-if="directEvents.length" class="collapse mb-3" id="add-clone"><div class="z-clone-pick">
           <div class="z-src2-head"><span class="z-src2-ic is-track"><i class="ti ti-copy"></i></span><div class="min-w-0"><b>{{ t('Clone an event') }}</b><small>{{ t('settings, dates and team; give it its own name and wiki.') }}</small></div></div>
           <ul class="z-src2-list"><li v-for="e in directEvents" :key="e.id"><a class="text-truncate" :href="`${e.path}/clone`"><i class="ti ti-copy me-1"></i>{{ e.title }}</a></li></ul>
         </div></div>
-        <LevelSources :umbrellas="[]" :events="directEvents" :trackers="v.levelTrackers || []" :track-action="`/series/${sr.slug}/track`" :can-run="v.canRun" :importable="false" />
+        <div id="lvl-sources" class="collapse"><LevelSources :umbrellas="[]" :events="directEvents" :trackers="v.levelTrackers || []" :track-action="`/series/${sr.slug}/track`" :can-run="v.canRun" :importable="false" /></div>
       </template>
       <template v-if="directEvents.length">
         <ListFilter v-if="directEvents.length > 3" target="#sr-evs" :fields="evFields" :sorts="SORTS" />

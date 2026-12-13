@@ -75,7 +75,7 @@ const cols = ['ePD', 'aPD', 'wPD'];
       <div v-if="bW && bW.m.wPD" class="z-an-tile"><i class="ti ti-align-justified"></i><div><b>{{ edLabel(bW.e) }}</b><span>{{ t('Most words per day') }}</span><small>{{ f1(bW.m.wPD) }}</small></div></div>
       <div v-if="bR" class="z-an-tile"><i class="ti ti-circle-check"></i><div><b>{{ edLabel(bR.e) }}</b><span>{{ t('Highest acceptance') }}</span><small>{{ pc(bR.m.rate) }}</small></div></div>
     </div>
-    <div class="mt-3"><ZChart :spec="spec" :label="t('Editions side by side, per day')" /></div>
+    <div class="mt-3"><ZChart tools :spec="spec" :label="t('Editions side by side, per day')" /></div>
   </div>
   <div class="table-responsive"><table class="table table-vcenter card-table z-an-table">
     <thead><tr><th>{{ t('Edition') }}</th><th class="text-end">{{ t('Days') }}</th><th class="text-end">{{ t('Participants') }}</th><th class="text-end">{{ t('Entries per day') }}</th><th class="text-end">{{ t('Accepted per day') }}</th><th class="text-end">{{ t('Words per day') }}</th><th class="text-end">{{ t('Acceptance rate') }}</th><th class="text-end">{{ t('Words per participant') }}</th></tr></thead>

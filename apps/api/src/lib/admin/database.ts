@@ -56,7 +56,7 @@ const ORDER = [
   'Review', 'Appeal', 'ReviewAssignment', 'Contribution', 'AuditLog', 'RolePermissionChange', 'SeriesSlug',
   'RoundReview', 'ScopeRole', 'LevelSetting', 'Notification', 'ChatMessage', 'ChatRead', 'SiteSetting',
   'Tracker', 'ReviewConflict', 'TalkJob', 'CertificateTemplate', 'CertificateIssue', 'Organizer',
-  'OrganizerMember', 'Fave',
+  'OrganizerMember', 'Fave', 'MedalPost', 'ChatReaction',
 ];
 const PAGE = 2000;
 const json = (v: unknown) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? Number(x) : x));
@@ -79,10 +79,10 @@ async function* rowsOf(model: string): AsyncGenerator<Loose[]> {
   }
 }
 
-export async function backup(actorId: number, version: string): Promise<string> {
+export async function backup(actorId: number | null, version: string, kind: 'manual' | 'auto' = 'manual'): Promise<string> {
   fs.mkdirSync(DIR, { recursive: true });
   const createdAt = new Date().toISOString();
-  const file = path.join(DIR, `zury-${createdAt.replace(/[:.]/g, '-')}-manual.json.gz`);
+  const file = path.join(DIR, `zury-${createdAt.replace(/[:.]/g, '-')}-${kind}.json.gz`);
   const part = file + '.part';
   const gz = zlib.createGzip();
   const out = fs.createWriteStream(part);
@@ -106,6 +106,30 @@ export async function backup(actorId: number, version: string): Promise<string> 
     fs.rmSync(part, { force: true });
     throw err;
   }
+  if (kind === 'auto') return file;
   await audit.record({ actorId, action: 'site.backup', entityType: 'Site', entityId: 'database', details: { file: path.basename(file) } });
   return file;
+}
+
+const AUTO_KEEP = 24;
+const HOUR = 3600_000;
+const autoFiles = () => (fs.existsSync(DIR) ? fs.readdirSync(DIR).filter((f) => /^zury-.*-auto\.json\.gz$/.test(f)).sort() : []);
+
+export function lastAutoBackup(): Date | null {
+  const last = autoFiles().pop();
+  return last ? fs.statSync(path.join(DIR, last)).mtime : null;
+}
+
+export async function autoBackup(version: string): Promise<void> {
+  const last = lastAutoBackup();
+  if (last && Date.now() - last.getTime() < HOUR - 5 * 60_000) return;
+  await backup(null, version, 'auto');
+  const all = autoFiles();
+  for (const f of all.slice(0, Math.max(0, all.length - AUTO_KEEP))) fs.rmSync(path.join(DIR, f), { force: true });
+}
+
+export function startAutoBackups(version: () => Promise<string>): void {
+  const run = () => version().then(autoBackup).catch((err) => console.error('Hourly backup failed:', (err as Error).message));
+  setTimeout(run, 5 * 60_000).unref();
+  setInterval(run, HOUR).unref();
 }

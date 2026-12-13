@@ -31,14 +31,16 @@ watch(() => (props.only === 'staff' ? '' : route.fullPath), load, { immediate: t
 
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '');
 watch(() => route.query.q, (v) => { if (document.activeElement?.id !== `${tid}-q`) q.value = typeof v === 'string' ? v : ''; });
-function go(next: { show?: string; via?: string; q?: string; page?: number }) {
+function go(next: { show?: string; via?: string; q?: string; page?: number; sort?: string }) {
   const show = next.show ?? (d.value ? d.value.filter.show : '');
+  const sort = next.sort ?? (d.value ? d.value.filter.sort || '' : '');
   const via = next.via ?? (d.value ? d.value.filter.via || '' : '');
   const qq = (next.q ?? q.value).trim();
   const query: Record<string, string> = {};
   if (show) query.show = show;
   if (via) query.via = via;
   if (qq) query.q = qq;
+  if (sort === 'points') query.sort = sort;
   if (next.page && next.page > 1) query.page = String(next.page);
   if (props.only === 'staff') return `${base.value}/participants${Object.keys(query).length ? '?' + new URLSearchParams(query) : ''}`;
   return { path: route.path, query };
@@ -49,6 +51,28 @@ function searchNow() { clearTimeout(timer); void router.replace(go({ q: q.value 
 const pageHref = (n: number) => router.resolve(go({ page: n }) as any).fullPath;
 const filtered = computed(() => !!(d.value && (d.value.filter.show || d.value.filter.via || d.value.filter.q)));
 
+const EXTRA: Record<string, [string, string][]> = { words: [['words', 'Words']], proofread: [['proofread', 'Proofread'], ['validated', 'Validated'], ['reverted', 'Reverted']], photos: [['photos', 'Photos']], entries: [] };
+const extras = computed<[string, string][]>(() => (d.value && d.value.board ? EXTRA[d.value.board.figure] || [] : []));
+const cols = computed(() => {
+  const x = d.value;
+  if (!x) return 5;
+  return (bulkOn.value ? 1 : 0) + 3 + (x.staffView || !x.board ? 2 : 0) + (x.board ? 5 + extras.value.length : 0);
+});
+const byPoints = computed(() => !!(d.value && d.value.board && d.value.board.sort === 'points'));
+const medal = (p: any) => (byPoints.value && p.score && p.score.rank >= 1 && p.score.rank <= 3 ? `is-${p.score.rank}` : '');
+const profile = (p: any) => `/users/${encodeURIComponent(p.user.username).replace(/%20/g, '_')}`;
+function figs(p: any): { k: string; label: string; n: number; href?: string }[] {
+  const s = d.value && d.value.board ? p.score || {} : p.progress;
+  if (!s || (!p.roles.some((m: any) => m.role === 'participant') && !(p.score && (p.score.rank || p.score.entries)))) return [];
+  const out: { k: string; label: string; n: number; href?: string }[] = [{ k: 'ent', label: 'Entries', n: s.entries || 0, href: `${base.value}/submissions?view=list&participant=${p.user.id}` }, { k: 'acc', label: 'Accepted', n: s.accepted || 0 }];
+  if (d.value.board) {
+    const x = extras.value.find(([k]) => k !== 'photos');
+    if (x) out.push({ k: x[0], label: x[1], n: s[x[0]] || 0 });
+    out.push({ k: 'pts', label: 'Points', n: s.points || 0 });
+  }
+  return out;
+}
+const resetTo = computed(() => ({ path: route.path, query: d.value && d.value.filter.sort === 'points' ? { sort: 'points' } : {} }));
 const busyTitle = (b: any) => (b && b.until ? t('Busy until {when}', { when: fd(b.until) }) : t('Busy now'));
 const srcOf = (k: string) => (d.value && k ? (d.value.sources || []).find((x: any) => x.key === k) : null);
 
@@ -111,29 +135,34 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
 
 <template>
   <div v-if="d" class="card" @submit="onSubmit">
-    <div class="card-header z-list-head">
+    <div :class="['card-header z-ppl-head', d.only === 'staff' && 'is-staff']">
       <h3 v-if="d.only === 'staff'" class="card-title"><i class="ti ti-users-group me-2"></i>{{ t('Organizers and reviewers') }}</h3>
-      <form v-else class="z-people-filter d-flex gap-2" @submit.prevent>
-        <select class="form-select" name="show" :aria-label="t('Role')" :value="d.filter.show" @change="router.push(go({ show: ($event.target as HTMLSelectElement).value }) as any)">
-          <option value="">{{ t('All') }} ({{ fmt(d.filter.total) }})</option>
-          <option v-for="r in d.filter.roles" :key="r.key" :value="r.key">{{ t(r.label) }} ({{ fmt(r.n) }})</option>
-          <option v-if="d.filter.blocked" value="blocked">{{ t('Blocked') }} ({{ fmt(d.filter.blocked) }})</option>
-        </select>
-        <select v-if="d.sources && d.sources.length" class="form-select" name="via" :aria-label="t('How they came')" :value="d.filter.via" @change="router.push(go({ via: ($event.target as HTMLSelectElement).value }) as any)">
-          <option value="">{{ t('How they came') }}</option>
-          <option v-for="x in d.sources" :key="x.key" :value="x.key">{{ t(x.label) }} ({{ fmt(x.n) }})</option>
-        </select>
-      </form>
-      <div class="z-list-filters">
-        <div v-if="d.only === ''" class="btn-group z-seg" role="group" :aria-label="t('View')"><button type="button" :class="['btn btn-icon', !cards && 'active']" :title="t('Table')" :aria-label="t('Table')" :aria-pressed="!cards" @click="setCards(false)"><i class="ti ti-table"></i></button><button type="button" :class="['btn btn-icon', cards && 'active']" :title="t('Cards')" :aria-label="t('Cards')" :aria-pressed="cards" @click="setCards(true)"><i class="ti ti-layout-grid"></i></button></div>
-        <form v-if="d.only !== 'staff'" class="input-icon" role="search" @submit.prevent="searchNow">
+      <div v-else class="z-ppl-find">
+        <form class="input-icon z-ppl-q" role="search" @submit.prevent="searchNow">
           <span class="input-icon-addon"><i class="ti ti-search"></i></span>
           <input :id="`${tid}-q`" v-model="q" class="form-control" type="search" name="q" enterkeyhint="search" autocomplete="off" :placeholder="t('Find a person')" :aria-label="t('Find a person')" @input="typed">
         </form>
-        <RouterLink v-if="filtered" class="btn btn-sm btn-icon btn-ghost-danger z-f-reset" :to="{ path: route.path }" :title="t('Reset filters')" :aria-label="t('Reset filters')" @click="q = ''"><i class="ti ti-filter-off"></i></RouterLink>
-        <form v-if="d.canImport" method="post" :action="act('import')"><button class="btn btn-outline-primary" type="submit"><i class="ti ti-download me-1"></i>{{ t('Import from the wiki page') }}</button></form>
-        <a v-if="d.canMessage" :href="`${base}/message`" class="btn btn-outline-primary"><i class="ti ti-mail me-1"></i>{{ t('Message') }}</a>
-        <button v-if="d.roleOpts.length" class="btn btn-primary" type="button" data-bs-toggle="collapse" :data-bs-target="`#${tid}-add`" aria-expanded="false" :aria-controls="`${tid}-add`"><i class="ti ti-user-plus me-1"></i>{{ t('Add person') }}</button>
+        <form class="z-people-filter" @submit.prevent>
+          <select class="form-select" name="show" :aria-label="t('Role')" :value="d.filter.show" @change="router.push(go({ show: ($event.target as HTMLSelectElement).value }) as any)">
+            <option value="">{{ t('All') }} ({{ fmt(d.filter.total) }})</option>
+            <option v-for="r in d.filter.roles" :key="r.key" :value="r.key">{{ t(r.label) }} ({{ fmt(r.n) }})</option>
+            <option v-if="d.filter.blocked" value="blocked">{{ t('Blocked') }} ({{ fmt(d.filter.blocked) }})</option>
+          </select>
+          <select v-if="d.sources && d.sources.length" class="form-select" name="via" :aria-label="t('How they came')" :value="d.filter.via" @change="router.push(go({ via: ($event.target as HTMLSelectElement).value }) as any)">
+            <option value="">{{ t('How they came') }}</option>
+            <option v-for="x in d.sources" :key="x.key" :value="x.key">{{ t(x.label) }} ({{ fmt(x.n) }})</option>
+          </select>
+        </form>
+        <RouterLink v-if="filtered" class="btn btn-icon btn-ghost-danger z-f-reset" :to="resetTo" :title="t('Reset filters')" :aria-label="t('Reset filters')" @click="q = ''"><i class="ti ti-filter-off"></i></RouterLink>
+      </div>
+      <div v-if="d.only === ''" class="z-ppl-view">
+        <div v-if="d.board" class="btn-group z-seg z-sort-seg" role="group" :aria-label="t('Sort')"><button type="button" :class="['btn', d.board.sort === 'points' && 'active']" :aria-pressed="d.board.sort === 'points'" @click="router.replace(go({ sort: 'points', page: 1 }) as any)"><i class="ti ti-sort-descending-numbers"></i><span>{{ t('By points') }}</span></button><button type="button" :class="['btn', d.board.sort !== 'points' && 'active']" :aria-pressed="d.board.sort !== 'points'" @click="router.replace(go({ sort: 'name', page: 1 }) as any)"><i class="ti ti-sort-ascending-letters"></i><span>{{ t('By name') }}</span></button></div>
+        <div class="btn-group z-seg z-view-seg" role="group" :aria-label="t('View')"><button type="button" :class="['btn btn-icon', !cards && 'active']" :title="t('Table')" :aria-label="t('Table')" :aria-pressed="!cards" @click="setCards(false)"><i class="ti ti-table"></i></button><button type="button" :class="['btn btn-icon', cards && 'active']" :title="t('Cards')" :aria-label="t('Cards')" :aria-pressed="cards" @click="setCards(true)"><i class="ti ti-layout-grid"></i></button></div>
+      </div>
+      <div v-if="d.canImport || d.canMessage || d.roleOpts.length" class="z-ppl-acts">
+        <form v-if="d.canImport" method="post" :action="act('import')"><button class="btn btn-outline-primary" type="submit" :title="t('Import from the wiki page')"><i class="ti ti-download"></i><span>{{ t('Import from the wiki page') }}</span></button></form>
+        <a v-if="d.canMessage" :href="`${base}/message`" class="btn btn-outline-primary" :title="t('Message')"><i class="ti ti-mail"></i><span>{{ t('Message') }}</span></a>
+        <button v-if="d.roleOpts.length" class="btn btn-primary" type="button" data-bs-toggle="collapse" :data-bs-target="`#${tid}-add`" aria-expanded="false" :aria-controls="`${tid}-add`"><i class="ti ti-user-plus"></i><span>{{ t('Add person') }}</span></button>
       </div>
     </div>
 
@@ -218,38 +247,43 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
       </form>
     </div>
 
-    <div v-if="cards" class="card-body z-team">
-      <div v-if="!groups.length" class="text-secondary">{{ t('No members yet.') }}</div>
+    <div v-if="cards" class="card-body z-team z-ppl-cards">
+      <div v-if="!groups.length" class="z-ppl-empty"><i class="ti ti-users"></i><span>{{ filtered ? t('Nothing matches these filters') : t('No members yet.') }}</span><RouterLink v-if="filtered" class="btn btn-sm" :to="resetTo" @click="q = ''"><i class="ti ti-filter-off"></i>{{ t('Reset filters') }}</RouterLink></div>
       <section v-for="g in groups" :key="g.key" :class="`z-team-sec z-sec-${g.key}`">
         <h4 v-if="g.head" class="z-team-h"><i :class="`ti ti-${g.head.icon}`"></i>{{ t(g.head.label) }}<span class="z-team-n">{{ fmt(g.head.n) }}</span></h4>
         <div class="z-team-grid">
-          <div v-for="p in g.items" :key="p.user.id" class="z-tm z-pc">
-            <EvAvatar :u="p.user" size="lg" />
-            <span class="z-tm-body">
-              <a class="z-tm-name" :href="`/users/${encodeURIComponent(p.user.username).replace(/%20/g, '_')}`">{{ p.user.username }}</a>
-              <span class="z-tm-rights"><span v-for="m in p.roles.filter((r: any) => r.role !== g.key)" :key="m.id" :class="`badge bg-${m.color}-lt`">{{ t(m.label) }}{{ m.wiki ? ` · ${m.wiki}` : '' }}</span><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span><span v-if="p.busy" class="badge bg-orange-lt" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span></span>
-              <span v-if="!d.staffView && (p.progress.entries || p.progress.accepted)" class="z-pc-nums"><a :href="`${base}/submissions?view=list&participant=${p.user.id}`" :title="t('Entries')"><i class="ti ti-files"></i>{{ fmt(p.progress.entries) }}</a><span class="text-green" :title="t('Accepted')"><i class="ti ti-circle-check"></i>{{ fmt(p.progress.accepted) }}</span></span>
-            </span>
-            <a v-if="p.chat" class="btn btn-sm btn-icon btn-ghost-secondary z-pc-chat" :href="p.chat" target="_blank" :title="t('Chat')" :aria-label="t('Chat')"><i class="ti ti-messages"></i></a>
+          <div v-for="p in g.items" :key="p.user.id" :class="['z-tm z-pc', medal(p)]">
+            <div class="z-pc-top">
+              <span class="z-pc-av"><EvAvatar :u="p.user" size="lg" /><span v-if="p.score && p.score.rank" :class="['z-medal z-pc-rank', medal(p)]" :title="t('Rank')">{{ fmt(p.score.rank) }}</span></span>
+              <span class="z-tm-body">
+                <a class="z-tm-name" :href="profile(p)" :title="p.user.username">{{ p.user.username }}</a>
+                <span class="z-tm-rights"><span v-for="m in p.roles.filter((r: any) => r.role !== g.key)" :key="m.id" :class="`badge bg-${m.color}-lt`">{{ t(m.label) }}{{ m.wiki ? ` · ${m.wiki}` : '' }}</span><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span><span v-if="p.busy" class="badge bg-orange-lt" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span></span>
+              </span>
+              <a v-if="p.chat" class="btn btn-sm btn-icon btn-ghost-secondary z-pc-chat" :href="p.chat" target="_blank" :title="t('Chat')" :aria-label="t('Chat')"><i class="ti ti-messages"></i></a>
+            </div>
+            <div v-if="figs(p).length" class="z-pc-figs">
+              <component :is="f.href ? 'a' : 'span'" v-for="f in figs(p)" :key="f.k" :href="f.href" :class="[`z-pc-fig is-${f.k}`, !f.n && 'is-nil']"><b>{{ f.n ? fmt(f.n) : '—' }}</b><small>{{ t(f.label) }}</small></component>
+            </div>
           </div>
         </div>
       </section>
     </div>
     <div v-else class="table-responsive">
-      <table id="people-table" class="table table-vcenter card-table z-no-stack">
-        <thead><tr><th v-if="bulkOn" class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" :checked="allOnPage" :aria-label="t('Choose everyone on this page')" :title="t('Choose everyone on this page')" @change="tickPage(($event.target as HTMLInputElement).checked)"></th><th>{{ t('User') }}</th><th>{{ t('Roles') }}</th><template v-if="d.staffView"><th>{{ t('Status') }}</th><th>{{ t('Since') }}</th></template><template v-else><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th></template><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
+      <table id="people-table" :class="['table table-vcenter card-table z-no-stack', byPoints && 'is-by-points']">
+        <thead><tr><th v-if="bulkOn" class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" :checked="allOnPage" :aria-label="t('Choose everyone on this page')" :title="t('Choose everyone on this page')" @change="tickPage(($event.target as HTMLInputElement).checked)"></th><th v-if="d.board" class="w-1 text-end">{{ t('Rank') }}</th><th>{{ t('User') }}</th><th>{{ t('Roles') }}</th><template v-if="d.staffView"><th>{{ t('Status') }}</th><th>{{ t('Since') }}</th></template><template v-else-if="!d.board"><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th></template><template v-if="d.board"><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Pending') }}</th><th v-for="[k, label] in extras" :key="k" class="text-end">{{ t(label) }}</th><th class="text-end">{{ t('Points') }}</th></template><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
         <tbody>
-          <tr v-if="!d.rows.length"><td :colspan="bulkOn ? 6 : 5" class="text-secondary">{{ t('No members yet.') }}</td></tr>
+          <tr v-if="!d.rows.length" class="z-ppl-none"><td :colspan="cols"><div class="z-ppl-empty"><i class="ti ti-users"></i><span>{{ filtered ? t('Nothing matches these filters') : t('No members yet.') }}</span><RouterLink v-if="filtered" class="btn btn-sm" :to="resetTo" @click="q = ''"><i class="ti ti-filter-off"></i>{{ t('Reset filters') }}</RouterLink></div></td></tr>
           <template v-for="(p, i) in d.rows" :key="p.section ? 's-' + p.section + i : 'u-' + p.user.id">
-            <tr v-if="p.section" :class="`z-role-sec z-sec-${p.section}`"><td :colspan="bulkOn ? 6 : 5"><i :class="`ti ti-${p.icon} me-2`"></i>{{ t(p.label) }}<span class="badge ms-2">{{ fmt(p.n) }}</span></td></tr>
+            <tr v-if="p.section" :class="`z-role-sec z-sec-${p.section}`"><td :colspan="cols"><i :class="`ti ti-${p.icon} me-2`"></i>{{ t(p.label) }}<span class="badge ms-2">{{ fmt(p.n) }}</span></td></tr>
             <template v-else>
-              <tr class="z-person-row">
+              <tr :class="['z-person-row', medal(p), { 'has-score': d.board }]">
                 <td v-if="bulkOn" class="w-1 z-p-pick"><input v-model="ticked" class="form-check-input m-0 align-middle" type="checkbox" :value="p.user.id" :aria-label="t('Choose {user}', { user: p.user.username })"></td>
+                <td v-if="d.board" class="text-end z-p-rank"><span v-if="p.score && p.score.rank" :class="['z-medal', medal(p)]">{{ fmt(p.score.rank) }}</span><span v-else class="z-nil">—</span></td>
                 <td class="z-p-user">
                   <div class="d-flex align-items-center">
                     <span class="me-2"><EvAvatar :u="p.user" size="sm" /></span>
                     <div class="min-w-0">
-                      <span class="fw-medium">{{ p.user.username }}</span>
+                      <a class="z-p-name" :href="profile(p)">{{ p.user.username }}</a>
                       <span v-if="p.team" class="badge bg-azure-lt ms-1"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span>
                       <span v-if="p.busy" class="badge bg-orange-lt ms-1" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span><span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1 z-via`" :title="t(srcOf(p.via).label)" role="img" :aria-label="t(srcOf(p.via).label)"><i :class="`ti ti-${srcOf(p.via).icon}`"></i></span>
                       <div v-if="p.details" class="small text-secondary">{{ p.details }}</div>
@@ -293,15 +327,22 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                   </td>
                   <td class="text-secondary text-nowrap z-p-since">{{ p.since ? fd(p.since) : p.block ? fd(p.block.createdAt) : '—' }}</td>
                 </template>
-                <template v-else>
-                  <td class="text-end z-p-ent" :title="t('Entries')"><i class="ti ti-file-text z-p-ic"></i>{{ p.progress.entries ? fmt(p.progress.entries) : '—' }}</td>
-                  <td class="text-end text-green z-p-acc" :title="t('Accepted')"><i class="ti ti-circle-check z-p-ic"></i>{{ p.progress.accepted ? fmt(p.progress.accepted) : '—' }}</td>
+                <template v-else-if="!d.board">
+                  <td :class="['text-end z-p-ent z-p-num', !p.progress.entries && 'is-nil']" :title="t('Entries')"><i class="ti ti-file-text z-p-ic"></i>{{ p.progress.entries ? fmt(p.progress.entries) : '—' }}</td>
+                  <td :class="['text-end text-green z-p-acc z-p-num', !p.progress.accepted && 'is-nil']" :title="t('Accepted')"><i class="ti ti-circle-check z-p-ic"></i>{{ p.progress.accepted ? fmt(p.progress.accepted) : '—' }}</td>
+                </template>
+                <template v-if="d.board">
+                  <td :class="['text-end z-p-num', !(p.score && p.score.entries) && 'is-nil']" :data-label="t('Entries')">{{ p.score && p.score.entries ? fmt(p.score.entries) : '—' }}</td>
+                  <td :class="['text-end text-green z-p-num', !(p.score && p.score.accepted) && 'is-nil']" :data-label="t('Accepted')">{{ p.score && p.score.accepted ? fmt(p.score.accepted) : '—' }}</td>
+                  <td :class="['text-end text-orange z-p-num', !(p.score && p.score.pending) && 'is-nil']" :data-label="t('Pending')">{{ p.score && p.score.pending ? fmt(p.score.pending) : '—' }}</td>
+                  <td v-for="[k, label] in extras" :key="k" :class="['text-end z-p-num', !(p.score && p.score[k]) && 'is-nil']" :data-label="t(label)">{{ p.score && p.score[k] ? fmt(p.score[k]) : '—' }}</td>
+                  <td :class="['text-end fw-bold z-p-num z-p-pts', !(p.score && p.score.points) && 'is-nil']" :data-label="t('Points')">{{ p.score && p.score.points ? fmt(p.score.points) : '—' }}</td>
                 </template>
                 <td class="z-p-act">
                   <div class="dropdown">
                     <button class="btn btn-sm btn-ghost-secondary btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('Actions')"><i class="ti ti-dots-vertical"></i></button>
                     <div class="dropdown-menu dropdown-menu-end">
-                      <a class="dropdown-item" :href="`/users/${encodeURIComponent(p.user.username).replace(/%20/g, '_')}`"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
+                      <a class="dropdown-item" :href="profile(p)"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
                       <a class="dropdown-item" :href="`${base}/submissions?view=list&participant=${p.user.id}`"><i class="ti ti-files me-2"></i>{{ t('Entries') }}</a>
                       <button v-if="d.team" class="dropdown-item" type="button" @click="openNote(p)"><i class="ti ti-note me-2"></i>{{ p.note ? t('Edit note') : t('Add a note') }}</button>
                       <a class="dropdown-item" :href="p.talk" target="_blank" rel="noopener"><i class="ti ti-message-circle me-2"></i>{{ t('Talk page on the wiki') }}</a>
@@ -315,7 +356,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                 </td>
               </tr>
               <tr v-if="d.manage" :id="`${tid}-p${p.user.id}`" class="collapse z-person-panel">
-                <td :colspan="bulkOn ? 6 : 5">
+                <td :colspan="cols">
                   <div class="row g-3">
                     <div class="col-lg-7">
                       <div class="subheader mb-2">{{ t('Permission overrides') }}</div>

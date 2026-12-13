@@ -1,8 +1,28 @@
 import { prisma } from '@zury/db';
-import { eventTypes, review } from '@zury/core';
+import { eventTypes, review, proofread, eventContext } from '@zury/core';
+import type { EventContext } from '../../event';
 import type { Loose } from './common';
 
-export interface Row { participantId: number; submitted?: number; entries: number; points: number; words: number; username: string; rank: number }
+export type Figure = 'words' | 'proofread' | 'photos' | 'entries';
+export const figureOf = (type: string): Figure => (type === 'writing' ? 'words' : type === 'proofread' ? 'proofread' : ['photo', 'photowalk'].includes(type) ? 'photos' : 'entries');
+export const figureValue = (r: Row, f: Figure): number => (f === 'words' ? r.words || 0 : f === 'proofread' && r.proof ? r.proof.proofread : r.entries || 0);
+
+export function rankingFor(c: EventContext): { visible: boolean; open: boolean; insider: boolean } {
+  if (c.hiddenNow) return { visible: false, open: false, insider: false };
+  const can = (p: string) => c.permissions.has(p);
+  const insider = ['manageEvent', 'reviewEvent', 'viewStatistics', 'reviewAssignedEntry'].some(can) || c.scope.wikisWith('reviewAssignedEntry').length > 0;
+  const open = eventContext.resultsMode(c.settings) === 'always' || eventContext.resultsOpen(c.contest, c.settings);
+  const blind = !open && eventContext.blindFor(c.permissions, c.contest, c.settings);
+  return { visible: !blind && (open || insider), open, insider };
+}
+
+export function eventEnded(contest: Loose): boolean {
+  const endAt = contest.endDate ? new Date(contest.endDate).getTime() : 0;
+  return ['completed', 'archived'].includes(contest.status) || (!!endAt && endAt < Date.now());
+}
+
+export interface ProofCounts { proofread: number; accepted: number; pending: number; validated: number; reverted: number }
+export interface Row { participantId: number; submitted?: number; entries: number; points: number; words: number; username: string; rank: number; proof?: ProofCounts }
 export type Board = Row[] & { byWords?: boolean };
 
 export async function leaderboard({ contest, settings, wiki }: { contest: Loose; settings: Loose; wiki?: string | null }): Promise<Board> {
@@ -11,17 +31,23 @@ export async function leaderboard({ contest, settings, wiki }: { contest: Loose;
   let byWords = settings.rankBy ? ['words', 'both'].includes(settings.rankBy) : !!settings.wordCountEnabled;
   const rows = new Map<number, Loose>();
   if (contest.type === 'proofread') {
-    const entries = await prisma.submission.findMany({ where: { ...where, status: { in: ['validated', 'approved'] } }, select: { participantId: true, metadata: true, wordCount: true } });
-    const pointsOf = (e: Loose) => {
-      let level: number | undefined; try { level = JSON.parse(e.metadata || '{}').proofread?.level; } catch { level = undefined; }
-      return (level ?? 0) >= 4 ? typeConfig.pointsValidated : level === 3 ? typeConfig.pointsProofread : 0;
-    };
+    const entries = await prisma.submission.findMany({ where: { ...where, status: { notIn: ['withdrawn', 'invalid'] } }, select: { participantId: true, metadata: true, wordCount: true, status: true, pageKey: true } });
+    const ps = proofread.readSettings(settings);
+    const jury = !!settings.juryReviewEnabled;
     for (const e of entries) {
-      const row = rows.get(e.participantId) || { participantId: e.participantId, entries: 0, points: 0, words: 0 };
-      row.entries += 1;
-      row.points += pointsOf(e);
-      row.words += e.wordCount || 0;
+      let meta: Loose = {}; try { meta = JSON.parse(e.metadata || '{}') || {}; } catch { meta = {}; }
+      const row = rows.get(e.participantId) || { participantId: e.participantId, submitted: 0, entries: 0, points: 0, words: 0, proof: { proofread: 0, accepted: 0, pending: 0, validated: 0, reverted: 0 } };
       rows.set(e.participantId, row);
+      row.submitted += 1;
+      if (meta.proofRevert) { row.proof.reverted += 1; continue; }
+      if (['rejected', 'disqualified'].includes(e.status)) continue;
+      row.proof[String(e.pageKey).endsWith(':v') ? 'validated' : 'proofread'] += 1;
+      if (e.status === 'approved') row.proof.accepted += 1;
+      else if (e.status !== 'validated' || jury) row.proof.pending += 1;
+      if (!['validated', 'approved'].includes(e.status)) continue;
+      row.entries += 1;
+      row.points += proofread.pointsFor(meta, typeConfig, settings, ps);
+      row.words += e.wordCount || 0;
     }
   } else {
     const jury = settings.juryReviewEnabled || (await prisma.review.count({ where: { contestId: contest.id }, take: 1 })) > 0;

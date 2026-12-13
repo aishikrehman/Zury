@@ -13,7 +13,7 @@ export const SERIES_RESERVED = new Set(['new-edition', 'detach', 'order', 'delet
 export const EVENT_TABS = new Set([
   'config', 'submissions', 'submit', 'results', 'tracking', 'participants', 'assignments', 'appeals', 'activity',
   'sessions', 'review', 'message', 'export', 'data', 'delete', 'move', 'status', 'join', 'leave', 'wikis', 'fountain',
-  'members', 'overrides', 'blocks', 'statistics', 'certificate', 'certificates',
+  'members', 'overrides', 'blocks', 'statistics', 'certificate', 'certificates', 'books',
 ]);
 
 export const RESERVED = new Set([
@@ -110,6 +110,7 @@ export function resultsOpen(contest: Loose, settings: Loose | null): boolean {
   const mode = resultsMode(settings);
   if (mode === 'always') return true;
   if (contest.resultsPublishedAt) return true;
+  if (mode === 'onDate') return !!contest.resultsAnnouncedAt && new Date(contest.resultsAnnouncedAt).getTime() <= Date.now();
   return mode === 'afterReview' && ['completed', 'archived'].includes(contest.status);
 }
 

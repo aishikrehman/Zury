@@ -1,10 +1,10 @@
 import { prisma } from '@zury/db';
 import { ALL_REASONS } from '@zury/shared';
-import { permission, eventTypes, membership, participation, organizers, effective, registry, review, submission, eventContext } from '@zury/core';
+import { permission, eventTypes, membership, participation, organizers, effective, registry, review, submission, eventContext, time } from '@zury/core';
 import type { EventContext } from '../../event';
 import { eventProject, CONTEST_STATUSES } from '../../eventLook';
 import { json, jsonList, extrasOf, type Loose } from './common';
-import { leaderboard } from './leaderboard';
+import { leaderboard, rankingFor, figureOf, figureValue, eventEnded, type Board } from './leaderboard';
 import { publishedBoard } from './resultsCopy';
 import { eventStats, statsPrivacy } from './stats';
 
@@ -77,14 +77,37 @@ async function wikiParts(c: EventContext, list: Loose[], wikiLocal: (db: string)
   });
 }
 
-async function myProgress(c: EventContext, user: Loose) {
+async function boardFor(c: EventContext, wiki: string | null): Promise<Board> {
+  return (await publishedBoard(c.contest, c.settings, wiki)) || leaderboard({ contest: c.contest, settings: c.eventSettings, wiki });
+}
+
+async function boardCard(c: EventContext, user: Loose | null, board: Board | null) {
+  if (!board) return null;
+  const counted = board.filter((r) => r.points > 0 || r.entries > 0 || r.words > 0);
+  if (!counted.length) return null;
+  const figure = figureOf(c.contest.type);
+  const ended = eventEnded(c.effectiveContest);
+  const top = counted.slice(0, 10);
+  const mine = user ? counted.find((r) => r.username === user.username) : null;
+  const pics = await prisma.user.findMany({ where: { username: { in: top.map((r) => r.username).filter(Boolean) } }, select: { id: true, username: true, avatarUrl: true } });
+  const pic = new Map(pics.map((u) => [u.username, u]));
+  return {
+    ended,
+    figure,
+    top: top.map((r) => ({ rank: r.rank, username: r.username, avatarUrl: pic.get(r.username)?.avatarUrl || null, points: r.points, figure: figureValue(r, figure), me: !!user && r.username === user.username })),
+    me: mine && !top.includes(mine) ? { rank: mine.rank, points: mine.points, figure: figureValue(mine, figure) } : null,
+    more: ended ? `${c.base}/results` : `${c.base}/participants?sort=points`,
+  };
+}
+
+async function myProgress(c: EventContext, user: Loose, shared: Board | null) {
   const rows = await prisma.submission.groupBy({ by: ['status'], where: { contestId: c.contest.id, participantId: user.id, status: { not: 'withdrawn' } }, _count: { _all: true }, _sum: { wordCount: true } });
   if (!rows.length) return null;
   const entries = rows.reduce((a, r) => a + r._count._all, 0);
   const ok = rows.find((r) => r.status === 'approved');
   let rank: number | null = null;
   try {
-    const board = (await publishedBoard(c.contest, c.settings, null)) || await leaderboard({ contest: c.contest, settings: c.eventSettings, wiki: null });
+    const board = shared || await boardFor(c, null);
     const me = board.find((r) => r.username === user.username);
     rank = me ? me.rank : null;
   } catch { rank = null; }
@@ -117,7 +140,18 @@ function aboutRules(c: EventContext, h: H) {
   who.push([settings.anonymousParticipants || blindNow ? 'eye-off' : 'eye', settings.anonymousParticipants || blindNow ? t('Participants stay anonymous until the results') : t('Participants are shown by name')]);
   if (tc.minWordCount) what.push(['align-justified', t('At least {n} words', { n: n(tc.minWordCount) })]);
   if (tc.minBytes) what.push(['ruler', t('At least {n} bytes', { n: n(tc.minBytes) })]);
-  if (tc.createdDuringEventOnly) what.push(['calendar-plus', t('Created during the event')]);
+  const madeFrom = contest.type === 'writing' && tc.createdDuringEventOnly && !tc.allowExpansions && (tc.createdFrom || tc.createdUntil);
+  if (madeFrom) {
+    const tz = time.isValidTimezone(contest.timezone) ? contest.timezone : 'UTC';
+    const at = (v: unknown, fallback: unknown) => { const x = v ? time.zonedLocalToUtc(String(v), tz) : fallback; return x ? h.formatDate(x, contest.timezone) : '…'; };
+    what.push(['calendar-plus', t('Created between {from} and {to}', { from: at(tc.createdFrom, contest.startDate), to: at(tc.createdUntil, contest.endDate) })]);
+  } else if (tc.createdDuringEventOnly) what.push(['calendar-plus', t('Created during the event')]);
+  if (contest.type === 'writing') {
+    if (tc.minRefs) what.push(['quote', t('At least {n} references', { n: n(tc.minRefs) })]);
+    if (tc.noDisambig) what.push(['arrows-split', t('No disambiguation pages')]);
+    if (tc.rejectRedirects) what.push(['corner-down-right', t('No redirects')]);
+    if (tc.mustBeCreator) what.push(['user-check', t('Only the page creator can submit it')]);
+  }
   if ('allowExpansions' in tc) what.push([tc.allowExpansions ? 'arrow-up-right' : 'file-plus', tc.allowExpansions ? t('New articles and expansions both count') : t('New articles only')]);
   if (tc.allowExpansions && tc.minAddedWords) what.push(['trending-up', t('Improvements: at least {n} words added', { n: n(tc.minAddedWords) })]);
   if (tc.allowExpansions && tc.minOwnShare) what.push(['user-edit', t('Improvements: at least {n}% of the added text your own', { n: n(tc.minOwnShare) })]);
@@ -159,7 +193,7 @@ function aboutRules(c: EventContext, h: H) {
     judge.push([rules.reviewerNames === 'no' ? 'user-off' : 'user-check', rules.reviewerNames === 'no' ? t("Reviewers' names are not shown") : t("Reviewers' names are shown")]);
   } else judge.push(['circle-check', t('No review: entries that meet the rules count')]);
   judge.push(['trophy', roundList.length ? t('Winners come from the last round') : settings.wordCountEnabled ? t('Results count accepted words') : settings.reviewMethod === 'stars' || settings.reviewMethod === 'number' ? t('Results count the reviewers\' scores') : t('Results count accepted articles')]);
-  judge.push(['speakerphone', D('resultsAnnouncedAt') ? t('Results on {d}', { d: D('resultsAnnouncedAt') }) : ({ always: t('Results show as reviews come in'), afterReview: t('Results show once reviewing is done'), manual: t('Results show when the organizers publish them') } as Record<string, string>)[rules.results] || t('Results show as reviews come in')]);
+  judge.push(['speakerphone', D('resultsAnnouncedAt') ? t('Results on {d}', { d: D('resultsAnnouncedAt') }) : ({ always: t('Results show as reviews come in'), afterReview: t('Results show once reviewing is done'), onDate: t('Results show on the results date'), manual: t('Results show when the organizers publish them') } as Record<string, string>)[rules.results] || t('Results show as reviews come in')]);
   if (rules.appeals && rules.appeals !== 'off') judge.push(['scale', t('Appeals: {what}, up to {n} each', { what: rules.appeals === 'any' ? t('any decision') : t('rejected entries'), n: n(rules.maxAppeals || 1) }) + (D('appealDeadline') ? ' · ' + t('until {d}', { d: D('appealDeadline') }) : '')]);
   else judge.push(['scale-outline', t('No appeals')]);
   const level = ({ submit: 0, list: 1, onwiki: 2, register: 2 } as Record<string, number>)[pp.mode] ?? 0;
@@ -332,10 +366,14 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
     ? { rows: rowsC, addPage: !evWiki && can('editEvent') ? `${c.base}/config#access` : null, orgs }
     : null;
 
+  const wikiNow = c.wikiScope?.wiki || null;
+  const rankShown = rankingFor(c).visible;
+  const board = rankShown ? await boardFor(c, wikiNow).catch(() => null) : null;
   return {
     ...common,
+    board: rankShown ? await boardCard(c, user, board) : null,
     announce: extras.announcements.length || can('editEvent') ? { items: [...extras.announcements].reverse().slice(0, 3), canPost: can('editEvent') } : null,
-    myProgress: user ? await myProgress(c, user) : null,
+    myProgress: user ? await myProgress(c, user, wikiNow ? null : board) : null,
     description: contest.description || '',
     facts,
     prizeGroups,

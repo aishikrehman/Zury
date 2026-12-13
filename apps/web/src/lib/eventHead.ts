@@ -10,6 +10,7 @@ export interface HeadModel {
   banner: string;
   proj: { color: string; label: string; logo: string };
   typeName: string;
+  art?: { type?: string; wikis?: string[] };
   logo: string;
   path: { series: (Href & { title: string }) | null; edition: (Href & { text: string }) | null; event: (Href & { title: string }) | null };
   title: string;

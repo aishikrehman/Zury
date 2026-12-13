@@ -38,6 +38,7 @@ export const SUBMISSION_STATUSES: Record<string, { label: string; color: string 
   rejected: { label: 'Not accepted', color: 'red' },
   disqualified: { label: 'Not accepted', color: 'red' },
   withdrawn: { label: 'Withdrawn', color: 'secondary' },
+  needs_fix: { label: 'Needs fix', color: 'orange' },
 };
 export const statusOf = (s: string): { label: string; color: string } => SUBMISSION_STATUSES[s] || { label: s, color: 'secondary' };
 

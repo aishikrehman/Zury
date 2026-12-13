@@ -8,23 +8,18 @@ import { submitter } from '@/pages/admin/kit';
 import ZChart from '@/pages/admin/ZChart.vue';
 import SpotArt from '@/components/SpotArt.vue';
 import { t, tn, fmt, digits, userPath } from './srcKit';
-import LevelHeader from './parts/LevelHeader.vue';
 import Survival from './parts/Survival.vue';
 import Delta from './parts/Delta.vue';
 import Trackers from './parts/Trackers.vue';
 import SeriesInsights from './parts/SeriesInsights.vue';
 import LevelAnalysis from './parts/LevelAnalysis.vue';
 import LevelStats from './parts/LevelStats.vue';
+import SeriesAbout from './parts/SeriesAbout.vue';
 
 const props = defineProps<{ v: any }>();
 const emit = defineEmits<{ (e: 'reload'): void }>();
 const sr = computed(() => props.v.series);
 const base = computed(() => `/${sr.value.slug}`);
-const tabs = computed<[string, string, string, string?][]>(() => [
-  ['overview', 'layout-dashboard', t('Overview')],
-  ['statistics', 'chart-bar', t('Statistics'), `/${sr.value.slug}/statistics`],
-  ...(props.v.canRun ? [['settings', 'settings', t('Settings')] as [string, string, string]] : []),
-]);
 const summary = computed<any[]>(() => props.v.summary || []);
 const totals = computed(() => props.v.totals);
 const insights = computed(() => props.v.insights);
@@ -61,11 +56,9 @@ const onSubmit = submitter(async (r) => { if (r && r.ok !== false) emit('reload'
 
 <template>
 <div @submit="onSubmit">
-<LevelHeader :crumbs="[[t('Events'), '/events'], [sr.title, base]]" :heading="sr.title" :logo="sr.logoUrl || ''" logo-icon="stack-3" status="" :base="base" tab="statistics" :tabs="tabs">
-  <span><i class="ti ti-calendar"></i>{{ tn('{n} edition', '{n} editions', summary.length) }}</span><span><i class="ti ti-calendar-event"></i>{{ tn('{n} event', '{n} events', (v.directEvents || []).length) }}</span>
-</LevelHeader>
 <div class="page-body">
-  <div class="container-xl">
+  <div class="container-xl z-sec-gap">
+    <SeriesAbout :v="v" />
     <form v-if="v.canRun && v.fountainCount" method="post" :action="`/series/${sr.slug}/fountain-sync`" class="d-flex justify-content-end mb-3"><input type="hidden" name="_csrf" :value="csrf"><button class="btn btn-outline-primary" type="submit"><i class="ti ti-refresh me-1"></i>{{ t('Update all from Fountain') }} ({{ fmt(v.fountainCount) }})</button></form>
     <Trackers :trackers="v.trackers || []" />
 
@@ -87,7 +80,7 @@ const onSubmit = submitter(async (r) => { if (r && r.ok !== false) emit('reload'
             <div class="z-an-tiles mb-3">
               <template v-for="[label, k, icon] in GROW" :key="k"><div v-if="grow(k) != null" class="z-an-tile"><i :class="`ti ti-${icon}`"></i><div><b>{{ fmt(last[k]) }}</b><Delta :now="last[k]" :was="first[k]" /><span>{{ t(label) }}</span><small>{{ first.label }}: {{ fmt(first[k]) }}</small></div></div></template>
             </div>
-            <ZChart :spec="lineSpec" :label="t('Edition over edition')" />
+            <ZChart tools :spec="lineSpec" :label="t('Edition over edition')" />
           </div>
           <div class="table-responsive"><table class="table table-vcenter card-table z-an-table">
             <thead><tr><th>{{ t('Edition') }}</th><th class="text-end" :title="t('Events')"><i class="ti ti-calendar-event"></i></th><th class="text-end" :title="t('Wikis')"><i class="ti ti-world"></i></th><th class="text-end">{{ t('Participants') }}</th><th class="text-end">{{ t('New') }}</th><th class="text-end">{{ t('Came back') }}</th><th class="text-end" :title="t('Of the edition before, how many took part again')">{{ t('Stayed') }}</th><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Acceptance rate') }}</th><th class="text-end">{{ t('Words') }}</th></tr></thead>

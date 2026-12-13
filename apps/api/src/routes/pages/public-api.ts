@@ -9,7 +9,7 @@ import { CONTEST_STATUSES } from '../../eventLook';
 import { helpersFor } from '../review';
 import * as data from '../../lib/public-api/data';
 import * as widget from '../../lib/public-api/widget';
-import { chatFile, juryCsv } from '../../lib/public-api/downloads';
+import { chatFile, juryCsv, juryJson, juryWiki } from '../../lib/public-api/downloads';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Req = FastifyRequest<{ Params: Loose; Querystring: Loose }>;
@@ -19,7 +19,7 @@ const pageOf = (req: Req) => Math.min(1e6, Math.max(1, Number.parseInt(String(re
 const noJson = (reply: FastifyReply) => reply.code(404).send({ error: 'not found' });
 const noText = (reply: FastifyReply, status = 404, text = 'Not found') => reply.code(status).type('text/plain; charset=utf-8').send(text);
 
-const FILES = new Set(['api.json', 'entries.json', 'results.json', 'badge.svg', 'widget', 'chat/download', 'participants/jury.csv']);
+const FILES = new Set(['api.json', 'entries.json', 'results.json', 'badge.svg', 'widget', 'chat/download', 'participants/jury.csv', 'participants/jury.json', 'participants/jury.wiki']);
 const ELSEWHERE = /^(calendar\.ics|export\/[a-z]+\.[a-z]+|rounds\/(votes|photos)\.csv|certificate\.svg|certificates\/issued\/\d{1,9}\.svg)$/;
 const known = (file: string) => FILES.has(file) || ELSEWHERE.test(file);
 
@@ -101,7 +101,7 @@ export default async function publicApiRoutes(app: FastifyInstance) {
     if (!req.user) return toLogin(req, reply, back);
     const channel = String(req.query.c || '');
     const a = await chat.access(req.subject, channel, await features.all());
-    if (chat.denied(a)) throw forbidden();
+    if (chat.denied(a) || a.mask) throw forbidden();
     const { t } = helpersFor(req);
     const title = a.kind === 'event' || a.kind === 'jury' ? `${a.title} — ${t(a.kind === 'jury' ? 'Reviewers and organizers' : 'Everyone')}` : a.channel;
     return sendFile(reply, 'text/plain; charset=utf-8', await chatFile(a.channel, title));
@@ -159,6 +159,14 @@ export default async function publicApiRoutes(app: FastifyInstance) {
       const out = await juryCsv(c, req.user);
       if ('status' in out) return out.status === 404 ? noText(reply) : noText(reply, 403, 'Forbidden');
       return sendFile(reply, 'text/csv; charset=utf-8', out);
+    }
+
+    if (file === 'participants/jury.json' || file === 'participants/jury.wiki') {
+      if (!c) return noText(reply);
+      const json = file.endsWith('.json');
+      const out = await (json ? juryJson : juryWiki)(c, req.user);
+      if ('status' in out) return out.status === 404 ? noText(reply) : noText(reply, 403, 'Forbidden');
+      return sendFile(reply, json ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', out);
     }
 
     if (c && ELSEWHERE.test(file)) {

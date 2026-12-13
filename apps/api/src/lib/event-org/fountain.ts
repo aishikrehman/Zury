@@ -88,6 +88,13 @@ export async function pageIds(wiki: string, titles: string[]): Promise<Map<strin
 export async function wordCounts(wiki: string, pageids: number[], method?: string): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   const ztools = words.methodFor(wiki, method) === 'ztools';
+  if (!ztools) {
+    for (const id of pageids) {
+      const n = await words.renderedWords(wiki, { pageId: id }, method).catch(() => null);
+      if (n != null) out.set(String(id), n);
+    }
+    return out;
+  }
   for (let i = 0; i < pageids.length; i += 20) {
     const batch = pageids.slice(i, i + 20).join('|');
     const data: Loose = ztools
@@ -106,8 +113,13 @@ export async function finalCounts(wiki: string, pageids: number[], at: Date, met
   const ztools = words.methodFor(wiki, method) === 'ztools';
   for (const id of pageids) {
     try {
-      const data: Loose = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', pageids: String(id), rvstart: at.toISOString(), rvdir: 'older', rvlimit: '1' });
-      const text = data.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content;
+      const data: Loose = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', rvprop: ztools ? 'content' : 'ids', rvslots: 'main', pageids: String(id), rvstart: at.toISOString(), rvdir: 'older', rvlimit: '1' });
+      const rev = data.query?.pages?.[0]?.revisions?.[0];
+      if (!ztools) {
+        out.set(String(id), rev?.revid ? (await words.renderedWords(wiki, { revId: rev.revid }, method)) ?? 0 : 0);
+        continue;
+      }
+      const text = rev?.slots?.main?.content;
       out.set(String(id), text == null ? 0 : ztools ? words.countZtools(text, wiki) : words.countPlain(String(text).replace(/<[^>]+>|\{\{[^}]*\}\}|\[\[|\]\]|'''?/g, ' ')));
     } catch {
     }

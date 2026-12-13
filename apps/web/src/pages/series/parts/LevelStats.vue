@@ -33,11 +33,11 @@ const byWiki = computed(() => ({ type: 'bar', horizontal: true, distributed: tru
 </template>
 <div v-if="chartRows.length > 1" class="card mb-3">
   <div class="card-header"><h3 class="card-title">{{ chartTitle }}</h3></div>
-  <div class="card-body"><ZChart :spec="perRow" :label="chartTitle" /></div>
+  <div class="card-body"><ZChart tools :spec="perRow" :label="chartTitle" /></div>
 </div>
 <div v-if="wikiRows.length > 1" class="card mb-3">
   <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-bar me-2"></i>{{ t('Entries by wiki') }}</h3></div>
-  <div class="card-body"><ZChart :spec="byWiki" :label="t('Entries by wiki')" /></div>
+  <div class="card-body"><ZChart tools :spec="byWiki" :label="t('Entries by wiki')" /></div>
 </div>
 <div class="row row-cards mb-3 z-side-pair">
   <div v-if="topPeople.length" class="col-lg-6"><div class="card h-100">

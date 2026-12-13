@@ -300,10 +300,22 @@ function fill(text, vals, { wrap, keepUnknown, decode = (x) => x }) {
 
 const xml = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
+// The language figures and dates are written in: the event wiki's own (an event's stored language is often just the
+// site's English), else the event's; with that language's digits where the plain locale would give Latin ones.
+const NOT_LANGUAGES = new Set(['commons', 'wikidata', 'meta', 'species', 'mediawiki', 'incubator', 'wikifunctions', 'sources', 'outreach', 'foundation', 'test', 'test2', 'testwikidata', 'testcommons', 'beta']);
+const NATIVE_DIGITS = { bn: 'beng', as: 'beng', bpy: 'beng', hi: 'deva', mr: 'deva', ne: 'deva', mai: 'deva', sa: 'deva', dty: 'deva', new: 'deva', gu: 'gujr', pa: 'guru', or: 'orya', sat: 'olck', mni: 'mtei', bo: 'tibt', dz: 'tibt', my: 'mymr' };
+function localeOf(c) {
+  const fromWiki = String(c.primaryWiki || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-');
+  let base = fromWiki && !NOT_LANGUAGES.has(fromWiki) ? fromWiki : c.language || 'en';
+  try { base = Intl.getCanonicalLocales(base)[0]; new Intl.NumberFormat(base); } catch { base = 'en'; }
+  const nu = NATIVE_DIGITS[base.split('-')[0]];
+  return nu ? `${base}-u-nu-${nu}` : base;
+}
+
 function values(r, { id, url, t = (s) => s }) {
   const c = r.contest;
   const f = r.facts || {};
-  const lang = c.language || String(c.primaryWiki || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-') || 'en';
+  const lang = localeOf(c);
   const num = (n) => (n == null || n === '' ? '' : new Intl.NumberFormat(lang).format(n));
   const date = (d) => {
     if (!d) return '';
@@ -519,8 +531,8 @@ function defaultSvg(r, v, t = (x) => x) {
   <text x="24" y="186" font-size="4.2" fill="#747474">${xml(v.ISSUE_DATE)}</text>
   <rect id="qr" x="249" y="160" width="26" height="26"/>
   <text x="246" y="182" text-anchor="end" font-size="3.4" fill="#747474">${tr('Scan to check')}</text>
-  <text x="246" y="186.5" text-anchor="end" font-size="3.2" font-family="monospace" fill="#747474">${xml(v.CERT_ID)}</text>
+  <text x="246" y="186.5" text-anchor="end" font-size="3.2" fill="#747474">${xml(v.CERT_ID)}</text>
 </svg>`;
 }
 
-export { KINDS, AUDIENCES, TYPES, FILTERS, idFor, parse, origin, verifyUrl, qrSvg, loadContest, issued, designFor, list, levelsOf, order, sanitize, fill, xml, values, render, defaultSvg };
+export { localeOf, KINDS, AUDIENCES, TYPES, FILTERS, idFor, parse, origin, verifyUrl, qrSvg, loadContest, issued, designFor, list, levelsOf, order, sanitize, fill, xml, values, render, defaultSvg };

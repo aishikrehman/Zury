@@ -1,5 +1,6 @@
 import { EVENT_TYPES } from '../events/eventTypes';
 import { eligibleSet } from './participation';
+import { zonedLocalToUtc, isValidTimezone } from '../utils/time';
 import type { Loose } from '../types';
 
 export interface CheckResult { hard: string[]; rules: string[]; warnings: string[] }
@@ -13,12 +14,15 @@ export interface CheckInput {
   allowedWikis?: string[];
   existingSha1?: Set<string>;
   teamNames?: Set<string>;
+  participantName?: string | null;
 }
 
 const ENTITY_NS: Record<string, number> = { item: 0, property: 120, lexeme: 146 };
 
 export function pageKeyFor(meta: Loose): string {
   if (meta.wiki === 'wikidatawiki' && meta.entity) return `wikidata:${meta.entity.id}`;
+  const credit = meta.proofread && meta.proofread.credit;
+  if (credit && credit.va && !credit.pr) return `${meta.wiki}:${meta.pageId}:v`;
   return `${meta.wiki}:${meta.pageId}`;
 }
 
@@ -35,9 +39,20 @@ const within = (iso: string | Date | null | undefined, start: Date | null | unde
   return t >= start && t <= end;
 };
 
+const localDate = (v: unknown, tz: string): Date | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? zonedLocalToUtc(v, isValidTimezone(tz) ? tz : 'UTC') : null);
+
+export function creationWindow(contest: Loose, typeConfig: Loose): { start: Date | null; end: Date | null; custom: boolean } {
+  const tz = contest.timezone || 'UTC';
+  const from = localDate(typeConfig.createdFrom, tz);
+  const until = localDate(typeConfig.createdUntil, tz);
+  return { start: from || (contest.startDate ? new Date(contest.startDate) : null), end: until || (contest.endDate ? new Date(contest.endDate) : null), custom: !!(from || until) };
+}
+
+const sameName = (a: unknown, b: unknown) => String(a || '').replace(/_/g, ' ').trim().toLowerCase() === String(b || '').replace(/_/g, ' ').trim().toLowerCase();
+
 const FREE = /^(CC[ -]?(BY|0|Zero|PDM)|Public domain|PD\b|PD-|GFDL|FAL|Free Art|Attribution|ODbL|GPL|LGPL|MIT|BSD|Copyrighted free use|No restrictions)/i;
 
-export function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Set(), entriesByParticipant = 0, allowedWikis, existingSha1 = new Set(), teamNames = new Set() }: CheckInput): CheckResult {
+export function checkEntry({ meta, contest, settings, typeConfig, existingKeys = new Set(), entriesByParticipant = 0, allowedWikis, existingSha1 = new Set(), teamNames = new Set(), participantName = null }: CheckInput): CheckResult {
   const hard: string[] = [];
   const rules: string[] = [];
   const warnings: string[] = [];
@@ -127,8 +142,18 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
         if (missing.length) rule('sections', `Missing sections: ${missing.join(', ')}.`);
       }
     }
-    if (typeConfig.createdDuringEventOnly && !within(meta.createdAt, contest.startDate, contest.endDate)) {
-      if (!typeConfig.allowExpansions) rule('created', 'The article was not created during the event.');
+    const made = creationWindow(contest, typeConfig);
+    if (typeConfig.createdDuringEventOnly && !within(meta.createdAt, made.start, made.end)) {
+      if (!typeConfig.allowExpansions) rule('created', made.custom ? 'The article was not created in the creation window.' : 'The article was not created during the event.');
+    }
+    if (typeConfig.rejectRedirects && meta.redirectFrom) rule('redirect', `“${meta.redirectFrom}” is a redirect to “${meta.title}”; redirects are not accepted.`);
+    if (typeConfig.noDisambig && meta.disambiguation) rule('disambig', 'This is a disambiguation page; these are not accepted.');
+    if (typeConfig.minRefs > 0) {
+      if (meta.refs == null) warnings.push("The references couldn't be counted; check them by hand.");
+      else if (meta.refs < typeConfig.minRefs) rule('refs', `Has ${meta.refs} references; at least ${typeConfig.minRefs} needed.`);
+    }
+    if (typeConfig.mustBeCreator && !(meta.kind === 'improved' && typeConfig.allowExpansions) && meta.creator && participantName && !sameName(meta.creator, participantName)) {
+      rule('creator', `The page was created by ${meta.creator}; only its creator can submit it.`);
     }
   }
 
@@ -140,7 +165,9 @@ export function checkEntry({ meta, contest, settings, typeConfig, existingKeys =
       if (pr.level < typeConfig.minQualityLevel) rule('level', `The page is ${LEVELS[pr.level] || 'at level ' + pr.level}; at least ${LEVELS[typeConfig.minQualityLevel]} is needed.`);
       const books = (typeConfig.indexPages || []).map((b: string) => b.replace(/_/g, ' ').replace(/^(Index:)?/i, 'Index:'));
       if (books.length && !books.includes((pr.index || '').replace(/_/g, ' '))) rule('book', 'This page is not from one of the event\'s books.');
-      if (typeConfig.editedDuringEventOnly && !within(pr.lastEditedAt, contest.startDate, contest.endDate)) rule('edited', 'The page was not changed during the event.');
+      if (typeConfig.editedDuringEventOnly && !pr.credit && !within(pr.lastEditedAt, contest.startDate, contest.endDate)) rule('edited', 'The page was not changed during the event.');
+      if (pr.excluded) rule('book', 'This page is left out of the event.');
+      if (pr.credit && !pr.credit.pr && !pr.credit.va) rule('edited', pr.credit.why || 'You did not proofread or validate this page during the event.');
     }
   }
 

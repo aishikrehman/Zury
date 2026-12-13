@@ -1,4 +1,4 @@
-import { eventTypes, participation, organizers, eventContext, time } from '@zury/core';
+import { eventTypes, participation, organizers, eventContext, time, wordCount } from '@zury/core';
 import type { Loose } from '@zury/core';
 
 const { EVENT_TYPES, parseTypeConfig, readTypeConfig } = eventTypes;
@@ -100,7 +100,7 @@ function parseExtras(body: Loose, previous: string): string {
   const prizes = lines(body.extras_prizes).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
   const topics = lines(body.extras_topics).slice(0, 200).map((s) => s.slice(0, 200));
   const faq = String(body.extras_faq || '').split(/\r?\n\s*\r?\n/).map((b) => b.trim()).filter(Boolean).slice(0, 40).map((b) => { const [q, ...a] = b.split(/\r?\n/); return { q: q.trim().slice(0, 300), a: a.join('\n').trim().slice(0, 2000) }; });
-  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on' });
+  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on', proof: (() => { try { return JSON.parse(previous || '{}').proof; } catch { return undefined; } })() });
 }
 function extrasToForm(settings: Loose | null | undefined): Loose {
   const x = readExtras(settings);
@@ -125,6 +125,7 @@ function fromChoices(input: Loose, type: string): Loose {
     if (b.reviewMethodChoice === 'anynumber') { b.scoreMin = ''; b.scoreMax = ''; }
   }
   if (b.reviewersChoice) b.reviewers = ({ jury: ['jury'], admins: ['localAdmins'], anyone: ['jury', 'localAdmins', 'participants'] } as Loose)[b.reviewersChoice] || ['jury'];
+  if (b.rule_resultsHow) b.rule_results = b.rule_resultsHow === 'manual' ? 'manual' : ['always', 'afterReview', 'onDate'].includes(b.rule_resultsWhen) ? b.rule_resultsWhen : 'always';
   if (b.rule_hidden === 'on') Object.assign(b, { rule_seeOthers: 'no', rule_results: 'manual', rule_stats: 'organizers', rule_reviewerNames: 'no', rule_appealsPublic: 'no' });
   if (b.rule_seeOthers) b.secretBallot = b.rule_seeOthers === 'no' ? 'on' : '';
   if (b.rule_bulk) b.bulkReviewEnabled = b.rule_bulk !== 'off' ? 'on' : '';
@@ -162,7 +163,10 @@ function applyRule3(raw: Loose): Loose {
       if (key === 'share') body.type_minOwnShare = '0';
       if (key === 'eligible') body.eligible_source = 'none';
       if (key === 'namespace') body.eligibleNamespaces = '';
+      if (key === 'refs') body.type_minRefs = '0';
     }
+    const FLAG: Record<string, string> = { disambig: 'type_noDisambig', redirect: 'type_rejectRedirects', creator: 'type_mustBeCreator' };
+    if (FLAG[key]) { if (state === 'off') delete body[FLAG[key]]; else body[FLAG[key]] = 'on'; }
     delete body[k];
   }
   body.type_warnOnly = [...warn];
@@ -329,7 +333,16 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   settings.selfReview = bool(body.selfReview);
   settings.bulkReviewEnabled = bool(body.bulkReviewEnabled);
   settings.juryStatsEnabled = bool(body.juryStatsEnabled);
-  settings.wordCountMethod = 'auto';
+  const wcRaw = String(body.wordCountMethod || '');
+  const wcOld = wordCount.htmlOptions(wcRaw);
+  const wcBase = wcRaw.split('+')[0];
+  settings.wordCountMethod = wcBase === 'html' || wcBase === 'strict'
+    ? wordCount.methodName('html', {
+      strict: wcBase === 'strict' || wcOld.strict,
+      tables: body.wc_tables === undefined ? wcOld.tables : body.wc_tables === 'on',
+      noLatin: body.wc_latin === undefined ? wcOld.noLatin : body.wc_latin === 'off',
+    })
+    : 'auto';
   settings.requiredReviews = intField(body.requiredReviews, { min: 1, max: 20 }, errors, 'requiredReviews') ?? 1;
   settings.decisionRule = ['stars', 'number'].includes(settings.reviewMethod) ? 'score' : ['majority', 'unanimous', 'any', 'veto', 'first', 'last', 'score'].includes(body.decisionRule) ? body.decisionRule : 'majority';
   settings.tieBreak = ['accept', 'wait'].includes(body.tieBreak) ? body.tieBreak : 'reject';
@@ -344,6 +357,18 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   const typeInput = Object.fromEntries(typeDef.fields.map((f) => [f.key, body[`type_${f.key}`]]));
   const typeResult = parseTypeConfig(type, typeInput);
   for (const [k, v] of Object.entries(typeResult.errors)) errors[`type_${k}`] = v;
+  if (type === 'writing') {
+    const made: Record<string, Date | null> = {};
+    for (const k of ['createdFrom', 'createdUntil']) {
+      const raw = str(typeResult.values[k]).slice(0, 16);
+      typeResult.values[k] = raw;
+      made[k] = null;
+      if (!raw) continue;
+      made[k] = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) && isValidTimezone(timezone) ? zonedLocalToUtc(raw, timezone) : null;
+      if (!made[k]) errors[`type_${k}`] = 'Enter a valid date and time.';
+    }
+    if (made.createdFrom && made.createdUntil && made.createdFrom > made.createdUntil) errors.type_createdUntil = 'Must not be before the start.';
+  }
   settings.typeConfig = JSON.stringify(typeResult.values);
 
   return {
@@ -411,7 +436,12 @@ export function toForm(contest: Loose, settings: Loose | null): Loose {
     selfReview: Boolean(s.selfReview),
     bulkReviewEnabled: s.bulkReviewEnabled !== false,
     juryStatsEnabled: s.juryStatsEnabled !== false,
-    wordCountMethod: s.wordCountMethod || 'auto',
+    ...(() => {
+      const m = String(s.wordCountMethod || 'auto');
+      const o = wordCount.htmlOptions(m);
+      const html = wordCount.methodFor('', m) === 'html';
+      return { wordCountMethod: html ? (o.strict ? 'strict' : 'html') : 'auto', wc_tables: o.tables ? 'on' : '', wc_latin: o.noLatin ? 'off' : 'on' };
+    })(),
     editSummary: s.editSummary || '',
     trackHashtags: arr(s.trackHashtags).map((h: string) => `#${h}`).join(' '),
     participation_hashtags: arr(s.trackHashtags).map((h: string) => `#${h}`).join(' '),

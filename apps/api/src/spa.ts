@@ -6,6 +6,7 @@ import { ROOT } from '@zury/db';
 import { boot } from '@zury/shared';
 import { env } from './config';
 import { bootFor } from './routes/shell';
+import { previewFor, titled } from './lib/preview';
 
 const DIST = path.join(ROOT, 'apps', 'web', 'dist');
 export const servesWeb = () => (env.production || process.env.ZURY_SERVE_WEB === '1') && fs.existsSync(path.join(DIST, 'index.html'));
@@ -84,8 +85,8 @@ export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   const pathname = req.url.split('?')[0];
   if (pathname === '/favicon.ico') return reply.header('Cache-Control', 'public, max-age=86400').redirect("/images/logo.svg?v=3", 301);
   if (servesWeb() && req.method === 'GET' && !NOT_A_PAGE.test(pathname)) {
-    const data = await bootFor(req, req.url);
-    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(indexHtml(), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
+    const [data, preview] = await Promise.all([bootFor(req, req.url), previewFor(pathname, env.siteUrl.replace(/\/+$/, "") || `${req.protocol}://${req.headers.host}`).catch(() => null)]);
+    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), preview), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
   }
   return reply.code(404).send({ error: 'Not Found' });
 }

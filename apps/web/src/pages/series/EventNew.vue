@@ -16,7 +16,7 @@ import { initEventFormPage } from '@/components/event/orgFormScripts';
 import NotFound from '@/pages/NotFound.vue';
 import { t } from './srcKit';
 import CreateTabs from './parts/CreateTabs.vue';
-import CreateArt from './parts/CreateArt.vue';
+import SignArt from '@/components/SignArt.vue';
 import { buildReview } from './createReview';
 
 const props = defineProps<{ event?: Record<string, any> }>();
@@ -227,13 +227,13 @@ async function onSubmit(e: Event) {
           </RouterLink>
         </template>
       </div>
-      <CreateArt />
     </template>
     <template v-else-if="page">
       <div v-if="d.cloneOf" class="z-clone-note mb-3"><i class="ti ti-copy"></i><span>{{ t('A copy of') }} <RouterLink :to="d.cloneOf.href">{{ d.cloneOf.title }}</RouterLink> — {{ t('settings, dates and team; give it its own name and wiki.') }}</span></div>
       <div :key="gen" v-html="formHtml"></div>
     </template>
   </div>
+  <SignArt kind="create" />
 </div>
 </div>
 </template>

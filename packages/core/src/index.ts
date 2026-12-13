@@ -4,6 +4,7 @@ export * as wikitext from './wiki/wikitext';
 export * as wordCount from './wiki/wordCount';
 export * as entryMetadata from './wiki/entryMetadata';
 export * as improvement from './wiki/improvement';
+export * as proofread from './wiki/proofread';
 export * as eventTypes from './events/eventTypes';
 export * as effective from './events/effective';
 export * as registry from './permissions/registry';

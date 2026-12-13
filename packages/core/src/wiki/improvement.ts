@@ -31,7 +31,7 @@ export async function measure({ wiki, meta, start, end, username }: { wiki: stri
   const baseData = await wikiApi.get(wiki, { action: 'query', prop: 'revisions', pageids: pageId, rvstart: from, rvdir: 'older', rvlimit: '1', rvprop: 'ids|size|timestamp|content', rvslots: 'main' });
   const base = baseData.query?.pages?.[0]?.revisions?.[0];
   if (!base) return null;
-  const baseWords = words.countZtools(base.slots?.main?.content || '', wiki);
+  const baseWords = (words.methodFor(wiki, meta.wordMethod as string | undefined) === 'html' ? await words.renderedWords(wiki, { revId: base.revid }, meta.wordMethod as string).catch(() => null) : null) ?? words.countZtools(base.slots?.main?.content || '', wiki);
   const baseBytes: number = base.size || 0;
 
   const byUser = new Map<string, number>();

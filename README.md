@@ -32,7 +32,7 @@ Everyone signs in with their **Wikimedia account**. Zury reads edits, articles a
 
 ### 🗓️ Events, series and editions
 - **11 event types**: writing, photo, data (Wikidata), audio, proofreading, GLAM, digitization, editathon, workshop, training and photo walk.
-- **Series and editions** for recurring campaigns (e.g. a yearly contest). Settings, organizers and rules flow down from series to edition to event. A new edition can be blank or copied from an earlier one.
+- **Series and editions** for recurring campaigns (e.g. a yearly contest). Settings, organizers and rules flow down from series to edition to event. A new edition can be blank or copied from an earlier one. Series and edition pages work like a single event: top tabs (Editions/Events, Statistics, Settings), a kind ribbon and a cover drawing.
 - **Organizer pages** for affiliates and user groups, with their own team.
 - Per-event configuration grouped in tabs: basics, participation, submission, review and results, advanced features, recognition, access.
 - Status follows the dates automatically (upcoming → running → finished), with visibility set to public, link-only or members-only.
@@ -46,19 +46,22 @@ Everyone signs in with their **Wikimedia account**. Zury reads edits, articles a
 ### ⚖️ Jury, review and appeals
 - Several ways to judge: accept/reject, points, stars and marks. Photo contests can run multi-round juries (Yes/No → stars → marks).
 - Reviewer assignment, anonymous judging, hidden results until publication, and conflict-of-interest handling.
-- A fast review window with the article, its diff and its quality signals side by side.
+- A fast review window with the article, its diff and its quality signals side by side; each juror gets their own shuffled queue.
 - **Appeals** so participants can ask for a second look, with limits per entry.
 
 ### 📊 Results, statistics and recognition
 - Live leaderboards and results by points, articles, words or bytes.
 - Statistics per wiki, per day and per reviewer, plus contribution tracking across wikis.
-- **Certificates** with your own design, published when you're ready, and **wiki medals** (WikiBadges).
+- **Certificates** with your own design, published when you're ready, with numbers in the participant's own digits.
+- **Wiki medals** posted to user pages, sendable without publishing certificates.
 - Prize lists shown on the event's About page.
 
 ### 🛠️ For organizers and admins
 - Roles and permissions at every level: platform, wiki, series, edition, event.
-- Import from **Fountain** and **Feather**, mass messages to participants, in-event chat and worklists.
-- Admin dashboard: approvals, users, permissions, feature switches, database backups.
+- Import from **Fountain** and **Feather**, mass messages to participants, and worklists.
+- **Chat** (replies, reactions, editing, pins, search, typing indicators, photos) on events, series and editions, with a filter against abuse and contact details.
+- **Invite** wiki users from the Share menu, and **link previews** (Open Graph tags) for shared event links.
+- Admin dashboard: approvals, users, permissions, feature switches, database backups (on demand, plus an automatic backup every hour, the last 24 kept).
 
 ### 🌍 Built for every community
 - Interface in **English, বাংলা, हिन्दी, العربية, Español and 中文**, with right-to-left support.
@@ -66,6 +69,26 @@ Everyone signs in with their **Wikimedia account**. Zury reads edits, articles a
 - Dates, numbers and the built-in date picker follow your language; each event has its own time zone.
 - Works on phones, tablets and desktops, and installs as an app (PWA).
 - Fast to move around: pages change in place, answers seen a moment ago show at once while fresh ones load behind them, links start loading when pointed at or touched, and grey shapes stand in for a page still on its way.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B["Browser<br/>Vue 3 SPA / PWA"] -->|HTTPS, JSON pages| A["Fastify API<br/>apps/api"]
+  A --> C["Core services<br/>packages/core"]
+  W["Worker (BullMQ)<br/>apps/worker"] --> C
+  C --> P["Prisma<br/>packages/db"]
+  P --> M[("MariaDB<br/>ToolsDB")]
+  A <--> R[("Redis")]
+  W <--> R
+  A -->|OAuth sign-in| O["Wikimedia OAuth"]
+  C -->|reads edits, articles, files| K["Wikimedia wiki APIs"]
+```
+
+- The **API** serves the built web app (`ZURY_SERVE_WEB=1`) and the JSON behind every page. Files in `apps/api/src/routes/pages/` are registered automatically.
+- **Core services** hold the business rules (events, permissions, review, chat, certificates) and are shared by the API and the worker.
+- The **worker** runs the queued and scheduled jobs (wiki checks, syncs, notifications) on Redis.
+- `npm start` applies pending migrations and starts the API; the worker is a separate process.
 
 ## Tech stack
 
@@ -98,6 +121,21 @@ Then open `http://127.0.0.1:5000` and sign in with your Wikimedia account.
 ### Wikimedia OAuth
 
 Register an **OAuth consumer** on Meta-Wiki ([Special:OAuthConsumerRegistration](https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration)) with the callback URL you put in `WIKIMEDIA_CALLBACK_URL`. Then set `WIKIMEDIA_CONSUMER_KEY` and `WIKIMEDIA_CONSUMER_SECRET` in `.env`. Never commit them.
+
+### Environment keys
+
+Set these in `.env` (copy `.env.example`); values are never committed.
+
+| Key | Purpose |
+| --- | --- |
+| `PORT`, `NODE_ENV` | Server port and mode |
+| `DATABASE_URL` | MariaDB connection (on Toolforge use `ZURY_DB=toolsdb`) |
+| `SESSION_SECRET` | Session signing, at least 32 random characters |
+| `WIKIMEDIA_CONSUMER_KEY`, `WIKIMEDIA_CONSUMER_SECRET`, `WIKIMEDIA_CALLBACK_URL` | Wikimedia OAuth 1.0a consumer |
+| `WIKIMEDIA_OAUTH2_CLIENT_ID`, `WIKIMEDIA_OAUTH2_CLIENT_SECRET`, `WIKIMEDIA_OAUTH2_CALLBACK_URL` | Optional OAuth 2.0 consumer (used when set) |
+| `ZURY_REDIS_URL`, `ZURY_REDIS_PREFIX` | Redis for the worker and a key prefix |
+| `ZURY_BACKUP_DIR` | Where database backups are written |
+| `ZURY_SERVE_WEB`, `ZURY_JOBS` | Serve the built site from the API; run scheduled jobs outside production |
 
 ### Useful scripts
 
@@ -154,15 +192,26 @@ kubectl get pods                     # the new pods must be Running
 
 ```
 apps/
-  web/        Vue app: pages/ (one folder per area), components/, lib/ (API calls, links, shell),
-              styles/zury.css (built with Zury's base styles into public/css/style.css by scripts/build-assets.cjs)
-  api/        Fastify server: routes/, the page data (routes/pages/), sign-in, sessions; serves the built site
-  worker/     BullMQ jobs: wiki checks, syncs, notifications
+  web/                  Vue 3 + Vite single-page app
+    scripts/            build-assets.cjs: builds style.css and the subset icon font
+    src/pages/          one folder per area: home, event, series, organizers, tools, admin, chat, publicapi
+    src/components/     shared UI: headers, tabs (HeadTabs), cover drawings (CoverArt), chat/, event/
+    src/lib/            API calls, links, shell, live updates, helpers
+    src/styles/         zury.css, built into public/css/style.css
+  api/                  Fastify server
+    src/routes/         REST-style routes (events, entries, review, chat, appeals, ...)
+    src/routes/pages/   page-data routes, registered automatically (one file per area)
+    src/lib/            helpers per area: admin, series, tools, event-org, event-part, event-public, push
+    src/spa.ts          serves the built web app
+  worker/               BullMQ jobs: wiki checks, syncs, notifications
 packages/
-  core/       business logic shared by api and worker: events, permissions, services, wiki clients
-  db/         Prisma schema, migrations and the migrate-only deploy step
-  shared/     types, display settings and translations (i18n/*.json) used on both sides
-docs/         migration notes
+  core/                 business logic shared by api and worker
+    src/services/       events, review, chat, certificates, notifications, stats, ...
+    src/wiki/           wiki API clients, word counts, entry metadata
+  db/                   Prisma schema, migrations (prisma/migrations) and the migrate-only deploy step
+  shared/               types, display settings and translations (i18n/*.json)
+docs/                   migration notes
+Procfile                web and worker start commands
 ```
 
 ## Contributing

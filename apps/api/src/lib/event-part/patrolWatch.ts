@@ -136,7 +136,7 @@ export async function checkEvent(contest: Loose, settings: Loose, { force = fals
               const at = await revisionAt(wiki, pid, pinEnd).catch(() => null);
               if (at) {
                 data.revId = at.revid;
-                let words = wordCount.countZtools(at.text, wiki);
+                let words = (wordCount.methodFor(wiki, settings.wordCountMethod) === 'html' ? await wordCount.renderedWords(wiki, { revId: at.revid }, settings.wordCountMethod).catch(() => null) : null) ?? wordCount.countZtools(at.text, wiki);
                 const totalWords = words;
                 if (m.improvement && m.improvement.baseWords != null) { meta.improvement = { ...m.improvement, addedWords: Math.max(0, words - m.improvement.baseWords), addedBytes: at.size - m.improvement.baseBytes }; words = meta.improvement.addedWords; }
                 if (ownWords && contest.startDate) {

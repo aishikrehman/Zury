@@ -165,44 +165,52 @@ const medalsBusy = new Set<number>();
 export interface MedalsResult { sent: number; failed: { username: string; error: string }[]; none: number; left: number }
 export async function sendMedals(opts: { contest: Loose; actor: Loose; accessToken: unknown; site: string; t?: (s: string, v?: Loose) => string; limit?: number }): Promise<MedalsResult> {
   const key = opts.contest.id;
-  if (medalsBusy.has(key)) return { sent: 0, failed: [], none: 0, left: await prisma.certificateIssue.count({ where: { contestId: key, medalAt: null } }) };
+  if (medalsBusy.has(key)) return { sent: 0, failed: [], none: 0, left: 0 };
   medalsBusy.add(key);
   try { return await sendMedalsNow(opts); } finally { medalsBusy.delete(key); }
 }
 
+// Medals go to everyone who qualifies now, certificates published or not; each person's figures are the published
+// ones when there is a certificate, else today's. A medal posted once is not posted again.
 async function sendMedalsNow({ contest, actor, accessToken, site, t = (x: string) => x, limit = 100 }: Parameters<typeof sendMedals>[0]): Promise<MedalsResult> {
-  const rows = await prisma.certificateIssue.findMany({ where: { contestId: contest.id, medalAt: null }, orderBy: { id: 'asc' }, take: limit, include: { user: { select: { id: true, username: true } } } });
+  const all = await holders(contest);
+  const done = new Set((await prisma.medalPost.findMany({ where: { contestId: contest.id, postedAt: { not: null } }, select: { userId: true, kind: true } })).map((m) => m.userId + ':' + m.kind));
+  const todo = all.filter((h) => !done.has(h.user.id + ':' + h.kind));
+  const batch = todo.slice(0, limit);
+  const people = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(batch.map((h) => h.user.id))] } }, select: { id: true, username: true, avatarUrl: true, homeWiki: true, wikimediaRegisteredAt: true, globalEditCount: true } })).map((u) => [u.id, u]));
   const wiki = contest.primaryWiki;
   const token = accessToken as Parameters<typeof userApi>[1];
   let csrf: string | null = null;
   let sent = 0;
   let none = 0;
   const failed: MedalsResult['failed'] = [];
-  for (const row of rows) {
-    const r = await issued(contest.id, row.userId, row.kind);
-    const design = r && (await designFor(r, 'medal'));
+  for (const h of batch) {
+    const user = people.get(h.user.id);
+    if (!user) continue;
+    const r = (await issued(contest.id, h.user.id, h.kind)) || { ok: true, kind: KINDS[h.kind], letter: h.kind, contest, user, facts: { ...h.facts, issued: new Date() } };
+    const design = await designFor(r, 'medal');
     if (!design) { none += 1; continue; }
-    const id = idFor(row.kind, contest.id, row.userId);
+    const id = idFor(h.kind, contest.id, h.user.id);
     const vals = values(r, { id, url: `${site}/verify/${id}`, t });
     const text = renderWiki(design.body, vals);
     const heading = renderTitle(design.name, vals) || design.name;
+    const where = { contestId_userId_kind: { contestId: contest.id, userId: h.user.id, kind: h.kind } };
     try {
       if (!csrf) {
         const d: Loose = await userApi(wiki, token, { action: 'query', meta: 'tokens', type: 'csrf' });
         csrf = d && d.query && d.query.tokens && d.query.tokens.csrftoken;
         if (!csrf) throw new Error('No edit token');
       }
-      const res: Loose = await userApi(wiki, token, { action: 'edit', title: `User talk:${row.user.username}`, section: 'new', sectiontitle: heading, text: `${text} ~~~~`, summary: `${contest.title}: ${heading}`, token: csrf }, { post: true });
+      const res: Loose = await userApi(wiki, token, { action: 'edit', title: `User talk:${user.username}`, section: 'new', sectiontitle: heading, text: `${text} ~~~~`, summary: `${contest.title}: ${heading}`, token: csrf }, { post: true });
       if (res.error) throw new Error(res.error.info || res.error.code);
-      await prisma.certificateIssue.update({ where: { id: row.id }, data: { medalAt: new Date(), medalError: '' } });
+      await prisma.medalPost.upsert({ where, create: { contestId: contest.id, userId: h.user.id, kind: h.kind, postedAt: new Date() }, update: { postedAt: new Date(), error: '' } });
       sent += 1;
     } catch (e) {
-      const msg = String((e as Error).message || e);
-      await prisma.certificateIssue.update({ where: { id: row.id }, data: { medalError: msg.slice(0, 500) } });
-      failed.push({ username: row.user.username, error: msg });
+      const msg = String((e as Error).message || e).slice(0, 500);
+      await prisma.medalPost.upsert({ where, create: { contestId: contest.id, userId: h.user.id, kind: h.kind, error: msg }, update: { error: msg } });
+      failed.push({ username: user.username, error: msg });
     }
   }
   await audit.record({ actorId: actor.id, contestId: contest.id, action: 'medals.sent', entityType: 'Contest', entityId: contest.id, details: { sent, failed: failed.map((f) => f.username), none } });
-  const left = await prisma.certificateIssue.count({ where: { contestId: contest.id, medalAt: null } });
-  return { sent, failed, none, left };
+  return { sent, failed, none, left: todo.length - sent };
 }

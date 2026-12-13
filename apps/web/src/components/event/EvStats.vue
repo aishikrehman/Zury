@@ -120,7 +120,7 @@ const stColor = (st: string) => (SUBMISSION_STATUSES[st] || ({} as any)).color |
   <p class="empty-subtitle text-secondary">{{ t('The chart fills in as entries arrive.') }}</p>
 </div>
           <template v-else>
-            <ZChart :spec="daySpec" :label="t('Submissions per day')" />
+            <ZChart tools :spec="daySpec" :label="t('Submissions per day')" />
             <div class="z-insights">
               <div><span>{{ t('Busiest day') }}</span><b>{{ ins.maxN ? fmt(ins.maxN) : '—' }}</b><small>{{ ins.maxN && ins.labs[ins.maxAt] ? fd(new Date(ins.labs[ins.maxAt]), 'UTC') : '' }}</small></div>
               <div><span>{{ t('Average per day') }}</span><b>{{ ins.vals.length ? fmt(Math.round((ins.vals.reduce((a, b) => a + b, 0) / ins.vals.length) * 10) / 10) : '—' }}</b><small>{{ tn('{n} day', '{n} days', ins.vals.length) }}</small></div>
@@ -133,7 +133,7 @@ const stColor = (st: string) => (SUBMISSION_STATUSES[st] || ({} as any)).color |
       <div v-if="tp.length > 1" class="card mt-3">
         <div class="card-header"><h3 class="card-title">{{ t('By participant') }}</h3><div class="card-actions text-secondary small">{{ t('Top {n}', { n: fmt(tp.length) }) }}</div></div>
         <div class="card-body">
-          <ZChart :spec="{ type: 'bar', height: Math.max(200, tp.length * 34), horizontal: true, stacked: true, legend: true, series: [{ name: t('Accepted'), data: tp.map((p: any) => p.approved) }, { name: t('Pending'), data: tp.map((p: any) => Math.max(0, p.count - p.approved - p.rejected)) }, { name: t('Not accepted'), data: tp.map((p: any) => p.rejected) }], labels: tp.map((p: any) => p.username), colors: ['green', 'yellow', 'red'] }" :label="t('By participant')" />
+          <ZChart tools :spec="{ type: 'bar', height: Math.max(200, tp.length * 34), horizontal: true, stacked: true, legend: true, series: [{ name: t('Accepted'), data: tp.map((p: any) => p.approved) }, { name: t('Pending'), data: tp.map((p: any) => Math.max(0, p.count - p.approved - p.rejected)) }, { name: t('Not accepted'), data: tp.map((p: any) => p.rejected) }], labels: tp.map((p: any) => p.username), colors: ['green', 'yellow', 'red'] }" :label="t('By participant')" />
         </div>
       </div>
     </div>
@@ -142,7 +142,7 @@ const stColor = (st: string) => (SUBMISSION_STATUSES[st] || ({} as any)).color |
         <div class="card-header"><h3 class="card-title">{{ t('By status') }}</h3></div>
         <div class="card-body">
             <p v-if="!s.total" class="text-secondary mb-0">{{ t('No entries yet.') }}</p>
-            <ZChart v-else :spec="{ type: 'donut', height: 260, series: statusKeys.map((k) => s.status[k]), labels: statusKeys.map((k) => t(SUBMISSION_STATUSES[k].label)), colors: statusKeys.map((k) => SUBMISSION_STATUSES[k].color), totalLabel: t('Entries') }" :label="t('Submissions by status')" />
+            <ZChart v-else tools :spec="{ type: 'donut', height: 260, series: statusKeys.map((k) => s.status[k]), labels: statusKeys.map((k) => t(SUBMISSION_STATUSES[k].label)), colors: statusKeys.map((k) => SUBMISSION_STATUSES[k].color), totalLabel: t('Entries') }" :label="t('Submissions by status')" />
         </div>
       </div>
       <div v-if="s.wordStats && statsPart === ''" class="card mt-3 z-words-mini">
@@ -163,7 +163,7 @@ const stColor = (st: string) => (SUBMISSION_STATUSES[st] || ({} as any)).color |
           <div v-if="wikis.length > 1" :class="`col-lg-${types.length > 1 ? 7 : 12}`">
             <div class="card">
               <div class="card-header"><h3 class="card-title"><i class="ti ti-world me-2"></i>{{ t('By wiki') }}</h3></div>
-              <div class="card-body"><ZChart :spec="{ type: 'bar', height: 240, distributed: true, series: [{ name: t('Entries'), data: wikis.map((w) => w[1]) }], labels: wikis.map((w) => wikiLocal(w[0])), colors: ['primary', 'green', 'orange', 'purple', 'azure', 'pink'] }" :label="t('Entries by wiki')" /></div>
+              <div class="card-body"><ZChart tools :spec="{ type: 'bar', height: 240, distributed: true, series: [{ name: t('Entries'), data: wikis.map((w) => w[1]) }], labels: wikis.map((w) => wikiLocal(w[0])), colors: ['primary', 'green', 'orange', 'purple', 'azure', 'pink'] }" :label="t('Entries by wiki')" /></div>
             </div>
           </div>
           <div v-if="types.length > 1" :class="`col-lg-${wikis.length > 1 ? 5 : 12}`">

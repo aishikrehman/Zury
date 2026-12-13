@@ -47,6 +47,8 @@ export default async function chatRoutes(app: FastifyInstance) {
     return { channel };
   });
 
+  app.get<{ Querystring: Loose }>('/chat/entries', async (req) => ({ counts: await chat.entryCounts(req.subject, String(req.query.ids || '').split(','), await features.all()) }));
+
   app.get<{ Querystring: Loose }>('/chat/people', async (req) => {
     const F = await features.all();
     if (!F.directMessages) return { people: [] };
@@ -60,13 +62,13 @@ export default async function chatRoutes(app: FastifyInstance) {
     const page = await chat.list(a.channel, { before: positive(q.before), after: positive(q.after), take, moderator: a.moderate });
     if (a.kind !== 'direct') live.publish({ type: 'allow', userId: req.user!.id, channel: a.channel }).catch(() => undefined);
     const firstPage = !positive(q.before) && !positive(q.after);
-    return { items: page.items, more: page.more, canWrite: a.write, canModerate: a.moderate, canPin: a.moderate || a.kind === 'direct', readUpTo: await chat.readUpTo(a.channel, req.user!.id), ...(firstPage ? { pinned: await chat.pinned(a.channel) } : {}) };
+    return { items: chat.shownAll(a, page.items), more: page.more, canWrite: a.write, canModerate: a.moderate, canPin: a.moderate || a.kind === 'direct', mute: a.mute || null, readUpTo: await chat.readUpTo(a.channel, req.user!.id), ...(firstPage ? { pinned: chat.shownAll(a, await chat.pinned(a.channel)) } : {}) };
   });
 
   app.post('/chat/c/:channel/messages', async (req: Req) => {
     const a = await accessOf(req);
     try {
-      return { ok: true, item: await chat.send(req.user!, a, (req.body || {}).body, (req.body || {}).replyTo) };
+      return { ok: true, item: chat.shown(a, await chat.send(req.user!, a, (req.body || {}).body, (req.body || {}).replyTo)) };
     } catch (err) {
       if (!(err instanceof chat.ChatError)) throw err;
       return { ok: false, message: say(err.message) };
@@ -104,13 +106,30 @@ export default async function chatRoutes(app: FastifyInstance) {
       return { ok: false, message: say(err.message) };
     }
   };
-  app.post('/chat/c/:channel/messages/:id/react', async (req: Req) => act(req, (a, id) => chat.react(req.user!, a, id, (req.body || {}).emoji)));
-  app.post('/chat/c/:channel/messages/:id/edit', async (req: Req) => act(req, (a, id) => chat.edit(req.user!, a, id, (req.body || {}).body)));
+  app.post('/chat/c/:channel/messages/:id/react', async (req: Req) => act(req, async (a, id) => chat.shownReactions(a, await chat.react(req.user!, a, id, (req.body || {}).emoji))));
+  app.post('/chat/c/:channel/messages/:id/edit', async (req: Req) => act(req, async (a, id) => chat.shown(a, await chat.edit(req.user!, a, id, (req.body || {}).body))));
   app.post('/chat/c/:channel/messages/:id/pin', async (req: Req) => act(req, (a, id) => chat.pin(req.user!, a, id, !!(req.body || {}).on)));
+
+  app.post('/chat/c/:channel/moderate', async (req: Req) => {
+    const a = await accessOf(req);
+    if (!a.moderate) throw forbidden();
+    try {
+      return { ok: true, mute: await chat.moderate(req.user!, a, req.body || {}) };
+    } catch (err) {
+      if (!(err instanceof chat.ChatError)) throw err;
+      return { ok: false, message: say(err.message) };
+    }
+  });
+
+  app.get('/chat/c/:channel/moderation', async (req: Req) => {
+    const a = await accessOf(req);
+    if (!a.moderate) throw forbidden();
+    return chat.moderationLog(a);
+  });
 
   app.get('/chat/c/:channel/search', async (req: Req) => {
     const a = await accessOf(req);
-    return { items: await chat.search(a.channel, (req.query || {}).q) };
+    return { items: chat.shownAll(a, await chat.search(a.channel, (req.query || {}).q)) };
   });
 
   app.post('/chat/c/:channel/typing', async (req: Req) => {
@@ -126,7 +145,7 @@ export default async function chatRoutes(app: FastifyInstance) {
     if (!a.write) throw forbidden();
     const b = req.body || {};
     try {
-      return { ok: true, item: await chat.sendPhoto(req.user!, a, b.data, b.body, b.replyTo) };
+      return { ok: true, item: chat.shown(a, await chat.sendPhoto(req.user!, a, b.data, b.body, b.replyTo)) };
     } catch (err) {
       if (!(err instanceof chat.ChatError)) throw err;
       return { ok: false, message: say(err.message) };

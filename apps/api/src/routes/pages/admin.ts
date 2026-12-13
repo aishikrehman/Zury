@@ -176,7 +176,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     ]);
     const health = maintain ? await upkeep.health().catch(() => null) : null;
     const wikiList = maintain ? await wikiCatalog.catalogStatus().catch(() => null) : null;
-    return { ...v, status, chatCount, health, wordsRecount: maintain ? recountProgress() : null, wikiList };
+    return { ...v, status, chatCount, health, wordsRecount: maintain ? recountProgress() : null, wikiList, autoBackupAt: maintain ? db.lastAutoBackup() : null };
   });
 
   const guard = (perm: string) => async (req: FastifyRequest, reply: FastifyReply) => {

@@ -2,6 +2,8 @@ import { env, oauthVersion } from './config';
 import { buildApp } from './app';
 import { startSyncJobs } from './lib/series/jobs';
 import { wordsOnce, recountOnce } from './lib/event-part/wordsOnce';
+import { startAutoBackups } from './lib/admin/database';
+import * as adminSvc from './lib/admin/service';
 
 buildApp()
   .then(async (app) => {
@@ -9,6 +11,7 @@ buildApp()
     app.log.info(`Zury API on ${env.port}; login with OAuth ${oauthVersion() === 2 ? '2.0' : oauthVersion() === 1 ? '1.0a' : '(not set up)'}.`);
     if (env.production || process.env.ZURY_JOBS === '1') {
       startSyncJobs();
+      startAutoBackups(async () => (await adminSvc.status()).version);
       setTimeout(() => {
         wordsOnce()
           .then(() => recountOnce('once:words-reused-refs'))

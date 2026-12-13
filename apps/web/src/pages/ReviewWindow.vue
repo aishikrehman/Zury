@@ -18,6 +18,9 @@ import { installReviewDom } from '@/lib/reviewDom';
 import RoundNow from '@/components/RoundNow.vue';
 import EventRail from '@/components/EventRail.vue';
 import RankBoard from '@/components/event/RankBoard.vue';
+import ProofReview from '@/components/event/ProofReview.vue';
+import { proofAccept } from '@/lib/proofReview';
+import EntryDiscussion from '@/components/EntryDiscussion.vue';
 
 type Any = any;
 const props = defineProps<{ event: Record<string, Any> }>();
@@ -200,8 +203,15 @@ const roundJurors = computed<number[]>(() => {
   if (typeof r === 'string') { try { r = JSON.parse(r); } catch { r = r.split(','); } }
   return Array.isArray(r) ? r.map(Number) : [];
 });
-const statusOptions: [string, string][] = [['pending', 'Pending'], ['appealed', 'Appealed'], ['approved', 'Accepted'], ['rejected', 'Not accepted']];
-const sortOptions = computed(() => [['', t('Oldest first')], ['newest', t('Newest first')], ...(settings.value.wordCountEnabled ? [['words-desc', t('Most words')], ['words-asc', t('Fewest words')]] : []), ['title', t('Title')]]);
+const statusOptions: [string, string][] = [['pending', 'Pending'], ['appealed', 'Appealed'], ['approved', 'Accepted'], ['rejected', 'Not accepted'], ['needs_fix', 'Needs fix']];
+const kind = computed<string>(() => (w.value && w.value.reviewKind) || 'text');
+const FIX_ASK: Record<string, string> = {
+  text: 'What should the participant fix? They fix it on the wiki and send it back; it then comes back to the queue.',
+  proofread: 'What is wrong with this page? The participant fixes it on the wiki and sends it back; it then comes back to the queue.',
+  media: 'What should the uploader fix on the file page (description, categories, licence)? It comes back to the queue when they send it back.',
+  data: 'What should be fixed on the item? It comes back to the queue when the participant sends it back.',
+};
+const sortOptions = computed(() => [['', t('Oldest first')], ['newest', t('Newest first')], ['random', t('Shuffled for me')], ...(settings.value.wordCountEnabled ? [['words-desc', t('Most words')], ['words-asc', t('Fewest words')]] : []), ['title', t('Title')]]);
 const notifyOptions: [string, string, string][] = [['auto', 'Bell only if not accepted', 'bell'], ['bell', 'Bell always, accepted too', 'bell-ringing'], ['onwiki', 'Message on their talk page', 'message'], ['none', 'Do not tell', 'bell-off']];
 const notifyIcon = computed(() => (notifyOptions.find((o) => o[0] === form.notify) || notifyOptions[0])[2]);
 const starVals = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
@@ -249,7 +259,10 @@ const E = computed(() => {
     lookUrl: encodeURIComponent(ph.thumbUrl ? ph.thumbUrl.replace(/\/500px-/, '/1280px-') : ph.url || ''),
     isAudio: !!(ph.url && (String(ph.mime || '').startsWith('audio/') || ['application/ogg'].includes(ph.mime) || /\.(ogg|oga|opus|mp3|wav|flac)$/i.test(e.title))),
     big: ph.thumbUrl ? (ph.width >= 1280 ? ph.thumbUrl.replace(/\/\d+px-/, '/1280px-') : (ph.url || ph.thumbUrl)) : '',
-    readyReasons: (e.entryType === 'file' ? READY_REASONS.file : READY_REASONS.text).map((r) => t(r)),
+    readyReasons: (kind.value === 'proofread' ? READY_REASONS.proofread : e.entryType === 'file' ? READY_REASONS.file : READY_REASONS.text).map((r) => t(r)),
+    wtOn: kind.value !== 'proofread' && kind.value !== 'media' && !['file', 'item', 'property', 'lexeme'].includes(e.entryType),
+    fixOn: !viewingAs.value && !settings.value.roundsOn && (OPEN.includes(e.status) || (['approved', 'rejected'].includes(e.status) && (can('manageEvent') || can('manageAppeals')))),
+    fixed: meta.fixed && meta.fixed.note ? meta.fixed : null,
     myPick: d.mine && d.mine.decision,
     prevEntry: pi > 0 ? pl[pi - 1] : null,
     held: meta.hold, hl,
@@ -314,12 +327,14 @@ async function save() {
   for (const [k, v] of Object.entries(form.marks)) if (v) body[`mark:${k}`] = v;
   if (form.score !== '' && form.score != null) body.score = form.score;
   for (const [i, v] of Object.entries(form.checks)) if (v) body[`check:${i}`] = v;
+  if (form.decision === 'accept' && proofAccept.validate && proofAccept.sid === sid) body.validate = '1';
   busy.value = true;
   const r = await post(`/review/${sid}`, body);
   busy.value = false;
   if (!r) return;
   if (!r.ok) { if (r.message) sayMsg('error', r.message); if (r.needReason) askComment(); return; }
   try { sessionStorage.setItem('zReviewLast', String(sid)); } catch {}
+  if (r.validated) say(r.validated.ok ? 'success' : 'error', t(r.validated.message, r.validated.params || {}));
   navigate(r.query || fq({ after: sid }));
 }
 async function hold() {
@@ -337,6 +352,29 @@ async function handOver() {
   if (!r) return;
   sayReply(r);
   if (r.query) navigate(merge(d.filterQuery, r.query));
+}
+async function sendBack() {
+  const d = w.value;
+  if (!d || !d.entry || busy.value) return;
+  const sid = d.entry.id;
+  const note = await zDialog.prompt(t(FIX_ASK[kind.value] || FIX_ASK.text), { min: 3 });
+  if (!note || note.trim().length < 3) return;
+  busy.value = true;
+  const r = await post(`/review/${sid}/fix`, { note: note.trim(), filters: d.filterQuery });
+  busy.value = false;
+  if (!r) return;
+  sayReply(r);
+  if (r.ok) navigate(r.query || fq({ after: sid }));
+}
+async function copyWikitext() {
+  const d = w.value;
+  if (!d || !d.entry) return;
+  let txt = '';
+  const pre = root.value && root.value.querySelector<HTMLIFrameElement>('.z-review-frame iframe[data-wikitext-side]');
+  try { const doc = pre && pre.contentDocument; const p = doc && doc.querySelector('pre'); if (p) { const c = p.cloneNode(true) as HTMLElement; c.querySelectorAll('a.e').forEach((a) => a.remove()); txt = c.textContent || ''; } } catch { txt = ''; }
+  if (!txt) { try { txt = ((await api(`${apiBase.value}/review/${d.entry.id}/raw${withScope('')}`)) || {}).text || ''; } catch { txt = ''; } }
+  if (!txt) { say('error', t('Could not do that.')); return; }
+  try { await navigator.clipboard.writeText(txt); say('success', t('Wikitext copied')); } catch { say('error', t('Could not do that.')); }
 }
 function skip() { const d = w.value; if (d && d.entry) navigate(fq({ after: d.entry.id })); }
 
@@ -616,7 +654,7 @@ function afterLoad(d: Any, before: number | null, opts: LoadOpts) {
 
 const keysHtml = computed(() => {
   const meta = (w.value && w.value.meta) || null;
-  const rows: [string, string][] = [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ...((meta && meta.file && meta.file.thumbUrl ? [['Z', t('Zoom the photo')]] : []) as [string, string][]), ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ['?', t('These keys')]];
+  const rows: [string, string][] = [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ...((meta && meta.file && meta.file.thumbUrl ? [['Z', t('Zoom the photo')]] : []) as [string, string][]), ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ...((E.value && E.value.fixOn && !(E.value.e.entryType === 'file' && w.value.myFaves) ? [['F', t('Needs fix')]] : []) as [string, string][]), ...((E.value && (E.value.wtOn || kind.value === 'proofread') ? [['W', t('Wikitext')]] : []) as [string, string][]), ['?', t('These keys')]];
   return `<div class="card-header"><h3 class="card-title"><i class="ti ti-keyboard me-2"></i>${escapeHtml(t('Keys'))}</h3><button type="button" class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" data-keys-close aria-label="${escapeHtml(t('Close'))}"><i class="ti ti-x"></i></button></div>`
     + `<div class="card-body"><table class="table table-sm m-0"><tbody>${rows.map(([k, l]) => `<tr><td><kbd>${escapeHtml(k)}</kbd></td><td>${escapeHtml(l)}</td></tr>`).join('')}</tbody></table></div>`;
 });
@@ -671,6 +709,10 @@ function onKey(e: KeyboardEvent) {
     if (hb) { e.preventDefault(); hb.click(); }
   } else if (key === 'f') {
     if (root.value.querySelector('[data-fave]')) { e.preventDefault(); toggleFave(); }
+    else if (root.value.querySelector('[data-fix]')) { e.preventDefault(); void sendBack(); }
+  } else if (key === 'w') {
+    const wt = root.value.querySelector<HTMLElement>('[data-wikitext-split], [data-prv-tab="wikitext"]');
+    if (wt) { e.preventDefault(); wt.click(); }
   } else if (/^[1-9]$/.test(key)) {
     const m = (d.scheme || [])[0];
     const v = m && m.values[Number(key) - 1];
@@ -779,14 +821,15 @@ onBeforeUnmount(() => {
           <a class="z-mback has-text" :href="`${base}/submissions`" :title="`${t('All entries')} · ${contest.title}`"><i class="ti ti-arrow-left"></i><span>{{ contest.title }}</span></a>
           <a v-if="reviewMode === 'full'" class="z-full-lead" :href="`${base}/submissions`" :title="`${t('All entries')} · ${contest.title}`"><i class="ti ti-arrow-left"></i><span data-full-label>{{ contest.title }}</span></a>
           <button v-else-if="reviewMode === 'both'" class="z-full-lead" type="button" data-review-full aria-pressed="false" :data-event="contest.title" :title="t('Full screen')" :aria-label="t('Full screen')"><i class="ti ti-arrows-maximize"></i><span data-full-label>{{ t('Full screen') }}</span></button>
-          <h2 class="z-entry-title" :title="nm(E.e)"><button type="button" class="z-evmenu-btn" data-evmenu :title="t('Event menu')" :aria-label="t('Event menu')"><i class="ti ti-menu-deep"></i></button><span class="z-entry-name">{{ nm(E.e) }}</span><span class="z-entry-sub2"><a v-if="E.byU" class="z-entry-by" :href="`/users/${encodeURIComponent(E.byU).replace(/%20/g, '_')}`" :title="t('Participant')"><i class="ti ti-user"></i>{{ E.byU }}</a><span v-if="E.crU" class="z-entry-by is-creator">{{ t('Created by') }} <a :href="`/users/${encodeURIComponent(E.crU).replace(/%20/g, '_')}`">{{ E.crU }}</a></span></span></h2>
+          <h2 class="z-entry-title" :title="nm(E.e)"><button type="button" class="z-evmenu-btn" data-evmenu :title="t('Event menu')" :aria-label="t('Event menu')"><i class="ti ti-menu-deep"></i></button><span class="z-entry-name">{{ nm(E.e) }}</span><button v-if="!noNames" type="button" class="z-copy-title" :data-copy="E.e.title" :title="t('Copy the title')" :aria-label="t('Copy the title')"><i class="ti ti-copy"></i></button><span class="z-entry-sub2"><a v-if="E.byU" class="z-entry-by" :href="`/users/${encodeURIComponent(E.byU).replace(/%20/g, '_')}`" :title="t('Participant')"><i class="ti ti-user"></i>{{ E.byU }}</a><span v-if="E.crU" class="z-entry-by is-creator">{{ t('Created by') }} <a :href="`/users/${encodeURIComponent(E.crU).replace(/%20/g, '_')}`">{{ E.crU }}</a></span></span></h2>
         </div>
         <div class="z-mf-bar" :hidden="phoneTab === 'list'">
           <span class="z-entry-links">
             <button type="button" class="z-info-btn" data-info-open aria-pressed="true" :title="t('Info')" :aria-label="t('Info')"><i class="ti ti-info-circle"></i></button><span v-if="E.e.entryType === 'article' && w.preview" class="z-toc-dd"><button type="button" data-toc-open aria-expanded="false" :title="t('Contents')" :aria-label="t('Contents')"><i class="ti ti-list-tree"></i></button><nav class="z-toc" data-qside-toc hidden :aria-label="t('Contents')"></nav></span>
             <button v-if="E.e.entryType === 'file' && w.myFaves" type="button" :class="['z-fave', faves.has(E.e.id) ? 'is-on' : '']" :data-fave="`${apiBase}/review/${E.e.id}/fave`" :aria-pressed="faves.has(E.e.id)" :title="`${t('My favourite')} (F)`" :aria-label="t('My favourite')" @click="toggleFave"><i class="ti ti-heart"></i></button>
-            <template v-if="E.e.entryType === 'file'"><button type="button" :data-photo-meta="`${apiBase}/review/${E.e.id}/metadata`" :title="t('Photo details and metadata')" :aria-label="t('Metadata')"><i class="ti ti-file-info"></i><span class="z-link-label">{{ t('Metadata') }}</span></button><span class="dropdown z-find-copies"><button type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :title="t('Find this photo elsewhere on the web')"><i class="ti ti-photo-search"></i><span class="z-link-label">{{ t('Find copies') }}</span></button><span class="dropdown-menu"><a class="dropdown-item" :href="`https://lens.google.com/uploadbyurl?url=${E.lookUrl}`" target="_blank" rel="noopener noreferrer">Google Lens</a><a class="dropdown-item" :href="`https://tineye.com/search?url=${E.lookUrl}`" target="_blank" rel="noopener noreferrer">TinEye</a><a class="dropdown-item" :href="`https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:${E.lookUrl}`" target="_blank" rel="noopener noreferrer">Bing</a><a class="dropdown-item" :href="`https://yandex.com/images/search?rpt=imageview&url=${E.lookUrl}`" target="_blank" rel="noopener noreferrer">Yandex</a></span></span></template><button v-else type="button" data-wikitext-split :data-src="`${apiBase}/review/${E.e.id}/wikitext?v=5`" :title="t('Article and wikitext side by side')" :aria-label="t('Article and wikitext side by side')"><i class="ti ti-code"></i><span class="z-link-label">{{ t('Wikitext') }}</span></button>
-            <button v-if="E.dm" type="button" :data-dm-open="E.dm" :data-dm-about="`«${E.e.title}» `" :title="t('Message the participant')"><i class="ti ti-message-dots"></i><span class="z-link-label">{{ t('Discussion') }}</span></button>
+            <template v-if="E.e.entryType === 'file'"><button type="button" :data-photo-meta="`${apiBase}/review/${E.e.id}/metadata`" :title="t('Photo details and metadata')" :aria-label="t('Metadata')"><i class="ti ti-file-info"></i><span class="z-link-label">{{ t('Metadata') }}</span></button><span class="dropdown z-find-copies"><button type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :title="t('Find this photo elsewhere on the web')"><i class="ti ti-photo-search"></i><span class="z-link-label">{{ t('Find copies') }}</span></button><span class="dropdown-menu"><a class="dropdown-item" :href="`https://lens.google.com/uploadbyurl?url=${E.lookUrl}`" target="_blank" rel="noopener noreferrer">Google Lens</a><a class="dropdown-item" :href="`https://tineye.com/search?url=${E.lookUrl}`" target="_blank" rel="noopener noreferrer">TinEye</a><a class="dropdown-item" :href="`https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:${E.lookUrl}`" target="_blank" rel="noopener noreferrer">Bing</a><a class="dropdown-item" :href="`https://yandex.com/images/search?rpt=imageview&url=${E.lookUrl}`" target="_blank" rel="noopener noreferrer">Yandex</a></span></span></template><template v-else-if="E.wtOn"><button type="button" data-wikitext-split :data-src="`${apiBase}/review/${E.e.id}/wikitext?v=5`" :title="`${t('Article and wikitext side by side')} (W)`" :aria-label="t('Article and wikitext side by side')"><i class="ti ti-code"></i><span class="z-link-label">{{ t('Wikitext') }}</span></button><button type="button" data-copy-wikitext :title="t('Copy the wikitext')" :aria-label="t('Copy the wikitext')" @click="copyWikitext"><i class="ti ti-clipboard-copy"></i></button></template>
+            <EntryDiscussion :entry-id="E.e.id" :title="nm(E.e)" />
+            <button v-if="E.dm" type="button" :data-dm-open="E.dm" :data-dm-about="`«${E.e.title}» `" :title="t('Message the participant')"><i class="ti ti-mail"></i><span class="z-link-label">{{ t('Message') }}</span></button>
           </span>
           <div class="z-entry-tools" data-bar-slot></div>
           <button type="button" class="z-side-hide" data-side-hide aria-pressed="false" :title="t('Hide the side panel')" :aria-label="t('Hide the side panel')"><i class="ti ti-layout-sidebar-right-collapse"></i></button>
@@ -807,6 +850,7 @@ onBeforeUnmount(() => {
             <span v-if="E.cam" class="z-bdg z-bdg-x" :title="E.camTitle"><i class="ti ti-aperture"></i>{{ E.camText }}</span>
             <span v-if="E.ph.license" class="z-bdg z-bdg-x" :title="t('Licence')"><i class="ti ti-license"></i>{{ E.ph.license }}</span>
             <form v-if="w.awards && w.awards.length" method="post" :class="['z-bdg z-bdg-award', awardState]" :title="t('Award category')" data-award-form @submit.prevent><i class="ti ti-award"></i><select name="award" :aria-label="t('Award category')" :disabled="!!viewingAs" :value="E.e.award || ''" @change="setAward"><option value="">{{ t('No award category') }}</option><option v-for="a in w.awards" :key="a.name" :value="a.name">{{ a.name }}</option></select></form>
+            <span v-if="E.fixed" class="z-bdg z-bdg-x z-bdg-fixed" :title="`${t('Sent back to fix')} · ${E.fixed.by}: ${E.fixed.note}`"><i class="ti ti-tool"></i><span class="text-truncate">{{ t('Fixed after') }}: {{ E.fixed.note }}</span></span>
             <span v-if="E.meta.proofread" class="z-bdg" :title="t('Proofreading level')"><i class="ti ti-checks"></i>{{ E.meta.proofread.label || E.meta.proofread.level }}</span>
             <span v-if="!E.problems.length" class="z-bdg z-kind-new" :title="t('Passed automatic checks')"><i class="ti ti-circle-check"></i>{{ t('Checks passed') }}</span>
             <span class="z-bdg z-bdg-x" :title="t('Revision')"><i class="ti ti-git-commit"></i><template v-if="w.revMode === 'latest' || !E.e.revId">{{ t('Latest') }}</template><a v-else :href="`${E.wB}/w/index.php?oldid=${E.e.revId}`" target="_blank" rel="noopener">#{{ E.e.revId }}</a></span>
@@ -818,7 +862,8 @@ onBeforeUnmount(() => {
         <div class="z-mf-nav">
           </div>
         <div class="z-review-frame" :hidden="phoneTab === 'list'">
-          <iframe v-if="w.preview" :key="w.preview" :src="w.preview" :title="E.e.title" loading="eager" data-loading sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+          <ProofReview v-if="contest.type === 'proofread'" :contest-id="contest.id" :sid="E.e.id" :scope="event.wikiScope && event.wikiScope.code" />
+          <iframe v-else-if="w.preview" :key="w.preview" :src="w.preview" :title="E.e.title" loading="eager" data-loading sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
           <div v-else-if="E.isAudio" class="z-review-audio"><i class="ti ti-microphone"></i><div class="flex-fill"><div class="fw-semibold mb-1">{{ E.e.title.replace(/^[^:]+:/, '') }}</div><audio controls preload="metadata" :src="E.ph.url"></audio><div v-if="E.ph.duration != null" class="small text-secondary mt-1">{{ t('{n} seconds', { n: fmt(E.ph.duration) }) }}</div></div></div>
           <div v-else-if="E.ph.thumbUrl" class="z-review-media z-photo" data-photo :data-full="E.ph.url || E.big" :data-view="vurl(E.ph)" :data-view-title="nm(E.e, true)" :title="`${t('Zoom')} (Z)`">
             <button class="z-view-btn" type="button" data-view-open :title="`${t('View large')} (V)`" :aria-label="t('View large')"><i class="ti ti-maximize"></i></button>
@@ -993,6 +1038,7 @@ onBeforeUnmount(() => {
               <button type="submit" :class="['btn btn-success', E.myPick === 'accept' ? 'is-chosen' : E.myPick ? 'is-other' : '']" data-decide="accept" :title="`${t('Accept')} (A)`" :aria-label="t('Accept')" :aria-pressed="E.myPick ? E.myPick === 'accept' : undefined" :disabled="failing" @click="onDecide($event, 'accept')"><i v-if="E.myPick === 'accept'" class="ti ti-check"></i>{{ t('Accepted?') }}</button>
               <button type="submit" :class="['btn btn-danger', E.myPick === 'reject' ? 'is-chosen' : E.myPick ? 'is-other' : '']" data-decide="reject" :title="`${t('Reject')} (R)`" :aria-label="t('Reject')" :aria-pressed="E.myPick ? E.myPick === 'reject' : undefined" @click="onDecide($event, 'reject')"><i v-if="E.myPick === 'reject'" class="ti ti-check"></i>{{ t('Not accepted?') }}</button>
               </template>
+              <button v-if="E.fixOn" type="button" class="btn btn-outline-warning z-fix-btn" data-fix :title="`${t('Needs fix')}${E.e.entryType === 'file' && w.myFaves ? '' : ' (F)'}`" :aria-label="t('Needs fix')" @click="sendBack"><i class="ti ti-tool"></i><span class="z-fix-label">{{ t('Needs fix') }}</span></button>
               <button v-if="E.showHold" type="submit" :class="['btn btn-warning z-hold-btn', E.held ? 'is-chosen' : '']" :formaction="`${base}/review/${E.e.id}/hold`" formnovalidate data-hold :title="holdTitle" :aria-label="E.held ? t('Release from hold') : t('Considering')"><i :class="`ti ti-${E.held ? 'player-play' : 'clock-pause'} me-1`"></i>{{ E.held ? t('Release from hold') : t('Considering') }}</button>
               <a class="btn" :href="`${base}/review?${fq({ after: E.e.id })}`" data-review-skip :title="`${t('Next')} (S)`" :aria-label="t('Next')"><i class="ti ti-chevron-right"></i></a>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('More')"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">

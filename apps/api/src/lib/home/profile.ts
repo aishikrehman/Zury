@@ -19,6 +19,23 @@ export async function findUser(asked: string) {
 
 export const centralAuth = (username: string) => `https://meta.wikimedia.org/wiki/Special:CentralAuth/${encodeURIComponent(username.replace(/ /g, '_'))}`;
 
+async function monthly(uid: number) {
+  const [subs, revs] = await Promise.all([
+    prisma.$queryRaw<{ m: string; n: bigint }[]>`SELECT DATE_FORMAT(submittedAt, '%Y-%m') AS m, COUNT(*) AS n FROM Submission WHERE participantId = ${uid} AND status <> 'withdrawn' GROUP BY m`,
+    prisma.$queryRaw<{ m: string; n: bigint }[]>`SELECT DATE_FORMAT(createdAt, '%Y-%m') AS m, COUNT(*) AS n FROM Review WHERE jurorId = ${uid} GROUP BY m`,
+  ]);
+  const months = [...subs, ...revs].map((r) => r.m).filter(Boolean).sort();
+  if (!months.length) return null;
+  const now = new Date();
+  const [y0, m0] = months[0].split('-').map(Number);
+  const start = Math.max(y0 * 12 + m0 - 1, now.getUTCFullYear() * 12 + now.getUTCMonth() - 35);
+  const end = now.getUTCFullYear() * 12 + now.getUTCMonth();
+  const labels: string[] = [];
+  for (let i = start; i <= end; i++) labels.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`);
+  const of = (rows: { m: string; n: bigint }[]) => { const by = new Map(rows.map((r) => [r.m, Number(r.n)])); return labels.map((l) => by.get(l.slice(0, 7)) || 0); };
+  return { labels, entries: of(subs), reviews: of(revs) };
+}
+
 export async function profile(u: NonNullable<Awaited<ReturnType<typeof findUser>>>, own: boolean, h: i18n.Helpers, wikiLocal: (db: string | null | undefined) => string) {
   const uid = u.id;
   const events = await listForUser(uid, { publicOnly: true });
@@ -39,6 +56,7 @@ export async function profile(u: NonNullable<Awaited<ReturnType<typeof findUser>
   const one = (id: number) => mine[id] || (mine[id] = { entries: 0, accepted: 0, reviews: 0 });
   for (const r of perEvent) { const m = one(r.contestId); m.entries += r._count._all; if (r.status === 'approved' && !hiddenIds.includes(r.contestId)) m.accepted += r._count._all; }
   for (const r of perEventRev) one(r.contestId).reviews = r._count._all;
+  const activity = await monthly(uid);
   const numbers = { entries: subs, accepted: acc, words: words._sum.wordCount || 0, reviews };
 
   const B = badges.of({ accepted: acc, words: numbers.words, reviews, events: joined, organized: organizedN });
@@ -81,5 +99,6 @@ export async function profile(u: NonNullable<Awaited<ReturnType<typeof findUser>
     judged: events.filter((e) => e.roles.includes('jury')).map(row),
     participated: events.filter((e) => e.roles.includes('participant')).map(row),
     mine,
+    activity,
   };
 }

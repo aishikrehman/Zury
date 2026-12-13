@@ -71,6 +71,7 @@ model User {
   appeals             Appeal[]            @relation("Appellant")
   appealsResolved     Appeal[]            @relation("AppealResolver")
   certificatesIssued  CertificateIssue[]  @relation("CertificatesIssued")
+  medalPosts          MedalPost[]
 }
 
 // Zury-assigned platform roles (e.g. platform-admin). Never derived from Wikimedia.
@@ -187,6 +188,7 @@ model Contest {
   reviewConflicts     ReviewConflict[]
   talkJobs            TalkJob[]
   certificatesIssued  CertificateIssue[]
+  medalPosts          MedalPost[]
   sessions            EventSession[]
   contributions       Contribution[]
 
@@ -1073,6 +1075,24 @@ model CertificateIssue {
 
   contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
   user    User    @relation("CertificatesIssued", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId, kind])
+  @@index([userId])
+}
+
+// A wiki medal posted (or tried) on a person's talk page for an event, one per kind of recognition. Kept apart from
+// CertificateIssue: medals can go out before, or without, the certificates being published.
+model MedalPost {
+  id        Int       @id @default(autoincrement())
+  contestId Int
+  userId    Int
+  kind      String    @db.VarChar(1)
+  postedAt  DateTime?
+  error     String    @default("") @db.VarChar(500)
+  createdAt DateTime  @default(now())
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([contestId, userId, kind])
   @@index([userId])

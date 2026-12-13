@@ -39,6 +39,8 @@ onBeforeUnmount(() => document.documentElement.classList.remove('z-bare'));
 watch(() => (event.value && !missing.value ? event.value : null), (e) => { eventHere.value = e; }, { immediate: true });
 onBeforeUnmount(() => { eventHere.value = null; });
 
+// One Resolver for all the pages of a series (and its editions), so its header stays while the tabs change.
+const resolverKey = computed(() => { const p = route.path.split('/').filter(Boolean); return p[0] === 'series' ? p[1] || '' : p[0] || ''; });
 let known: Record<string, any> | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
 onForget(() => { known = null; });
 const PAGE_NAMES = new Set([...Object.keys(pages), 'review', 'submissions']);
@@ -54,7 +56,6 @@ function fromKnown(path: string): Record<string, any> | null { // eslint-disable
 }
 
 watch(() => route.path, async (path) => {
-  missing.value = false;
   try {
     const given = takeEvent(path);
     if (given === null) { missing.value = true; event.value = null; return; }
@@ -65,6 +66,7 @@ watch(() => route.path, async (path) => {
     const segs = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/');
     const name = segs[0] === 'review' && segs[1] === 'others' ? 'review-others' : segs[0];
     if (DATA[name || 'index']) prefetchEv(found, DATA[name || 'index'], route.query as Record<string, unknown>);
+    missing.value = false;
     event.value = found;
     page.value = name;
     if (page.value === 'review') setTitle(`Review — ${found.contest.title}`);
@@ -77,7 +79,7 @@ watch(() => route.path, async (path) => {
 
 <template>
   <template v-if="missing">
-    <component :is="Resolver" v-if="Resolver" :key="route.path" />
+    <component :is="Resolver" v-if="Resolver" :key="resolverKey" />
     <NotFound v-else />
   </template>
   <template v-else-if="event && page === 'review'">

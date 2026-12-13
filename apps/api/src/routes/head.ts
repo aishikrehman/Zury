@@ -44,9 +44,10 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   const tabs: [string, string, string, string, string?][] = landing ? [] : [['overview', 'Overview', '', 'info-circle']];
   if (typeDef.activity) tabs.push(['sessions', 'Sessions', '/sessions', 'calendar-event']);
   if (landing) tabs.push(['about', 'About', '', 'info-circle']);
+  if (contest.type === 'proofread') tabs.push(['books', 'Books', '/books', 'books']);
   if (entriesOn) tabs.push(['submissions', typeDef.activity ? 'Uploads' : 'Submissions', '/submissions', 'files']);
   const tracked = settings.contributionDiscoveryEnabled || settings.trackHashtags !== '[]' || settings.trackCategories !== '[]';
-  if (tracked && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['tracking', 'Contributions', '/tracking', 'activity']);
+  if (tracked && contest.type !== 'proofread' && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['tracking', 'Contributions', '/tracking', 'activity']);
   const canReview = entriesOn && (can('reviewAssignedEntry') || !!(scope.wikisWith && scope.wikisWith('reviewAssignedEntry').length));
   if (entriesOn && (hiddenNow || contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', 'Results', '/results', 'trophy']);
   const listN = Number((/^{"n":(\d+)/.exec((c.baseSettings && c.baseSettings.worklist) || '') || [])[1] || 0);
@@ -181,6 +182,7 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     banner,
     proj: { color: headProj.color, label: headProj.label, logo: headProj.logo },
     typeName: CONTEST_TYPES[contest.type],
+    art: { type: contest.type, wikis: (shownWikis.length ? shownWikis.map((w) => w.wiki) : [contest.primaryWiki]).filter(Boolean).slice(0, 6) },
     logo,
     path: {
       series: series ? { href: `/${series.slug}`, title: series.title } : null,

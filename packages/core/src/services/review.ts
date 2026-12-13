@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { prisma, Prisma } from '@zury/db';
 import * as audit from './audit';
 import * as notifications from './notification';
@@ -21,6 +22,7 @@ class ReviewError extends Error {
 }
 
 const STATUS_GROUPS: Record<string, string[]> = { pending: ['pending', 'validated', 'under_review', 'invalid'], rejected: ['rejected', 'disqualified'] };
+const NEEDS_FIX = 'needs_fix';
 
 function markScheme(settings: Loose): Loose[] {
   if (settings.reviewMethod && settings.reviewMethod !== 'marks') return [];
@@ -249,10 +251,11 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
   if (filters.held) where.AND = [...(where.AND || []), { metadata: { contains: '"hold":{' } }];
   else if (mode === 'waiting') where.AND = [...(where.AND || []), { NOT: { metadata: { contains: '"hold":{' } } }];
   const order = QUEUE_SORTS[filters.sort] || QUEUE_SORTS.oldest;
+  const shuffled = filters.sort === 'random';
   const CAP = 3000;
   const candidates = await prisma.submission.findMany({ where, orderBy: [...order, { id: 'asc' }], select: { id: true }, take: CAP });
   const more = candidates.length === CAP ? await prisma.submission.count({ where }) : null;
-  let list = candidates;
+  let list = shuffled ? seededOrder(candidates, `${contestId}:${jurorId}`) : candidates;
   const maxReviews = participation.read(settings).rules.maxReviews;
   if ((mode === 'waiting' || (mode === 'open' && maxReviews)) && candidates.length) {
     const full = new Set<number>();
@@ -265,7 +268,7 @@ async function queue({ contestId, settings, jurorId, wikis = null, after = 0, fi
         if ((mode === 'waiting' && n >= required) || (maxReviews && n >= maxReviews && !mine.has(r.submissionId))) full.add(r.submissionId);
       }
     }
-    list = candidates.filter((c) => !full.has(c.id));
+    list = list.filter((c) => !full.has(c.id));
   }
   const from = after ? list.findIndex((c) => c.id === after) : -1;
   const next = (from >= 0 ? list[from + 1] : null) || (from >= 0 ? list.find((c) => c.id !== after) : list[0]) || null;
@@ -286,7 +289,13 @@ async function queuePage({ ids, q = '', page = 1, perPage = 30 }: Loose): Promis
   return { items: slice.map((id: number) => byId.get(id)).filter(Boolean).map((r: Loose) => ({ ...r, position: ids.indexOf(r.id) + 1 })), total: pool.length, more: page * perPage < pool.length };
 }
 
+function seededOrder<T extends { id: number }>(rows: T[], seed: string): T[] {
+  const key = (id: number) => crypto.createHash('sha1').update(`${seed}:${id}`).digest().readUInt32BE(0);
+  return rows.map((r) => [key(r.id), r] as const).sort((a, b) => a[0] - b[0]).map(([, r]) => r);
+}
+
 const QUEUE_SORTS: Record<string, Loose[]> = {
+  random: [{ id: 'asc' }],
   oldest: [{ submittedAt: 'asc' }],
   newest: [{ submittedAt: 'desc' }],
   'words-desc': [{ wordCount: { sort: 'desc', nulls: 'last' } }],
@@ -363,6 +372,7 @@ async function reviewBlock(settings: Loose, submission: Loose, actorId: number, 
   if (submission.reviews.some((r: Loose) => r.jurorId === actorId)) return null;
   const organizer = permissions && (permissions.has('manageEvent') || permissions.has('manageAppeals'));
   { const h = holdOf(submission); if (h && h.byId && h.byId !== actorId && !organizer) return { text: '{name} is considering this entry.', name: h.by }; }
+  if (submission.status === NEEDS_FIX) return 'This entry was sent back to the participant to fix.';
   if (!REVIEWABLE.includes(submission.status) && !organizer) return 'This entry has already been decided.';
   if (settings.roundPaused && !organizer) return 'This round is paused.';
   if (settings.roundJurors && !organizer && !settings.roundJurors.includes(actorId)) return 'You are not on the jury of this round.';
@@ -479,6 +489,66 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
       }, tx);
     }
     return { status, decided: status !== 'under_review' };
+  });
+}
+
+const fixOf = (s: Loose): Loose | null => { const f = metaOf(s).needsFix; return f && typeof f === 'object' && f.note ? f : null; };
+
+async function sendBack({ actor, contest, settings, submission, note, permissions = null }: Loose): Promise<void> {
+  const why = String(note || '').trim();
+  if (!why) throw new ReviewError('Say what needs fixing.');
+  if (why.length > 2000) throw new ReviewError('Keep the note to 2000 characters.');
+  if (![...REVIEWABLE, 'approved', 'rejected'].includes(submission.status)) throw new ReviewError('This entry cannot be sent back now.');
+  const others = submission.reviews.filter((r: Loose) => r.jurorId !== actor.id);
+  const blocked = await reviewBlock(settings, { ...submission, reviews: others }, actor.id, { contest, permissions });
+  if (blocked) throw new ReviewError(typeof blocked === 'string' ? blocked : blocked.text.replace('{name}', blocked.name), 403);
+  await txRetry(async (tx) => {
+    const s = await tx.submission.findFirst({ where: { id: submission.id, contestId: contest.id } });
+    if (!s || s.status === NEEDS_FIX || s.status === 'withdrawn') throw new ReviewError('This entry cannot be sent back now.');
+    const m = metaOf(s);
+    const was = m.needsFix || m.fixed;
+    delete m.hold;
+    m.needsFix = { note: why, by: actor.username, byId: actor.id, at: new Date().toISOString(), from: s.status, rev: s.revId ?? null, times: (was && Number(was.times)) ? Number(was.times) + 1 : 1 };
+    await tx.review.deleteMany({ where: { submissionId: s.id, jurorId: actor.id } });
+    await tx.submission.update({ where: { id: s.id }, data: { status: NEEDS_FIX, score: null, metadata: JSON.stringify(m), reviewLockBy: null, reviewLockUntil: null, history: { create: { actorId: actor.id, action: 'needs_fix', previousValue: s.status, newValue: NEEDS_FIX, note: why.slice(0, 1000) } } } });
+    await audit.record({ actorId: actor.id, contestId: contest.id, action: 'submission.needs_fix', entityType: 'Submission', entityId: s.id, details: { title: s.title, note: why } }, tx);
+    await notifications.notify(s.participantId, {
+      kind: 'entry.needs_fix',
+      message: 'A reviewer asks you to fix “{title}” in {event}: {note}',
+      params: { title: s.title, event: contest.title, note: why.slice(0, 300) },
+      link: `${pathOf(contest)}/submissions?view=list&participant=me&status=needs_fix`,
+      contestId: contest.id,
+    }, tx);
+  });
+}
+
+async function resubmit({ user, contest, submission, permissions = null }: Loose): Promise<void> {
+  if (submission.status !== NEEDS_FIX) throw new ReviewError('This entry is not waiting for a fix.');
+  const own = !!user && (submission.participantId === user.id || submission.submittedById === user.id);
+  const staff = !!permissions && (permissions.has('manageEvent') || permissions.has('deleteAnything'));
+  if (!own && !staff) throw new ReviewError("You don't have permission to do that.", 403);
+  if (archivedFor(contest, permissions)) throw new ReviewError('This event is over: it can no longer change.');
+  if (contest.type !== 'proofread') await repin(submission).catch(() => null);
+  const fix = fixOf(submission);
+  await txRetry(async (tx) => {
+    const s = await tx.submission.findFirst({ where: { id: submission.id, contestId: contest.id } });
+    if (!s || s.status !== NEEDS_FIX) throw new ReviewError('This entry is not waiting for a fix.');
+    const m = metaOf(s);
+    if (m.needsFix) m.fixed = { ...m.needsFix, fixedAt: new Date().toISOString(), fixedRev: s.revId ?? null };
+    delete m.needsFix;
+    if (m.proofread && typeof m.proofread === 'object') delete m.proofread.credit;
+    await tx.review.deleteMany({ where: { submissionId: s.id } });
+    await tx.submission.update({ where: { id: s.id }, data: { status: 'pending', score: null, metadata: JSON.stringify(m), history: { create: { actorId: user.id, action: 'resubmitted', previousValue: NEEDS_FIX, newValue: 'pending' } } } });
+    await audit.record({ actorId: user.id, contestId: contest.id, action: 'submission.resubmitted', entityType: 'Submission', entityId: s.id, details: { title: s.title } }, tx);
+    if (fix && fix.byId && Number(fix.byId) !== user.id) {
+      await notifications.notify(Number(fix.byId), {
+        kind: 'review.resubmitted',
+        message: '{who} fixed “{title}” in {event}; it is back in the queue.',
+        params: { who: user.username, title: s.title, event: contest.title },
+        link: `${pathOf(contest)}/review?entry=${s.id}`,
+        contestId: contest.id,
+      }, tx);
+    }
   });
 }
 
@@ -719,6 +789,6 @@ export {
   OVERRIDABLE, overrideOf, settled, setOverride, clearOverride,
   queue, queuePage, juryActivity, entryForReview,
   holdOf, holdRules, releaseStaleHolds, reviewBlock, takeLock, releaseLock, locksAmong,
-  saveReview, progress, appealRights, resolveAppeal, appeals, handOver, handOverChoices,
+  saveReview, progress, appealRights, NEEDS_FIX, fixOf, sendBack, resubmit, resolveAppeal, appeals, handOver, handOverChoices,
 };
 export type { Block, Override };

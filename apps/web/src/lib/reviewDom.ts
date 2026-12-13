@@ -62,7 +62,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
   const setIcon = (b: Element, cls: string): void => { const i = b.querySelector('i'); if (i) i.className = cls; };
   const label = (b: Element, s: string): void => { b.setAttribute('title', s); b.setAttribute('aria-label', s); };
   const PHONE_Q = window.matchMedia('(max-width: 767.98px)');
-  const mainFrame = (): HTMLIFrameElement | null => one<HTMLIFrameElement>('.z-review-frame iframe:not([data-wikitext-side])');
+  const mainFrame = (): HTMLIFrameElement | null => one<HTMLIFrameElement>('.z-review-frame iframe:not([data-wikitext-side]):not([data-own-frame])');
   const docOf = (f: HTMLIFrameElement | null): Document | null => { try { return f ? f.contentDocument : null; } catch { return null; } };
 
   const loaded = new WeakMap<HTMLIFrameElement, string>();
@@ -205,7 +205,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
     const btn = one('[data-wikitext-split]');
     const src = btn ? btn.dataset.src || '' : '';
     if (btn) { btn.classList.toggle('active', split); btn.setAttribute('aria-pressed', split ? 'true' : 'false'); }
-    if (!box || !box.querySelector('iframe')) return;
+    if (!box || !box.querySelector('iframe:not([data-own-frame])')) return;
     let side = box.querySelector<HTMLIFrameElement>('iframe[data-wikitext-side]');
     if (split && src) {
       if (!side) { side = document.createElement('iframe'); side.dataset.wikitextSide = ''; side.title = 'Wikitext'; side.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); side.className = 'is-sized'; box.appendChild(side); }
@@ -1011,7 +1011,7 @@ export function installReviewDom(root: HTMLElement): ReviewDom {
 
   on(document, 'load', (e) => {
     const f = e.target as HTMLIFrameElement | null;
-    if (!f || f.tagName !== 'IFRAME' || !root.contains(f) || f.matches('[data-wikitext-side]') || !f.closest('.z-review-frame')) return;
+    if (!f || f.tagName !== 'IFRAME' || !root.contains(f) || f.matches('[data-wikitext-side], [data-own-frame]') || !f.closest('.z-review-frame')) return;
     loaded.set(f, f.getAttribute('src') || '');
     f.parentElement?.classList.remove('z-frame-loading');
     growPreview(f);

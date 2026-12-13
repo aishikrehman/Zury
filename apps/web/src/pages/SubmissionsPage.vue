@@ -14,6 +14,7 @@ import { remember, recall, liveOn } from '@/lib/pageMemo';
 import { onLive } from '@/lib/live';
 import { shell, text } from '@/lib/shell';
 import EvAvatar from '@/components/event/EvAvatar.vue';
+import EntryDiscussion from '@/components/EntryDiscussion.vue';
 import { setTitle } from '@/lib/title';
 import { say } from '@/lib/toast';
 import { wikiLocal as wikiName } from '@/lib/reviewText';
@@ -180,8 +181,9 @@ const keyBoxes = computed(() => {
 const myNeeds = computed<Any[]>(() => {
   const my = d.value && d.value.intro && d.value.intro.myEntries;
   if (!my || !my.entries || !my.entries.length) return [];
-  return my.entries.filter((e: Any) => ['rejected', 'disqualified', 'appealed'].includes(e.status) || (e.comments && e.comments.length));
+  return my.entries.filter((e: Any) => ['rejected', 'disqualified', 'appealed', 'needs_fix'].includes(e.status) || (e.comments && e.comments.length)).sort((a: Any, b: Any) => Number(b.status === 'needs_fix') - Number(a.status === 'needs_fix'));
 });
+const resubmit = (id: number) => act(`/submissions/${id}/resubmit`);
 const personNums = computed(() => {
   const c = R.value.counts || {};
   const pend = (c.pending || 0) + (c.validated || 0) + (c.under_review || 0) + (c.appealed || 0);
@@ -190,7 +192,7 @@ const personNums = computed(() => {
 });
 const personWikiUrl = (title: string) => entryUrl({ wiki: onePerson.value.homeWiki || contest.value.primaryWiki, url: '', title });
 
-const statusOpts = computed(() => ['pending', 'approved', 'rejected', 'withdrawn'].filter((s) => R.value.counts[s] || F.value.status === s));
+const statusOpts = computed(() => ['pending', 'needs_fix', 'approved', 'rejected', 'withdrawn'].filter((s) => R.value.counts[s] || F.value.status === s));
 const stN = computed(() => (F.value.status ? (R.value.counts[F.value.status] || 0) : totalAll.value));
 const pv = computed(() => (F.value.mine ? 'me' : F.value.others ? 'others' : String(F.value.participant || '')));
 const pvIcon = computed(() => (pv.value === 'me' ? 'user-check' : pv.value === 'others' ? 'users-minus' : pv.value ? 'user' : 'users'));
@@ -588,7 +590,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="myNeeds.length" class="card mb-3 z-my-needs">
       <div class="card-header">
-        <div><h3 class="card-title"><i class="ti ti-message-exclamation me-2"></i>{{ t('My entries') }}</h3><div class="text-secondary small">{{ t('Not accepted, with feedback or appealed') }}</div></div>
+        <div><h3 class="card-title"><i class="ti ti-message-exclamation me-2"></i>{{ t('My entries') }}</h3><div class="text-secondary small">{{ t('To fix, not accepted, with feedback or appealed') }}</div></div>
         <div class="card-actions"><a class="small" :href="`${base}/submissions?view=list&participant=me`"><i class="ti ti-user me-1"></i>{{ t('My entries') }}</a></div>
       </div>
       <div class="list-group list-group-flush">
@@ -598,6 +600,7 @@ onBeforeUnmount(() => {
             <span v-if="e.wordCount && wc" class="text-secondary small text-nowrap">{{ t('{n} words', { n: fmt(e.wordCount) }) }}</span>
             <span :class="`badge bg-${statusOf(e.status).color}-lt ms-auto`">{{ t(statusOf(e.status).label) }}</span>
           </div>
+          <div v-if="e.fix" class="z-fix-note"><i class="ti ti-tool"></i><span dir="auto">{{ e.fix.note }}</span><button type="button" class="btn btn-sm btn-primary" :title="t('Fixed it? Send it back to the reviewers')" @click="resubmit(e.id)"><i class="ti ti-send me-1"></i>{{ t('Resubmit') }}</button></div>
           <div v-for="(c, j) in e.comments || []" :key="j" class="z-review-note small mt-1"><i class="ti ti-message-2 me-1 text-secondary"></i>{{ c }}</div>
         </div>
       </div>
@@ -759,7 +762,8 @@ onBeforeUnmount(() => {
                   <div class="d-flex align-items-center">
                       <span v-if="I(r.s).meta.file && I(r.s).meta.file.thumbUrl" class="avatar avatar-sm me-2" :style="`background-image: url('${I(r.s).meta.file.thumbUrl}')`"></span>
                     <div>
-                      <a :href="entryUrl(r.s)" target="_blank" rel="noopener">{{ r.s.title }}</a><span v-if="I(r.s).meta.auto" class="badge bg-azure-lt ms-1 z-watch-badge" :title="I(r.s).meta.auto.from === 'category' ? 'Category:' + I(r.s).meta.auto.via : I(r.s).meta.auto.via"><i :class="`ti ti-${I(r.s).meta.auto.from === 'category' ? 'category' : 'hash'} me-1`"></i>{{ t('Added by itself') }}</span><span v-if="I(r.s).WB" :class="`badge bg-${I(r.s).WB[2]}-lt ms-1 z-watch-badge`" :title="I(r.s).watch.movedFrom ? I(r.s).watch.movedFrom + ' →' : ''"><i :class="`ti ti-${I(r.s).WB[1]} me-1`"></i>{{ t(I(r.s).WB[0]) }}</span><span v-if="I(r.s).watch.shrunk" class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i>{{ fmt(I(r.s).watch.shrunk.from) }} → {{ fmt(I(r.s).watch.shrunk.to) }}</span>
+                      <a :href="entryUrl(r.s)" target="_blank" rel="noopener">{{ r.s.title }}</a><span v-if="I(r.s).meta.auto" class="badge bg-azure-lt ms-1 z-watch-badge" :title="I(r.s).meta.auto.from === 'category' ? 'Category:' + I(r.s).meta.auto.via : I(r.s).meta.auto.via"><i :class="`ti ti-${I(r.s).meta.auto.from === 'category' ? 'category' : 'hash'} me-1`"></i>{{ t('Added by itself') }}</span><span v-if="I(r.s).meta.proofRevert" class="badge bg-red-lt ms-1 z-watch-badge" :title="I(r.s).meta.proofRevert.by || ''"><i class="ti ti-arrow-back-up me-1"></i>{{ t('Reverted') }}</span><span v-if="I(r.s).WB" :class="`badge bg-${I(r.s).WB[2]}-lt ms-1 z-watch-badge`" :title="I(r.s).watch.movedFrom ? I(r.s).watch.movedFrom + ' →' : ''"><i :class="`ti ti-${I(r.s).WB[1]} me-1`"></i>{{ t(I(r.s).WB[0]) }}</span><span v-if="I(r.s).watch.shrunk" class="badge bg-yellow-lt ms-1 z-watch-badge"><i class="ti ti-trending-down me-1"></i>{{ fmt(I(r.s).watch.shrunk.from) }} → {{ fmt(I(r.s).watch.shrunk.to) }}</span>
+                      <div v-if="r.s.fix" class="z-fix-note"><i class="ti ti-tool"></i><span dir="auto">{{ r.s.fix.note }}</span><button v-if="r.s.canResubmit" type="button" class="btn btn-sm btn-primary" :title="t('Fixed it? Send it back to the reviewers')" @click="resubmit(r.s.id)"><i class="ti ti-send me-1"></i>{{ t('Resubmit') }}</button></div>
                       <div v-if="d.showWiki" class="text-secondary small z-entry-wiki">{{ (d.wikiNames || {})[r.s.wiki] || wikiLocal(r.s.wiki) }}</div>
                         <div v-if="I(r.s).facts" class="z-entry-facts">
                           <span v-if="I(r.s).expanded" class="is-exp" :title="t('Improved') + (I(r.s).meta.improvement ? ' · ' + t('Words added during the event') + ': ' + fmt(I(r.s).meta.improvement.addedWords) + ' · ' + t('Words in the article') + ': ' + fmt(I(r.s).meta.wordCount || 0) : '')"><i class="ti ti-trending-up"></i>{{ I(r.s).meta.improvement ? '+' + fmt(I(r.s).meta.improvement.addedWords) : t('Improved') }}</span>
@@ -779,6 +783,7 @@ onBeforeUnmount(() => {
                 <td v-if="wc" :class="['text-end z-c-words', I(r.s).st]"><i v-if="r.s.wordCount != null" class="ti ti-file-text z-w-ico d-md-none" aria-hidden="true"></i><i v-if="r.s.kind === 'improved' && r.s.wordCount != null" class="ti ti-trending-up z-w-exp" :title="t('Words added during the event')" :aria-label="t('Words added during the event')"></i>{{ r.s.wordCount != null ? fmt(r.s.wordCount) : '—' }}<span v-if="r.s.wordCount != null" class="z-unit-w d-md-none">{{ ' ' + wordsUnit }}</span></td>
                 <td class="z-c-act">
                   <div class="z-row-actions">
+                    <EntryDiscussion v-if="me && r.s.participantId === me.id" :entry-id="r.s.id" :title="r.s.title" variant="row" />
                     <button v-if="quickHere && reviewable(r.s)" type="button" class="btn btn-sm btn-ghost-secondary btn-icon" data-qlook-item :data-id="r.s.id" :data-title="r.s.title" :data-url="r.s.url" :data-preview="`${apiBase}/review/${r.s.id}/preview${scopeQ}`" :title="t('Quick review')" :aria-label="t('Quick review')" :data-src="QUICK_ICON[I(r.s).from] ? I(r.s).from : undefined" v-html="QUICK_ICON[I(r.s).from] || BOLT"></button>
                     <template v-if="me && canReview(r.s)">
                       <span v-if="linkedName" class="btn btn-sm btn-icon z-rv-here is-off" role="img" :title="t('Reviewed on {name}', { name: linkedName })" :aria-label="t('Reviewed on {name}', { name: linkedName })" v-html="REV_ICON[linkedKind || '']"></span>

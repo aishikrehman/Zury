@@ -1,5 +1,5 @@
 import { prisma } from '@zury/db';
-import { audit, lifecycle, time } from '@zury/core';
+import { audit, lifecycle, time, wordCount } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { FEATURE_FIELDS, DATE_FIELDS, defaultSettings } from './form';
 
@@ -41,7 +41,13 @@ export const KEYS: Record<string, Loose> = {
   selfReview: { label: 'Reviewers may review their own entries', type: 'bool' },
   bulkReviewEnabled: { label: 'Review many at once', type: 'bool' },
   juryStatsEnabled: { label: 'Reviewer statistics for everyone', type: 'bool' },
-  wordCountMethod: { label: 'How words are counted', type: 'enum', options: ['auto', 'ztools', 'plain'] },
+  wordCountMethod: { label: 'How words are counted', type: 'enum', options: wordCount.METHODS },
+  minRefs: { label: 'Minimum references', type: 'int', min: 0, max: 10000, store: 'part', column: 'typeConfig', part: 'minRefs', empty: 0, fields: ['type_minRefs'] },
+  noDisambig: { label: 'No disambiguation pages', type: 'bool', store: 'part', column: 'typeConfig', part: 'noDisambig', empty: false, fields: ['type_noDisambig'] },
+  rejectRedirects: { label: 'Reject redirects', type: 'bool', store: 'part', column: 'typeConfig', part: 'rejectRedirects', empty: false, fields: ['type_rejectRedirects'] },
+  mustBeCreator: { label: 'Only the page creator can submit it', type: 'bool', store: 'part', column: 'typeConfig', part: 'mustBeCreator', empty: false, fields: ['type_mustBeCreator'] },
+  createdFrom: { label: 'Created from', type: 'date', store: 'part', column: 'typeConfig', part: 'createdFrom', empty: '', editionOnly: true, fields: ['type_createdFrom'] },
+  createdUntil: { label: 'Created until', type: 'date', store: 'part', column: 'typeConfig', part: 'createdUntil', empty: '', editionOnly: true, fields: ['type_createdUntil'] },
   ...Object.fromEntries(FEATURE_FIELDS.map(([key, label]) => [key, { label, type: 'bool' }])),
 };
 

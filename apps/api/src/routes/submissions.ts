@@ -97,6 +97,21 @@ export default async function submissionRoutes(app: FastifyInstance) {
     }, 'Entry withdrawn.');
   });
 
+  app.post<P>('/events/:id/submissions/:sid/resubmit', async (req, reply) => {
+    sid(req as Req);
+    const c = await guard(req as Req, reply, { closed: true, entries: true });
+    const s = await prisma.submission.findFirst({ where: { id: sid(req as Req), contestId: c.contest.id } });
+    if (!s) throw notFound();
+    try {
+      await svc.resubmit({ user: req.user, contest: c.effectiveContest || c.contest, submission: s, permissions: c.permissions });
+    } catch (err) {
+      if (!(err instanceof svc.ReviewError)) throw err;
+      if (err.status === 403) throw new HttpError(403, err.message);
+      return { ok: false, danger: say(err.message) };
+    }
+    return { ok: true, success: say('Sent back to the reviewers.') };
+  });
+
   app.post<P>('/events/:id/submissions/:sid/delete', async (req, reply) => {
     sid(req as Req);
     const c = await guard(req as Req, reply);

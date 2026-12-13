@@ -191,7 +191,7 @@ export function parse(body: Loose, errors: Record<string, string>) {
     wikiBlocked: ruleIn('wikiBlocked', ['off', 'on']),
     rejectStreak: /^\d{1,2}$/.test(String(body.rule_rejectStreak || '')) && Number(body.rule_rejectStreak) >= 2 ? Math.min(Number(body.rule_rejectStreak), 50) : null,
     editors: ruleIn('editors', ['organizers', 'staff']),
-    results: ruleIn('results', ['always', 'afterReview', 'manual']),
+    results: ruleIn('results', ['always', 'afterReview', 'onDate', 'manual']),
     reviewerNames: ruleIn('reviewerNames', ['yes', 'no']),
     revision: ruleIn('revision', ['live', 'pinned', 'latest']),
     ownWords: ruleIn('ownWords', ['off', 'on']),

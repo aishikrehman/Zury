@@ -36,7 +36,7 @@ withDefaults(defineProps<{ kind?: string; size?: number }>(), { kind: 'people', 
 </template><template v-else-if="kind === 'lost'">
   <g class="zh-float"><rect class="zh-card" x="36" y="22" width="68" height="80" rx="12"/>
     <rect class="zh-line" x="48" y="36" width="44" height="6" rx="3"/><rect class="zh-line" x="48" y="50" width="36" height="6" rx="3"/><rect class="zh-line" x="48" y="64" width="40" height="6" rx="3"/>
-    <text x="70" y="94" text-anchor="middle" font-size="16" font-weight="700" fill="#990000" font-family="system-ui, sans-serif">?</text></g>
+    <text x="70" y="94" text-anchor="middle" font-size="16" font-weight="700" fill="#990000">?</text></g>
   <g class="zh-search"><circle cx="110" cy="56" r="16" class="zh-card" stroke-width="4" style="stroke: #3366cc"/><path d="M121 68 l12 12" stroke="#3366cc" stroke-width="6" stroke-linecap="round"/></g>
 </template><template v-else-if="kind === 'error'">
   <g class="zh-float"><rect class="zh-card" x="40" y="24" width="80" height="74" rx="12"/>

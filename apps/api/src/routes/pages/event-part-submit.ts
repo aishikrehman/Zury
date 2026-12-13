@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
-import { submission as subSvc, membership, userDirectory, submissionRules, wikiApi, eventTypes, effective, banCheck, participation, award, urls, notification } from '@zury/core';
+import { submission as subSvc, membership, userDirectory, submissionRules, wikiApi, eventTypes, effective, banCheck, participation, award, urls, notification, time } from '@zury/core';
 import { HttpError } from '../../auth';
 import type { EventContext } from '../../event';
 import { eventFor, signedIn, notFound, say, type Loose, type PReq } from '../../lib/event-part/common';
@@ -98,6 +98,13 @@ async function guarded(req: PReq): Promise<{ c: EventContext; stop: Loose | null
   return { c, stop: blocked(req, c) };
 }
 
+function createdWindow(c: EventContext, typeConfig: Loose): { from: Date | null; to: Date | null } | null {
+  if (c.contest.type !== 'writing' || !typeConfig.createdDuringEventOnly || (!typeConfig.createdFrom && !typeConfig.createdUntil)) return null;
+  const tz = time.isValidTimezone(c.effectiveContest.timezone) ? c.effectiveContest.timezone : 'UTC';
+  const at = (v: unknown) => (v ? time.zonedLocalToUtc(String(v), tz) : null);
+  return { from: at(typeConfig.createdFrom) || c.effectiveContest.startDate || null, to: at(typeConfig.createdUntil) || c.effectiveContest.endDate || null };
+}
+
 function formData(req: PReq, c: EventContext) {
   const typeConfig = eventTypes.readTypeConfig(c.contest.type, c.settings.typeConfig);
   const wikiList: string[] = c.eventWikis.length ? c.eventWikis.map((w) => w.wiki) : [c.effectiveContest.primaryWiki];
@@ -112,6 +119,7 @@ function formData(req: PReq, c: EventContext) {
     hosts: Object.fromEntries(wikiList.map((w) => [w, urls.dbnameToHost(w)])),
     auto: ['writing', 'editathon'].includes(c.contest.type) && typeConfig.autoFind !== false,
     behalfReason: participation.read(c.settings).rules.behalfReason === 'required' ? 'required' : 'optional',
+    createdWindow: createdWindow(c, typeConfig),
   };
 }
 
@@ -124,6 +132,7 @@ function slimItem(i: Loose): Loose {
       improvement: m.improvement ? { addedWords: m.improvement.addedWords, ownShare: m.improvement.ownShare, baseRevId: m.improvement.baseRevId } : null,
       file: m.file ? { megapixels: m.file.megapixels } : null,
       entity: m.entity ? { statementCount: m.entity.statementCount } : null,
+      proofread: m.proofread ? { level: m.proofread.level, n: m.proofread.n ?? null, pr: !!(m.proofread.credit && m.proofread.credit.pr), va: !!(m.proofread.credit && m.proofread.credit.va) } : null,
     } : null,
   };
 }

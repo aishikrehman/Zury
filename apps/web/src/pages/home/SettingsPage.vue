@@ -145,6 +145,12 @@ const formBody = (e: SubmitEvent) => {
   return body;
 };
 
+const avatarFile = computed(() => {
+  const u = String((S.value && S.value.me && S.value.me.avatarUrl) || '');
+  if (!u) return '';
+  const m = /\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/.exec(u) || /Special:FilePath\/([^/?#]+)/.exec(u);
+  return m ? 'File:' + decodeURIComponent(m[1]).replace(/_/g, ' ') : '';
+});
 async function saveAvatar(e: SubmitEvent) {
   const r = await api('/api/user/settings/avatar', { method: 'POST', body: formBody(e) });
   sayReply(r);
@@ -178,9 +184,9 @@ const MUTE: [string, string, [string, string][]][] = [
   ['My entries', 'file-check', [['entry.accepted', 'My entry was accepted'], ['entry.rejected', 'My entry was not accepted'], ['appeal.resolved', 'An answer to my appeal'], ['certificate.ready', 'My certificate is ready'], ['event.disqualified', 'I was removed from an event']]],
   ['Reviewing', 'grid-scan', [['review.assigned', 'New entries given to me'], ['review.late', 'My entries waiting too long'], ['review.handover', 'An entry handed over to me'], ['review.split', 'Reviewers disagree'], ['review.stale', 'Entries waiting too long in my events'], ['appeal.created', 'An entry I reviewed was appealed'], ['entry.flagged', 'A juror reported a problem'], ['conflict.declared', 'A conflict of interest was declared']]],
   ['Events and roles', 'calendar-event', [['event.announcement', 'Announcements'], ['event.invite', 'Invitations to events'], ['edition.invite', 'Invitations to editions'], ['role.given', 'A role given to me'], ['settings.update', 'Changes to event settings'], ['event.approval', 'Events waiting for approval'], ['event.awaiting', 'My event is waiting for approval']]],
-  ['Chat', 'message-circle', [['chat.message', 'Messages and mentions']]],
+  ['Chat', 'message-circle', [['chat.message', 'Messages and mentions'], ['entry.discussion', 'Discussions about entries']]],
 ];
-const GROUP_OF: Record<string, string> = { 'entry.accepted': 'entries', 'entry.rejected': 'entries', 'appeal.resolved': 'entries', 'certificate.ready': 'entries', 'event.disqualified': 'entries', 'chat.message': 'chat', 'event.announcement': 'events', 'event.invite': 'events', 'edition.invite': 'events', 'role.given': 'events', 'settings.update': 'events', 'event.approval': 'events', 'event.awaiting': 'events' };
+const GROUP_OF: Record<string, string> = { 'entry.accepted': 'entries', 'entry.rejected': 'entries', 'appeal.resolved': 'entries', 'certificate.ready': 'entries', 'event.disqualified': 'entries', 'chat.message': 'chat', 'entry.discussion': 'chat', 'event.announcement': 'events', 'event.invite': 'events', 'edition.invite': 'events', 'role.given': 'events', 'settings.update': 'events', 'event.approval': 'events', 'event.awaiting': 'events' };
 const muted = (k: string) => { const m = (S.value?.mute as string[]) || []; return m.includes(k) || m.includes(GROUP_OF[k] || 'review'); };
 async function muteSet(g: string, on: boolean) {
   const r = await api<{ ok: boolean; mute?: string[] }>('/api/account/notify-mute', { method: 'POST', body: { group: g, off: !on } });
@@ -228,7 +234,7 @@ function findLangs(q: string) {
         <form action="/user/settings/avatar" method="post" class="z-set-row" @submit.prevent="saveAvatar($event as SubmitEvent)">
           <div class="z-set-what"><label for="avatar-file"><i class="ti ti-photo"></i>{{ t('Profile picture') }}</label><small>{{ t('A file from Wikimedia Commons') }}</small></div>
           <div class="z-set-ctl">
-            <div class="input-group"><input class="form-control" id="avatar-file" name="file" :placeholder="t('File:Example.jpg')" maxlength="250"><button class="btn" type="submit" :title="t('Use this picture')"><i class="ti ti-check"></i></button><button v-if="S.me.avatarUrl" class="btn btn-ghost-danger" type="submit" name="remove" value="1" :title="t('Remove picture')" :aria-label="t('Remove picture')"><i class="ti ti-trash"></i></button></div>
+            <div class="input-group"><input :key="S.me.avatarUrl || 'none'" class="form-control" id="avatar-file" name="file" :value="avatarFile" :placeholder="t('File:Example.jpg')" maxlength="250"><button class="btn" type="submit" :title="t('Use this picture')"><i class="ti ti-check"></i></button><button v-if="S.me.avatarUrl" class="btn btn-ghost-danger" type="submit" name="remove" value="1" :title="t('Remove picture')" :aria-label="t('Remove picture')"><i class="ti ti-trash"></i></button></div>
           </div>
         </form>
         <form action="/user/settings" method="post" novalidate data-set-autosave @submit.prevent="savePrefs($event as SubmitEvent)">

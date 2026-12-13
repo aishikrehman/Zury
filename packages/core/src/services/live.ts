@@ -8,7 +8,7 @@ export type LiveEvent =
   | { type: 'presence'; userId: number; online: boolean; lastSeen: string | null; to: number[] }
   | { type: 'allow'; userId: number; channel: string }
   | { type: 'entries'; contestId: number }
-  | { type: 'change'; channel: string; kind: 'react' | 'edit' | 'pin' | 'typing'; data: Record<string, unknown> };
+  | { type: 'change'; channel: string; kind: 'react' | 'edit' | 'pin' | 'typing' | 'mod'; data: Record<string, unknown> };
 
 type Listener = (ev: LiveEvent) => void;
 

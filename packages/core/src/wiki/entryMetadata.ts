@@ -1,6 +1,7 @@
 import * as wikiApi from './api';
 import { pageUrl } from './urls';
 import * as words from './wordCount';
+import { countRefs } from './wikitext';
 
 const WIKIDATA_NS: Record<number, string> = { 0: 'item', 120: 'property', 146: 'lexeme' };
 const isWikipedia = (wiki: string) => /^[a-z_]+wiki$/.test(wiki) && !['commonswiki', 'wikidatawiki', 'metawiki', 'specieswiki', 'mediawikiwiki'].includes(wiki);
@@ -167,7 +168,7 @@ async function fetchEntity(id: string, language: string): Promise<EntityMeta | n
 
 export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pageId?: number }, { language = 'en', wordCountMethod = 'auto' }: { language?: string; wordCountMethod?: string | null } = {}): Promise<EntryMetadata> {
   const { wiki } = ref;
-  const props = ['info', 'revisions', 'categories', 'imageinfo'];
+  const props = ['info', 'revisions', 'categories', 'imageinfo', 'pageprops'];
   if (isWikipedia(wiki)) props.push('extracts');
   const wikisource = wiki.endsWith('wikisource');
   if (wikisource) props.push('proofread');
@@ -180,6 +181,7 @@ export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pa
     rvlimit: '1',
     rvprop: 'timestamp|user',
     cllimit: 'max',
+    ppprop: 'disambiguation',
     iiprop: 'size|mime|url|timestamp|user|sha1|extmetadata|commonmetadata',
     iiurlwidth: '500',
     iiextmetadatafilter: 'LicenseShortName|DateTimeOriginal|Artist|ImageDescription|Credit|NonFree|GPSLatitude|GPSLongitude',
@@ -207,10 +209,18 @@ export async function fetchEntryMetadata(ref: { wiki: string; title?: string; pa
     wordCount: page.extract != null ? countWords(page.extract) : null,
     categories: (page.categories || []).map((c: { title: string }) => c.title.replace(/^[^:]+:/, '')),
   };
-  if (page.ns === 0 && words.methodFor(wiki, wordCountMethod || undefined) === 'ztools') {
-    const text = await currentWikitext(wiki, page.pageid);
-    if (text != null) meta.wordCount = words.countZtools(text, wiki);
-  }
+  const redirect = (data.query?.redirects || [])[0];
+  if (redirect && redirect.from) meta.redirectFrom = redirect.from;
+  if (page.pageprops && 'disambiguation' in page.pageprops) meta.disambiguation = true;
+  const rendered = page.ns === 0 && words.methodFor(wiki, wordCountMethod) === 'html'
+    ? await words.renderedWords(wiki, { revId: page.lastrevid, pageId: page.pageid }, wordCountMethod).catch(() => null)
+    : null;
+  const pageText = page.ns === 0 ? await currentWikitext(wiki, page.pageid).catch(() => null) : null;
+  if (pageText != null) meta.refs = countRefs(pageText);
+  if (rendered != null) {
+    meta.wordCount = rendered;
+    meta.wordMethod = wordCountMethod || 'html';
+  } else if (pageText != null) meta.wordCount = words.countZtools(pageText, wiki);
   if (info) {
     meta.file = {
       width: info.width,

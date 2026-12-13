@@ -50,11 +50,23 @@ function csv() {
   const cell = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
   const lines = [['reviewer', 'assigned', 'remaining', 'reviews', 'accepted', 'not_accepted', 'agreement_percent', 'days', 'under_consideration', 'last_review'].join(',')]
     .concat(hub.value.rows.map((x) => [x.username, x.assigned ?? '', x.remaining ?? '', x.reviews, x.accepted, x.rejected, x.agreement ?? '', x.days || 0, x.holding || 0, x.lastAt ? new Date(x.lastAt).toISOString() : ''].map(cell).join(',')));
+  save(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'csv');
+}
+function save(blob: Blob, ext: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = `${contest.value.slug || 'event'}-reviewers.csv`;
+  a.href = URL.createObjectURL(blob);
+  a.download = `${contest.value.slug || 'event'}-reviewers.${ext}`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function json() {
+  if (!hub.value) return;
+  const reviewers = hub.value.rows.map((x) => ({ reviewer: x.username, assigned: x.assigned ?? null, remaining: x.remaining ?? null, reviews: x.reviews, accepted: x.accepted, notAccepted: x.rejected, agreementPercent: x.agreement ?? null, days: x.days || 0, underConsideration: x.holding || 0, lastReview: x.lastAt ? new Date(x.lastAt).toISOString() : null }));
+  const body = { event: { id: contest.value.id, slug: contest.value.slug, title: contest.value.title, type: contest.value.type }, generated: new Date().toISOString(), progress: hub.value.p, reviewers };
+  save(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json;charset=utf-8' }), 'json');
+}
+function wikiFile() {
+  if (hub.value) save(new Blob([hub.value.wt + '\n'], { type: 'text/plain;charset=utf-8' }), 'wiki.txt');
 }
 
 const rebalanceAt = computed(() => evApi(props.event, 'review-stats/rebalance').replace(/^\/api/, ''));
@@ -76,7 +88,14 @@ const onSubmit = submitter(async () => { await load(); });
               <button class="dropdown-item z-rebal" type="submit" name="mode" value="equal"><i class="ti ti-equal"></i><span><b>{{ t('Equally') }}</b><small>{{ t('The waiting entries split evenly') }}</small></span></button>
             </form>
           </div>
-          <button class="btn btn-sm" type="button" :title="t('Download (CSV)')" :aria-label="t('Download (CSV)')" @click="csv"><i class="ti ti-download"></i></button>
+          <div class="dropdown">
+            <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('Download')" :aria-label="t('Download')"><i class="ti ti-download"></i></button>
+            <div class="dropdown-menu dropdown-menu-end">
+              <button class="dropdown-item" type="button" @click="csv"><i class="ti ti-file-spreadsheet me-2"></i>CSV</button>
+              <button class="dropdown-item" type="button" @click="json"><i class="ti ti-braces me-2"></i>JSON</button>
+              <button class="dropdown-item" type="button" @click="wikiFile"><i class="ti ti-table me-2"></i>{{ t('Wikitable') }}</button>
+            </div>
+          </div>
           <a v-if="d.canReviewHere" class="btn btn-sm btn-dark" :href="`${base}/review`"><i class="ti ti-player-play me-1"></i>{{ t('Review') }}</a>
         </div>
       </div>
@@ -98,10 +117,10 @@ const onSubmit = submitter(async () => { await load(); });
       <template v-if="hub.rows.length">
         <div class="row g-3 mb-3">
           <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title"><i class="ti ti-users me-2"></i>{{ hub.hasAssigned ? t('Reviewed and remaining') : t('Reviews') }}</h3></div><div class="card-body">
-            <ZChart :spec="hub.load" :label="t('Reviews')" />
+            <ZChart tools :spec="hub.load" :label="t('Reviews')" />
           </div></div></div>
           <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title"><i class="ti ti-scale me-2"></i>{{ t('Decisions') }}</h3></div><div class="card-body">
-            <ZChart :spec="hub.dec" :label="t('Decisions')" />
+            <ZChart tools :spec="hub.dec" :label="t('Decisions')" />
           </div></div></div>
         </div>
 

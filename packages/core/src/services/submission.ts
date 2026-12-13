@@ -8,6 +8,7 @@ import { WikiApiError } from '../wiki/api';
 import { checkEntry, pageKeyFor, submissionWindow } from './submissionRules';
 import { effectiveFor } from '../events/effective';
 import * as improvement from '../wiki/improvement';
+import * as proofread from '../wiki/proofread';
 import * as awardSvc from './award';
 import { readTypeConfig } from '../events/eventTypes';
 import { autoAssign } from './assignment';
@@ -16,7 +17,7 @@ import type { Loose } from '../types';
 import * as reviewSvc from './review';
 
 const MAX_BATCH = 50;
-const STATUSES = ['pending', 'validated', 'invalid', 'under_review', 'approved', 'rejected', 'disqualified', 'withdrawn', 'appealed'];
+const STATUSES = ['pending', 'validated', 'invalid', 'under_review', 'approved', 'rejected', 'disqualified', 'withdrawn', 'appealed', 'needs_fix'];
 const INACTIVE = ['withdrawn', 'invalid'];
 const WITHDRAWABLE = ['pending', 'validated', 'invalid', 'under_review'];
 
@@ -76,6 +77,7 @@ async function prepare({ contest, settings, participantId, participantName = nul
       const meta = await fetchEntryMetadata(ref as { wiki: string; title?: string }, { language: contest.language, wordCountMethod: settings?.wordCountMethod });
       const ew = meta.exists && byWiki.get(meta.wiki);
       if (ew) await improvement.annotate(meta, { contest: effectiveFor(contest, settings, ew).contest as Parameters<typeof improvement.annotate>[1]['contest'], username });
+      if (ew && contest.type === 'proofread') await proofread.annotate(meta, { contest: effectiveFor(contest, settings, ew).contest, settings, username });
       return { input, meta };
     } catch (err) {
       if (err instanceof WikiApiError) return { input, error: `Could not check this entry: ${(err as Error).message}` };
@@ -106,6 +108,7 @@ async function prepare({ contest, settings, participantId, participantName = nul
       allowedWikis: [eventWiki.wiki],
       existingSha1: shaSeen,
       teamNames: team,
+      participantName: username,
     });
     if (!window.open && !lateAllowed && !bypassRules) result.hard.unshift(`${eventWiki.code}: ${window.reason}`);
     const auto = eff.settings.autoValidationEnabled;
@@ -312,7 +315,7 @@ async function list({ hidden = false, contestId, user, can, status, q, searchNam
     if (sort === 'status') sort = 'submitted';
   }
   const where: { AND: Loose[] } = { AND: [base] };
-  const GROUPS: Record<string, string[]> = { pending: ['pending', 'validated', 'under_review', 'appealed'], approved: ['approved'], rejected: ['rejected', 'disqualified', 'invalid'], withdrawn: ['withdrawn'] };
+  const GROUPS: Record<string, string[]> = { pending: ['pending', 'validated', 'under_review', 'appealed'], approved: ['approved'], rejected: ['rejected', 'disqualified', 'invalid'], withdrawn: ['withdrawn'], needs_fix: ['needs_fix'] };
   if (GROUPS[status]) where.AND.push({ status: { in: GROUPS[status] } });
   else where.AND.push({ status: { not: 'withdrawn' } });
   if (q) where.AND.push(searchNames ? { OR: [{ title: { contains: q } }, { participant: { username: { contains: q } } }, { metadata: { contains: '"uploader":' + JSON.stringify(q) } }] } : { title: { contains: q } });
@@ -367,6 +370,7 @@ async function list({ hidden = false, contestId, user, can, status, q, searchNam
   const raw: Record<string, number> = Object.fromEntries(grouped.map((g) => [g.status, g._count]));
   const counts: Record<string, number> = { pending: 0, approved: 0, rejected: 0, withdrawn: 0 };
   for (const [k, n] of Object.entries(raw)) counts[k === 'approved' || k === 'withdrawn' ? k : k === 'rejected' || k === 'disqualified' ? 'rejected' : 'pending'] += n;
+  if (raw.needs_fix) counts.needs_fix = raw.needs_fix;
   if (hidden) for (const p of participants) p.rank = null;
   return { items, total, page, perPage, counts, words, wordsBy, participants, people: byPerson.length };
 }
@@ -417,7 +421,7 @@ async function withdraw({ actor, submission, contestId, untilReview = false }: L
   });
 }
 
-const KEPT_META = ['behalf', 'auto', 'hold', 'placed', 'override'];
+const KEPT_META = ['behalf', 'auto', 'hold', 'placed', 'override', 'needsFix', 'fixed', 'proofRevert', 'proofDecision', 'proofRestored'];
 function keptMeta(raw: unknown): Loose {
   let m: Loose = {};
   try { m = JSON.parse(String(raw || '{}')) || {}; } catch { m = {}; }
@@ -430,6 +434,7 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
   const eff = effectiveFor(contest, settings, eventWiki);
   const owner = await prisma.user.findUnique({ where: { id: submission.participantId }, select: { username: true } });
   await improvement.annotate(meta as never, { contest: eff.contest as never, username: owner?.username });
+  if (contest.type === 'proofread') await proofread.annotate(meta, { contest: eff.contest, settings, username: owner?.username });
   const others = await activeKeys(contest.id, prisma, [pageKeyFor(meta)]);
   others.delete(submission.pageKey);
   const result = checkEntry({
@@ -440,6 +445,7 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
     existingKeys: others,
     existingSha1: await sha1Taken(contest.id, meta.file && meta.file.sha1 ? [meta.file.sha1] : [], submission.id),
     teamNames: await teamNames(contest),
+    participantName: owner?.username,
     entriesByParticipant: 0,
     allowedWikis: eventWikis.length ? (eventWikis as Loose[]).map((w) => w.wiki) : undefined,
   });
@@ -462,15 +468,18 @@ async function revalidate({ actor, submission, contest, settings, eventWikis = [
 
 const GROUP: Record<string, string> = { approved: 'accepted', rejected: 'rejected', disqualified: 'rejected', invalid: 'rejected' };
 const groupOf = (status: string): string => GROUP[status] || 'pending';
+function fixNote(raw: unknown): { note: string; at: string | null } | null {
+  try { const f = (JSON.parse(String(raw || '{}')) || {}).needsFix; return f && f.note ? { note: String(f.note), at: f.at || null } : null; } catch { return null; }
+}
 
 async function myEntries(userId: number, contestId: number): Promise<{ entries: Loose[]; counts: Record<string, number> }> {
   const rows = await prisma.submission.findMany({
     where: { participantId: userId, contestId, status: { not: 'withdrawn' } },
     orderBy: { submittedAt: 'desc' },
     take: 200,
-    select: { id: true, title: true, wiki: true, status: true, wordCount: true, submittedAt: true, reviews: { where: { comment: { not: '' } }, select: { comment: true, decision: true }, orderBy: { createdAt: 'asc' } } },
+    select: { id: true, title: true, wiki: true, status: true, wordCount: true, submittedAt: true, metadata: true, reviews: { where: { comment: { not: '' } }, select: { comment: true, decision: true }, orderBy: { createdAt: 'asc' } } },
   });
-  const entries = rows.map((r) => ({ ...r, group: groupOf(r.status), comments: ['accepted', 'rejected'].includes(groupOf(r.status)) ? r.reviews.map((v) => v.comment) : [] }));
+  const entries = rows.map(({ metadata, ...r }) => ({ ...r, group: groupOf(r.status), comments: ['accepted', 'rejected'].includes(groupOf(r.status)) ? r.reviews.map((v) => v.comment) : [], fix: r.status === 'needs_fix' ? fixNote(metadata) : null }));
   const counts: Record<string, number> = { accepted: 0, pending: 0, rejected: 0 };
   for (const e of entries) counts[e.group] += 1;
   return { entries, counts };
@@ -485,5 +494,5 @@ function maskMine(m: { entries: Loose[]; counts: Record<string, number> }) {
 
 export {
   MAX_BATCH, STATUSES, INACTIVE, WITHDRAWABLE, SubmissionError, splitLines, mapLimit, activeKeys, activeCount, prepare, save, saveEntries, teamNames, sha1Taken, fillMissingDetails, changeStatus, removeMany, repin, pinRevision,
-  SORTS, HIDDEN_AS_WAITING, maskStatus, list, findVisible, withdraw, reviewStarted, reviewStartedIds, revalidate, myEntries, maskMine,
+  SORTS, HIDDEN_AS_WAITING, maskStatus, list, findVisible, withdraw, reviewStarted, reviewStartedIds, revalidate, myEntries, maskMine, fixNote,
 };

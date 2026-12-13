@@ -3,7 +3,7 @@ import { api } from './api';
 import { shell, text } from './shell';
 import type { Presence } from './presence';
 
-export interface Person { id: number; username: string; avatarUrl?: string | null }
+export interface Person { id: number; username: string; avatarUrl?: string | null; masked?: string }
 export interface Last { id: number; body: string; at: string; userId: number; username: string }
 export interface Room {
   channel: string; kind: string; title: string; sub?: string; href?: string; avatarUrl?: string | null;
@@ -12,7 +12,7 @@ export interface Room {
   addr?: string;
   old?: boolean;
 }
-export interface Quote { id: number; userId: number; username: string; body: string; hidden: boolean }
+export interface Quote { id: number; userId: number; username: string; body: string; hidden: boolean; masked?: string }
 export interface Reaction { e: string; users: number[] }
 export interface Card { id: number; title: string; event: string; words: number | null; status: string | null; href: string }
 export interface Message { id: number; userId: number; body: string; createdAt: string; hidden?: boolean; user?: Person | null; pending?: boolean; reply?: Quote | null; editedAt?: string | null; pinned?: boolean; photo?: { url: string | null; until: string | null } | null; reactions?: Reaction[]; cards?: Card[]; localPhoto?: string }
@@ -54,6 +54,7 @@ export const chat = reactive({
 });
 
 export const isDirect = (channel: string): boolean => /^d\d+\.\d+$/.test(channel);
+export const isEntryTalk = (channel: string): boolean => /^n\d+$/.test(channel);
 export const chatPath = (r: { addr?: string; channel: string }): string => `/chat/${r.addr || r.channel}`;
 export const personChat = (username: string): string => `/chat/@${username.replace(/ /g, '_')}`;
 export const directWith = (a: number, b: number): string => `d${Math.min(a, b)}.${Math.max(a, b)}`;
@@ -91,6 +92,7 @@ export function syncUnread(): void {
 
 let unknownTimer: ReturnType<typeof setTimeout> | undefined;
 export function roomGotMessage(channel: string, item: Message): void {
+  if (isEntryTalk(channel)) return;
   const room = chat.rooms.find((r) => r.channel === channel);
   if (!room) {
     clearTimeout(unknownTimer);

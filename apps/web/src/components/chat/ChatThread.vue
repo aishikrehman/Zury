@@ -16,6 +16,7 @@ const emit = defineEmits<{ info: [] }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const fmt = (n: number) => text.value.formatNumber(n);
+const nameOf = (p?: { username: string; masked?: string } | null) => (p ? (p.masked ? t(p.masked) : p.username) : '');
 
 const direct = computed(() => isDirect(props.channel));
 const me = computed(() => chat.me || shell.user?.id || 0);
@@ -46,7 +47,47 @@ const fresh = ref(0);
 const base = computed(() => `/api/chat/c/${encodeURIComponent(props.channel)}`);
 const lastId = () => { for (let i = items.value.length - 1; i >= 0; i--) if (items.value[i].id > 0) return items.value[i].id; return 0; };
 
-interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; canPin?: boolean; readUpTo: number; pinned?: Message[] }
+interface Mute { action: 'timeout' | 'ban'; until: string | null; reason: string; scope: 'room' | 'event' }
+interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; canPin?: boolean; readUpTo: number; pinned?: Message[]; mute?: Mute | null }
+const mute = ref<Mute | null>(null);
+const muteLine = computed(() => {
+  const m = mute.value;
+  if (!m) return '';
+  const where = m.scope === 'event' ? t('in this event’s chats') : t('in this chat');
+  return m.action === 'ban' ? t('A moderator has banned you from writing {where}.', { where }) : t('A moderator has timed you out {where} until {time}.', { where, time: `${dayLabel(m.until || '')} ${timeOf(m.until || '')}` });
+});
+interface ModItem { id: number; action: string; at: string; by: string; user: Person; scope: string; until: string | null; reason: string; room: string }
+const modOpen = ref(false);
+const modWho = ref<Person | null>(null);
+const modForm = ref({ action: 'warn', duration: '1h', scope: 'room', reason: '' });
+const modLog = ref<{ items: ModItem[]; active: { user: Person; mute: Mute }[] } | null>(null);
+const modBusy = ref(false);
+const MOD_TIMES = [['15m', '15 minutes'], ['1h', '1 hour'], ['24h', '24 hours'], ['7d', '7 days']];
+async function loadModLog() {
+  try { modLog.value = await api(`${base.value}/moderation`); } catch { modLog.value = { items: [], active: [] }; }
+}
+function openMod(who: Person | null) {
+  modWho.value = who;
+  modForm.value = { action: 'warn', duration: '1h', scope: 'room', reason: '' };
+  modOpen.value = true;
+  void loadModLog();
+}
+async function sendMod(action?: string, who?: Person) {
+  const target = who || modWho.value;
+  if (!target || modBusy.value) return;
+  const body = { ...modForm.value, ...(action ? { action } : {}), userId: target.id };
+  if (body.action !== 'unban' && body.reason.trim().length < 3) { say('error', t('Give a reason.')); return; }
+  modBusy.value = true;
+  try {
+    const d = await api<{ ok: boolean; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/moderate`, { method: 'POST', body });
+    if (!d.ok) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
+    say('success', t('Done.'));
+    if (!who) modWho.value = null;
+    modForm.value.reason = '';
+    await loadModLog();
+  } catch { say('error', t('Could not do that.')); } finally { modBusy.value = false; }
+}
+const modLabel: Record<string, string> = { warn: 'Warned', timeout: 'Timed out', ban: 'Banned', unban: 'Allowed again' };
 const pins = ref<Message[]>([]);
 const canPin = ref(false);
 const byId = (a: Message, b: Message) => a.id - b.id;
@@ -77,6 +118,7 @@ async function first() {
     canWrite.value = !!d.canWrite;
     canModerate.value = !!d.canModerate;
     canPin.value = !!d.canPin;
+    mute.value = d.mute || null;
     pins.value = d.pinned || [];
     readUpTo.value = d.readUpTo || 0;
   } catch (e) {
@@ -194,10 +236,16 @@ onMounted(() => {
       const m = items.value.find((x) => x.id === d.id); if (m) m.pinned = d.on;
       void loadPins();
     }),
-    onLive('typing', (d: { channel: string; userId: number; username: string }) => {
+    onLive('typing', (d: { channel: string; userId: number; username: string; masked?: string }) => {
       if (d?.channel !== props.channel || d.userId === me.value) return;
-      typers.value = { ...typers.value, [d.userId]: { name: d.username, until: Date.now() + 5000 } };
+      typers.value = { ...typers.value, [d.userId]: { name: nameOf(d), until: Date.now() + 5000 } };
       window.setTimeout(pruneTypers, 5200);
+    }),
+    onLive('mod', async (d: { channel: string; userId: number }) => {
+      if (d?.channel !== props.channel) return;
+      if (modOpen.value) void loadModLog();
+      if (d.userId !== me.value) return;
+      try { const p = await api<Page>(`${base.value}/messages?take=1`); mute.value = p.mute || null; canWrite.value = !!p.canWrite; } catch {}
     }),
     onLive('read', (d: { channel: string; userId: number; lastId: number }) => {
       if (d?.channel === props.channel && d.userId !== me.value && d.lastId > readUpTo.value) readUpTo.value = d.lastId;
@@ -222,7 +270,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisible);
 });
 
-watch(() => props.channel, () => { items.value = []; readSent = 0; fresh.value = 0; stuck.value = true; first(); }, { immediate: true });
+watch(() => props.channel, () => { modOpen.value = false; modLog.value = null; items.value = []; readSent = 0; fresh.value = 0; stuck.value = true; first(); }, { immediate: true });
 
 interface Row { key: string; day?: string; m?: Message; mine?: boolean; head?: boolean; tail?: boolean }
 const rows = computed<Row[]>(() => {
@@ -451,6 +499,7 @@ async function send() {
         </span>
       </component>
       <button type="button" :class="['zc-ib', { active: finding }]" :title="t('Search')" :aria-label="t('Search')" :aria-pressed="finding" @click="toggleFind"><i class="ti ti-search"></i></button>
+      <button v-if="canModerate && !direct" type="button" :class="['zc-ib', { active: modOpen }]" :title="t('Moderation')" :aria-label="t('Moderation')" :aria-pressed="modOpen" @click="modOpen ? (modOpen = false) : openMod(null)"><i class="ti ti-shield"></i></button>
       <button type="button" :class="['zc-ib', { active: infoOpen }]" :title="t('Details')" :aria-label="t('Details')" :aria-pressed="infoOpen" @click="emit('info')"><i class="ti ti-layout-sidebar-right"></i></button>
     </header>
 
@@ -461,7 +510,7 @@ async function send() {
       <button type="button" class="zc-ib" :title="t('Close')" :aria-label="t('Close')" @click="toggleFind"><i class="ti ti-x"></i></button>
       <ul v-if="found" class="zc-found">
         <li v-if="!found.length" class="zc-found-none">{{ t('Nothing found') }}</li>
-        <li v-for="m in found" :key="m.id"><button type="button" @click="pickFound(m)"><b>{{ m.user?.username }}</b><span dir="auto">{{ m.body }}</span><time :datetime="m.createdAt">{{ dayLabel(m.createdAt) }} · {{ timeOf(m.createdAt) }}</time></button></li>
+        <li v-for="m in found" :key="m.id"><button type="button" @click="pickFound(m)"><b>{{ nameOf(m.user) }}</b><span dir="auto">{{ m.body }}</span><time :datetime="m.createdAt">{{ dayLabel(m.createdAt) }} · {{ timeOf(m.createdAt) }}</time></button></li>
       </ul>
     </div>
     <button v-if="pinShown" type="button" class="zc-pinbar" @click="openPin"><i class="ti ti-pin"></i><span dir="auto"><b>{{ pins.length > 1 ? t('Pinned ({n})', { n: pins.length }) : t('Pinned') }}</b>{{ pinShown.body || t('Photo') }}</span></button>
@@ -477,15 +526,16 @@ async function send() {
         <template v-for="r in rows" :key="r.key">
           <li v-if="r.day" class="zc-day"><span>{{ r.day }}</span></li>
           <li v-else-if="r.m" :data-mid="r.m.id" :class="['zc-msg', r.mine ? 'is-mine' : 'is-theirs', { 'is-head': r.head, 'is-tail': r.tail, 'is-hidden': r.m.hidden, 'is-pending': r.m.pending }]">
-            <span v-if="!r.mine && !direct" class="zc-msg-av"><ChatAvatar v-if="r.head" :name="r.m.user?.username" :url="r.m.user?.avatarUrl" :size="28" /></span>
+            <span v-if="!r.mine && !direct" class="zc-msg-av"><ChatAvatar v-if="r.head" :name="nameOf(r.m.user)" :url="r.m.user?.avatarUrl" :size="28" /></span>
             <div class="zc-msg-col">
             <div v-if="r.m.reply && !r.m.hidden" class="zc-reply-to">
-              <span class="zc-reply-label"><i class="ti ti-arrow-back-up"></i>{{ r.m.reply.userId === me ? t('Replied to you') : t('Replied to {name}', { name: r.m.reply.username }) }}</span>
+              <span class="zc-reply-label"><i class="ti ti-arrow-back-up"></i>{{ r.m.reply.userId === me ? t('Replied to you') : t('Replied to {name}', { name: nameOf(r.m.reply) }) }}</span>
               <button type="button" class="zc-quote" dir="auto" @click="jump(r.m.reply.id)">{{ r.m.reply.hidden ? t('This message was removed') : r.m.reply.body }}</button>
             </div>
             <div class="zc-line">
               <div class="zc-bubble" :title="r.tail ? undefined : timeOf(r.m.createdAt)">
-                <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username).replace(/%20/g, '_')}`">{{ r.m.user.username }}</a>
+                <b v-if="r.head && !r.mine && !direct && r.m.user?.masked" class="zc-msg-name">{{ nameOf(r.m.user) }}</b>
+                <a v-else-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username).replace(/%20/g, '_')}`">{{ r.m.user.username }}</a>
                 <i v-if="r.m.hidden && !r.m.body" class="zc-msg-gone">{{ t('This message was removed') }}</i>
                 <span v-if="r.m.body" class="zc-msg-body" dir="auto">{{ r.m.body }}</span>
                 <template v-if="r.m.photo && !r.m.hidden">
@@ -508,6 +558,7 @@ async function send() {
                   <button v-if="mayEdit(r.m)" type="button" class="dropdown-item" @click="startEdit(r.m)"><i class="ti ti-pencil me-2"></i>{{ t('Edit') }}</button>
                   <button v-if="canPin && !r.m.hidden" type="button" class="dropdown-item" @click="togglePin(r.m)"><i :class="r.m.pinned ? 'ti ti-pinned-off me-2' : 'ti ti-pin me-2'"></i>{{ t(r.m.pinned ? 'Unpin' : 'Pin') }}</button>
                   <button v-if="mayUnsend(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-arrow-back-up me-2"></i>{{ t('Unsend') }}</button>
+                  <button v-if="canModerate && !direct && !r.mine && r.m.userId > 0 && r.m.user" type="button" class="dropdown-item" @click="openMod(r.m.user)"><i class="ti ti-shield me-2"></i>{{ t('Moderate {name}', { name: r.m.user.username }) }}</button>
                   <button v-if="mayHide(r.m)" type="button" class="dropdown-item" @click="hide(r.m)"><i class="ti ti-eye-off me-2"></i>{{ t('Hide') }}</button>
                   <button v-if="mayDelete(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-trash me-2"></i>{{ t('Delete') }}</button>
                 </div>
@@ -533,6 +584,31 @@ async function send() {
       </ol>
     </div>
 
+    <div v-if="modOpen" class="zc-mod" role="dialog" :aria-label="t('Moderation')">
+      <div class="zc-mod-head"><i class="ti ti-shield"></i><b>{{ modWho ? t('Moderate {name}', { name: modWho.username }) : t('Moderation') }}</b><button type="button" class="zc-ib ms-auto" :title="t('Close')" :aria-label="t('Close')" @click="modOpen = false"><i class="ti ti-x"></i></button></div>
+      <form v-if="modWho" class="zc-mod-form" @submit.prevent="sendMod()">
+        <div class="zc-mod-acts" role="radiogroup" :aria-label="t('Action')">
+          <label v-for="[v, l, ic] in [['warn', 'Warn', 'alert-triangle'], ['timeout', 'Time out', 'clock-pause'], ['ban', 'Ban', 'ban'], ['unban', 'Allow again', 'circle-check']]" :key="v" :class="{ 'is-on': modForm.action === v }"><input v-model="modForm.action" type="radio" name="zc-mod-act" :value="v"><i :class="`ti ti-${ic}`"></i>{{ t(l) }}</label>
+        </div>
+        <div v-if="modForm.action === 'timeout'" class="zc-mod-acts" role="radiogroup" :aria-label="t('How long')">
+          <label v-for="[v, l] in MOD_TIMES" :key="v" :class="{ 'is-on': modForm.duration === v }"><input v-model="modForm.duration" type="radio" name="zc-mod-time" :value="v">{{ t(l) }}</label>
+        </div>
+        <select v-if="modForm.action !== 'warn' && modForm.action !== 'unban' && (kind === 'event' || kind === 'jury' || kind === 'entry')" v-model="modForm.scope" class="form-select form-select-sm" :aria-label="t('Where')"><option value="room">{{ t('This chat only') }}</option><option value="event">{{ t('All of this event’s chats') }}</option></select>
+        <input v-if="modForm.action !== 'unban'" v-model="modForm.reason" class="form-control form-control-sm" maxlength="500" :placeholder="t('Reason (they will see it)')" :aria-label="t('Reason')">
+        <button type="submit" class="btn btn-sm btn-primary" :disabled="modBusy">{{ t('Send') }}</button>
+      </form>
+      <div class="zc-mod-log">
+        <template v-if="modLog && modLog.active.length">
+          <h4>{{ t('Stopped from writing') }}</h4>
+          <div v-for="x in modLog.active" :key="x.user.id" class="zc-mod-row"><b>{{ x.user.username }}</b><span>{{ x.mute.action === 'ban' ? t('Banned') : t('Until {time}', { time: `${dayLabel(x.mute.until || '')} ${timeOf(x.mute.until || '')}` }) }}<template v-if="x.mute.scope === 'event'"> · {{ t('All of this event’s chats') }}</template></span><button type="button" class="btn btn-sm" :disabled="modBusy" @click="sendMod('unban', x.user)">{{ t('Allow again') }}</button></div>
+        </template>
+        <h4>{{ t('Moderation log') }}</h4>
+        <div v-if="!modLog" class="zc-mod-row"><span class="spinner-border spinner-border-sm"></span></div>
+        <div v-else-if="!modLog.items.length" class="zc-mod-row text-secondary">{{ t('Nothing yet.') }}</div>
+        <div v-for="x in (modLog ? modLog.items : [])" :key="x.id" class="zc-mod-row"><span class="zc-mod-what"><b>{{ x.user.username }}</b> · {{ t(modLabel[x.action] || x.action) }}<template v-if="x.until"> · {{ t('Until {time}', { time: `${dayLabel(x.until)} ${timeOf(x.until)}` }) }}</template><template v-if="x.scope === 'event'"> · {{ t('All of this event’s chats') }}</template></span><span v-if="x.reason" class="zc-mod-why" dir="auto">{{ x.reason }}</span><small>{{ x.by }} · {{ dayLabel(x.at) }} {{ timeOf(x.at) }}<template v-if="x.room"> · {{ x.room }}</template></small></div>
+      </div>
+    </div>
+
     <button v-if="fresh > 0 && !stuck" type="button" class="zc-pill" @click="toBottom(true)"><i class="ti ti-arrow-down"></i>{{ t('New messages') }}<span class="zc-badge">{{ fmt(fresh) }}</span></button>
     </div>
 
@@ -542,12 +618,13 @@ async function send() {
       </ul>
       <div v-if="typingLine" class="zc-typing"><span class="zc-dots"><i></i><i></i><i></i></span>{{ typingLine }}</div>
       <div v-if="editing" class="zc-replying"><i class="ti ti-pencil"></i><span><b>{{ t('Editing') }}</b><span dir="auto">{{ editing.body }}</span></span><button type="button" class="zc-ib" :title="t('Cancel')" :aria-label="t('Cancel')" @click="stopEdit"><i class="ti ti-x"></i></button></div>
-      <div v-if="replying" class="zc-replying"><i class="ti ti-arrow-back-up"></i><span><b>{{ replying.user?.username }}</b><span dir="auto">{{ replying.body }}</span></span><button type="button" class="zc-ib" :title="t('Cancel')" :aria-label="t('Cancel')" @click="replying = null"><i class="ti ti-x"></i></button></div>
+      <div v-if="replying" class="zc-replying"><i class="ti ti-arrow-back-up"></i><span><b>{{ nameOf(replying.user) }}</b><span dir="auto">{{ replying.body }}</span></span><button type="button" class="zc-ib" :title="t('Cancel')" :aria-label="t('Cancel')" @click="replying = null"><i class="ti ti-x"></i></button></div>
       <slot name="compose-start"></slot>
       <template v-if="chat.can.photos && !editing"><input ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="onPhoto"><button type="button" class="zc-ib zc-photo-btn" :disabled="sendingPhoto" :title="t('Send a photo')" :aria-label="t('Send a photo')" @click="photoInput?.click()"><span v-if="sendingPhoto" class="spinner-border spinner-border-sm"></span><i v-else class="ti ti-photo"></i></button></template>
       <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey" @input="suggest(); sayTyping()" @click="suggest" @blur="sugg = []"></textarea>
       <button type="submit" class="zc-send" :disabled="!draft.trim()" :title="t('Send')" :aria-label="t('Send')" @mousedown.prevent @touchstart.prevent="send"><i class="ti ti-send"></i></button>
     </form>
+    <div v-else-if="!loading && !failed && !closed && mute" class="zc-compose zc-readonly zc-muted"><i :class="`ti ti-${mute.action === 'ban' ? 'ban' : 'clock-pause'}`"></i><span>{{ muteLine }}<template v-if="mute.reason"> {{ t('Reason: {reason}', { reason: mute.reason }) }}</template></span></div>
     <div v-else-if="!loading && !failed && !closed" class="zc-compose zc-readonly"><i class="ti ti-lock"></i><span>{{ t('You can only read here') }}</span></div>
   </section>
 </template>

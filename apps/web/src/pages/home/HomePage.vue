@@ -7,9 +7,9 @@ import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/lib/api';
 import { shell, text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
+import SignArt from '@/components/SignArt.vue';
 import SpotArt from '@/components/SpotArt.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
-import HeroArt from './HeroArt.vue';
 import HomeHead from './HomeHead.vue';
 import ContestCard from './ContestCard.vue';
 import CalendarMonth from './CalendarMonth.vue';
@@ -45,6 +45,7 @@ const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.le
 <template>
 <template v-if="data">
 <section class="z-hero2">
+  <SignArt kind="home" :art="H ? { wikis: H.wikis.map((w: any) => w.wiki) } : null" />
   <div class="container-xl z-hero2-body">
     <div class="z-hero2-text">
       <h1 class="display-5 lh-sm mb-3">{{ t("Run Wikimedia contests from one place.") }}</h1>
@@ -55,7 +56,6 @@ const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.le
         <a href="/events/active" class="btn btn-lg"><i class="ti ti-calendar-event me-1"></i>{{ t("Browse events") }}</a>
       </div>
     </div>
-    <div class="z-hero2-art"><HeroArt /></div>
   </div>
 </section>
 

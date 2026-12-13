@@ -19,7 +19,7 @@ export function srcMark(x: unknown): string {
 
 export const SUBMISSION_STATUS_LABELS: Record<string, string> = {
   pending: 'Pending', validated: 'Pending', invalid: 'Pending', under_review: 'Pending', appealed: 'Pending',
-  approved: 'Accepted', rejected: 'Not accepted', disqualified: 'Not accepted', withdrawn: 'Withdrawn',
+  approved: 'Accepted', rejected: 'Not accepted', disqualified: 'Not accepted', withdrawn: 'Withdrawn', needs_fix: 'Needs fix',
 };
 
 const SPECIAL: Record<string, string> = {

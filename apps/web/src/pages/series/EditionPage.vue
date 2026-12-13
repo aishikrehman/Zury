@@ -11,7 +11,6 @@ import SpotArt from '@/components/SpotArt.vue';
 import ContestCard from '@/pages/home/ContestCard.vue';
 import { t, tn, fmt, fd, digits, srcKinds, evSync, lfEv, lfEvFields, asTable } from './srcKit';
 import { srcChip } from './behave';
-import LevelHeader from './parts/LevelHeader.vue';
 import InlineEdit from './parts/InlineEdit.vue';
 import TeamStrip from './parts/TeamStrip.vue';
 import PrizeList from './parts/PrizeList.vue';
@@ -32,11 +31,6 @@ const root = ref<HTMLElement | null>(null);
 const sr = computed(() => props.v.sr);
 const ed = computed(() => props.v.edition);
 const base = computed(() => `/series/${sr.value.slug}/${ed.value.slug}`);
-const tabs = computed<[string, string, string, string?][]>(() => [
-  ['overview', 'layout-dashboard', t('Overview')],
-  ['statistics', 'chart-bar', t('Statistics'), `${base.value}/statistics`],
-  ...(props.v.canRun ? [['settings', 'settings', t('Settings')] as [string, string, string]] : []),
-]);
 const CYCLES: Record<string, string> = { annual: 'Annual', season: 'Season', phase: 'Phase', special: 'Special', other: 'Other' };
 const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : '');
 const events = computed<any[]>(() => (props.v.events || []).map((c: any) => ({ ...c, _umb: ed.value.featherCode })));
@@ -71,49 +65,18 @@ onMounted(() => { if (root.value) initPickers(root.value); });
 
 <template>
 <div ref="root" @submit="onSubmit" @click="onClick">
-<LevelHeader :crumbs="[[t('Events'), '/events'], [sr.title, `/${sr.slug}`]]" :heading="ed.title" :logo="ed.logoUrl || sr.logoUrl || ''" logo-icon="stack-2" :status="ed.status" :base="base" :tab="v.tab" :tabs="tabs">
-  <span class="z-ed-name"><a v-if="v.nav.prev" class="z-ed-step" :href="`/${sr.slug}/${v.nav.prev.slug}`" :title="stepTitle(v.nav.prev, 'left')" :aria-label="t('Previous edition')"><i class="ti ti-chevron-left"></i></a><span class="badge bg-primary-lt fs-4">{{ digits(ed.identifier || ed.slug) }}</span><a v-if="v.nav.next" class="z-ed-step" :href="`/${sr.slug}/${v.nav.next.slug}`" :title="stepTitle(v.nav.next, 'right')" :aria-label="t('Next edition')"><i class="ti ti-chevron-right"></i></a></span><span v-if="ed.cycleType">{{ t(CYCLES[ed.cycleType] || ed.cycleType) }}</span><span v-if="ed.startDate"><i class="ti ti-calendar"></i>{{ fd(ed.startDate) }}{{ ed.endDate ? ` – ${fd(ed.endDate)}` : '' }}</span><span><i class="ti ti-calendar-event"></i>{{ tn('{n} event', '{n} events', events.length) }}</span>
-</LevelHeader>
 <div class="page-body">
   <div class="container-xl">
 
-    <template v-if="v.tab === 'overview'">
-      <div v-if="banner" class="card mb-3 overflow-hidden"><img :src="banner" alt="" class="w-100" style="max-height:220px;object-fit:cover"></div>
-      <div class="z-ed-top mb-3">
-        <a class="card z-ed-top-figs" :href="`${base}/statistics`" :title="t('Statistics')"><div class="card-body">
-          <div class="z-ed-side-row"><i class="ti ti-world"></i><span>{{ tn('{n} wiki', '{n} wikis', nWikis) }}</span><i class="ti ti-chart-bar ms-auto"></i></div>
-          <div v-if="totals" class="z-ed-side-figs">
-            <div><b>{{ fmt(totals.participants || 0) }}</b><span>{{ t('Participants') }}</span></div>
-            <div><b>{{ fmt(totals.entries || 0) }}</b><span>{{ t('Entries') }}</span></div>
-            <div><b class="text-green">{{ fmt(totals.approved || 0) }}</b><span>{{ t('Accepted') }}</span></div>
-            <div v-if="totals.approvedWords"><b>{{ fmt(totals.approvedWords) }}</b><span>{{ t('Words accepted') }}</span></div>
-            <template v-if="totals.contributions"><div v-for="[k, label] in CONTRIB" :key="k"><b>{{ fmt(totals.contributions[k]) }}</b><span>{{ t(label) }}</span></div></template>
-          </div>
-        </div></a>
-        <div v-if="totals && totals.survival && totals.survival.checked" class="z-ed-top-sv"><Survival :sv="totals.survival" /></div>
-      </div>
-      <div class="z-lvl-bar">
-        <TeamStrip :team="v.team || []" :groups="v.groups" />
-        <div v-if="v.canRun" class="dropdown ms-auto">
-          <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus me-1"></i>{{ t('Add event') }}</button>
-          <div class="dropdown-menu dropdown-menu-end">
-            <a class="dropdown-item" :href="`/create/event?series=${sr.slug}&edition=${ed.slug}`"><i class="ti ti-file-plus me-2"></i>{{ t('New event') }}</a>
-            <button v-if="events.length" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-clone"><i class="ti ti-copy me-2"></i>{{ t('Clone an event') }}</button>
-            <button v-if="v.importable" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-fountain"><i class="ti ti-download me-2"></i>{{ t('Import') }}</button>
-            <button class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-track"><i class="ti ti-radar me-2"></i>{{ t('Track') }}<span class="badge bg-azure-lt ms-2">beta</span></button>
-          </div>
-        </div>
-      </div>
-      <template v-if="v.canRun">
+    <template v-if="v.tab === 'events'">
+      
+<template v-if="v.canRun">
         <div v-if="events.length" class="collapse mb-3" id="add-clone"><div class="z-clone-pick">
           <div class="z-src2-head"><span class="z-src2-ic is-track"><i class="ti ti-copy"></i></span><div class="min-w-0"><b>{{ t('Clone an event') }}</b><small>{{ t('settings, dates and team; give it its own name and wiki.') }}</small></div></div>
           <ul class="z-src2-list"><li v-for="e in events" :key="e.id"><a class="text-truncate" :href="`${e.path}/clone`"><i class="ti ti-copy me-1"></i>{{ e.title }}</a></li></ul>
         </div></div>
-        <LevelSources :umbrellas="umbrellas" :events="events" :trackers="v.levelTrackers || []" :track-action="`${base}/track`" :can-run="v.canRun" :importable="v.importable" :import-action="`${base}/fountain`" :import-type="v.seriesType" />
-        <div class="mb-3"><InlineEdit :action="`${base}/update`" name="description" :value="ed.description" :label="t('Description')" multiline :maxlength="2000" :hidden="{ title: ed.title, startDate: day(ed.startDate), endDate: day(ed.endDate), back: 'overview' }" view-tag="p" view-class="text-secondary m-0" :empty-text="t('Add a description')" /></div>
+        <div id="lvl-sources" class="collapse"><LevelSources :umbrellas="umbrellas" :events="events" :trackers="v.levelTrackers || []" :track-action="`${base}/track`" :can-run="v.canRun" :importable="v.importable" :import-action="`${base}/fountain`" :import-type="v.seriesType" /></div>
       </template>
-      <p v-else-if="ed.description" class="text-secondary" style="white-space: pre-line">{{ ed.description }}</p>
-      <div v-if="prizeGroups.some((g) => g.prizes.length)" class="mb-3"><PrizeList :groups="prizeGroups" /></div>
       <div v-if="!events.length" class="card"><div class="empty">
         <div class="empty-img"><SpotArt kind="contest" /></div>
         <p class="empty-title">{{ t('No events in this edition yet') }}</p>

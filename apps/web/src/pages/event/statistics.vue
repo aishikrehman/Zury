@@ -9,6 +9,7 @@ import { text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import ZChart from '@/pages/admin/ZChart.vue';
 import EvStats from '@/components/event/EvStats.vue';
+import WordHistogram from '@/components/event/WordHistogram.vue';
 import { evText, evApi, useEvData } from '@/components/event/evKit';
 import NotFound from '@/pages/NotFound.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
@@ -76,16 +77,28 @@ const gAll = computed(() => g.value.women + g.value.men + g.value.other);
 const growth = computed(() => { const s = d.value && d.value.stats; return !!(d.value && d.value.wordCount && s && s.wordGrowth && s.wordGrowth.values.some((n: number) => n > 0)); });
 const sv = computed(() => d.value && d.value.stats && d.value.stats.survival);
 const lens = computed(() => { const L = d.value && d.value.stats && d.value.stats.lengths; return L && L.some((b: any) => b.accepted + b.pending + b.rejected) ? L : null; });
-const lenSpec = computed(() => lens.value && ({ type: 'bar', height: 250, horizontal: true, stacked: true, legend: true, labels: lens.value.map((b: any) => (b.to ? `${fmt(b.from)}–${fmt(b.to)}` : `${fmt(b.from)}+`)), series: [{ name: t('Accepted'), data: lens.value.map((b: any) => b.accepted) }, { name: t('Pending'), data: lens.value.map((b: any) => b.pending) }, { name: t('Not accepted'), data: lens.value.map((b: any) => b.rejected) }], colors: ['green', 'yellow', 'red'] }));
 const heat = computed(() => { const H: number[][] | undefined = d.value && d.value.stats && d.value.stats.heat; if (!H) return null; const max = Math.max(0, ...H.flat()); return max ? { H, max } : null; });
 const dayNames = computed(() => { const f = new Intl.DateTimeFormat(text.value.lang.locale, { weekday: 'short', timeZone: 'UTC' }); return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2023, 0, 1 + i)))); });
 const heatLevel = (n: number) => (n && heat.value ? Math.max(1, Math.ceil((n / heat.value.max) * 4)) : 0);
+const perms = computed(() => new Set<string>(props.event.permissions || []));
+const runs = computed(() => perms.value.has('editEvent') || perms.value.has('manageEvent'));
+const empty = computed(() => !!(d.value && d.value.stats && !d.value.stats.total));
+const heatTable = ref(false);
+const guideSteps = computed(() => {
+  const g = (d.value && d.value.guide) || { rules: '', judging: '', reviewing: false, entries: true };
+  const photo = ['photo', 'photowalk'].includes(contest.value.type);
+  return [
+    { key: 'rules', title: 'Rules', text: g.rules || 'What counts: dates, wikis and the other rules.', href: runs.value ? `${base.value}/config#rules` : `${base.value}/about`, link: runs.value ? 'Set the rules' : 'Read the rules' },
+    { key: 'jury', title: g.reviewing ? 'Reviewers' : 'Results', text: g.judging || 'Reviewers decide which entries are accepted.', href: g.reviewing && runs.value ? `${base.value}/participants` : '', link: 'Add reviewers' },
+    { key: 'charts', title: 'Charts', text: photo ? 'The charts here fill in as photos arrive.' : 'The charts here fill in as entries arrive.', href: g.entries ? `${base.value}/submit` : '', link: photo ? 'Submit photos' : 'Submit entries' },
+  ];
+});
 const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.value.stand / sv.value.checked) * 100) : 0));
 </script>
 
 <template>
   <NotFound v-if="missing" />
-  <div v-else-if="d" class="page-body"><div class="container-xl z-lazy">
+  <div v-else-if="d" class="page-body"><div class="container-xl z-lazy z-sec-gap">
   <div class="d-flex justify-content-end mb-2">
     <button class="btn btn-sm" type="button" :disabled="copying" @click="copyWiki"><i :class="`ti ti-${copied || 'brand-wikipedia'} me-1`"></i>{{ t('Copy wikitext') }}</button>
   </div>
@@ -93,6 +106,12 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
   <div class="row row-cards">
     <div class="col-12">
       <template v-if="d.stats">
+<div v-if="empty" class="card mb-3 z-stat-guide">
+  <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-dots-3 me-2"></i>{{ t('No numbers yet') }}</h3></div>
+  <ol class="z-stat-steps">
+    <li v-for="(s, i) in guideSteps" :key="s.key"><span class="z-stat-step-n">{{ fmt(i + 1) }}</span><div><b>{{ t(s.title) }}</b><p>{{ t(s.text) }}</p><a v-if="s.href" :href="s.href">{{ t(s.link) }} <i class="ti ti-chevron-right"></i></a></div></li>
+  </ol>
+</div>
 <div v-if="cmp" class="card mb-3 z-cmpx">
   <div class="card-header">
     <h3 class="card-title"><i class="ti ti-arrows-diff me-2"></i>{{ t('Since last time') }}</h3>
@@ -198,13 +217,19 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
   <div v-if="lens" :class="heat ? 'col-lg-5' : 'col-12'">
     <div class="card h-100">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-ruler-measure me-2"></i>{{ t('Article length') }}</h3><div class="card-actions text-secondary small">{{ t('Words') }}</div></div>
-      <div class="card-body"><ZChart :spec="lenSpec" :label="t('Article length')" /></div>
+      <div class="card-body"><WordHistogram :event="event" :bands="lens" :min-words="d.stats.lengthMin" :below="d.stats.lengthBelow" /></div>
     </div>
   </div>
   <div v-if="heat" :class="lens ? 'col-lg-7' : 'col-12'">
     <div class="card h-100">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-time me-2"></i>{{ t('When entries come in') }}</h3><div class="card-actions text-secondary small">{{ contest.timezone || 'UTC' }}</div></div>
       <div class="card-body">
+        <div class="z-chart-tools"><button type="button" :class="['z-chart-btn', { 'is-on': heatTable }]" :aria-pressed="heatTable" @click="heatTable = !heatTable"><i class="ti ti-table" aria-hidden="true"></i>{{ t('Show as table') }}</button></div>
+        <div v-if="heatTable" class="table-responsive z-chart-table"><table class="table table-sm mb-0"><caption class="visually-hidden">{{ t('When entries come in') }}</caption>
+          <thead><tr><th scope="col"></th><th v-for="h in 24" :key="h" scope="col" class="text-end">{{ digits(String(h - 1).padStart(2, '0')) }}</th></tr></thead>
+          <tbody><tr v-for="(row, wd) in heat.H" :key="wd"><th scope="row" class="fw-normal">{{ dayNames[wd] }}</th><td v-for="(n, h) in row" :key="h" class="text-end">{{ fmt(n) }}</td></tr></tbody>
+        </table></div>
+        <template v-else>
         <div class="z-wkh" role="img" :aria-label="t('When entries come in')">
           <template v-for="(row, wd) in heat.H" :key="wd">
             <span class="z-wkh-day">{{ dayNames[wd] }}</span>
@@ -213,6 +238,7 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
           <span></span><span v-for="h in 24" :key="'h' + h" class="z-wkh-hr">{{ (h - 1) % 6 === 0 ? digits(h - 1) : '' }}</span>
         </div>
         <div class="z-wkh-key small text-secondary"><span>{{ t('Fewer') }}</span><i v-for="l in 5" :key="l" :class="`z-wkh-c is-${l - 1}`"></i><span>{{ t('More') }}</span></div>
+        </template>
       </div>
     </div>
   </div>
@@ -221,7 +247,7 @@ const svPct = computed(() => (sv.value && sv.value.checked ? Math.round((sv.valu
   <div class="col-12">
     <div class="card">
       <div class="card-header"><h3 class="card-title"><i class="ti ti-trending-up me-2"></i>{{ t('Words over time') }}</h3><div class="card-actions text-secondary small">{{ t('{n} words in all', { n: fmt(d.stats.wordGrowth.values[d.stats.wordGrowth.values.length - 1] || 0) }) }}</div></div>
-      <div class="card-body"><ZChart :spec="{ type: 'area', height: 260, legend: true, dualAxis: true, series: [{ name: t('Words in all'), data: d.stats.wordGrowth.values }, { name: t('Entries in all'), data: d.stats.wordGrowth.entries }], labels: d.stats.wordGrowth.labels, colors: ['orange', 'primary'] }" /></div>
+      <div class="card-body"><ZChart tools :spec="{ type: 'area', height: 260, legend: true, dualAxis: true, series: [{ name: t('Words in all'), data: d.stats.wordGrowth.values }, { name: t('Entries in all'), data: d.stats.wordGrowth.entries }], labels: d.stats.wordGrowth.labels, colors: ['orange', 'primary'] }" :label="t('Words over time')" /></div>
     </div>
   </div>
 </div>

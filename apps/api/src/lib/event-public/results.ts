@@ -62,7 +62,7 @@ export async function resultsModel(c: EventContext): Promise<Loose> {
   }
   const blindNow = !open && eventContext.blindFor(c.permissions, c.contest, c.settings);
   const showNames = !blindNow && (!c.settings.anonymousParticipants || insider || open);
-  const out = rows.map((r) => ({ rank: r.rank, username: showNames ? r.username : '', submitted: r.submitted ?? r.entries, entries: r.entries, points: r.points, words: r.words, wordsBy: r.wordsBy || null, hand: r.hand || 0 }));
+  const out = rows.map((r) => ({ rank: r.rank, username: showNames ? r.username : '', submitted: r.submitted ?? r.entries, entries: r.entries, points: r.points, words: r.words, wordsBy: r.wordsBy || null, hand: r.hand || 0, ...(r.proof && { proof: r.proof }) }));
   const winners = showRanking && ['photo', 'photowalk'].includes(c.contest.type) ? await photoWinners(c, wiki, insider) : null;
   if (winners && !showNames) for (const w of [...winners.overall, ...winners.awards.flatMap((a) => a.items)]) w.by = '';
   const p = insider || c.eventSettings.juryStatsEnabled !== false ? await review.progress(c.contest.id, { wiki }) : null;
@@ -70,6 +70,7 @@ export async function resultsModel(c: EventContext): Promise<Loose> {
     waiting: false,
     rows: out,
     byWords: !!board.byWords,
+    proof: c.contest.type === 'proofread',
     withWordsBy,
     winners,
     showRanking,

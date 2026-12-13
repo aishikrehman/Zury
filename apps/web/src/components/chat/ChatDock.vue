@@ -15,11 +15,11 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { shell, text } from '@/lib/shell';
-import { chat, chatPath, loadRooms, roomGotMessage, type Message } from '@/lib/chat';
+import { chat, chatPath, loadRooms, roomGotMessage, isEntryTalk, type Message } from '@/lib/chat';
 import { onLive } from '@/lib/live';
 import { eventHere, headNow } from '@/lib/eventHead';
 import { load, store } from '@/lib/uiBase';
-import { dock, openWindow, minimize, closeChat, bubbleUp, shownInDock, itemOf, phoneDock, type DockItem } from '@/lib/chatDock';
+import { levelHere, dock, openWindow, minimize, closeChat, bubbleUp, shownInDock, itemOf, phoneDock, type DockItem } from '@/lib/chatDock';
 import ChatThread from './ChatThread.vue';
 import ChatAvatar from './ChatAvatar.vue';
 import EvChatBox from '@/components/event/EvChatBox.vue';
@@ -42,10 +42,13 @@ const evItem = computed<DockItem | null>(() => (ev.value ? { channel: `e${ev.val
 const isEvent = (c: string) => /^[ej]\d+$/.test(c);
 const evId = (c: string) => Number(c.slice(1));
 
+watch(levelHere, (l) => { if (l && !chat.loaded) loadRooms(); });
 const bubbles = computed(() => {
   const list = dock.bubbles.filter((b) => !dock.windows.some((w) => w.channel === b.channel));
   const e = evItem.value;
   if (e && !dock.windows.some((w) => w.channel === e.channel) && !list.some((b) => b.channel === e.channel)) list.unshift(e);
+  const l = levelHere.value;
+  if (l && chat.rooms.some((r) => r.channel === l.channel) && !dock.windows.some((w) => w.channel === l.channel) && !list.some((b) => b.channel === l.channel)) list.unshift({ ...l, kind: 'level', addr: '' });
   return list;
 });
 const MAX = computed(() => (phone.value ? 2 : 3));
@@ -71,7 +74,8 @@ const stackStyle = computed(() => {
   if (drag.value) return { position: 'fixed', left: `${drag.value.x}px`, top: `${drag.value.y}px`, right: 'auto', paddingBottom: 0 } as Record<string, string | number>;
   if (!spot.value) return {};
   const h = stack.value?.offsetHeight || 60;
-  const top = Math.max(8, Math.min(vh.value - h - 8, spot.value.y * vh.value));
+  const foot = /\/review$/.test(route.path) ? 144 : 8;
+  const top = Math.max(8, Math.min(vh.value - h - foot, spot.value.y * vh.value));
   return { position: 'fixed', top: `${top}px`, paddingBottom: 0, ...(spot.value.side === 'l' ? { left: '.75rem', right: 'auto' } : { right: '.75rem', left: 'auto' }) } as Record<string, string | number>;
 });
 let press: { id: number; sx: number; sy: number; dx: number; dy: number } | null = null;
@@ -125,7 +129,7 @@ function ding() {
 
 let off: (() => void) | null = null;
 async function onMessage(d: { channel: string; item: Message }) {
-  if (!d?.channel || !d.item) return;
+  if (!d?.channel || !d.item || isEntryTalk(d.channel)) return;
   if (!chat.loaded) await loadRooms().catch(() => undefined);
   roomGotMessage(d.channel, d.item);
   if (chat.me && d.item.userId === chat.me) return;

@@ -1,5 +1,5 @@
 import { prisma } from '@zury/db';
-import { config, urls, audit, lifecycle, improvement } from '@zury/core';
+import { config, urls, audit, lifecycle, improvement, time } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { setProgress } from './progress';
 import * as syncLog from './syncLog';
@@ -62,8 +62,15 @@ export const dateOf = (v: unknown): Date | null => { const d = v ? new Date(v as
 const STATUS: Record<string, string> = { accepted: 'approved', rejected: 'rejected' };
 const statusOf = (a: Loose) => STATUS[a.status] || 'pending';
 
-export function rulesOf(c: Loose): Loose {
+export function rulesOf(c: Loose, timezone = 'UTC'): Loose {
+  const local = (v: unknown) => { const d = dateOf(v); return d ? time.utcToZonedLocal(d, time.isValidTimezone(timezone) ? timezone : 'UTC') || '' : ''; };
   return {
+    minRefs: Number(c.min_refs) || 0,
+    noDisambig: !!c.rule_no_disambig,
+    rejectRedirects: !!c.rule_no_redirect,
+    mustBeCreator: !!c.rule_must_be_creator,
+    createdFrom: local(c.custom_creation_start_date),
+    createdUntil: local(c.custom_creation_end_date),
     minBytes: Number(c.min_bytes) || 0,
     minWordCount: Number(c.min_words) || 0,
     createdDuringEventOnly: !!c.rule_created_in_window,
@@ -74,12 +81,13 @@ export function rulesOf(c: Loose): Loose {
 
 async function applyRules(contestId: number, c: Loose): Promise<void> {
   const s = await prisma.contestSettings.findUnique({ where: { contestId }, select: { typeConfig: true } });
+  const ev = await prisma.contest.findUnique({ where: { id: contestId }, select: { timezone: true } });
   let tc: Loose = {};
   try { tc = JSON.parse((s && s.typeConfig) || '{}') || {}; } catch { tc = {}; }
   await prisma.contestSettings.update({
     where: { contestId },
     data: {
-      typeConfig: JSON.stringify({ ...tc, ...rulesOf(c) }),
+      typeConfig: JSON.stringify({ ...tc, ...rulesOf(c, ev?.timezone || 'UTC') }),
       ...(c.rule_mainspace_only && { eligibleNamespaces: '[0]' }),
       wordCountEnabled: true,
       rankBy: c.rank_by_words ? 'words' : 'articles',

@@ -8,9 +8,10 @@ export type EventType = (typeof EVENT_TYPES)[number];
 
 export const READY_REASONS = {
   file: ['Blurry or out of focus', 'Watermark or signature', 'Resolution too low', 'Copyright problem', 'Not the uploader’s own work', 'Heavily edited', 'Off topic', 'Uploaded before the event'],
+  proofread: ['Not proofread properly', 'Header/footer not fixed', 'Formatting left', 'Copied text', 'Page not from the event’s book'],
   text: ['Too short', 'Not enough words', 'Created before the event', 'Machine translation', 'Not encyclopedic', 'No references', 'Copied text', 'Wrong namespace'],
 } as const;
-export const ALL_REASONS: readonly string[] = [...READY_REASONS.file, ...READY_REASONS.text];
+export const ALL_REASONS: readonly string[] = [...READY_REASONS.file, ...READY_REASONS.text, ...READY_REASONS.proofread];
 
 export const PHOTO_TYPES: readonly EventType[] = ['photo', 'photowalk'];
 

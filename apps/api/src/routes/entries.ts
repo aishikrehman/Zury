@@ -21,6 +21,7 @@ export const SUBMISSION_STATUSES: Record<string, { label: string; color: string 
   rejected: { label: 'Not accepted', color: 'red' },
   disqualified: { label: 'Not accepted', color: 'red' },
   withdrawn: { label: 'Withdrawn', color: 'secondary' },
+  needs_fix: { label: 'Needs fix', color: 'orange' },
 };
 
 export function entryUrl(x: Loose): string {
@@ -104,6 +105,7 @@ export async function entriesData(c: EventContext, { user, query, cookie, back, 
   const started = ownOpen.length && !staffRemoves ? await submission.reviewStartedIds(ownOpen) : new Set<number>();
   const canWithdraw = (s: Loose) => !!user && user.id === s.participantId && !CLOSED.includes(c.contest.status) && submission.WITHDRAWABLE.includes(s.status) && withdrawRule && (staffRemoves || !started.has(s.id));
   const canAppeal = (s: Loose) => svc.canAppeal({ submission: s, contest: c.effectiveContest, settings, user });
+  const canResubmit = (s: Loose) => s.status === svc.NEEDS_FIX && !!user && (user.id === s.participantId || user.id === s.submittedById || can('manageEvent')) && !CLOSED.includes(c.contest.status);
   result.items = result.items.map((s: Loose) => {
     const { metadata, pageKey, validation, checkedAt, updatedAt, revId, localEventId, reviewLockBy, reviewLockUntil, submittedById, contestId, ...keep } = s;
     let m: Loose = {};
@@ -112,7 +114,7 @@ export async function entriesData(c: EventContext, { user, query, cookie, back, 
     for (const k of LIST_META) if (m[k] !== undefined && m[k] !== null) meta[k] = m[k];
     if (meta.hold && !staffView) meta.hold = { at: meta.hold.at, until: meta.hold.until };
     const url = entryUrl(s);
-    return { ...keep, url, metadata: JSON.stringify(meta), ...(tc.entryTemplate && { templateLink: templateLink(s) }), canWithdraw: canWithdraw(s), canAppeal: canAppeal(s) };
+    return { ...keep, url, metadata: JSON.stringify(meta), ...(tc.entryTemplate && { templateLink: templateLink(s) }), canWithdraw: canWithdraw(s), canAppeal: canAppeal(s), canResubmit: canResubmit(s), fix: s.status === svc.NEEDS_FIX && (staffView || (!!user && user.id === s.participantId)) ? submission.fixNote(metadata) : null };
   });
   const showReviewers = staffView || pp.rules.reviewerNames === 'yes';
   const own = (id: unknown) => !!user && user.id === id;

@@ -9,6 +9,8 @@ import * as live from './live';
 import * as permission from './permission';
 import * as rounds from './rounds';
 import * as ec from '../events/context';
+import { screen } from './chatFilter';
+import { read as readParticipation } from './participation';
 import type { Subject } from './permission';
 
 export const MAX_LEN = 1000;
@@ -21,17 +23,18 @@ export type Features = Record<string, boolean | number>;
 
 export class ChatError extends Error {}
 
-export type Parsed = { kind: 'direct'; users: [number, number] } | { kind: 'event' | 'jury' | 'series' | 'edition'; id: number; contestId: number };
+export type Parsed = { kind: 'direct'; users: [number, number] } | { kind: 'event' | 'jury' | 'series' | 'edition' | 'entry'; id: number; contestId: number };
 export function parseChannel(c: unknown): Parsed | null {
   const s = String(c || '');
   const d = s.match(/^d(\d+)\.(\d+)$/);
   if (d && Number(d[1]) < Number(d[2])) return { kind: 'direct', users: [Number(d[1]), Number(d[2])] };
-  const m = s.match(/^([ejsx])(\d+)$/);
+  const m = s.match(/^([ejsxn])(\d+)$/);
   if (!m) return null;
-  const kind = ({ e: 'event', j: 'jury', s: 'series', x: 'edition' } as const)[m[1] as 'e' | 'j' | 's' | 'x'];
+  const kind = ({ e: 'event', j: 'jury', s: 'series', x: 'edition', n: 'entry' } as const)[m[1] as 'e' | 'j' | 's' | 'x' | 'n'];
   return { kind, id: Number(m[2]), contestId: Number(m[2]) };
 }
 export const directChannel = (a: number, b: number) => `d${Math.min(a, b)}.${Math.max(a, b)}`;
+export const entryChannel = (entryId: number) => `n${entryId}`;
 
 const recent = new Map<number, { at: number; body: string }[]>();
 function checkPace(userId: number, body: string) {
@@ -63,8 +66,8 @@ type Row = { id: number; channel: string; userId: number; body: string; replyToI
 export type Reaction = { e: string; users: number[] };
 export type Card = { id: number; title: string; event: string; words: number | null; status: string | null; href: string };
 export type Photo = { url: string | null; until: Date | null };
-export type Quote = { id: number; userId: number; username: string; body: string; hidden: boolean };
-type Person = { id: number; username: string; avatarUrl: string | null };
+export type Quote = { id: number; userId: number; username: string; body: string; hidden: boolean; masked?: string };
+type Person = { id: number; username: string; avatarUrl: string | null; masked?: string };
 export type Item = { id: number; userId: number; body: string; createdAt: Date; hidden: boolean; user: Person; reply?: Quote | null; editedAt?: Date | null; pinned?: boolean; photo?: Photo | null; reactions?: Reaction[]; cards?: Card[] };
 export const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
 export const EDIT_MINUTES = 15;
@@ -217,12 +220,61 @@ async function tell({ user, channel, body, contest, link: given, to = 0 }: { use
   await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name}: {text}' : '{name} mentioned you in a chat: {text}', params: { name: user.username, text }, link: given || chatHref(channel), contestId: contest ? contest.id : null });
 }
 
+async function eventOf(contestId: number) {
+  const contest = await prisma.contest.findFirst({ where: { id: contestId, deletedAt: null }, include: { settings: true, wikis: true, series: true, editionOf: { include: { series: true } } } });
+  if (!contest) return null;
+  const { settings: raw, wikis, series, editionOf, ...rest } = contest as Loose;
+  const settings = rounds.overlay(rest, raw || { contestId: rest.id, ...ec.defaultSettings(rest.type) });
+  return { rest, settings, wikis: (wikis as Loose[]).filter((w) => w.status !== 'pending'), series, editionOf };
+}
+const namesHidden = (settings: Loose) => ec.hiddenMode(settings) || readParticipation(settings).rules.reviewerNames === 'no';
+
+async function tellEntry({ user, channel, entryId, body }: { user: Loose; channel: string; entryId: number; body: string }) {
+  const s = await prisma.submission.findUnique({ where: { id: entryId }, select: { id: true, title: true, contestId: true, participantId: true } });
+  if (!s) return;
+  const ev = await eventOf(s.contestId);
+  if (!ev) return;
+  const base = ev.rest.path || `/contest/${ev.rest.id}`;
+  const text = body.replace(/\s+/g, ' ').trim().slice(0, 140);
+  let targets: number[];
+  let message: string;
+  let link: string;
+  if (user.id === s.participantId) {
+    const [asg, rev, posted] = await Promise.all([
+      prisma.reviewAssignment.findMany({ where: { submissionId: s.id }, select: { jurorId: true } }),
+      prisma.review.findMany({ where: { submissionId: s.id }, select: { jurorId: true } }),
+      prisma.chatMessage.findMany({ where: { channel, userId: { not: user.id } }, distinct: ['userId'], select: { userId: true }, take: 20 }),
+    ]);
+    const jurors = [...new Set([...asg, ...rev].map((r) => r.jurorId))];
+    const staff = jurors.length ? (await prisma.contestMembership.findMany({ where: { contestId: s.contestId, userId: { in: jurors }, status: 'active', role: { in: STAFF_ROLES } }, select: { userId: true } })).map((m) => m.userId) : [];
+    targets = [...new Set([...staff, ...posted.map((p) => p.userId)])];
+    if (!targets.length) targets = (await prisma.contestMembership.findMany({ where: { contestId: s.contestId, role: 'organizer', status: 'active' }, select: { userId: true }, take: 20 })).map((m) => m.userId);
+    const blind = ec.blindOn(ev.rest, ev.settings) && !ev.rest.resultsPublishedAt;
+    message = blind ? 'A participant wrote about the entry “{title}”: {text}' : '{name} wrote about the entry “{title}”: {text}';
+    link = `${base}/review?entry=${s.id}&talk=${s.id}`;
+  } else {
+    targets = [s.participantId];
+    message = namesHidden(ev.settings) ? 'The event team wrote about your entry “{title}”: {text}' : '{name} wrote about your entry “{title}”: {text}';
+    link = `${base}/submissions?${new URLSearchParams({ view: 'list', once: '1', mine: '1', q: s.title.slice(0, 100), talk: String(s.id) }).toString()}`;
+  }
+  const now = Date.now();
+  const fresh = targets.filter((id) => id && id !== user.id && now - (told.get(`${id}:${channel}`) || 0) > 60000);
+  if (!fresh.length) return;
+  fresh.forEach((id) => told.set(`${id}:${channel}`, now));
+  await notifications.notify(fresh, { kind: 'entry.discussion', message, params: { ...(message.includes('{name}') ? { name: user.username } : {}), title: s.title, text }, link, contestId: s.contestId });
+}
+
 export async function post({ user, channel, body, contest = null, link = '', replyTo = null, photo = null }: { user: Loose | null; channel: string | null; body: unknown; contest?: Loose | null; link?: string; replyTo?: unknown; photo?: string | null }): Promise<Item> {
   if (!user || user.status === 'blocked') throw new ChatError('You cannot write here.');
   const text = photo && !String(body || '').trim() ? '' : clean(body);
   const ch = parseChannel(channel);
   if (!ch || !channel) throw new ChatError('Unknown chat.');
   if (contest && (await prisma.eventBlock.count({ where: { contestId: contest.id, userId: user.id, liftedAt: null } }))) throw new ChatError('You cannot write here.');
+  const blocked = text ? screen(text) : null;
+  if (blocked) {
+    await prisma.auditLog.create({ data: { actorId: user.id, contestId: contest ? contest.id : null, action: 'chat.blocked', entityType: 'ChatMessage', entityId: null, details: JSON.stringify({ channel, reason: blocked.reason }) } }).catch(() => null);
+    throw new ChatError(blocked.message);
+  }
   checkPace(user.id, text || `photo:${photo}`);
   const rid = Number(replyTo) || 0;
   const parent = rid > 0 ? ((await prisma.chatMessage.findUnique({ where: { id: rid } })) as Row | null) : null;
@@ -230,7 +282,8 @@ export async function post({ user, channel, body, contest = null, link = '', rep
   const msg = (await prisma.chatMessage.create({ data: { channel, userId: user.id, body: text, replyToId: answers ? answers.id : null, ...(photo ? { image: `tmp:${photo}`, imageUntil: new Date(Date.now() + PHOTO_DAYS * 864e5) } : {}) } })) as Row;
   const [full] = await build([msg]);
   await live.publish({ type: 'message', channel, item: full as unknown as Record<string, unknown> });
-  await tell({ user, channel, body: text || '📷', contest, link, to: answers ? answers.userId : 0 }).catch(() => null);
+  if (ch.kind === 'entry') await tellEntry({ user, channel, entryId: ch.id, body: text || '📷' }).catch(() => null);
+  else await tell({ user, channel, body: text || '📷', contest, link, to: answers ? answers.userId : 0 }).catch(() => null);
   return full;
 }
 
@@ -286,7 +339,8 @@ const eventLogo = (c: Loose) => c.logoUrl || c.editionOf?.logoUrl || c.editionOf
 
 export interface Access {
   channel: string;
-  kind: 'direct' | 'event' | 'jury' | 'series' | 'edition';
+  kind: 'direct' | 'event' | 'jury' | 'series' | 'edition' | 'entry';
+  mask?: (userId: number) => string | null;
   read: boolean;
   write: boolean;
   moderate: boolean;
@@ -297,14 +351,121 @@ export interface Access {
   href?: string;
   avatarUrl?: string | null;
   peer?: Person;
+  mute?: Mute;
 }
 export type AccessResult = Access | { status: 403 | 404 };
 
+export const MOD_TIMES: Record<string, number> = { '15m': 15 * 60000, '1h': 3600000, '24h': 864e5, '7d': 7 * 864e5 };
+const MOD_ACTIONS = ['chat.warn', 'chat.timeout', 'chat.ban', 'chat.unban'];
+export type Mute = { action: 'timeout' | 'ban'; until: string | null; reason: string; scope: 'room' | 'event' };
+type ModRow = { id: number; actorId: number | null; contestId: number | null; action: string; entityId: string | null; details: string | null; createdAt: Date };
+const modDetails = (r: ModRow): Loose => { try { return JSON.parse(r.details || '{}') || {}; } catch { return {}; } };
+function muteFrom(rows: ModRow[], channel: string, contestId: number | null): Mute | null {
+  let room: ModRow | null = null;
+  let ev: ModRow | null = null;
+  for (const r of rows) {
+    if (r.action === 'chat.warn') continue;
+    const d = modDetails(r);
+    if (d.scope === 'event') { if (!ev && contestId && r.contestId === contestId) ev = r; } else if (!room && d.channel === channel) room = r;
+  }
+  const live = (r: ModRow | null): Mute | null => {
+    if (!r || r.action === 'chat.unban') return null;
+    const d = modDetails(r);
+    if (r.action === 'chat.timeout' && (!d.until || Date.parse(d.until) <= Date.now())) return null;
+    return { action: r.action === 'chat.ban' ? 'ban' : 'timeout', until: r.action === 'chat.ban' ? null : d.until, reason: String(d.reason || ''), scope: d.scope === 'event' ? 'event' : 'room' };
+  };
+  const a = live(room);
+  const b = live(ev);
+  if (!a || !b) return a || b;
+  if (a.action === 'ban') return a;
+  if (b.action === 'ban') return b;
+  return Date.parse(a.until || '') > Date.parse(b.until || '') ? a : b;
+}
+const modRowsOf = (userIds: number[], take = 300) => prisma.auditLog.findMany({ where: { entityType: 'ChatUser', entityId: { in: userIds.map(String) }, action: { in: MOD_ACTIONS } }, orderBy: { id: 'desc' }, take }) as Promise<ModRow[]>;
+export async function muteOf(userId: number, channel: string, contestId: number | null): Promise<Mute | null> {
+  return muteFrom(await modRowsOf([userId], 200), channel, contestId);
+}
+
 export async function access(subject: Subject, channel: string, F: Features): Promise<AccessResult> {
+  const r = await accessBase(subject, channel, F);
+  if (denied(r) || r.kind === 'direct' || !subject.user) return r;
+  const mute = await muteOf(subject.user.id, channel, r.contest ? Number(r.contest.id) : null);
+  return mute ? { ...r, write: false, mute } : r;
+}
+
+export async function moderate(actor: Loose, a: Access, { userId, action, duration, scope, reason }: Loose): Promise<Mute | null> {
+  if (!a.moderate || a.kind === 'direct') throw new ChatError("You don't have permission to do that.");
+  const target = Number(userId);
+  if (!target || target === actor.id) throw new ChatError('Choose someone else.');
+  const who = await prisma.user.findUnique({ where: { id: target }, select: { id: true, username: true } });
+  if (!who) throw new ChatError('Unknown person.');
+  const act = ['warn', 'timeout', 'ban', 'unban'].includes(action) ? String(action) : '';
+  if (!act) throw new ChatError('Unknown action.');
+  const why = String(reason || '').trim().slice(0, 500);
+  if (act !== 'unban' && why.length < 3) throw new ChatError('Give a reason.');
+  const contestId = a.contest ? Number(a.contest.id) : null;
+  const sc = scope === 'event' && contestId ? 'event' : 'room';
+  const ms = MOD_TIMES[String(duration)];
+  if (act === 'timeout' && !ms) throw new ChatError('Choose how long.');
+  const until = act === 'timeout' ? new Date(Date.now() + ms).toISOString() : null;
+  const scopes: string[] = act === 'unban' ? (contestId ? ['room', 'event'] : ['room']) : [sc];
+  for (const s of scopes) {
+    await prisma.auditLog.create({ data: { actorId: actor.id, contestId, action: `chat.${act}`, entityType: 'ChatUser', entityId: String(target), details: JSON.stringify({ channel: a.channel, scope: s, until, reason: why, duration: act === 'timeout' ? duration : null, title: a.title, user: who.username }) } });
+  }
+  const msg: Record<string, string> = {
+    warn: 'A moderator warned you in the chat of {room}: {reason}',
+    timeout: 'You cannot write in the chat of {room} for {time}. Reason: {reason}',
+    ban: 'You can no longer write in the chat of {room}. Reason: {reason}',
+    unban: 'You can write again in the chat of {room}.',
+  };
+  await notifications.notify(target, { kind: 'chat.moderated', message: msg[act], params: { room: a.title, reason: why, time: String(duration || '') }, link: chatHref(a.channel), contestId }).catch(() => null);
+  await live.publish({ type: 'change', channel: a.channel, kind: 'mod', data: { userId: target } }).catch(() => null);
+  return muteOf(target, a.channel, contestId);
+}
+
+export async function moderationLog(a: Access) {
+  const contestId = a.contest ? Number(a.contest.id) : null;
+  const rows = (await prisma.auditLog.findMany({
+    where: { entityType: 'ChatUser', action: { in: MOD_ACTIONS }, OR: [{ details: { contains: `"channel":${JSON.stringify(a.channel)}` } }, ...(contestId ? [{ contestId, details: { contains: '"scope":"event"' } }] : [])] },
+    orderBy: { id: 'desc' }, take: 150,
+  })) as ModRow[];
+  const ids = [...new Set(rows.flatMap((r) => [Number(r.entityId), r.actorId || 0]).filter(Boolean))];
+  const by = await people(ids);
+  const targets = [...new Set(rows.map((r) => Number(r.entityId)).filter(Boolean))];
+  const all = targets.length ? await modRowsOf(targets, 2000) : [];
+  const active = targets.map((id) => ({ user: by.get(id) || { id, username: '?', avatarUrl: null }, mute: muteFrom(all.filter((r) => Number(r.entityId) === id), a.channel, contestId) })).filter((x) => x.mute);
+  return {
+    active,
+    items: rows.map((r) => { const d = modDetails(r); return { id: r.id, action: r.action.slice(5), at: r.createdAt, by: r.actorId ? by.get(r.actorId)?.username || '?' : '', user: by.get(Number(r.entityId)) || { id: Number(r.entityId), username: d.user || '?', avatarUrl: null }, scope: d.scope === 'event' ? 'event' : 'room', until: d.until || null, reason: String(d.reason || ''), room: d.channel === a.channel ? '' : String(d.title || '') }; }),
+  };
+}
+
+async function accessBase(subject: Subject, channel: string, F: Features): Promise<AccessResult> {
   const ch = parseChannel(channel);
   const me = subject.user;
   if (!ch || !me) return { status: 404 };
   const su = isSuperuser(subject);
+  if (ch.kind === 'entry') {
+    const s = await prisma.submission.findUnique({ where: { id: ch.id }, select: { id: true, contestId: true, participantId: true, wiki: true, title: true } });
+    if (!s) return { status: 404 };
+    const ev = await eventOf(s.contestId);
+    if (!ev) return { status: 404 };
+    const { rest, settings } = ev;
+    const scope = await permission.contestScope(subject, rest, { wikis: ev.wikis.map((w) => w.wiki) });
+    if (!ec.isVisible(rest, scope)) return { status: 404 };
+    if (ec.linkedFrom(ev.wikis)) return { status: 403 };
+    const perms = scope.forWiki(s.wiki);
+    const owner = s.participantId === me.id;
+    const organiser = perms.has('manageEvent');
+    const staff = organiser || perms.has('reviewEvent');
+    if (!owner && !staff && !su) return { status: 403 };
+    const blocked = (await prisma.eventBlock.count({ where: { contestId: rest.id, userId: me.id, liftedAt: null } })) > 0;
+    let mask: Access['mask'];
+    if (!owner && !organiser && ec.blindFor(perms, rest, settings)) mask = (id) => (id === s.participantId ? 'Participant' : null);
+    else if (owner && !staff && namesHidden(settings)) mask = (id) => (id === me.id ? null : 'Event team');
+    const path = rest.path || `/contest/${rest.id}`;
+    return { channel, kind: 'entry', mask, read: true, write: !blocked && rest.status !== 'archived', moderate: su || organiser, contest: rest, link: '', title: s.title, sub: rest.title, href: path, avatarUrl: eventLogo({ ...rest, series: ev.series, editionOf: ev.editionOf }) };
+  }
   if (ch.kind === 'direct') {
     if (!F.directMessages || !ch.users.includes(me.id)) return { status: 403 };
     const other = ch.users.find((id) => id !== me.id)!;
@@ -328,7 +489,7 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
     if (!open) return { status: 403 };
     const blocked = (await prisma.eventBlock.count({ where: { contestId: rest.id, userId: me.id, liftedAt: null } })) > 0;
     const path = rest.path || `/contest/${rest.id}`;
-    return { channel, kind: ch.kind, read: true, write: !blocked, moderate: su, contest: rest, link: '', title: rest.title, sub: ch.kind === 'jury' ? 'Reviewers and organizers' : undefined, href: path, avatarUrl: eventLogo({ ...rest, series, editionOf }) };
+    return { channel, kind: ch.kind, read: true, write: !blocked, moderate: su || p.has('manageEvent'), contest: rest, link: '', title: rest.title, sub: ch.kind === 'jury' ? 'Reviewers and organizers' : undefined, href: path, avatarUrl: eventLogo({ ...rest, series, editionOf }) };
   }
   const row: Loose | null = ch.kind === 'series'
     ? await prisma.eventSeries.findFirst({ where: { id: ch.id, deletedAt: null }, select: { title: true, slug: true, status: true, visibility: true, logoUrl: true } })
@@ -342,7 +503,26 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
 }
 export const denied = (a: AccessResult): a is { status: 403 | 404 } => 'status' in a;
 
+export function shownReactions(a: Access, list: Reaction[]): Reaction[] {
+  const mask = a.mask;
+  return mask ? list.map((x) => ({ e: x.e, users: x.users.map((u) => (mask(u) ? 0 : u)) })) : list;
+}
+export function shown(a: Access, it: Item): Item {
+  const mask = a.mask;
+  if (!mask) return it;
+  const m = mask(it.userId);
+  const r = it.reply && it.reply.userId ? mask(it.reply.userId) : null;
+  return {
+    ...it,
+    ...(m ? { userId: 0, user: { id: 0, username: '', avatarUrl: null, masked: m } } : {}),
+    reply: it.reply && r ? { ...it.reply, userId: 0, username: '', masked: r } : it.reply,
+    reactions: shownReactions(a, it.reactions || []),
+  };
+}
+export const shownAll = (a: Access, items: Item[]): Item[] => (a.mask ? items.map((it) => shown(a, it)) : items);
+
 export async function send(user: Loose, a: Access, body: unknown, replyTo: unknown = null, photo: string | null = null): Promise<Item> {
+  if (a.mute) throw new ChatError('A moderator has stopped you from writing here.');
   if (a.kind === 'direct' && !a.write) return post({ user, channel: null, body });
   return post({ user, channel: a.channel, body, contest: a.contest, link: a.link, replyTo, photo });
 }
@@ -474,6 +654,22 @@ export async function rooms(userId: number, F: Features): Promise<RoomView[]> {
   return out.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || at(b) - at(a));
 }
 
+export async function entryCounts(subject: Subject, ids: unknown[], F: Features): Promise<Record<number, { n: number; unread: number }>> {
+  const me = subject.user?.id as number | undefined;
+  const list = [...new Set(ids.map(Number))].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
+  if (!me || !list.length) return {};
+  const ok = (await prisma.submission.findMany({ where: { id: { in: list }, participantId: me }, select: { id: true } })).map((s) => s.id);
+  for (const id of list.filter((i) => !ok.includes(i)).slice(0, 5)) if (!denied(await access(subject, entryChannel(id), F))) ok.push(id);
+  if (!ok.length) return {};
+  const chans = ok.map(entryChannel);
+  const [totals, unread] = await Promise.all([
+    prisma.chatMessage.groupBy({ by: ['channel'], where: { channel: { in: chans }, hiddenAt: null }, _count: { _all: true } }),
+    unreadCounts(me, chans),
+  ]);
+  const n = new Map(totals.map((x) => [x.channel, x._count._all]));
+  return Object.fromEntries(ok.map((id) => [id, { n: n.get(entryChannel(id)) || 0, unread: unread.get(entryChannel(id)) || 0 }]));
+}
+
 const unreadCache = new Map<number, { at: number; n: number }>();
 export async function unreadRooms(userId: number, F: Features): Promise<number> {
   const hit = unreadCache.get(userId);
@@ -496,6 +692,10 @@ export async function info(a: Access) {
   let members: (Person & { role?: string })[] = [];
   let total = 0;
   const CAP = 100;
+  if (ch.kind === 'entry') {
+    const messages = await prisma.chatMessage.count({ where: { channel: a.channel, hiddenAt: null } });
+    return { channel: a.channel, kind: a.kind, title: a.title, ...(a.sub ? { sub: a.sub } : {}), ...(a.href ? { href: a.href } : {}), avatarUrl: a.avatarUrl ?? null, members, counts: { messages, members: 0 } };
+  }
   if (ch.kind === 'direct') {
     const by = await people(ch.users);
     members = ch.users.map((id) => by.get(id)).filter((u): u is Person => !!u).map((u) => ({ id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null }));
@@ -543,11 +743,23 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
     checked.clear();
   };
   await refresh();
+  const watched = new Set<string>();
+  const entries = new Map<string, { a: Access | null; at: number }>();
+  const entryAccess = async (channel: string): Promise<Access | null> => {
+    if (!watched.has(channel)) return null;
+    const hit = entries.get(channel);
+    if (hit && Date.now() - hit.at < 2 * 60000) return hit.a;
+    const r = await access(subject, channel, F).catch(() => ({ status: 403 as const }));
+    const a = denied(r) ? null : r;
+    entries.set(channel, { a, at: Date.now() });
+    return a;
+  };
   const sees = async (channel: string): Promise<boolean> => {
     if (Date.now() - loadedAt > 2 * 60000) await refresh();
     const p = parseChannel(channel);
     if (!p) return false;
     if (p.kind === 'direct') return !!F.directMessages && p.users.includes(me);
+    if (p.kind === 'entry') return !!(await entryAccess(channel));
     if (allowed.has(channel)) return true;
     if (!su) return false;
     const hit = checked.get(channel);
@@ -563,7 +775,11 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
     queue = queue.then(async () => {
       if (!open) return;
       if (ev.type === 'entries') { write('entries', { contestId: ev.contestId }); return; }
-      if (ev.type === 'allow') { if (ev.userId === me) allowed.add(ev.channel); return; }
+      if (ev.type === 'allow') {
+        if (ev.userId !== me) return;
+        if (parseChannel(ev.channel)?.kind === 'entry') { watched.add(ev.channel); entries.delete(ev.channel); } else allowed.add(ev.channel);
+        return;
+      }
       if (ev.type === 'presence') { if (ev.to.includes(me)) write('presence', { userId: ev.userId, online: ev.online, lastSeen: ev.lastSeen }); return; }
       if (ev.type === 'read') {
         const p = parseChannel(ev.channel);
@@ -572,12 +788,21 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
       }
       if (!(await sees(ev.channel))) return;
       if (!open) return;
+      const ea = parseChannel(ev.channel)?.kind === 'entry' ? entries.get(ev.channel)?.a || null : null;
       if (ev.type === 'message') {
-        const it = ev.item as Loose;
+        const it = (ea ? shown(ea, ev.item as unknown as Item) : ev.item) as Loose;
         write('message', { channel: ev.channel, item: it }, Number(it.id));
         if (it.userId !== me) unreadCache.delete(me);
       } else if (ev.type === 'hide') write('hide', { channel: ev.channel, id: ev.id });
-      else if (ev.type === 'change') write(ev.kind, { channel: ev.channel, ...ev.data });
+      else if (ev.type === 'change') {
+        let data = ev.data as Loose;
+        if (ea && ea.mask) {
+          if (ev.kind === 'edit' && data.item) data = { ...data, item: shown(ea, data.item as Item) };
+          else if (ev.kind === 'react') data = { ...data, reactions: shownReactions(ea, data.reactions || []) };
+          else if (ev.kind === 'typing' && ea.mask(Number(data.userId))) data = { userId: 0, username: '', masked: ea.mask(Number(data.userId)) };
+        }
+        write(ev.kind, { channel: ev.channel, ...data });
+      }
     }).catch(() => undefined);
   };
   const stop = live.listen(onEvent);
@@ -626,6 +851,8 @@ export async function edit(user: Loose, a: Access, id: number, body: unknown): P
   if (m.userId !== user.id) throw new ChatError("You don't have permission to do that.");
   if (Date.now() - m.createdAt.getTime() > EDIT_MINUTES * 60000) throw new ChatError('A message can be edited only in its first 15 minutes.');
   const text = m.image && !String(body || '').trim() ? '' : clean(body);
+  const blocked = text ? screen(text) : null;
+  if (blocked) throw new ChatError(blocked.message);
   const row = (await prisma.chatMessage.update({ where: { id }, data: { body: text, editedAt: new Date() } })) as Row;
   const [it] = await build([row]);
   await live.publish({ type: 'change', channel: a.channel, kind: 'edit', data: { item: it } });

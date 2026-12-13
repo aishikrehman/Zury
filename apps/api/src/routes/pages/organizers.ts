@@ -23,7 +23,8 @@ async function load(req: FastifyRequest<P>) {
   const [editable, teamEditable] = await Promise.all([org.canEdit(req.user, found, isAdmin(req)), org.canManageTeam(req.user, found, isAdmin(req))]);
   return { found, editable, teamEditable, base: href(found.slug) };
 }
-const headOf = (found: Loose) => ({ slug: found.slug, name: found.name, profile: found.profile, events: found.ids.length, places: found.places, roles: found.roles });
+const headOf = (found: Loose, members: number) => ({ slug: found.slug, name: found.name, profile: found.profile, events: found.ids.length, members, places: found.places, roles: found.roles });
+const TABS = ['statistics', 'settings', 'people', 'series'];
 
 const USER_OUT = (u: Loose) => ({ id: u.id, username: u.username, avatarUrl: u.avatarUrl, lastLoginAt: u.lastLoginAt, homeWiki: u.homeWiki });
 
@@ -35,16 +36,23 @@ export default async function organizerRoutes(app: FastifyInstance) {
 
   app.get<P>('/organizers/:slug', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const tab = ['statistics', 'settings'].includes(String(req.query.tab)) ? String(req.query.tab) : 'overview';
+    const tab = TABS.includes(String(req.query.tab)) ? String(req.query.tab) : 'overview';
     const v = await load(req);
     if ('moved' in v) return { moved: v.moved + (tab === 'overview' ? '' : '/' + tab) };
     const { found } = v;
-    const base = { head: headOf(found), editable: v.editable, teamEditable: v.teamEditable, base: v.base, kinds: org.KINDS, tab };
+    const memberCount = found.profile ? await prisma.organizerMember.count({ where: { organizerId: found.profile.id } }) : 0;
+    const base = { head: headOf(found, memberCount), editable: v.editable, teamEditable: v.teamEditable, base: v.base, kinds: org.KINDS, tab };
     const h = helpers(req);
 
     if (tab === 'statistics') {
       const [totals, parts] = await Promise.all([org.totals(found.ids), org.breakdown(found.ids)]);
       return { ...base, totals, ...parts };
+    }
+    if (tab === 'series') return base;
+    if (tab === 'people') {
+      const [team, people] = await Promise.all([org.team(found), org.people(found.ids)]);
+      const inTeam = new Set(team.map((m) => m.user.id));
+      return { ...base, team: team.map((m) => ({ username: m.user.username, avatarUrl: m.user.avatarUrl || null, role: m.role === 'admin' ? 'Administrator' : 'Member' })), organizers: people.filter((u) => !inTeam.has(u.id)).map((u) => ({ username: u.username, avatarUrl: u.avatarUrl || null, events: u.events })) };
     }
     if (tab === 'settings') {
       if (!v.editable) return { redirect: v.base };

@@ -55,6 +55,7 @@ async function backup(e: Event) {
             <form method="post" action="/admin/maintenance/backup" class="d-flex flex-column gap-2" @submit="backup">
               <button class="btn btn-primary w-100" type="submit"><i class="ti ti-download me-1"></i>{{ t('Download a backup') }}</button>
             </form>
+            <div class="small text-secondary mt-2"><i class="ti ti-clock-shield me-1"></i>{{ d.autoBackupAt ? t('Hourly backup: last at {time}', { time: fdt(d.autoBackupAt) }) : t('Hourly backups start soon after the server starts.') }}</div>
           </div>
         </div>
       </aside>

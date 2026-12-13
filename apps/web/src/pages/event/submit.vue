@@ -52,7 +52,15 @@ const rules = computed<string[]>(() => {
   if (tc.uploadedDuringEventOnly) out.push(t('Uploaded during the event'));
   if (tc.minWordCount) out.push(t('At least {n} words', { n: tc.minWordCount }));
   if (tc.minBytes) out.push(t('At least {n} bytes', { n: tc.minBytes }));
-  if (tc.createdDuringEventOnly) out.push(t(tc.allowExpansions ? 'Created or expanded during the event' : 'Created during the event'));
+  const made = d.value.createdWindow;
+  if (made && !tc.allowExpansions) out.push(t('Created between {from} and {to}', { from: fmtWhen(made.from), to: fmtWhen(made.to) }));
+  else if (tc.createdDuringEventOnly) out.push(t(tc.allowExpansions ? 'Created or expanded during the event' : 'Created during the event'));
+  if (contest.value.type === 'writing') {
+    if (tc.minRefs) out.push(t('At least {n} references', { n: tc.minRefs }));
+    if (tc.noDisambig) out.push(t('No disambiguation pages'));
+    if (tc.rejectRedirects) out.push(t('No redirects'));
+    if (tc.mustBeCreator) out.push(t('Only the page creator can submit it'));
+  }
   if (tc.allowExpansions && tc.minAddedWords) out.push(t('Improvements: at least {n} words added', { n: tc.minAddedWords }));
   if (tc.allowExpansions && tc.minOwnShare) out.push(t('Improvements: at least {n}% of the added text your own', { n: tc.minOwnShare }));
   if (tc.requiredProperties && tc.requiredProperties.length) out.push(t('Required properties: {list}', { list: tc.requiredProperties.join(', ') }));

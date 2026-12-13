@@ -250,7 +250,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
   .zc-card .z-chat2-rooms a:not(.is-on) span { display: none; }
 }
 .zc-compose { position: relative; }
-.zc-mention { position: absolute; inset-inline: .75rem; bottom: calc(100% - .25rem); z-index: 5; margin: 0; padding: .3rem; list-style: none; background: #fff; border: 1px solid var(--z-border); border-radius: .75rem; box-shadow: 0 8px 24px rgba(28, 28, 28, .12); max-height: 15rem; overflow-y: auto; }
+.zc-mention { position: absolute; inset-inline: .75rem; bottom: calc(100% - .25rem); z-index: 5; margin: 0; padding: .3rem; list-style: none; background: var(--z-surface, #fff); border: 1px solid var(--z-border); border-radius: .75rem; box-shadow: 0 8px 24px rgba(28, 28, 28, .12); max-height: 15rem; overflow-y: auto; }
 .zc-mention li { display: flex; align-items: center; gap: .55rem; padding: .35rem .5rem; border-radius: .5rem; cursor: pointer; font-weight: 500; min-width: 0; }
 .zc-mention li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zc-mention li.on { background: var(--z-brand-soft, rgba(51, 102, 204, .1)); color: var(--z-brand); }
@@ -258,7 +258,7 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-filters { flex: none; display: flex; gap: .3rem; padding: .15rem .75rem .6rem; overflow-x: auto; scrollbar-width: none; }
 .zc-filters::-webkit-scrollbar { display: none; }
 .zc-filter { flex: none; display: inline-flex; align-items: center; gap: .3rem; height: 2rem; padding: 0 .72rem; border: 1px solid var(--z-border); border-radius: 999px;
-  background: #fff; color: var(--z-fg-muted); font-size: .84rem; font-weight: 600; white-space: nowrap; transition: background .12s, color .12s, border-color .12s; }
+  background: var(--z-surface, #fff); color: var(--z-fg-muted); font-size: .84rem; font-weight: 600; white-space: nowrap; transition: background .12s, color .12s, border-color .12s; }
 .zc-filter:hover { background: var(--z-hover); color: var(--z-fg); }
 .zc-filter.active { background: var(--z-brand); border-color: var(--z-brand); color: var(--z-on-brand); }
 .zc-filter-dot { min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; border-radius: 999px; background: var(--z-red, #bb5454); color: #fff; font-size: .68rem; line-height: 1.15rem; text-align: center; }

@@ -79,16 +79,16 @@ async function settingsOf(level: { seriesId?: number; editionId?: number }) {
   return { inside, people, inherited, ROLES: L.ROLES, rules: rules.map(ruleView), history, KEYS: LEVEL_KEYS, levelEvents: await levelEvents(level) };
 }
 
-async function seriesPage(req: Req, slug: string, tab0: 'overview' | 'statistics' | 'settings'): Promise<Loose | null> {
+async function seriesPage(req: Req, slug: string, tab0: 'overview' | 'editions' | 'statistics' | 'settings'): Promise<Loose | null> {
   if (L.RESERVED.has(slug)) return null;
   const found: Loose | null = await prisma.eventSeries.findUnique({ where: { slug } });
   if (!found || found.deletedAt) return null;
-  if (tab0 === 'statistics' && (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: found.id, slug: 'statistics' } } }))) return null;
+  if (tab0 !== 'overview' && (await prisma.seriesSlug.findUnique({ where: { seriesId_slug: { seriesId: found.id, slug: tab0 } } }))) return null;
   if (found.status === 'draft' && (await prisma.contest.count({ where: { deletedAt: null, status: { notIn: ['draft'] }, OR: [{ seriesId: found.id }, { editionOf: { seriesId: found.id } }] } }))) found.status = 'active';
   const canRun = await L.canRunSeries(req, found.id);
   if (!canRun && (found.status === 'draft' || found.visibility === 'private')) return null;
-  let tab: string = tab0;
-  if (!canRun && tab === 'settings') tab = 'overview';
+  let tab: string = tab0 === 'overview' ? 'editions' : tab0;
+  if (!canRun && tab === 'settings') tab = 'editions';
   const [directRaw, summary] = await Promise.all([
     prisma.contest.findMany({ where: { seriesId: found.id, deletedAt: null, ...(canRun ? {} : { visibility: 'public', status: { not: 'draft' } }) }, orderBy: [{ sortOrder: 'asc' }, { startDate: 'desc' }], select: L.CARD_SELECT }),
     L.summary(found.id, { drafts: canRun, totals: tab !== 'settings' }),
@@ -101,7 +101,7 @@ async function seriesPage(req: Req, slug: string, tab0: 'overview' | 'statistics
     summary, directEvents, current: current ? { id: current.id } : null, latest: latest ? { slug: latest.slug } : null,
     wikiNames: await names(req, [...summary.flatMap((e) => e.events.flatMap((ev: Loose) => ev.wikis.map((w: Loose) => w.wiki))), ...directEvents.flatMap((c) => [c.primaryWiki, ...c.wikis.map((w: Loose) => w.wiki)])]),
   };
-  if (tab === 'overview') Object.assign(view, { team: await teamOf({ seriesId: found.id }), levelTrackers: await prisma.tracker.findMany({ where: { level: 'series', levelId: found.id }, orderBy: { id: 'asc' } }) });
+  if (tab !== 'settings') Object.assign(view, { team: await teamOf({ seriesId: found.id }), levelTrackers: await prisma.tracker.findMany({ where: { level: 'series', levelId: found.id }, orderBy: { id: 'asc' } }) });
   if (tab === 'settings') Object.assign(view, await settingsOf({ seriesId: found.id }));
   if (tab !== 'statistics') return view;
 
@@ -121,7 +121,7 @@ async function seriesPage(req: Req, slug: string, tab0: 'overview' | 'statistics
   return { ...view, totals, rows, wikiRows, wikiMatrix: { wikis: wikiRows.map((w) => w.wiki), cells: Object.fromEntries(cells) }, insights, fountainCount, trackers };
 }
 
-async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overview' | 'statistics' | 'settings' | 'report', underSeries: boolean): Promise<Loose | null> {
+async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overview' | 'events' | 'statistics' | 'settings' | 'report', underSeries: boolean): Promise<Loose | null> {
   if (L.RESERVED.has(sSlug)) return null;
   const sr: Loose | null = await prisma.eventSeries.findUnique({ where: { slug: sSlug } });
   if (!sr || sr.deletedAt) return null;
@@ -133,11 +133,11 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
   if (!underSeries && (await prisma.contest.findFirst({ where: { path: `/${sr.slug}/${edition.slug}`, deletedAt: null }, select: { id: true } }))) return null;
   const canRun = await L.canRunEdition(req, edition);
   const canSee = canRun || (await L.canSeeEdition(req, edition));
-  let tab: string = tab0 === 'settings' ? 'settings' : 'overview';
+  let tab: string = tab0 === 'settings' ? 'settings' : 'events';
   const hasPublic = !canSee && edition.visibility !== 'private' && edition.status === 'draft'
     ? await prisma.contest.count({ where: { editionId: edition.id, deletedAt: null, visibility: 'public', status: { not: 'draft' } } }) : 0;
   if (!canSee && (edition.visibility === 'private' || (edition.status === 'draft' && !hasPublic))) return null;
-  if (!canRun && tab === 'settings') tab = 'overview';
+  if (!canRun && tab === 'settings') tab = 'events';
   if (tab0 === 'statistics') tab = 'statistics';
   if (tab0 === 'report') tab = 'report';
   const eventsRaw = await prisma.contest.findMany({ where: { editionId: edition.id, deletedAt: null, ...(canSee ? {} : { visibility: 'public', status: { not: 'draft' } }) }, orderBy: { startDate: 'asc' }, select: L.CARD_SELECT });
@@ -170,7 +170,7 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
     importable: req.permissions.has('importEvents'),
     wikiNames: await names(req, events.flatMap((c) => [c.primaryWiki, ...c.wikis.map((w: Loose) => w.wiki)])),
   };
-  if (tab === 'overview') Object.assign(view, { team: await teamOf({ editionId: edition.id }), levelTrackers: await prisma.tracker.findMany({ where: { level: 'edition', levelId: edition.id }, orderBy: { id: 'asc' } }) });
+  if (tab !== 'settings') Object.assign(view, { team: await teamOf({ editionId: edition.id }), levelTrackers: await prisma.tracker.findMany({ where: { level: 'edition', levelId: edition.id }, orderBy: { id: 'asc' } }) });
   if (tab === 'settings') Object.assign(view, await settingsOf({ editionId: edition.id }));
   if (tab !== 'statistics') return view;
 
@@ -267,7 +267,8 @@ async function resolveLevel(req: Req, reply: FastifyReply, path: string): Promis
     return null;
   }
   const [s, a] = segs;
-  if (!SLUG.test(s) || segs.length > 2) return null;
+  if (!SLUG.test(s) || segs.length > 3) return null;
+  if (segs.length === 3) return segs[2] === 'statistics' || segs[2] === 'settings' ? (SLUG.test(a) ? editionPage(req, s, a, segs[2], false) : null) : null;
   if (segs.length === 1) return seriesPage(req, s, 'overview');
   if (a === 'current') {
     const found = await prisma.eventSeries.findUnique({ where: { slug: s } });
@@ -518,7 +519,7 @@ export default async function seriesRoutes(app: FastifyInstance) {
       }
       await prisma.edition.update({ where: { id: edition.id }, data });
       await audit.record({ actorId: req.user!.id, action: 'edition.updated', entityType: 'Edition', entityId: edition.id, details: { title, ...(moved && { from: edition.slug, to: moved }) } });
-      if (moved) return { ok: true, success: say('Saved.'), to: `/series/${sr.slug}/${moved}${b.back === 'overview' ? '' : '/settings'}` };
+      if (moved) return { ok: true, success: say('Saved.'), to: `/series/${sr.slug}/${moved}${b.back === 'statistics' ? '/statistics' : '/settings'}` };
     } catch (err) { return fail(err); }
     return { ok: true, success: say('Saved.') };
   });

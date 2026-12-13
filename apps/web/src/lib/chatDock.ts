@@ -1,4 +1,4 @@
-import { reactive, watch } from 'vue';
+import { reactive, watch, shallowRef } from 'vue';
 import { chat, roomRead } from './chat';
 
 export interface DockItem { channel: string; title: string; avatarUrl?: string | null; kind?: string; addr?: string }
@@ -7,6 +7,9 @@ const KEY = 'z-dock';
 const saved = ((): { windows: DockItem[]; bubbles: DockItem[] } => {
   try { const o = JSON.parse(sessionStorage.getItem(KEY) || '{}'); return { windows: Array.isArray(o.windows) ? o.windows : [], bubbles: Array.isArray(o.bubbles) ? o.bubbles : [] }; } catch { return { windows: [], bubbles: [] }; }
 })();
+
+// The series or edition whose page is open: its chat shows as a bubble when this person is in it.
+export const levelHere = shallowRef<DockItem | null>(null);
 
 export const dock = reactive({
   windows: saved.windows as DockItem[],

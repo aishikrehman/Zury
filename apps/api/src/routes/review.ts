@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
-import { review as svc, assignment, reviewPages, eventContext, participation, eventTypes, award, entryMetadata, urls, audit, config } from '@zury/core';
+import { review as svc, assignment, reviewPages, eventContext, participation, eventTypes, award, entryMetadata, urls, audit, config, wikiApi } from '@zury/core';
 import { i18n } from '@zury/shared';
 import type { Loose } from '@zury/core';
 import { byId, type EventContext } from '../event';
@@ -10,6 +10,7 @@ import { languageFor, dictionary, viewerZone } from './shell';
 import * as ranking from '../lib/event-org/rounds';
 import * as assignLib from '../lib/event-org/assignments';
 import * as discipline from '../lib/event-org/discipline';
+import * as proofreadLib from '../lib/event-part/proofread';
 
 const REVIEW_PERMISSION = 'reviewAssignedEntry';
 const OPEN = ['pending', 'validated', 'under_review'];
@@ -69,7 +70,7 @@ export function reviewFilters(query: Loose, body: Loose | null = null) {
     wiki: typeof src.wiki === 'string' && /^[a-z0-9_]+$/.test(src.wiki) ? src.wiki : '',
     sort: Object.keys(svc.QUEUE_SORTS).includes(src.sort) && src.sort !== 'oldest' ? src.sort : '',
     maxWords: Math.max(0, Number.parseInt(src.maxWords, 10) || 0) || null,
-    status: ['pending', 'validated', 'under_review', 'approved', 'rejected', 'appealed'].includes(src.status) ? src.status : '',
+    status: ['pending', 'validated', 'under_review', 'approved', 'rejected', 'appealed', 'needs_fix'].includes(src.status) ? src.status : '',
     reviews: ['none', 'some'].includes(src.reviews) ? src.reviews : '',
     checks: src.checks === 'warnings' ? 'warnings' : '',
     by: ([] as unknown[]).concat(src.by || []).filter((v): v is string => typeof v === 'string' && ['organizer', 'jury'].includes(v)).sort(),
@@ -275,6 +276,7 @@ export async function windowData(c: EventContext, user: Loose, session: Loose, q
     revMode: 'pinned',
     revChanged: changed,
     blind,
+    reviewKind: eventTypes.reviewKind(c.contest.type),
     hideNames: blind && photo,
     myFaves,
     faveList: faveList.map(slim),
@@ -391,8 +393,27 @@ export default async function reviewRoutes(app: FastifyInstance) {
       return { ok: false, message: err.message, needReason: err.message === 'Give a reason to reject.', query: filterQuery(filters, { entry: id }) };
     }
     discipline.afterDecision(c.contest.id, id);
+    const validated = body.decision === 'accept' && body.validate === '1' && c.contest.type === 'proofread' ? await proofreadLib.validateOnAccept({ c, entry, user: req.user as Loose, token: req.session.wikimediaToken }).catch((e: Error) => ({ ok: false, message: 'The wiki refused the edit: {why}', params: { why: e.message } })) : null;
     req.session.lastReview = { contestId: c.contest.id, id, title: entry.title, decision: body.decision, at: Date.now(), status: entry.status, before: before ? { decision: before.decision, marks: before.marks, points: before.points, comment: before.comment } : null };
-    return { ok: true, status: result.status, decision: body.decision, query: filterQuery(filters, { after: id }) };
+    return { ok: true, status: result.status, decision: body.decision, query: filterQuery(filters, { after: id }), ...(validated && { validated }) };
+  });
+
+  app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/fix', async (req, reply) => {
+    const c = await load(req as Req, reply, { write: true });
+    const id = sid(req as Req);
+    const body = req.body || {};
+    const filters = reviewFilters(req.query, body);
+    const entry = await svc.entryForReview(c.contest.id, id);
+    if (!entry || !canJudge(c, entry)) throw notFound();
+    try {
+      await svc.sendBack({ actor: req.user, contest: c.effectiveContest || c.contest, settings: c.eventSettings, submission: entry, note: body.note, permissions: c.permissions });
+    } catch (err) {
+      if (!(err instanceof svc.ReviewError)) throw err;
+      reply.code(err.status || 400);
+      return { ok: false, message: err.message };
+    }
+    svc.releaseLock(id, req.user!.id).catch(() => null);
+    return { ok: true, success: say('Sent back to the participant to fix.'), query: filterQuery(filters, { after: id }) };
   });
 
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/hold', async (req, reply) => {
@@ -548,6 +569,36 @@ export default async function reviewRoutes(app: FastifyInstance) {
     if (!entry || !canJudge(c, entry) || !urls.dbnameToHost(entry.wiki)) return reply.code(404).send();
     const html = await reviewPages.wikitextHtml(entry, c.settings, helpersFor(req).t);
     return sendHtml(req, reply, html, reviewPages.wikitextHeaders);
+  });
+
+  app.get<R>('/events/:id/review/:sid/raw', async (req, reply) => {
+    const c = await load(req as Req, reply);
+    const entry = await entryOf(c, req as Req);
+    const host = entry ? urls.dbnameToHost(entry.wiki) : null;
+    if (!entry || !canJudge(c, entry) || !host || ['file', 'item', 'property', 'lexeme'].includes(entry.entryType)) { reply.code(404); return { text: '' }; }
+    const { pinned } = reviewPages.previewKey(entry, c.settings);
+    const q = new URLSearchParams({ action: 'raw', ...(pinned ? { oldid: String(entry.revId) } : { title: entry.title }) });
+    const r = await fetch(`https://${host}/w/index.php?${q}`, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    reply.header('Cache-Control', 'private, max-age=300');
+    return { text: r && r.ok ? await r.text() : '' };
+  });
+
+  app.get<R>('/events/:id/review/:sid/span', async (req, reply) => {
+    const c = await load(req as Req, reply);
+    if (eventTypes.reviewKind(c.contest.type) !== 'proofread') throw notFound();
+    const entry = await entryOf(c, req as Req);
+    if (!entry || !canJudge(c, entry)) throw notFound();
+    const start = (c.effectiveContest || c.contest).startDate;
+    const revOf = (d: Loose | null) => (d && d.query && d.query.pages && d.query.pages[0] && d.query.pages[0].revisions && d.query.pages[0].revisions[0] && d.query.pages[0].revisions[0].revid) || null;
+    const base = { action: 'query', prop: 'revisions', titles: entry.title, rvlimit: '1', rvprop: 'ids' };
+    let from: number | null = start ? revOf(await wikiApi.get(entry.wiki, { ...base, rvdir: 'older', rvstart: new Date(start).toISOString() }).catch(() => null)) : null;
+    const created = !from;
+    if (!from) from = revOf(await wikiApi.get(entry.wiki, { ...base, rvdir: 'newer' }).catch(() => null));
+    if (!from) return { diff: '', from: null, to: null, created };
+    const d: Loose | null = await wikiApi.get(entry.wiki, { action: 'compare', fromrev: String(from), torelative: 'cur', prop: 'diff|ids' }).catch(() => null);
+    const cmp = (d && d.compare) || {};
+    reply.header('Cache-Control', 'private, max-age=120');
+    return { diff: proofreadLib.cleanDiff(cmp.body || ''), from, to: cmp.torevid || null, created };
   });
 
   app.get<R>('/events/:id/review/:sid/metadata', async (req, reply) => {

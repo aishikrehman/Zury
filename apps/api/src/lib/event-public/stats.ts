@@ -1,5 +1,5 @@
 import { prisma, Prisma } from '@zury/db';
-import { eventContext, participation } from '@zury/core';
+import { eventContext, eventTypes, participation } from '@zury/core';
 import type { EventContext } from '../../event';
 import type { Loose } from './common';
 
@@ -67,6 +67,20 @@ export function statsPrivacy(c: EventContext): { hideNames: boolean; hideJurors:
   return { hideNames, hideJurors };
 }
 
+export function wordBands(rows: { n: number; k: 'accepted' | 'pending' | 'rejected' }[], minWords = 0) {
+  const sorted = rows.map((r) => r.n).sort((a, b) => a - b);
+  const top = sorted[sorted.length - 1] || 0;
+  const reach = Math.max(sorted.length >= 20 ? sorted[Math.floor((sorted.length - 1) * 0.95)] : top, minWords, 1);
+  const raw = reach / 12;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const width = Math.max(1, Math.round([1, 2, 2.5, 5, 10].map((f) => f * mag).find((w) => w >= raw && Number.isInteger(w)) || 10 * mag));
+  const count = Math.min(40, Math.floor(reach / width) + 1);
+  const open = top >= count * width;
+  const bands = Array.from({ length: count }, (_, i) => ({ from: i * width, to: i === count - 1 && open ? null : (i + 1) * width, accepted: 0, pending: 0, rejected: 0 }));
+  for (const r of rows) bands[Math.min(count - 1, Math.floor(r.n / width))][r.k] += 1;
+  return bands;
+}
+
 export async function eventStats(contest: Loose, { wiki, now = new Date(), hideNames = false, hideJurors = false }: { wiki?: string | null; now?: Date; hideNames?: boolean; hideJurors?: boolean } = {}) {
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   const [byStatus, byType, byWiki, top, memberships, dates, words, approvedWords] = await Promise.all([
@@ -110,8 +124,7 @@ export async function eventStats(contest: Loose, { wiki, now = new Date(), hideN
     wordsOn.set(key, (wordsOn.get(key) || 0) + d.wordCount);
     if (d.status === 'approved') acceptedOn.set(key, (acceptedOn.get(key) || 0) + d.wordCount);
   }
-  const BANDS = [0, 250, 500, 1000, 2000, 4500];
-  const lengths = BANDS.map((lo, i) => ({ from: lo, to: BANDS[i + 1] ?? null, accepted: 0, pending: 0, rejected: 0 }));
+  const lengthRows: { n: number; k: 'accepted' | 'pending' | 'rejected' }[] = [];
   const heat: number[][] = Array.from({ length: 7 }, () => Array(24).fill(0));
   let partsOf: Intl.DateTimeFormat;
   try { partsOf = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }); } catch { partsOf = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }); }
@@ -125,15 +138,15 @@ export async function eventStats(contest: Loose, { wiki, now = new Date(), hideN
     if (wd >= 0 && Number.isInteger(hr)) heat[wd][hr] += 1;
     if (!d.wordCount) continue;
     measured += 1;
-    let i = BANDS.length - 1;
-    while (i > 0 && d.wordCount < BANDS[i]) i -= 1;
-    const k = d.status === 'approved' ? 'accepted' : DECIDED.includes(d.status) || d.status === 'invalid' ? 'rejected' : 'pending';
-    lengths[i][k] += 1;
+    lengthRows.push({ n: d.wordCount, k: d.status === 'approved' ? 'accepted' : DECIDED.includes(d.status) || d.status === 'invalid' ? 'rejected' : 'pending' });
   }
   const wordSeries = { labels: series.labels, values: series.labels.map((l) => wordsOn.get(l) || 0), accepted: series.labels.map((l) => acceptedOn.get(l) || 0) };
 
   let wordStats: Loose | null = null;
-  const rankRow = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { rankBy: true, wordCountEnabled: true } });
+  const rankRow = await prisma.contestSettings.findUnique({ where: { contestId: contest.id }, select: { rankBy: true, wordCountEnabled: true, typeConfig: true } });
+  let minWords = 0;
+  try { minWords = Number(eventTypes.readTypeConfig(contest.type, rankRow?.typeConfig).minWordCount) || 0; } catch { minWords = 0; }
+  const lengths = measured ? wordBands(lengthRows, minWords) : null;
   if (rankRow && (rankRow.wordCountEnabled || ['words', 'both'].includes(String(rankRow.rankBy)))) {
     const [byStatusW, byPerson, biggest] = await Promise.all([
       prisma.submission.groupBy({ by: ['status'], where: { ...where, status: { notIn: INACTIVE } }, _sum: { wordCount: true }, _count: { _all: true } }),
@@ -198,7 +211,7 @@ export async function eventStats(contest: Loose, { wiki, now = new Date(), hideN
     peopleAccepted: withAccepted.length,
     reviewsGiven,
     reviewersActive: reviewersActive.length,
-    lengths: measured ? lengths : null, heat,
+    lengths, lengthMin: minWords, lengthBelow: minWords ? lengthRows.filter((r) => r.n < minWords).length : 0, heat,
     series, wordSeries, reviewers, reviewSeries, wordGrowth,
     last7: series.values.slice(-7),
     words: words._sum.wordCount || 0,

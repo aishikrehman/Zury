@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { setTitle } from '@/lib/title';
 import { t } from './srcKit';
+const TAB_NAMES: Record<string, string> = { statistics: 'Statistics', settings: 'Settings' };
 import NotFound from '@/pages/NotFound.vue';
 
 const SeriesPage = lazy(() => import('./SeriesPage.vue'));
@@ -18,6 +19,8 @@ const EditionStats = lazy(() => import('./EditionStats.vue'));
 const PersonGroup = lazy(() => import('./PersonGroup.vue'));
 const EditionNew = lazy(() => import('./EditionNew.vue'));
 const EditionReport = lazy(() => import('./EditionReport.vue'));
+import LevelTop from './parts/LevelTop.vue';
+import { inPlaceLinks } from '@/pages/admin/kit';
 
 const route = useRoute();
 const router = useRouter();
@@ -26,8 +29,8 @@ const missing = ref(false);
 const gen = ref(0);
 
 function titleOf(x: any) {
-  if (x.kind === 'series') return x.tab === 'statistics' ? `${t('Statistics')} · ${x.series.title} — Zury` : `${x.series.title} — Zury`;
-  if (x.kind === 'edition') return x.tab === 'statistics' ? `${t('Statistics')} · ${x.edition.title} — Zury` : `${x.edition.title} — Zury`;
+  if (x.kind === 'series') return x.tab === 'statistics' || x.tab === 'settings' ? `${t(TAB_NAMES[x.tab])} · ${x.series.title} — Zury` : `${x.series.title} — Zury`;
+  if (x.kind === 'edition') return x.tab === 'statistics' || x.tab === 'settings' ? `${t(TAB_NAMES[x.tab])} · ${x.edition.title} — Zury` : `${x.edition.title} — Zury`;
   if (x.kind === 'report') return `${t('Report')} — ${x.r.c.title}`;
   if (x.kind === 'person') return `${x.person.username} — ${x.edition ? x.edition.title : x.series.title}`;
   return '';
@@ -48,11 +51,18 @@ async function load(quiet = false) {
   }
 }
 watch(() => route.path, () => { void load(); }, { immediate: true });
+// Links inside a series or an edition (its tabs, its editions) open in place: the header stays, the content changes.
+const onLevelClick = (e: MouseEvent) => {
+  const x = v.value;
+  const slug = x && (x.kind === 'series' ? x.series.slug : x.kind === 'edition' ? x.sr.slug : null);
+  if (slug) inPlaceLinks(router, [`/${slug}`, `/series/${slug}`])(e);
+};
 </script>
 
 <template>
 <NotFound v-if="missing" />
-<template v-else-if="v">
+<div v-else-if="v" @click="onLevelClick">
+  <LevelTop v-if="v.kind === 'series' || v.kind === 'edition'" :v="v" />
   <SeriesStats v-if="v.kind === 'series' && v.tab === 'statistics'" :key="gen" :v="v" @reload="load(true)" />
   <SeriesPage v-else-if="v.kind === 'series'" :key="gen" :v="v" @reload="load(true)" />
   <EditionStats v-else-if="v.kind === 'edition' && v.tab === 'statistics'" :key="gen" :v="v" @reload="load(true)" />
@@ -60,5 +70,5 @@ watch(() => route.path, () => { void load(); }, { immediate: true });
   <PersonGroup v-else-if="v.kind === 'person'" :v="v" />
   <EditionNew v-else-if="v.kind === 'newEdition'" />
   <EditionReport v-else-if="v.kind === 'report'" :key="gen" :v="v" />
-</template>
+</div>
 </template>

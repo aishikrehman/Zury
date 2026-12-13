@@ -28,6 +28,11 @@ export function scriptFor(wiki?: string | null): string {
   return SCRIPT_OF[lang] || 'Latin';
 }
 
+export function countRefs(wikitext: unknown): number {
+  const s = String(wikitext || '').replace(/<!--[\s\S]*?-->/g, '').replace(/<nowiki\s*>[\s\S]*?<\/nowiki\s*>/gi, '');
+  return (s.match(/<ref[\s/>]/gi) || []).length;
+}
+
 export function countZtools(wikitext: unknown, wiki = ''): number {
   let s = String(wikitext || '');
   s = s.replace(/<!--[\s\S]*?-->/g, '');
