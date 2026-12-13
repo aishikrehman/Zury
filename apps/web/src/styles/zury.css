@@ -3919,9 +3919,9 @@ html.z-theme-dark .z-issues-head > b { background: rgba(51, 102, 204, .2); color
 .z-ready-head { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
 .z-ready-head a { color: var(--z-fg); min-width: 0; }
 .z-ready-n { margin-left: auto; flex: none; }
-.z-ready-list { display: grid; gap: .25rem; margin-top: .4rem; }
+.z-ready-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; margin-top: .4rem; }
 .z-ready-list:empty { display: none; }
-.z-ready-row { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-radius: 8px; background: var(--z-surface-2, rgba(0,0,0,.03)); font-size: .875rem; }
+.z-ready-row { display: flex; align-items: center; min-width: 0; gap: .5rem; padding: .3rem .5rem; border-radius: 8px; background: var(--z-surface-2, rgba(0,0,0,.03)); font-size: .875rem; }
 .z-ready-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .z-ready-row small { flex: none; color: var(--z-fg-muted); }
 .z-ready-row .btn { flex: none; padding: .1rem .55rem; }
@@ -8861,3 +8861,6 @@ html body .z-set-grid.is-tabbed > .z-set-card { grid-column: 1 !important; grid-
 .z-chat2-pill:hover { color: var(--z-fg); background: var(--z-hover); }
 .z-chat2-pill.is-on { border-color: var(--z-brand); background: color-mix(in srgb, var(--z-brand) 9%, var(--z-surface)); color: var(--z-brand); }
 .z-chat2-pill .z-chat2-dot { position: absolute; top: -.35rem; inset-inline-end: -.3rem; }
+
+/* A card with an open menu sits above the cards after it, so the menu is never covered. */
+html body .page-body .card:has(.dropdown-menu.show), html body .page-body .card:has(.dropdown.show), .z-sub2-pick:has(.dropdown-menu.show), .z-sub2-result:has(.dropdown-menu.show) { z-index: 1030; }

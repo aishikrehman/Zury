@@ -90,10 +90,12 @@ export function helpers(code: string, dict: Dictionary, own: string | null = nul
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const t = translator(lang.code, dict);
   const numbers = new Intl.NumberFormat(lang.locale);
-  const dateFormat = (options: Intl.DateTimeFormatOptions) => (date: unknown, timeZone = 'UTC'): string => {
+  // A day on its own (no time) is shown as that day in the zone it was given, such as an event's own time zone, so an
+  // event ending 31 March 23:59 does not show 1 April to someone east of it. Times are shown in the viewer's own zone.
+  const dateFormat = (options: Intl.DateTimeFormatOptions, dayOnly = false) => (date: unknown, timeZone?: string | null): string => {
     if (!date) return '';
     try {
-      if (own) timeZone = own;
+      timeZone = (dayOnly && timeZone) || own || timeZone || 'UTC';
       return new Intl.DateTimeFormat(lang.locale, { ...options, timeZone }).format(new Date(date as string));
     } catch {
       return new Date(date as string).toISOString().slice(0, 16).replace('T', ' ');
@@ -103,9 +105,9 @@ export function helpers(code: string, dict: Dictionary, own: string | null = nul
     lang,
     t,
     tn: (one: string, other: string, n: number, values: Values = {}) => t(n === 1 ? one : other, { n, ...values }),
-    formatDate: dateFormat({ dateStyle: 'medium' }),
+    formatDate: dateFormat({ dateStyle: 'medium' }, true),
     formatDateTime: dateFormat({ dateStyle: 'medium', timeStyle: 'short' }),
-    formatDay: dateFormat({ day: 'numeric', month: 'short' }),
+    formatDay: dateFormat({ day: 'numeric', month: 'short' }, true),
     formatNumber: (n: unknown) => numbers.format(Number(n) || 0),
     digits: (s: unknown) => { const zero = numbers.format(0).charCodeAt(0) - 48; const str = String(s == null ? '' : s); return zero ? str.replace(/[0-9]/g, (d) => String.fromCharCode(d.charCodeAt(0) + zero)) : str; },
   };

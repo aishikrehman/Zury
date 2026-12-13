@@ -100,7 +100,7 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
   h += (d.dayOptions as Any[]).map((o) => { const sign = o.offset < 0 ? '−' : '+'; const ab = Math.abs(o.offset); return `<option value="${esc(o.zone)}" data-off="${o.offset}" data-start="${esc(tmFmt.format(new Date(Date.UTC(2026, 0, 2) - o.offset * 6e4)))} UTC"${(tzNow ? tzNow === o.zone : o.zone === 'UTC') ? ' selected' : ''}>UTC${sign}${two.format(Math.floor(ab / 60))}:${two.format(ab % 60)}</option>`; }).join('');
   h += `\n                </select>\n                <small class="form-hint mt-1">${esc(t('Day starts'))}: <span data-day-start></span></small>\n                ${err('timezone')}\n              </div></div>\n`;
   for (const key of ['startDate', 'endDate']) {
-    h += `                <div class="z-set-row"><label class="z-set-label" for="${key}">${esc(dateLabel[key])}${mark('contest.' + key)}</label><div class="z-set-control is-stack"><input type="datetime-local" class="form-control${inv(key)}" id="${key}" name="${key}" value="${esc(v(key))}">${err(key)}</div></div>\n`;
+    h += `                <div class="z-set-row"><label class="z-set-label" for="${key}">${esc(t(dateLabel[key]))}${mark('contest.' + key)}</label><div class="z-set-control is-stack"><input type="datetime-local" class="form-control${inv(key)}" id="${key}" name="${key}" value="${esc(v(key))}">${err(key)}</div></div>\n`;
   }
   h += `            </div>\n`;
   if (!wikiMode) {

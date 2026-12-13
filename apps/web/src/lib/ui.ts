@@ -16,6 +16,7 @@ export function installUi(): void {
   if (installed) return;
   installed = true;
   const html = document.documentElement;
+  const shortDay = (iso?: string): string => { if (!iso) return ''; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ''; try { return new Intl.DateTimeFormat(locale() || 'en', { day: 'numeric', month: 'short' }).format(d); } catch { return iso.slice(0, 10); } };
   const nf = (n: number): string => { try { return new Intl.NumberFormat(locale() || 'en').format(n); } catch { return String(n); } };
 
   document.addEventListener('click', (e) => { if (closestTo(e, '[data-print]')) window.print(); });
@@ -952,7 +953,7 @@ export function installUi(): void {
           total += items.length;
           const n = ev.querySelector('[data-ready-n]'); if (n) n.textContent = items.length ? nf(items.length) : box.dataset.none || '';
           const list = ev.querySelector('[data-ready-list]');
-          if (list) list.innerHTML = items.slice(0, 5).map((x) => '<div class="z-ready-row"><i class="ti ti-' + (x.kind === 'improved' ? 'trending-up text-green' : 'file-plus text-primary') + '"></i><span>' + esc(x.title) + '</span><small>' + esc((x.created || '').slice(0, 10)) + '</small><a class="btn btn-sm btn-primary" href="' + esc(ev.dataset.readyPath) + '/submit?entry=' + encodeURIComponent(x.title) + '">' + esc(box.dataset.submit) + '</a></div>').join('')
+          if (list) list.innerHTML = items.slice(0, 5).map((x) => '<div class="z-ready-row"><i class="ti ti-' + (x.kind === 'improved' ? 'trending-up text-green' : 'file-plus text-primary') + '"></i><span>' + esc(x.title) + '</span><small>' + esc(shortDay(x.created)) + '</small><a class="btn btn-sm btn-primary" href="' + esc(ev.dataset.readyPath) + '/submit?entry=' + encodeURIComponent(x.title) + '">' + esc(box.dataset.submit) + '</a></div>').join('')
             + (items.length > 5 ? '<a class="z-ready-more" href="' + esc(ev.dataset.readyPath) + '/submit">+' + nf(items.length - 5) + '</a>' : '');
           if (--left === 0 && total) { const c = box.querySelector<HTMLElement>('[data-ready-count]'); if (c) { c.textContent = nf(total); c.hidden = false; } }
         });
