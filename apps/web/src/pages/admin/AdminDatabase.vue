@@ -6,7 +6,6 @@
 import { setTitle } from '@/lib/title';
 import { shell } from '@/lib/shell';
 import { say } from '@/lib/toast';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, tn, fmt, fd, fdt, digits, submitter } from './kit';
@@ -43,7 +42,7 @@ async function backup(e: Event) {
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="database">
+<div class="z-admin-page">
     <div class="row g-3 g-sm-4">
       <aside class="col-lg-3">
         <div class="card z-db-side">
@@ -160,6 +159,6 @@ async function backup(e: Event) {
         </div>
       </div>
     </div>
-</AdminHeader>
+</div>
 </div>
 </template>

@@ -3,14 +3,13 @@
      Decisions work in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, watch } from 'vue';
+import { computed, watch, watchEffect } from 'vue';
 import { can } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
-import AdminHeader from './AdminHeader.vue';
 import OverviewPanel from './OverviewPanel.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
-import { t, tn, fmt, fd, submitter } from './kit';
+import { t, tn, fmt, fd, submitter, adminPending } from './kit';
 
 const { data: d, error, load, route, router, go, onClick } = useAdmin((route) => `/api/admin?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
 setTitle(`${t('Administration')} — Zury`);
@@ -42,12 +41,13 @@ const onSubmit = submitter(async (r, form) => {
   document.querySelector('input[form="appr-bulk"]')?.dispatchEvent(new Event('change', { bubbles: true }));
 });
 const pendingCount = computed(() => ap.value.total);
+watchEffect(() => { adminPending.value = pendingCount.value; });
 </script>
 
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="approvals" :pending-count="pendingCount">
+<div class="z-admin-page">
 <OverviewPanel>
     <div class="row row-cards">
       <div class="col-12">
@@ -97,6 +97,6 @@ const pendingCount = computed(() => ap.value.total);
       </div>
     </div>
 </OverviewPanel>
-</AdminHeader>
+</div>
 </div>
 </template>

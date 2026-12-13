@@ -380,7 +380,7 @@ export default async function reviewRoutes(app: FastifyInstance) {
       result = await svc.saveReview({
         actor: req.user, contest: c.contest, settings: c.eventSettings, submission: entry,
         decision: body.decision, marks, score: body.score, comment: body.comment,
-        notify: ['auto', 'bell', 'onwiki', 'none'].includes(body.notify) ? body.notify : 'auto',
+        notify: ['auto', 'bell', 'onwiki', 'none'].includes(body.notify) ? body.notify : 'bell',
         note: String(body.note || '').trim().slice(0, 2000),
         permissions: c.permissions,
         checks: Object.fromEntries(Object.entries(body).filter(([k]) => /^check:\d+$/.test(k)).map(([k, v]) => [Number(k.slice(6)), String(v)])),

@@ -473,7 +473,7 @@ async function saveReview({ actor, contest, settings, submission, decision, mark
       await notifications.notify(submission.participantId, {
         kind: 'entry.decided',
         message: note || (status === 'approved' ? (said ? 'Your entry “{title}” in {event} was accepted. Note: {note}' : 'Your entry “{title}” in {event} was accepted.') : (said ? 'Your entry “{title}” in {event} was not accepted. Reason: {note}' : 'Your entry “{title}” in {event} was not accepted.')),
-        params: { title: submission.title, event: contest.title, note: said.slice(0, 300) },
+        params: { title: submission.title, event: contest.title, note: said.slice(0, 300), decision: status },
         link: `${pathOf(contest)}/submissions?mine=1`,
         contestId: contest.id,
       }, tx);

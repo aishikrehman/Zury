@@ -8,7 +8,7 @@ import { onLive } from '@/lib/live';
 import { say } from '@/lib/toast';
 import { zDialog } from '@/lib/dialog';
 import { presence } from '@/lib/presence';
-import { chat, dayLabel, pieces, presenceLine, roomGotMessage, roomRead, sameDay, timeOf, isDirect, type Info, type Message, type Person, type Room } from '@/lib/chat';
+import { EMOJIS, commonsFiles, shrinkPhoto, chat, dayLabel, presenceLine, roomGotMessage, roomRead, sameDay, timeOf, isDirect, type Info, type Message, type Person, type Room } from '@/lib/chat';
 import ChatAvatar from './ChatAvatar.vue';
 
 const props = defineProps<{ channel: string; room?: Room; info: Info | null; infoOpen: boolean; bare?: boolean }>();
@@ -46,7 +46,9 @@ const fresh = ref(0);
 const base = computed(() => `/api/chat/c/${encodeURIComponent(props.channel)}`);
 const lastId = () => { for (let i = items.value.length - 1; i >= 0; i--) if (items.value[i].id > 0) return items.value[i].id; return 0; };
 
-interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; readUpTo: number }
+interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; canPin?: boolean; readUpTo: number; pinned?: Message[] }
+const pins = ref<Message[]>([]);
+const canPin = ref(false);
 const byId = (a: Message, b: Message) => a.id - b.id;
 
 function merge(list: Message[]): number {
@@ -74,6 +76,8 @@ async function first() {
     more.value = !!d.more;
     canWrite.value = !!d.canWrite;
     canModerate.value = !!d.canModerate;
+    canPin.value = !!d.canPin;
+    pins.value = d.pinned || [];
     readUpTo.value = d.readUpTo || 0;
   } catch (e) {
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) closed.value = true;
@@ -173,7 +177,27 @@ onMounted(() => {
     onLive('message', (d: { channel: string; item: Message }) => { if (d?.channel === props.channel && d.item) arrived(d.item); }),
     onLive('hide', (d: { channel: string; id: number }) => {
       if (d?.channel !== props.channel) return;
+      pins.value = pins.value.filter((x) => x.id !== d.id);
       if (canModerate.value) { const m = items.value.find((x) => x.id === d.id); if (m) m.hidden = true; } else items.value = items.value.filter((x) => x.id !== d.id);
+    }),
+    onLive('react', (d: { channel: string; id: number; reactions: Message['reactions'] }) => {
+      if (d?.channel !== props.channel) return;
+      const m = items.value.find((x) => x.id === d.id); if (m) m.reactions = d.reactions || [];
+    }),
+    onLive('edit', (d: { channel: string; item: Message }) => {
+      if (d?.channel !== props.channel || !d.item) return;
+      const i = items.value.findIndex((x) => x.id === d.item.id); if (i >= 0) items.value[i] = { ...items.value[i], ...d.item };
+      const p = pins.value.findIndex((x) => x.id === d.item.id); if (p >= 0) pins.value[p] = { ...pins.value[p], ...d.item };
+    }),
+    onLive('pin', (d: { channel: string; id: number; on: boolean }) => {
+      if (d?.channel !== props.channel) return;
+      const m = items.value.find((x) => x.id === d.id); if (m) m.pinned = d.on;
+      void loadPins();
+    }),
+    onLive('typing', (d: { channel: string; userId: number; username: string }) => {
+      if (d?.channel !== props.channel || d.userId === me.value) return;
+      typers.value = { ...typers.value, [d.userId]: { name: d.username, until: Date.now() + 5000 } };
+      window.setTimeout(pruneTypers, 5200);
     }),
     onLive('read', (d: { channel: string; userId: number; lastId: number }) => {
       if (d?.channel === props.channel && d.userId !== me.value && d.lastId > readUpTo.value) readUpTo.value = d.lastId;
@@ -215,21 +239,106 @@ const rows = computed<Row[]>(() => {
   return out;
 });
 
-const mayDelete = (m: Message) => m.id > 0 && (m.userId === me.value || canModerate.value);
+const mayDelete = (m: Message) => m.id > 0 && m.userId !== me.value && canModerate.value;
+const mayUnsend = (m: Message) => m.id > 0 && m.userId === me.value && !m.hidden;
+const replying = ref<Message | null>(null);
+function replyTo(m: Message) { editing.value = null; replying.value = m; nextTick(() => box.value?.focus()); }
+async function copy(m: Message) { try { await navigator.clipboard.writeText(m.body); say('success', t('Copied')); } catch { say('error', t('Could not do that.')); } }
+function jump(id: number) {
+  const el = scroller.value?.querySelector<HTMLElement>(`[data-mid="${id}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash');
+}
 const mayHide = (m: Message) => m.id > 0 && canModerate.value && !m.hidden;
+const mayEdit = (m: Message) => m.id > 0 && m.userId === me.value && !m.hidden && Date.now() - Date.parse(m.createdAt) < 15 * 60_000;
+const editing = ref<Message | null>(null);
+function startEdit(m: Message) { replying.value = null; editing.value = m; draft.value = m.body; nextTick(() => { box.value?.focus(); const n = box.value?.value.length || 0; box.value?.setSelectionRange(n, n); }); }
+function stopEdit() { editing.value = null; draft.value = ''; }
+const mine = (r: { users: number[] }) => r.users.includes(me.value);
+async function react(m: Message, e: string) {
+  try {
+    const d = await api<{ ok: boolean; result?: Message['reactions']; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/messages/${m.id}/react`, { method: 'POST', body: { emoji: e } });
+    if (!d.ok) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
+    m.reactions = d.result || [];
+  } catch { say('error', t('Could not do that.')); }
+}
+async function loadPins() {
+  try { const d = await api<Page>(`${base.value}/messages?take=1`); pins.value = d.pinned || []; } catch {}
+}
+async function togglePin(m: Message) {
+  try {
+    const d = await api<{ ok: boolean; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/messages/${m.id}/pin`, { method: 'POST', body: { on: !m.pinned } });
+    if (!d.ok) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
+    m.pinned = !m.pinned;
+    await loadPins();
+  } catch { say('error', t('Could not do that.')); }
+}
+const pinAt = ref(0);
+const pinShown = computed(() => pins.value[pinAt.value % Math.max(1, pins.value.length)] || null);
+function openPin() { const p = pinShown.value; if (!p) return; void goTo(p.id); if (pins.value.length > 1) pinAt.value++; }
+async function goTo(id: number) {
+  for (let n = 0; n < 20 && !items.value.some((m) => m.id === id) && more.value; n++) await older();
+  await nextTick();
+  jump(id);
+}
+const finding = ref(false);
+const query = ref('');
+const found = ref<Message[] | null>(null);
+let findTimer = 0;
+function toggleFind() { finding.value = !finding.value; query.value = ''; found.value = null; if (finding.value) nextTick(() => document.getElementById(`zc-find-${props.channel}`)?.focus()); }
+watch(query, (q) => {
+  clearTimeout(findTimer);
+  if (q.trim().length < 2) { found.value = null; return; }
+  findTimer = window.setTimeout(async () => {
+    try { const d = await api<{ items: Message[] }>(`${base.value}/search?q=${encodeURIComponent(q.trim())}`); if (query.value === q) found.value = d.items || []; } catch { found.value = []; }
+  }, 300);
+});
+function pickFound(m: Message) { finding.value = false; found.value = null; void goTo(m.id); }
+const typers = ref<Record<number, { name: string; until: number }>>({});
+function pruneTypers() { const now = Date.now(); typers.value = Object.fromEntries(Object.entries(typers.value).filter(([, v]) => v.until > now)); }
+const typingLine = computed(() => { const names = Object.values(typers.value).map((v) => v.name); if (!names.length) return ''; return names.length === 1 ? t('{name} is typing…', { name: names[0] }) : t('{n} people are typing…', { n: names.length }); });
+let typedAt = 0;
+function sayTyping() { if (Date.now() - typedAt < 3000 || !draft.value.trim() || editing.value) return; typedAt = Date.now(); api(`${base.value}/typing`, { method: 'POST', body: {} }).catch(() => null); }
+const photoInput = ref<HTMLInputElement | null>(null);
+const sendingPhoto = ref(false);
+async function onPhoto(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || !canWrite.value) return;
+  sendingPhoto.value = true;
+  try {
+    let data = '';
+    try { data = await shrinkPhoto(file); } catch { say('error', t('The photo is too large.')); return; }
+    const to = replying.value;
+    const body = draft.value.trim();
+    const d = await api<{ ok: boolean; item?: Message; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/photo`, { method: 'POST', body: { data, body, ...(to ? { replyTo: to.id } : {}) } });
+    if (!d.ok || !d.item) { say('error', t(d.message?.text || 'Could not send.', d.message?.params)); return; }
+    draft.value = ''; replying.value = null;
+    merge([d.item]);
+    roomGotMessage(props.channel, d.item);
+    await nextTick();
+    toBottom();
+  } catch { say('error', t('Could not send.')); } finally { sendingPhoto.value = false; }
+}
+const statusLook: Record<string, [string, string]> = { approved: ['Accepted', 'is-good'], rejected: ['Not accepted', 'is-bad'], pending: ['Waiting', ''], under_review: ['Under review', ''], validated: ['Accepted', 'is-good'] };
+
 async function hide(m: Message) {
   try {
     const d = await api(`${base.value}/messages/${m.id}/hide`, { method: 'POST' });
     if (d && d.ok === false) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
     m.hidden = true;
+    pins.value = pins.value.filter((x) => x.id !== m.id);
   } catch { say('error', t('Could not do that.')); }
 }
 async function remove(m: Message) {
-  if (!(await zDialog.confirm(t('Delete this message?'), { danger: true }))) return;
+  if (!(await zDialog.confirm(t(m.userId === me.value ? 'Unsend this message?' : 'Delete this message?'), { danger: true }))) return;
   try {
     const d = await api(`${base.value}/messages/${m.id}/delete`, { method: 'POST' });
     if (d && d.ok === false) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
     items.value = items.value.filter((x) => x.id !== m.id);
+    pins.value = pins.value.filter((x) => x.id !== m.id);
   } catch { say('error', t('Could not do that.')); }
 }
 
@@ -285,21 +394,36 @@ function onKey(e: KeyboardEvent) {
     if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); pick(sugg.value[sel.value]); return; }
     if (e.key === 'Escape') { e.preventDefault(); sugg.value = []; atFrom = -1; return; }
   }
+  if (e.key === 'Escape' && editing.value) { e.preventDefault(); stopEdit(); return; }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
 }
 async function send() {
   const body = draft.value.trim();
   if (!body || !canWrite.value) return;
-  const temp: Message = { id: tempId--, userId: me.value, body, createdAt: new Date().toISOString(), pending: true, user: shell.user ? { id: shell.user.id, username: shell.user.username, avatarUrl: shell.user.avatarUrl } : null };
+  if (editing.value) {
+    const m = editing.value;
+    if (body === m.body) { stopEdit(); return; }
+    try {
+      const d = await api<{ ok: boolean; result?: Message; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/messages/${m.id}/edit`, { method: 'POST', body: { body } });
+      if (!d.ok || !d.result) { say('error', t(d.message?.text || 'Could not do that.', d.message?.params)); return; }
+      const i = items.value.findIndex((x) => x.id === m.id); if (i >= 0) items.value[i] = { ...items.value[i], ...d.result };
+      stopEdit();
+    } catch { say('error', t('Could not do that.')); }
+    return;
+  }
+  const to = replying.value;
+  const reply = to ? { id: to.id, userId: to.userId, username: to.user?.username || '', body: to.body.slice(0, 200), hidden: false } : null;
+  replying.value = null;
+  const temp: Message = { id: tempId--, reply, userId: me.value, body, createdAt: new Date().toISOString(), pending: true, user: shell.user ? { id: shell.user.id, username: shell.user.username, avatarUrl: shell.user.avatarUrl } : null };
   items.value = [...items.value, temp];
   draft.value = '';
   await nextTick();
   toBottom();
   try {
-    const d = await api<{ ok: boolean; item?: Message; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/messages`, { method: 'POST', body: { body } });
+    const d = await api<{ ok: boolean; item?: Message; message?: { text: string; params?: Record<string, unknown> } }>(`${base.value}/messages`, { method: 'POST', body: { body, ...(to ? { replyTo: to.id } : {}) } });
     items.value = items.value.filter((m) => m !== temp && m.id !== temp.id);
     if (!d.ok || !d.item) {
-      if (!draft.value) draft.value = body;
+      if (!draft.value) { draft.value = body; replying.value = to; }
       say('error', t(d.message?.text || 'Could not send.', d.message?.params));
       return;
     }
@@ -309,7 +433,7 @@ async function send() {
     if (stuck.value) toBottom();
   } catch {
     items.value = items.value.filter((m) => m.id !== temp.id);
-    if (!draft.value) draft.value = body;
+    if (!draft.value) { draft.value = body; replying.value = to; }
     say('error', t('Could not send.'));
   }
 }
@@ -326,10 +450,21 @@ async function send() {
           <span :class="['zc-who-status', { 'is-on': peer && presence[peer.id]?.online }]">{{ status }}</span>
         </span>
       </component>
+      <button type="button" :class="['zc-ib', { active: finding }]" :title="t('Search')" :aria-label="t('Search')" :aria-pressed="finding" @click="toggleFind"><i class="ti ti-search"></i></button>
       <button type="button" :class="['zc-ib', { active: infoOpen }]" :title="t('Details')" :aria-label="t('Details')" :aria-pressed="infoOpen" @click="emit('info')"><i class="ti ti-layout-sidebar-right"></i></button>
     </header>
 
     <div class="zc-stage">
+    <div v-if="finding" class="zc-find">
+      <i class="ti ti-search"></i>
+      <input :id="`zc-find-${channel}`" v-model="query" type="search" class="zc-find-input" :placeholder="t('Search this chat')" :aria-label="t('Search this chat')" @keydown.esc="toggleFind">
+      <button type="button" class="zc-ib" :title="t('Close')" :aria-label="t('Close')" @click="toggleFind"><i class="ti ti-x"></i></button>
+      <ul v-if="found" class="zc-found">
+        <li v-if="!found.length" class="zc-found-none">{{ t('Nothing found') }}</li>
+        <li v-for="m in found" :key="m.id"><button type="button" @click="pickFound(m)"><b>{{ m.user?.username }}</b><span dir="auto">{{ m.body }}</span><time :datetime="m.createdAt">{{ dayLabel(m.createdAt) }} · {{ timeOf(m.createdAt) }}</time></button></li>
+      </ul>
+    </div>
+    <button v-if="pinShown" type="button" class="zc-pinbar" @click="openPin"><i class="ti ti-pin"></i><span dir="auto"><b>{{ pins.length > 1 ? t('Pinned ({n})', { n: pins.length }) : t('Pinned') }}</b>{{ pinShown.body || t('Photo') }}</span></button>
     <div ref="scroller" class="zc-scroll" @scroll.passive="onScroll">
       <div ref="top" class="zc-top">
         <span v-if="loadingOlder" class="spinner-border spinner-border-sm text-secondary"></span>
@@ -341,21 +476,49 @@ async function send() {
       <ol class="zc-msgs">
         <template v-for="r in rows" :key="r.key">
           <li v-if="r.day" class="zc-day"><span>{{ r.day }}</span></li>
-          <li v-else-if="r.m" :class="['zc-msg', r.mine ? 'is-mine' : 'is-theirs', { 'is-head': r.head, 'is-tail': r.tail, 'is-hidden': r.m.hidden, 'is-pending': r.m.pending }]">
+          <li v-else-if="r.m" :data-mid="r.m.id" :class="['zc-msg', r.mine ? 'is-mine' : 'is-theirs', { 'is-head': r.head, 'is-tail': r.tail, 'is-hidden': r.m.hidden, 'is-pending': r.m.pending }]">
             <span v-if="!r.mine && !direct" class="zc-msg-av"><ChatAvatar v-if="r.head" :name="r.m.user?.username" :url="r.m.user?.avatarUrl" :size="28" /></span>
             <div class="zc-msg-col">
-            <div class="zc-bubble" :title="r.tail ? undefined : timeOf(r.m.createdAt)">
-              <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username).replace(/%20/g, '_')}`">{{ r.m.user.username }}</a>
-              <span class="zc-msg-body" dir="auto"><template v-for="(p, i) in pieces(r.m.body)" :key="i"><a v-if="p.href" :href="p.href" target="_blank" rel="noopener noreferrer nofollow">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></span>
-              <div v-if="mayHide(r.m) || mayDelete(r.m)" class="dropdown zc-msg-menu">
-                <button type="button" class="zc-msg-more" data-bs-toggle="dropdown" :data-bs-popper-config="JSON.stringify({ strategy: 'fixed' })" aria-expanded="false" :aria-label="t('More')" :title="t('More')"><i class="ti ti-chevron-down"></i></button>
+            <div v-if="r.m.reply && !r.m.hidden" class="zc-reply-to">
+              <span class="zc-reply-label"><i class="ti ti-arrow-back-up"></i>{{ r.m.reply.userId === me ? t('Replied to you') : t('Replied to {name}', { name: r.m.reply.username }) }}</span>
+              <button type="button" class="zc-quote" dir="auto" @click="jump(r.m.reply.id)">{{ r.m.reply.hidden ? t('This message was removed') : r.m.reply.body }}</button>
+            </div>
+            <div class="zc-line">
+              <div class="zc-bubble" :title="r.tail ? undefined : timeOf(r.m.createdAt)">
+                <a v-if="r.head && !r.mine && !direct && r.m.user" class="zc-msg-name" :href="`/users/${encodeURIComponent(r.m.user.username).replace(/%20/g, '_')}`">{{ r.m.user.username }}</a>
+                <i v-if="r.m.hidden && !r.m.body" class="zc-msg-gone">{{ t('This message was removed') }}</i>
+                <span v-if="r.m.body" class="zc-msg-body" dir="auto">{{ r.m.body }}</span>
+                <template v-if="r.m.photo && !r.m.hidden">
+                  <a v-if="r.m.photo.url" class="zc-photo" :href="r.m.photo.url" target="_blank" rel="noopener"><img :src="r.m.photo.url" :alt="t('Photo')" loading="lazy" @load="stuck && toBottom()"></a>
+                  <span v-else class="zc-photo-gone"><i class="ti ti-photo-off"></i>{{ t('This photo has expired') }}</span>
+                </template>
+                <a v-for="c in (r.m.hidden ? [] : commonsFiles(r.m.body))" :key="c.name" class="zc-photo" :href="c.href" target="_blank" rel="noopener noreferrer" :title="c.name"><img :src="c.src" :alt="c.name" loading="lazy" referrerpolicy="no-referrer" @load="stuck && toBottom()"></a>
+                <a v-for="c in r.m.cards || []" :key="c.id" class="zc-entry" :href="c.href">
+                  <i class="ti ti-file-text"></i>
+                  <span><b dir="auto">{{ c.title }}</b><small dir="auto">{{ c.event }}<template v-if="c.words != null"> · {{ t('{n} words', { n: c.words }) }}</template></small></span>
+                  <em v-if="c.status && statusLook[c.status]" :class="statusLook[c.status][1]">{{ t(statusLook[c.status][0]) }}</em>
+                </a>
+              </div>
+              <div v-if="r.m.id > 0 && !r.m.hidden || mayHide(r.m) || mayDelete(r.m)" class="dropdown zc-msg-menu">
+                <button type="button" class="zc-msg-more" data-bs-toggle="dropdown" :data-bs-popper-config="JSON.stringify({ strategy: 'fixed' })" aria-expanded="false" :aria-label="t('More')" :title="t('More')"><i class="ti ti-dots-vertical"></i></button>
                 <div :class="['dropdown-menu', { 'dropdown-menu-end': r.mine }]">
+                  <div v-if="canWrite && !r.m.hidden" class="zc-emoji-row"><button v-for="e in EMOJIS" :key="e" type="button" :class="{ on: r.m.reactions?.some((x) => x.e === e && mine(x)) }" :aria-label="e" @click="react(r.m, e)">{{ e }}</button></div>
+                  <button v-if="canWrite && !r.m.hidden" type="button" class="dropdown-item" @click="replyTo(r.m)"><i class="ti ti-arrow-back-up me-2"></i>{{ t('Reply') }}</button>
+                  <button v-if="!r.m.hidden" type="button" class="dropdown-item" @click="copy(r.m)"><i class="ti ti-copy me-2"></i>{{ t('Copy') }}</button>
+                  <button v-if="mayEdit(r.m)" type="button" class="dropdown-item" @click="startEdit(r.m)"><i class="ti ti-pencil me-2"></i>{{ t('Edit') }}</button>
+                  <button v-if="canPin && !r.m.hidden" type="button" class="dropdown-item" @click="togglePin(r.m)"><i :class="r.m.pinned ? 'ti ti-pinned-off me-2' : 'ti ti-pin me-2'"></i>{{ t(r.m.pinned ? 'Unpin' : 'Pin') }}</button>
+                  <button v-if="mayUnsend(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-arrow-back-up me-2"></i>{{ t('Unsend') }}</button>
                   <button v-if="mayHide(r.m)" type="button" class="dropdown-item" @click="hide(r.m)"><i class="ti ti-eye-off me-2"></i>{{ t('Hide') }}</button>
                   <button v-if="mayDelete(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-trash me-2"></i>{{ t('Delete') }}</button>
                 </div>
               </div>
             </div>
+            <div v-if="r.m.reactions?.length && !r.m.hidden" class="zc-reacts">
+              <button v-for="x in r.m.reactions" :key="x.e" type="button" :class="['zc-react', { 'is-mine': mine(x) }]" :aria-pressed="mine(x)" :disabled="!canWrite" @click="react(r.m, x.e)">{{ x.e }}<span v-if="x.users.length > 1">{{ fmt(x.users.length) }}</span></button>
+            </div>
             <span v-if="r.tail || r.m.pending" class="zc-msg-meta">
+              <span v-if="r.m.editedAt && !r.m.hidden" class="zc-edited">{{ t('edited') }}</span>
+              <i v-if="r.m.pinned" class="ti ti-pin" :title="t('Pinned')"></i>
               <i v-if="r.m.hidden" class="ti ti-eye-off" :title="t('Hidden')"></i>
               <time :datetime="r.m.createdAt">{{ timeOf(r.m.createdAt) }}</time>
               <template v-if="r.mine && direct">
@@ -377,8 +540,12 @@ async function send() {
       <ul v-if="sugg.length" class="zc-mention" role="listbox" :aria-label="t('Mention')">
         <li v-for="(p, i) in sugg" :key="p.id" role="option" :aria-selected="i === sel" :class="{ on: i === sel }" @mousedown.prevent="pick(p)" @mouseenter="sel = i"><ChatAvatar :name="p.username" :url="p.avatarUrl" kind="direct" :size="28" /><span>{{ p.username }}</span></li>
       </ul>
+      <div v-if="typingLine" class="zc-typing"><span class="zc-dots"><i></i><i></i><i></i></span>{{ typingLine }}</div>
+      <div v-if="editing" class="zc-replying"><i class="ti ti-pencil"></i><span><b>{{ t('Editing') }}</b><span dir="auto">{{ editing.body }}</span></span><button type="button" class="zc-ib" :title="t('Cancel')" :aria-label="t('Cancel')" @click="stopEdit"><i class="ti ti-x"></i></button></div>
+      <div v-if="replying" class="zc-replying"><i class="ti ti-arrow-back-up"></i><span><b>{{ replying.user?.username }}</b><span dir="auto">{{ replying.body }}</span></span><button type="button" class="zc-ib" :title="t('Cancel')" :aria-label="t('Cancel')" @click="replying = null"><i class="ti ti-x"></i></button></div>
       <slot name="compose-start"></slot>
-      <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey" @input="suggest" @click="suggest" @blur="sugg = []"></textarea>
+      <template v-if="chat.can.photos && !editing"><input ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="onPhoto"><button type="button" class="zc-ib zc-photo-btn" :disabled="sendingPhoto" :title="t('Send a photo')" :aria-label="t('Send a photo')" @click="photoInput?.click()"><span v-if="sendingPhoto" class="spinner-border spinner-border-sm"></span><i v-else class="ti ti-photo"></i></button></template>
+      <textarea ref="box" v-model="draft" rows="1" class="zc-input" dir="auto" enterkeyhint="send" maxlength="1000" :placeholder="t('Write a message')" :aria-label="t('Write a message')" @keydown="onKey" @input="suggest(); sayTyping()" @click="suggest" @blur="sugg = []"></textarea>
       <button type="submit" class="zc-send" :disabled="!draft.trim()" :title="t('Send')" :aria-label="t('Send')" @mousedown.prevent @touchstart.prevent="send"><i class="ti ti-send"></i></button>
     </form>
     <div v-else-if="!loading && !failed && !closed" class="zc-compose zc-readonly"><i class="ti ti-lock"></i><span>{{ t('You can only read here') }}</span></div>

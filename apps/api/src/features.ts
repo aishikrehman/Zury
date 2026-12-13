@@ -6,6 +6,7 @@ export const SWITCHES: Record<string, [string, string, boolean, boolean]> = {
   levelChat: ['Series and edition chat', 'Rooms for series and editions, on the chat page, for people in their events.', true, true],
   liveChat: ['Live chat', 'On: new messages arrive by themselves, with a dot on the chat icon. Off: a refresh button brings new ones.', true, true],
   directMessages: ['Direct messages', 'Anyone can write to anyone.', true, true],
+  chatPhotos: ['Photos in chat', 'People can send photos in chat. Each photo is removed after 7 days; at most 10 a day per person.', true, true],
   inbox: ['Chat page', 'The chat page (/inbox) and its icon in the header.', true, true],
   toasts: ['Pop-up alerts', 'New notifications and messages pop up at the corner of the page.', true, true],
   massMessages: ['Mass messages', 'Organizers can send a message to many people, or make a MassMessage list on the wiki.', false, true],

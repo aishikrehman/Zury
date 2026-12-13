@@ -6,7 +6,6 @@ import { computed } from 'vue';
 import { can, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import EvAvatar from '@/components/event/EvAvatar.vue';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, tn, fd, submitter } from './kit';
@@ -42,7 +41,7 @@ const pagesList = computed(() => Array.from({ length: d.value ? d.value.pages : 
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="users">
+<div class="z-admin-page">
     <div class="card">
       <div class="card-header flex-wrap gap-2">
         <form method="get" action="/admin/users" class="d-flex flex-wrap gap-2 w-100" @input="onInput" @change="onChange" @submit.stop="onFilterSubmit">
@@ -106,6 +105,6 @@ const pagesList = computed(() => Array.from({ length: d.value ? d.value.pages : 
         </ul>
       </div>
     </div>
-</AdminHeader>
+</div>
 </div>
 </template>

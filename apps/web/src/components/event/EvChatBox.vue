@@ -41,13 +41,14 @@ onBeforeUnmount(() => { if (chat.open === channel.value) chat.open = ''; });
     <strong class="z-chat2-title"><i :class="`ti ti-${room.icon}`"></i>{{ t(room.key === 'jury' ? room.label : 'Chat') }}</strong>
     <span class="z-chat2-tools">
       <RouterLink v-if="channel" class="z-chat2-icon" :to="chatPath(chat.rooms.find((x) => x.channel === channel) || { channel })" :title="t('Open in full chat')" :aria-label="t('Open in full chat')"><i class="ti ti-arrows-maximize"></i></RouterLink>
+      <button v-if="staff" type="button" :class="['z-chat2-lock', { 'is-on': room.key === 'jury' }]" :aria-pressed="room.key === 'jury'" :title="t(staff.label)" :aria-label="t(staff.label)" @click="pick(room.key === 'jury' ? 'event' : 'jury')"><i :class="`ti ti-${room.key === 'jury' ? 'lock' : 'lock-open'}`"></i><b v-if="other && unreadOf(other.channel)" class="z-chat2-dot">{{ text.digits(unreadOf(other.channel)) }}</b></button>
       <slot name="tools"></slot>
     </span>
   </div>
+  <div v-if="compact && staff && shell.user" class="z-chat2-roombar" role="tablist">
+    <button v-for="r in rooms" :key="r.key" type="button" role="tab" :class="['z-chat2-pill', { 'is-on': r.key === room.key }]" :aria-selected="r.key === room.key" @click="pick(r.key)"><i :class="`ti ti-${r.key === 'jury' ? 'lock' : 'messages'}`"></i><span>{{ t(r.key === 'jury' ? r.label : 'Event chat') }}</span><b v-if="r.key !== room.key && unreadOf(r.channel)" class="z-chat2-dot">{{ text.digits(unreadOf(r.channel)) }}</b></button>
+  </div>
   <ChatThread v-if="shell.user && channel" :key="channel" :channel="channel" :room="chat.rooms.find((x) => x.channel === channel)" :info="null" :info-open="false" bare>
-    <template #compose-start>
-      <button v-if="staff" type="button" :class="['z-chat2-lock', { 'is-on': room.key === 'jury' }]" :aria-pressed="room.key === 'jury'" :title="t(staff.label)" :aria-label="t(staff.label)" @click="pick(room.key === 'jury' ? 'event' : 'jury')"><i :class="`ti ti-${room.key === 'jury' ? 'lock' : 'lock-open'}`"></i><b v-if="other && unreadOf(other.channel)" class="z-chat2-dot">{{ text.digits(unreadOf(other.channel)) }}</b></button>
-    </template>
   </ChatThread>
   <section v-else-if="shell.user" class="zc-thread zc-none"><span class="spinner-border spinner-border-sm text-secondary"></span></section>
   <section v-else class="zc-thread zc-none">

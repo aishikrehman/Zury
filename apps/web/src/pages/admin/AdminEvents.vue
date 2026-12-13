@@ -1,13 +1,12 @@
 <!-- Administration: every event, searched and filtered, a page at a time, with hold and delete. Filters work in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed } from 'vue';
+import { computed, watchEffect } from 'vue';
 import { can } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
-import { t, fmt, fd, fdt, submitter } from './kit';
+import { t, fmt, fd, fdt, submitter, adminPending } from './kit';
 
 const { data: d, error, load, go, onClick } = useAdmin((route) => `/api/admin?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
 setTitle(`${t('All events')} — ${t('Administration')} — Zury`);
@@ -37,12 +36,13 @@ const onSubmit = submitter(async (_r, form) => {
 });
 const levels = computed<any[]>(() => (E.value.levels ? [...E.value.levels.series, ...E.value.levels.editions].sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))) : []));
 const pendingCount =computed(() => (d.value && d.value.approvals && d.value.approvals.total) || 0);
+watchEffect(() => { adminPending.value = pendingCount.value; });
 </script>
 
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="events" :pending-count="pendingCount">
+<div class="z-admin-page">
   <div id="events" class="card">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar-event me-2"></i>{{ t('All events') }} <span class="badge bg-blue-lt ms-1">{{ fmt(E.total) }}</span></h3></div>
     <div class="card-body border-bottom py-2">
@@ -103,6 +103,6 @@ const pendingCount =computed(() => (d.value && d.value.approvals && d.value.appr
       </table>
     </div>
   </div>
-</AdminHeader>
+</div>
 </div>
 </template>

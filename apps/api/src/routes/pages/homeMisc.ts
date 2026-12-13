@@ -149,7 +149,7 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
 
   const originOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.host}`;
   app.get('/robots.txt', async (req, reply) => {
-    return reply.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /user/settings', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /*/export/', `Sitemap: ${originOf(req)}/sitemap.xml`, ''].join('\n'));
+    return reply.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /user/settings', 'Disallow: /preferences/', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /*/export/', `Sitemap: ${originOf(req)}/sitemap.xml`, ''].join('\n'));
   });
   app.get('/sitemap.xml', async (req, reply) => {
     const origin = originOf(req);

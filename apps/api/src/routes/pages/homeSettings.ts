@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
-import { config, time, user as userService } from '@zury/core';
+import { config, time, user as userService, notification } from '@zury/core';
 import { i18n, display } from '@zury/shared';
 import { requireAuth } from '../../auth';
 import { dictionary, languageFor } from '../shell';
@@ -71,6 +71,7 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
       me: { username: u.username, avatarUrl: u.avatarUrl || null, homeWiki: u.homeWiki ? wikiLocal(u.homeWiki) : 'Wikimedia', preferredLanguage: u.preferredLanguage || '', timezone: myTz || '' },
       languageName: lang ? (code === 'en' ? lang.name : lang.localName || lang.name) : u.preferredLanguage || '',
       noMass: !!prefs.noMass,
+      mute: Array.isArray(prefs.mute) ? prefs.mute : [],
       timezones,
       ui,
       switches: Object.entries(display.SWITCHES).map(([key, o]) => ({ key, ...o })),
@@ -127,6 +128,20 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     p.noMass = (req.body || {}).noMass === 'on';
     await prisma.user.update({ where: { id: req.user!.id }, data: { uiPrefs: JSON.stringify(p) } });
     return { ok: true, success: say(p.noMass ? 'You will not get mass messages.' : 'You will get mass messages again.') };
+  });
+
+  app.post<{ Body: Loose }>('/account/notify-mute', { preHandler: requireAuth }, async (req) => {
+    const b = req.body || {};
+    const group = String(b.group || '');
+    if (!notification.MUTE_KEYS.includes(group)) return { ok: false };
+    const u = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { uiPrefs: true } });
+    let p: Loose = {};
+    try { p = JSON.parse((u && u.uiPrefs) || '{}') || {}; } catch { p = {}; }
+    const mute = new Set<string>((Array.isArray(p.mute) ? p.mute : []).flatMap((k: string) => notification.MUTE_GROUPS[k] || [k]));
+    if (b.off === true || b.off === 'on') mute.add(group); else mute.delete(group);
+    p.mute = [...mute];
+    await prisma.user.update({ where: { id: req.user!.id }, data: { uiPrefs: JSON.stringify(p) } });
+    return { ok: true, mute: p.mute };
   });
 
   app.post<{ Body: Loose }>('/user/settings/erase', { preHandler: requireAuth, config: { rateLimit: { max: 5, timeWindow: 60 * 60 * 1000 } } }, async (req) => {

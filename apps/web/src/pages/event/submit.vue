@@ -421,7 +421,7 @@ onMounted(async () => {
                   <option v-for="a in d.awards" :key="a.name" :value="a.name">{{ a.name }}</option>
                 </select>
               </label>
-            <label v-if="forOther" class="d-block mb-2" data-behalf-reason><span class="d-flex align-items-center gap-1 small fw-medium mb-1"><i class="ti ti-message-2" aria-hidden="true"></i>{{ t('Reason') }}<small :class="['ms-auto fw-normal', reasonNeeded ? 'text-danger' : 'text-secondary']">{{ reasonNeeded ? t('Required') : t('Recommended') }}</small></span><textarea v-model="reason" name="reason" class="form-control form-control-sm" rows="2" maxlength="500" :required="reasonNeeded" :placeholder="t('Why you are submitting this for them')"></textarea></label>
+            <label v-if="forOther" class="d-block mb-2" data-behalf-reason><span class="d-flex align-items-center gap-1 small fw-medium mb-1"><i class="ti ti-message-2" aria-hidden="true"></i>{{ t('Reason') }}<small v-if="reasonNeeded" class="ms-auto fw-normal text-danger">{{ t('Required') }}</small></span><textarea v-model="reason" name="reason" class="form-control form-control-sm" rows="2" maxlength="500" :required="reasonNeeded" :placeholder="t('Why you are submitting this for them')"></textarea></label>
             <button class="btn btn-success w-100" type="submit" :disabled="sending || (reasonNeeded && !reason.trim())"><i class="ti ti-send me-1"></i>{{ tn('Submit {n} entry', 'Submit {n} entries', okItems.length) }}</button>
           </form>
       </template>

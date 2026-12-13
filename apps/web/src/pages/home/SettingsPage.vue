@@ -2,7 +2,7 @@
      section a card of rows: what it is on the left, the control on the right. Each part saves in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { api, ApiError } from '@/lib/api';
 import { shell, text } from '@/lib/shell';
 import { display } from '@zury/shared';
@@ -32,7 +32,17 @@ async function load() {
 }
 load();
 
-const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['reviewing', 'coffee', 'Reviewing'], ['access', 'accessible', 'Accessibility'], ['device', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar'], ['my-data', 'shield-lock', 'My data']];
+const sections = [['account', 'user-circle', 'Account'], ['messages', 'mail', 'Messages'], ['notifications', 'bell', 'Notifications'], ['reviewing', 'coffee', 'Reviewing'], ['access', 'accessible', 'Accessibility'], ['device', 'device-mobile', 'App'], ['calendar', 'calendar-plus', 'Calendar'], ['my-data', 'shield-lock', 'My data']];
+const tabIds = sections.map((x) => x[0]);
+const fromHash = () => { const h = location.hash.slice(1); return tabIds.includes(h) ? h : tabIds[0]; };
+const tab = ref(fromHash());
+function pick(id: string) {
+  tab.value = id;
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#${id}`);
+}
+const onHash = () => { tab.value = fromHash(); };
+onMounted(() => window.addEventListener('hashchange', onHash));
+onBeforeUnmount(() => window.removeEventListener('hashchange', onHash));
 
 const eraseDlg = ref<HTMLDialogElement | null>(null);
 const eraseTyped = ref('');
@@ -164,6 +174,19 @@ async function saveMass(e: SubmitEvent) {
   S.value = { ...S.value!, noMass: body.noMass === 'on' };
 }
 
+const MUTE: [string, string, [string, string][]][] = [
+  ['My entries', 'file-check', [['entry.accepted', 'My entry was accepted'], ['entry.rejected', 'My entry was not accepted'], ['appeal.resolved', 'An answer to my appeal'], ['certificate.ready', 'My certificate is ready'], ['event.disqualified', 'I was removed from an event']]],
+  ['Reviewing', 'grid-scan', [['review.assigned', 'New entries given to me'], ['review.late', 'My entries waiting too long'], ['review.handover', 'An entry handed over to me'], ['review.split', 'Reviewers disagree'], ['review.stale', 'Entries waiting too long in my events'], ['appeal.created', 'An entry I reviewed was appealed'], ['entry.flagged', 'A juror reported a problem'], ['conflict.declared', 'A conflict of interest was declared']]],
+  ['Events and roles', 'calendar-event', [['event.announcement', 'Announcements'], ['event.invite', 'Invitations to events'], ['edition.invite', 'Invitations to editions'], ['role.given', 'A role given to me'], ['settings.update', 'Changes to event settings'], ['event.approval', 'Events waiting for approval'], ['event.awaiting', 'My event is waiting for approval']]],
+  ['Chat', 'message-circle', [['chat.message', 'Messages and mentions']]],
+];
+const GROUP_OF: Record<string, string> = { 'entry.accepted': 'entries', 'entry.rejected': 'entries', 'appeal.resolved': 'entries', 'certificate.ready': 'entries', 'event.disqualified': 'entries', 'chat.message': 'chat', 'event.announcement': 'events', 'event.invite': 'events', 'edition.invite': 'events', 'role.given': 'events', 'settings.update': 'events', 'event.approval': 'events', 'event.awaiting': 'events' };
+const muted = (k: string) => { const m = (S.value?.mute as string[]) || []; return m.includes(k) || m.includes(GROUP_OF[k] || 'review'); };
+async function muteSet(g: string, on: boolean) {
+  const r = await api<{ ok: boolean; mute?: string[] }>('/api/account/notify-mute', { method: 'POST', body: { group: g, off: !on } });
+  if (r.ok && r.mute) S.value = { ...S.value!, mute: r.mute };
+}
+
 function uiSet(key: string, cls: string, on: boolean) {
   document.documentElement.classList.toggle(cls, on);
   if (shell.ui) (shell.ui as Record<string, unknown>)[key] = on;
@@ -195,12 +218,12 @@ function findLangs(q: string) {
 </template>
 <template v-if="S" #nav>
         <nav class="z-prof-side-nav" :aria-label="t('Settings')">
-          <a v-for="([id, icon, label], i) in sections" :key="id" :href="`#${id}`" :class="i === 0 ? 'is-on' : ''" data-set-link><i :class="`ti ti-${icon}`"></i>{{ t(label) }}</a>
+          <a v-for="[id, icon, label] in sections" :key="id" :href="`#${id}`" :class="tab === id ? 'is-on' : ''" :aria-current="tab === id ? 'page' : undefined" @click.prevent="pick(id)"><i :class="`ti ti-${icon}`"></i>{{ t(label) }}</a>
         </nav>
 </template>
 <template v-if="S" #default>
-     <div class="z-set-grid">
-      <section class="z-set-card" id="account">
+     <div class="z-set-grid is-tabbed">
+      <section v-show="tab === 'account'" class="z-set-card" id="account">
         <div class="z-set-head"><i class="ti ti-user-circle"></i>{{ t('Account') }}</div>
         <form action="/user/settings/avatar" method="post" class="z-set-row" @submit.prevent="saveAvatar($event as SubmitEvent)">
           <div class="z-set-what"><label for="avatar-file"><i class="ti ti-photo"></i>{{ t('Profile picture') }}</label><small>{{ t('A file from Wikimedia Commons') }}</small></div>
@@ -233,7 +256,7 @@ function findLangs(q: string) {
         </form>
       </section>
 
-      <section class="z-set-card" id="messages">
+      <section v-show="tab === 'messages'" class="z-set-card" id="messages">
         <div class="z-set-head"><i class="ti ti-mail"></i>{{ t('Messages') }}</div>
         <form action="/account/mass-messages" method="post" @submit.prevent="saveMass($event as SubmitEvent)">
           <div class="z-set-row">
@@ -243,7 +266,18 @@ function findLangs(q: string) {
         </form>
       </section>
 
-      <section class="z-set-card" id="reviewing">
+      <section v-show="tab === 'notifications'" class="z-set-card" id="notifications">
+        <div class="z-set-head"><i class="ti ti-bell"></i>{{ t('Notifications') }}</div>
+        <template v-for="[head, icon, keys] in MUTE" :key="head">
+        <div class="z-set-sub"><i :class="`ti ti-${icon}`"></i>{{ t(head) }}</div>
+        <div v-for="[g, label] in keys" :key="g" class="z-set-row">
+          <div class="z-set-what"><label :for="`mute-${g}`">{{ t(label) }}</label></div>
+          <div class="z-set-ctl"><div class="form-check form-switch m-0"><input :id="`mute-${g}`" class="form-check-input" type="checkbox" role="switch" :checked="!muted(g)" @change="muteSet(g, ($event.target as HTMLInputElement).checked)"></div></div>
+        </div>
+        </template>
+      </section>
+
+      <section v-show="tab === 'reviewing'" class="z-set-card" id="reviewing">
         <div class="z-set-head"><i class="ti ti-grid-scan"></i>{{ t('Reviewing') }}</div>
         <div class="z-set-row">
           <div class="z-set-what"><span><i class="ti ti-coffee"></i>{{ t('Busy now') }}</span><small>{{ t('No new entries come to you in any event; the ones you have stay') }}</small></div>
@@ -251,7 +285,7 @@ function findLangs(q: string) {
         </div>
       </section>
 
-      <section class="z-set-card" id="access">
+      <section v-show="tab === 'access'" class="z-set-card" id="access">
         <div class="z-set-head"><i class="ti ti-accessible"></i>{{ t('Accessibility') }}</div>
         <div class="z-set-row">
           <div class="z-set-what"><label for="ui-reviewMode"><i class="ti ti-grid-scan"></i>{{ t('Review page') }}</label></div>
@@ -265,7 +299,7 @@ function findLangs(q: string) {
         </div>
       </section>
 
-      <section class="z-set-card" id="device" data-pwa>
+      <section v-show="tab === 'device'" class="z-set-card" id="device" data-pwa>
         <div class="z-set-head"><i class="ti ti-device-mobile"></i>{{ t('App') }}</div>
         <div class="z-set-row">
           <div class="z-set-what"><label><i class="ti ti-download"></i>{{ t('Install Zury') }}</label><small data-pwa-state>{{ pwa.installed ? t('Installed on this device') : pwa.canInstall ? t('Opens like an app, from the home screen.') : t('In the browser menu, choose Install app or Add to Home screen.') }}</small></div>
@@ -277,7 +311,7 @@ function findLangs(q: string) {
         </div>
       </section>
 
-      <section class="z-set-card" id="calendar">
+      <section v-show="tab === 'calendar'" class="z-set-card" id="calendar">
         <div class="z-set-head"><i class="ti ti-calendar-plus"></i>{{ t('Calendar') }}</div>
         <div class="z-set-row">
           <div class="z-set-what"><label for="cal-url"><i class="ti ti-calendar-event"></i>{{ t('My deadlines in my calendar') }}</label><small>{{ t('Keep this link to yourself: it shows your events.') }}</small></div>
@@ -287,7 +321,7 @@ function findLangs(q: string) {
         </div>
       </section>
 
-      <section class="z-set-card" id="my-data">
+      <section v-show="tab === 'my-data'" class="z-set-card" id="my-data">
         <div class="z-set-head"><i class="ti ti-shield-lock"></i>{{ t('My data') }}</div>
         <div class="z-set-row z-erase-row">
           <div class="z-set-what">

@@ -6,7 +6,6 @@ import { computed, ref } from 'vue';
 import PillSelect from '@/components/PillSelect.vue';
 import { can, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, fmt } from './kit';
@@ -63,7 +62,7 @@ const kindOf = (k: string) => KINDS.find((x) => x[0] === k) || KINDS[0];
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick">
-<AdminHeader tab="links">
+<div class="z-admin-page">
   <div class="card">
     <div class="card-header flex-wrap gap-2">
       <div class="input-icon flex-fill" style="min-width: 12rem"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input v-model="q" class="form-control" type="search" :placeholder="t('Address or name')" :aria-label="t('Address or name')" autocomplete="off"></div>
@@ -85,6 +84,6 @@ const kindOf = (k: string) => KINDS.find((x) => x[0] === k) || KINDS[0];
       <div v-if="!shown.length" class="text-secondary text-center py-4">{{ t('Nothing matches these filters') }}</div>
     </div>
   </div>
-</AdminHeader>
+</div>
 </div>
 </template>

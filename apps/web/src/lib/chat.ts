@@ -12,7 +12,34 @@ export interface Room {
   addr?: string;
   old?: boolean;
 }
-export interface Message { id: number; userId: number; body: string; createdAt: string; hidden?: boolean; user?: Person | null; pending?: boolean }
+export interface Quote { id: number; userId: number; username: string; body: string; hidden: boolean }
+export interface Reaction { e: string; users: number[] }
+export interface Card { id: number; title: string; event: string; words: number | null; status: string | null; href: string }
+export interface Message { id: number; userId: number; body: string; createdAt: string; hidden?: boolean; user?: Person | null; pending?: boolean; reply?: Quote | null; editedAt?: string | null; pinned?: boolean; photo?: { url: string | null; until: string | null } | null; reactions?: Reaction[]; cards?: Card[]; localPhoto?: string }
+export const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
+const FILE_RE = /\[\[(?:File|Image|চিত্র|ফাইল):([^\]|\n]{1,200}?)(?:\|[^\]\n]*)?\]\]/gi;
+export function commonsFiles(body: string): { name: string; src: string; href: string }[] {
+  return [...new Set([...body.matchAll(FILE_RE)].map((m) => m[1].trim().replace(/ /g, '_')))].slice(0, 3).map((name) => ({ name: name.replace(/_/g, ' '), src: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}?width=480`, href: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}` }));
+}
+export async function shrinkPhoto(file: File): Promise<string> {
+  const img = await createImageBitmap(file);
+  try {
+    let side = 1000;
+    for (let n = 0; n < 6; n++) {
+      const k = Math.min(1, side / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [0.82, 0.7, 0.55]) {
+        const data = c.toDataURL('image/webp', q);
+        const out = data.startsWith('data:image/webp') ? data : c.toDataURL('image/jpeg', q);
+        if (out.length * 0.75 < 400 * 1024) return out;
+      }
+      side = Math.round(side * 0.75);
+    }
+    throw new Error('too large');
+  } finally { img.close(); }
+}
 export interface Info { channel: string; kind: string; title: string; sub?: string; href?: string; avatarUrl?: string | null; members: (Person & { role?: string })[]; counts?: Record<string, number> }
 
 export const chat = reactive({
@@ -127,15 +154,3 @@ export function presenceLine(p: Presence | undefined): string {
 
 export const kindIcon = (kind: string): string => ({ event: 'calendar-event', jury: 'gavel', series: 'stack-2', edition: 'calendar', global: 'world', direct: 'user' } as Record<string, string>)[kind] || 'messages';
 
-export function pieces(body: string): { text: string; href?: string }[] {
-  const out: { text: string; href?: string }[] = [];
-  const re = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
-  let at = 0;
-  for (const m of body.matchAll(re)) {
-    if (m.index! > at) out.push({ text: body.slice(at, m.index) });
-    out.push({ text: m[0], href: m[0] });
-    at = m.index! + m[0].length;
-  }
-  if (at < body.length) out.push({ text: body.slice(at) });
-  return out;
-}

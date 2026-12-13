@@ -266,6 +266,10 @@ export default async function eventPartSubmit(app: FastifyInstance) {
       if (!found) return reply.code(404).send({ error: 'No Wikimedia user named “{name}” was found.', params: { name: asked } });
       person = found;
     }
+    // The event's own namespaces; the main namespace when none are set.
+    let nsList: number[] = [];
+    try { nsList = submissionRules.eligibleNamespaces(c.contest, c.settings, tc).filter((n: unknown) => Number.isInteger(n)); } catch { nsList = []; }
+    const ucns = (nsList.length ? nsList : [0]).join('|');
     const wikis: string[] = c.wikiScope ? [c.wikiScope.wiki] : (c.eventWikis.length ? c.eventWikis.map((w) => w.wiki) : [ev.primaryWiki]).slice(0, 5);
     const start = ev.startDate ? new Date(ev.startDate) : null;
     const end = ev.endDate ? new Date(Math.min(new Date(ev.endDate).getTime(), Date.now())) : new Date();
@@ -277,7 +281,7 @@ export default async function eventPartSubmit(app: FastifyInstance) {
       const touched = new Map<string, { first: string; bytes: number; edits: number }>();
       let cont: Loose = {};
       for (let round = 0; round < 4; round += 1) {
-        const d: Loose | null = await wikiApi.get(wiki, { action: 'query', list: 'usercontribs', ucuser: person.username, ucnamespace: '0', uclimit: '500', ucprop: 'title|timestamp|sizediff|flags', ucstart: end.toISOString(), ...(start && { ucend: start.toISOString() }), ...(takesImproved ? {} : { ucshow: 'new' }), ...cont }).catch(() => null);
+        const d: Loose | null = await wikiApi.get(wiki, { action: 'query', list: 'usercontribs', ucuser: person.username, ucnamespace: ucns, uclimit: '500', ucprop: 'title|timestamp|sizediff|flags', ucstart: end.toISOString(), ...(start && { ucend: start.toISOString() }), ...(takesImproved ? {} : { ucshow: 'new' }), ...cont }).catch(() => null);
         for (const x of (d && d.query && d.query.usercontribs) || []) {
           if (x.new === true || x.new === '') { created.add(x.title); touched.set(x.title, { first: x.timestamp, bytes: (touched.get(x.title) || { bytes: 0 }).bytes || 0, edits: 0 }); }
           const t = touched.get(x.title) || { first: x.timestamp, bytes: 0, edits: 0 };
@@ -288,7 +292,16 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         if (!d || !d.continue) break;
         cont = d.continue;
       }
+      // Redirects (made directly or left behind by a move) and pages since deleted are not articles to enter.
+      const gone = new Set<string>();
+      const names = [...touched.keys()];
+      for (let i = 0; i < names.length; i += 50) {
+        const info: Loose | null = await wikiApi.get(wiki, { action: 'query', prop: 'info', titles: names.slice(i, i + 50).join('|') }).catch(() => null);
+        const pages: Loose[] = (info && info.query && (Array.isArray(info.query.pages) ? info.query.pages : Object.values(info.query.pages || {}))) || [];
+        for (const p of pages) if (p.redirect === true || p.redirect === '' || p.missing === true || p.missing === '') gone.add(p.title);
+      }
       for (const [title, t] of touched) {
+        if (gone.has(title)) continue;
         const kind = created.has(title) ? 'new' : 'improved';
         if (kind === 'improved' && t.bytes < 200) continue;
         const h = have.get(wiki + '|' + title);

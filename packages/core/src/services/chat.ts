@@ -1,3 +1,7 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import crypto from 'crypto';
 import { prisma, Prisma } from '@zury/db';
 import type { Loose } from '../types';
 import * as notifications from './notification';
@@ -56,18 +60,89 @@ export function clean(input: unknown): string {
   return body;
 }
 
-type Row = { id: number; channel: string; userId: number; body: string; hiddenAt: Date | null; hiddenById: number | null; createdAt: Date };
+type Row = { id: number; channel: string; userId: number; body: string; replyToId?: number | null; editedAt?: Date | null; pinnedAt?: Date | null; pinnedById?: number | null; image?: string | null; imageUntil?: Date | null; hiddenAt: Date | null; hiddenById: number | null; createdAt: Date };
+export type Reaction = { e: string; users: number[] };
+export type Card = { id: number; title: string; event: string; words: number | null; status: string | null; href: string };
+export type Photo = { url: string | null; until: Date | null };
+export type Quote = { id: number; userId: number; username: string; body: string; hidden: boolean };
 type Person = { id: number; username: string; avatarUrl: string | null };
-export type Item = { id: number; userId: number; body: string; createdAt: Date; hidden: boolean; user: Person };
+export type Item = { id: number; userId: number; body: string; createdAt: Date; hidden: boolean; user: Person; reply?: Quote | null; editedAt?: Date | null; pinned?: boolean; photo?: Photo | null; reactions?: Reaction[]; cards?: Card[] };
+export const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
+export const EDIT_MINUTES = 15;
+export const PHOTO_DAYS = 7;
+export const PHOTO_DAILY = 10;
+const PHOTO_MAX = 450 * 1024;
+export function photoDir(): string {
+  const base = process.env.ZURY_FILES_DIR || (process.env.TOOL_DATA_DIR ? path.join(process.env.TOOL_DATA_DIR, 'files') : path.join(os.homedir(), '.zury-files'));
+  return path.join(base, 'chat-photos');
+}
+const photoUrl = (r: Row): string | null => (r.image && r.image.startsWith('tmp:') && r.imageUntil && r.imageUntil.getTime() > Date.now() ? `/api/chat/c/${encodeURIComponent(r.channel)}/photo/${r.id}` : null);
 
 async function people(ids: number[]): Promise<Map<number, Person>> {
   const list = [...new Set(ids)];
   const users = list.length ? await prisma.user.findMany({ where: { id: { in: list } }, select: { id: true, username: true, avatarUrl: true } }) : [];
   return new Map(users.map((u) => [u.id, u]));
 }
-export function item(r: Row, by: Map<number, Person>, showHidden = false): Item {
+async function quotes(rows: Row[]): Promise<Map<number, Row>> {
+  const ids = [...new Set(rows.map((r) => r.replyToId).filter((x): x is number => !!x))];
+  const got = ids.length ? ((await prisma.chatMessage.findMany({ where: { id: { in: ids } } })) as Row[]) : [];
+  return new Map(got.map((r) => [r.id, r]));
+}
+function quoteOf(r: Row, q: Map<number, Row>, by: Map<number, Person>): Quote | null {
+  if (!r.replyToId) return null;
+  const p = q.get(r.replyToId);
+  if (!p || p.channel !== r.channel) return { id: r.replyToId, userId: 0, username: '', body: '', hidden: true };
+  return { id: p.id, userId: p.userId, username: by.get(p.userId)?.username || '?', body: p.hiddenAt ? '' : p.body.slice(0, 200), hidden: !!p.hiddenAt };
+}
+type Extra = { reactions?: Map<number, Reaction[]>; cards?: Map<number, Card[]> };
+export function item(r: Row, by: Map<number, Person>, showHidden = false, q: Map<number, Row> = new Map(), x: Extra = {}): Item {
   const u = by.get(r.userId);
-  return { id: r.id, userId: r.userId, body: r.hiddenAt && !showHidden ? '' : r.body, createdAt: r.createdAt, hidden: !!r.hiddenAt, user: u ? { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null } : { id: r.userId, username: '?', avatarUrl: null } };
+  const gone = !!r.hiddenAt && !showHidden;
+  return { reply: quoteOf(r, q, by), editedAt: r.editedAt || null, pinned: !!r.pinnedAt && !r.hiddenAt, photo: r.image && !gone ? { url: photoUrl(r), until: r.imageUntil || null } : null, reactions: gone ? [] : x.reactions?.get(r.id) || [], cards: gone ? [] : x.cards?.get(r.id) || [], id: r.id, userId: r.userId, body: r.hiddenAt && !showHidden ? '' : r.body, createdAt: r.createdAt, hidden: !!r.hiddenAt, user: u ? { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null } : { id: r.userId, username: '?', avatarUrl: null } };
+}
+
+async function reactionsOf(ids: number[]): Promise<Map<number, Reaction[]>> {
+  const out = new Map<number, Reaction[]>();
+  if (!ids.length) return out;
+  const rows = await prisma.chatReaction.findMany({ where: { messageId: { in: ids } }, orderBy: { createdAt: 'asc' } });
+  for (const r of rows) {
+    const list = out.get(r.messageId) || [];
+    let e = list.find((x) => x.e === r.emoji);
+    if (!e) { e = { e: r.emoji, users: [] }; list.push(e); }
+    e.users.push(r.userId);
+    out.set(r.messageId, list);
+  }
+  return out;
+}
+const ENTRY_LINK = /\/submissions\/(\d{1,9})(?!\d)/g;
+async function cardsOf(rows: Row[]): Promise<Map<number, Card[]>> {
+  const want = new Map<number, number[]>();
+  for (const r of rows) {
+    if (r.hiddenAt) continue;
+    const ids = [...new Set([...r.body.matchAll(ENTRY_LINK)].map((m) => Number(m[1])))].slice(0, 2);
+    if (ids.length) want.set(r.id, ids);
+  }
+  const out = new Map<number, Card[]>();
+  const all = [...new Set([...want.values()].flat())];
+  if (!all.length) return out;
+  const subs = await prisma.submission.findMany({ where: { id: { in: all } }, select: { id: true, title: true, wordCount: true, status: true, contest: { select: { id: true, title: true, path: true, visibility: true, status: true, resultsPublishedAt: true, settings: true } } } });
+  const byId = new Map<number, Card>();
+  for (const s of subs as Loose[]) {
+    const c = s.contest;
+    if (!c || !['public', 'unlisted'].includes(c.visibility) || c.status === 'draft') continue;
+    const secret = ec.hiddenMode(c.settings) && !c.resultsPublishedAt;
+    byId.set(s.id, { id: s.id, title: s.title, event: c.title, words: s.wordCount ?? null, status: secret ? null : s.status, href: `${c.path || `/contest/${c.id}`}/submissions/${s.id}` });
+  }
+  for (const [mid, ids] of want) {
+    const cards = ids.map((i) => byId.get(i)).filter((x): x is Card => !!x);
+    if (cards.length) out.set(mid, cards);
+  }
+  return out;
+}
+async function build(rows: Row[], moderator = false): Promise<Item[]> {
+  const [q, reactions, cards] = await Promise.all([quotes(rows), reactionsOf(rows.map((r) => r.id)), cardsOf(rows)]);
+  const by = await people([...rows.map((r) => r.userId), ...[...q.values()].map((r) => r.userId)]);
+  return rows.map((r) => item(r, by, moderator, q, { reactions, cards }));
 }
 
 export async function list(channel: string, { before = null, after = null, take = 50, moderator = false }: { before?: number | null; after?: number | null; take?: number; moderator?: boolean } = {}): Promise<{ items: Item[]; more: boolean }> {
@@ -80,8 +155,7 @@ export async function list(channel: string, { before = null, after = null, take 
   const more = rows.length > take;
   const page = rows.slice(0, take);
   const ordered = after ? page : page.reverse();
-  const by = await people(ordered.map((r) => r.userId));
-  return { items: ordered.map((r) => item(r, by, moderator)), more };
+  return { items: await build(ordered, moderator), more };
 }
 
 export function mentionName(n: string): string {
@@ -127,8 +201,8 @@ export function chatHref(channel: string | null): string {
 }
 
 const told = new Map<string, number>();
-async function tell({ user, channel, body, contest, link: given }: { user: Loose; channel: string; body: string; contest: Loose | null; link: string }) {
-  const targets: number[] = [];
+async function tell({ user, channel, body, contest, link: given, to = 0 }: { user: Loose; channel: string; body: string; contest: Loose | null; link: string; to?: number }) {
+  const targets: number[] = to ? [to] : [];
   const dmp = parseChannel(channel);
   if (dmp && dmp.kind === 'direct') targets.push(dmp.users.find((id) => id !== user.id)!);
   const names = [...body.matchAll(/(?:^|[\s(])@([^\s@,:;!?<>&"']{2,85})/g)].map((m) => mentionName(m[1]).replace(/_/g, ' ')).filter((n) => n.length >= 2);
@@ -144,17 +218,20 @@ async function tell({ user, channel, body, contest, link: given }: { user: Loose
   await notifications.notify(fresh, { kind: 'chat.message', message: dmp && dmp.kind === 'direct' ? '{name}: {text}' : '{name} mentioned you in a chat: {text}', params: { name: user.username, text }, link: given || chatHref(channel), contestId: contest ? contest.id : null });
 }
 
-export async function post({ user, channel, body, contest = null, link = '' }: { user: Loose | null; channel: string | null; body: unknown; contest?: Loose | null; link?: string }): Promise<Item> {
+export async function post({ user, channel, body, contest = null, link = '', replyTo = null, photo = null }: { user: Loose | null; channel: string | null; body: unknown; contest?: Loose | null; link?: string; replyTo?: unknown; photo?: string | null }): Promise<Item> {
   if (!user || user.status === 'blocked') throw new ChatError('You cannot write here.');
-  const text = clean(body);
+  const text = photo && !String(body || '').trim() ? '' : clean(body);
   const ch = parseChannel(channel);
   if (!ch || !channel) throw new ChatError('Unknown chat.');
   if (contest && (await prisma.eventBlock.count({ where: { contestId: contest.id, userId: user.id, liftedAt: null } }))) throw new ChatError('You cannot write here.');
-  checkPace(user.id, text);
-  const msg = (await prisma.chatMessage.create({ data: { channel, userId: user.id, body: text } })) as Row;
-  const full = item(msg, await people([msg.userId]));
+  checkPace(user.id, text || `photo:${photo}`);
+  const rid = Number(replyTo) || 0;
+  const parent = rid > 0 ? ((await prisma.chatMessage.findUnique({ where: { id: rid } })) as Row | null) : null;
+  const answers = parent && parent.channel === channel && !parent.hiddenAt ? parent : null;
+  const msg = (await prisma.chatMessage.create({ data: { channel, userId: user.id, body: text, replyToId: answers ? answers.id : null, ...(photo ? { image: `tmp:${photo}`, imageUntil: new Date(Date.now() + PHOTO_DAYS * 864e5) } : {}) } })) as Row;
+  const [full] = await build([msg]);
   await live.publish({ type: 'message', channel, item: full as unknown as Record<string, unknown> });
-  await tell({ user, channel, body: text, contest, link }).catch(() => null);
+  await tell({ user, channel, body: text || '📷', contest, link, to: answers ? answers.userId : 0 }).catch(() => null);
   return full;
 }
 
@@ -162,7 +239,8 @@ export async function hide({ actor, id, channel, own }: { actor: Loose; id: numb
   const m = await prisma.chatMessage.findFirst({ where: { id, channel } });
   if (!m) return null;
   if (own && m.userId !== actor.id) throw new ChatError("You don't have permission to do that.");
-  await prisma.chatMessage.update({ where: { id }, data: { hiddenAt: new Date(), hiddenById: actor.id } });
+  await prisma.chatMessage.update({ where: { id }, data: { hiddenAt: new Date(), hiddenById: actor.id, ...(m.image && m.image.startsWith('tmp:') ? { image: 'gone', imageUntil: null, pinnedAt: null } : { pinnedAt: null }) } });
+  if (m.image && m.image.startsWith('tmp:')) fs.promises.unlink(path.join(photoDir(), m.image.slice(4))).catch(() => null);
   await live.publish({ type: 'hide', channel, id });
   return m;
 }
@@ -185,7 +263,10 @@ export async function readUpTo(channel: string, userId: number): Promise<number 
 export async function prune(directDays = DIRECT_DAYS): Promise<number> {
   let count = await pruneArchived();
   count += (await prisma.chatMessage.deleteMany({ where: { channel: { startsWith: 'd' }, createdAt: { lt: new Date(Date.now() - directDays * 86400000) } } })).count;
-  if (count) await prisma.$executeRawUnsafe('DELETE r FROM ChatRead r LEFT JOIN ChatMessage m ON m.channel = r.channel WHERE m.id IS NULL');
+  if (count) {
+    await prisma.$executeRawUnsafe('DELETE r FROM ChatRead r LEFT JOIN ChatMessage m ON m.channel = r.channel WHERE m.id IS NULL');
+    await prisma.$executeRawUnsafe('DELETE x FROM ChatReaction x LEFT JOIN ChatMessage m ON m.id = x.messageId WHERE m.id IS NULL');
+  }
   return count;
 }
 
@@ -284,9 +365,9 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
 }
 export const denied = (a: AccessResult): a is { status: 403 | 404 } => 'status' in a;
 
-export async function send(user: Loose, a: Access, body: unknown): Promise<Item> {
+export async function send(user: Loose, a: Access, body: unknown, replyTo: unknown = null, photo: string | null = null): Promise<Item> {
   if (a.kind === 'direct' && !a.write) return post({ user, channel: null, body });
-  return post({ user, channel: a.channel, body, contest: a.contest, link: a.link });
+  return post({ user, channel: a.channel, body, contest: a.contest, link: a.link, replyTo, photo });
 }
 
 export interface Room {
@@ -519,6 +600,7 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
         write('message', { channel: ev.channel, item: it }, Number(it.id));
         if (it.userId !== me) unreadCache.delete(me);
       } else if (ev.type === 'hide') write('hide', { channel: ev.channel, id: ev.id });
+      else if (ev.type === 'change') write(ev.kind, { channel: ev.channel, ...ev.data });
     }).catch(() => undefined);
   };
   const stop = live.listen(onEvent);
@@ -527,8 +609,8 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
     const chans = [...allowed, ...dms.map((d) => d.channel).filter((c) => { const p = parseChannel(c); return p && p.kind === 'direct' && p.users.includes(me); })];
     if (chans.length) {
       const rows = (await prisma.chatMessage.findMany({ where: { channel: { in: chans }, id: { gt: since }, hiddenAt: null }, orderBy: { id: 'asc' }, take: 100 })) as Row[];
-      const by = await people(rows.map((r) => r.userId));
-      for (const r of rows) if (open) write('message', { channel: r.channel, item: item(r, by) }, r.id);
+      const items = await build(rows);
+      items.forEach((it, i) => { if (open) write('message', { channel: rows[i].channel, item: it }, rows[i].id); });
     }
   }
   return () => {
@@ -540,3 +622,109 @@ export async function openStream(subject: Subject, F: Features, write: StreamWri
   };
 }
 export const openStreamCount = (userId?: number) => (userId ? openStreams.get(userId) || 0 : [...openStreams.values()].reduce((a, b) => a + b, 0));
+
+async function own(a: Access, id: number): Promise<Row> {
+  const m = (await prisma.chatMessage.findFirst({ where: { id, channel: a.channel, hiddenAt: null } })) as Row | null;
+  if (!m) throw new ChatError('That message is gone.');
+  return m;
+}
+
+export async function react(user: Loose, a: Access, id: number, emoji: unknown): Promise<Reaction[]> {
+  const e = String(emoji || '');
+  if (!EMOJIS.includes(e)) throw new ChatError('Could not do that.');
+  await own(a, id);
+  const key = { messageId_userId_emoji: { messageId: id, userId: user.id, emoji: e } };
+  if (await prisma.chatReaction.findUnique({ where: key })) await prisma.chatReaction.delete({ where: key });
+  else {
+    if ((await prisma.chatReaction.count({ where: { messageId: id, userId: user.id } })) >= 3) throw new ChatError('At most three reactions on one message.');
+    await prisma.chatReaction.create({ data: { messageId: id, userId: user.id, emoji: e } });
+  }
+  const reactions = (await reactionsOf([id])).get(id) || [];
+  await live.publish({ type: 'change', channel: a.channel, kind: 'react', data: { id, reactions } });
+  return reactions;
+}
+
+export async function edit(user: Loose, a: Access, id: number, body: unknown): Promise<Item> {
+  const m = await own(a, id);
+  if (m.userId !== user.id) throw new ChatError("You don't have permission to do that.");
+  if (Date.now() - m.createdAt.getTime() > EDIT_MINUTES * 60000) throw new ChatError('A message can be edited only in its first 15 minutes.');
+  const text = m.image && !String(body || '').trim() ? '' : clean(body);
+  const row = (await prisma.chatMessage.update({ where: { id }, data: { body: text, editedAt: new Date() } })) as Row;
+  const [it] = await build([row]);
+  await live.publish({ type: 'change', channel: a.channel, kind: 'edit', data: { item: it } });
+  return it;
+}
+
+export async function pin(user: Loose, a: Access, id: number, on: boolean): Promise<void> {
+  if (!a.moderate && a.kind !== 'direct') throw new ChatError("You don't have permission to do that.");
+  await own(a, id);
+  if (on && (await prisma.chatMessage.count({ where: { channel: a.channel, pinnedAt: { not: null }, hiddenAt: null } })) >= 3) throw new ChatError('At most three pinned messages. Unpin one first.');
+  await prisma.chatMessage.update({ where: { id }, data: on ? { pinnedAt: new Date(), pinnedById: user.id } : { pinnedAt: null, pinnedById: null } });
+  await live.publish({ type: 'change', channel: a.channel, kind: 'pin', data: { id, on } });
+}
+
+export async function pinned(channel: string): Promise<Item[]> {
+  const rows = (await prisma.chatMessage.findMany({ where: { channel, pinnedAt: { not: null }, hiddenAt: null }, orderBy: { pinnedAt: 'desc' }, take: 3 })) as Row[];
+  return build(rows);
+}
+
+export async function search(channel: string, q: unknown): Promise<Item[]> {
+  const term = String(q || '').trim().slice(0, 100);
+  if (term.length < 2) return [];
+  const rows = (await prisma.chatMessage.findMany({ where: { channel, hiddenAt: null, body: { contains: term } }, orderBy: { id: 'desc' }, take: 30 })) as Row[];
+  return build(rows);
+}
+
+const typed = new Map<string, number>();
+export async function typing(user: Loose, a: Access): Promise<void> {
+  const k = `${user.id}:${a.channel}`;
+  if (Date.now() - (typed.get(k) || 0) < 2500) return;
+  typed.set(k, Date.now());
+  if (typed.size > 5000) typed.clear();
+  await live.publish({ type: 'change', channel: a.channel, kind: 'typing', data: { userId: user.id, username: user.username } });
+}
+
+const MAGIC: [string, number[]][] = [['jpg', [0xff, 0xd8, 0xff]], ['png', [0x89, 0x50, 0x4e, 0x47]], ['webp', [0x52, 0x49, 0x46, 0x46]]];
+export async function sendPhoto(user: Loose, a: Access, data: unknown, body: unknown, replyTo: unknown = null): Promise<Item> {
+  const m = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
+  if (!m) throw new ChatError('Choose a photo (JPG, PNG or WebP).');
+  const buf = Buffer.from(m[1], 'base64');
+  if (buf.length > PHOTO_MAX) throw new ChatError('The photo is too large.');
+  const kind = MAGIC.find(([, sig]) => sig.every((b, i) => buf[i] === b));
+  if (!kind || (kind[0] === 'webp' && buf.toString('ascii', 8, 12) !== 'WEBP')) throw new ChatError('Choose a photo (JPG, PNG or WebP).');
+  const since = new Date(Date.now() - 864e5);
+  if ((await prisma.chatMessage.count({ where: { userId: user.id, createdAt: { gt: since }, image: { not: null } } })) >= PHOTO_DAILY) throw new ChatError('At most 10 photos a day.');
+  const dir = photoDir();
+  await fs.promises.mkdir(dir, { recursive: true });
+  const name = `${crypto.randomBytes(16).toString('hex')}.${kind[0]}`;
+  await fs.promises.writeFile(path.join(dir, name), buf, { mode: 0o600 });
+  try {
+    return await send(user, a, body, replyTo, name);
+  } catch (err) {
+    await fs.promises.unlink(path.join(dir, name)).catch(() => null);
+    throw err;
+  }
+}
+
+export async function photoFile(a: Access, id: number): Promise<{ file: string; type: string } | null> {
+  const m = (await prisma.chatMessage.findFirst({ where: { id, channel: a.channel, hiddenAt: null } })) as Row | null;
+  if (!m || !photoUrl(m)) return null;
+  const name = m.image!.slice(4);
+  if (!/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(name)) return null;
+  const ext = name.split('.')[1];
+  return { file: path.join(photoDir(), name), type: ext === 'jpg' ? 'image/jpeg' : `image/${ext}` };
+}
+
+export async function sweepPhotos(): Promise<number> {
+  const old = (await prisma.chatMessage.findMany({ where: { imageUntil: { lt: new Date() } }, select: { id: true, image: true }, take: 500 })) as { id: number; image: string | null }[];
+  for (const m of old) if (m.image && m.image.startsWith('tmp:')) await fs.promises.unlink(path.join(photoDir(), m.image.slice(4))).catch(() => null);
+  if (old.length) await prisma.chatMessage.updateMany({ where: { id: { in: old.map((m) => m.id) } }, data: { image: 'gone', imageUntil: null } });
+  const dir = photoDir();
+  const files = await fs.promises.readdir(dir).catch(() => [] as string[]);
+  const limit = Date.now() - (PHOTO_DAYS + 1) * 864e5;
+  for (const f of files) {
+    const st = await fs.promises.stat(path.join(dir, f)).catch(() => null);
+    if (st && st.mtimeMs < limit) await fs.promises.unlink(path.join(dir, f)).catch(() => null);
+  }
+  return old.length;
+}

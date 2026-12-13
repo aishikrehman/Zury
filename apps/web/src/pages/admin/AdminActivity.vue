@@ -5,7 +5,6 @@
 import { computed } from 'vue';
 import { setTitle } from '@/lib/title';
 import PillSelect from '@/components/PillSelect.vue';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, fmt } from './kit';
@@ -41,7 +40,7 @@ function onWho(e: Event) { const v = (e.target as HTMLInputElement).value.trim()
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick">
-<AdminHeader tab="activity">
+<div class="z-admin-page">
   <div class="card">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-history me-2"></i>{{ t('Activity') }} <span class="badge bg-blue-lt ms-1">{{ fmt(d.total) }}</span></h3></div>
     <div class="card-body border-bottom py-2 d-flex flex-wrap gap-2">
@@ -75,6 +74,6 @@ function onWho(e: Event) { const v = (e.target as HTMLInputElement).value.trim()
       </div>
     </div>
   </div>
-</AdminHeader>
+</div>
 </div>
 </template>

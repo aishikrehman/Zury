@@ -12,7 +12,7 @@ import { shell, text } from '@/lib/shell';
 import { pageLoading, pageFresh, pageFailed, arrived } from '@/lib/api';
 import { useRoute } from 'vue-router';
 
-const pageKey = (r: RouteLocationNormalizedLoaded): string => `${r.path === '/chat' || r.path.startsWith('/chat/') ? 'chat' : r.matched[0]?.path === '/:path(.*)*' ? 'event' : r.path}:${pageFresh.value}`;
+const pageKey = (r: RouteLocationNormalizedLoaded): string => `${r.path === '/chat' || r.path.startsWith('/chat/') ? 'chat' : r.matched[0]?.path === '/:path(.*)*' ? 'event' : r.matched[0]?.path === '/admin' ? 'admin' : r.path}:${pageFresh.value}`;
 
 const main = ref<HTMLElement | null>(null);
 const skel = ref(false);

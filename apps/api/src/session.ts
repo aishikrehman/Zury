@@ -56,9 +56,19 @@ function freshCookie(now = Date.now()): CookieData {
   return { originalMaxAge: MAX_AGE_MS, expires: new Date(now + MAX_AGE_MS).toISOString(), secure: env.production, httpOnly: true, path: '/', sameSite: 'lax' };
 }
 const expiry = (s: SessionData) => (s.cookie?.expires ? new Date(s.cookie.expires) : new Date(Date.now() + DAY_MS));
+// Signed-out visitors' display choices (theme, colours, language) live in a cookie of their own, not in the
+// database: a session row is made only for what a sign-in needs.
+const LIGHT = 'zury_ui';
+const LIGHT_KEYS = ['ui', 'lang'] as const;
 const content = (s: SessionData) => {
-  const { cookie: _cookie, ...rest } = s;
+  const { cookie: _cookie, ...rest } = s as Record<string, unknown>;
+  if (!rest.userId) for (const k of LIGHT_KEYS) delete rest[k];
   return JSON.stringify(rest);
+};
+const lightOf = (s: SessionData): string => {
+  const o: Record<string, unknown> = {};
+  for (const k of LIGHT_KEYS) if ((s as Record<string, unknown>)[k] != null) o[k] = (s as Record<string, unknown>)[k];
+  return Object.keys(o).length ? JSON.stringify(o) : '';
 };
 
 const TOKEN_KEY = crypto.createHash('sha256').update('zury-token:' + env.sessionSecret).digest();
@@ -120,6 +130,15 @@ async function sessions(app: FastifyInstance, opts: { prune?: boolean }) {
     const found = id ? await load(id) : null;
     const state: State = { id: found ? id : null, stored: found && !reseal.has(found) ? content(found) : null, destroyed: false, oldId: null };
     req.session = found ? { ...found, cookie: freshCookie() } : { cookie: freshCookie() };
+    if (!req.session.userId) {
+      const raw = req.cookies[LIGHT];
+      if (raw && raw.length < 1500) {
+        try {
+          const o = JSON.parse(raw);
+          if (o && typeof o === 'object') for (const k of LIGHT_KEYS) if (o[k] != null && (req.session as Record<string, unknown>)[k] == null) (req.session as Record<string, unknown>)[k] = o[k];
+        } catch {}
+      }
+    }
     (req as unknown as Record<symbol, State>)[STATE] = state;
     req.sessionControl = {
       get id() {
@@ -145,6 +164,10 @@ async function sessions(app: FastifyInstance, opts: { prune?: boolean }) {
       if (state.id) await prisma.session.deleteMany({ where: { sid: state.id } });
       reply.clearCookie(COOKIE, { path: '/' });
       return payload;
+    }
+    if (!req.session.userId) {
+      const light = lightOf(req.session);
+      if (light && light !== req.cookies[LIGHT]) reply.setCookie(LIGHT, light, { path: '/', httpOnly: true, sameSite: 'lax', secure: env.production, maxAge: 365 * 86400 });
     }
     const now = content(req.session);
     const changed = now !== (state.stored ?? content({ cookie: req.session.cookie }));

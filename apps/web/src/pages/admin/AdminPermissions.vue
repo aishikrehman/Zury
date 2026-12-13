@@ -5,7 +5,6 @@
 import { computed, ref } from 'vue';
 import PillSelect from '@/components/PillSelect.vue';
 import { setTitle } from '@/lib/title';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, submitter } from './kit';
@@ -37,7 +36,7 @@ function fold(label: string) { const n = new Set(closed.value); if (n.has(label)
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="permissions">
+<div class="z-admin-page">
     <div class="card">
       <div class="card-header flex-wrap gap-2 z-perm-tools">
         <div class="input-icon flex-fill" style="min-width: 12rem"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input v-model="q" class="form-control" type="search" :placeholder="t('Permission')" :aria-label="t('Permission')" autocomplete="off"></div>
@@ -79,6 +78,6 @@ function fold(label: string) { const n = new Set(closed.value); if (n.has(label)
         <div v-if="!groups.length" class="text-secondary text-center py-4">{{ t('Nothing matches these filters') }}</div>
       </div>
     </div>
-</AdminHeader>
+</div>
 </div>
 </template>

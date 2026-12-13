@@ -936,12 +936,31 @@ model ChatMessage {
   channel    String    @db.VarChar(64)
   userId     Int
   body       String    @db.VarChar(2000)
+  replyToId  Int?
+  editedAt   DateTime?
+  pinnedAt   DateTime?
+  pinnedById Int?
+  // A photo: "tmp:<file>" while kept, "gone" once removed.
+  image      String?   @db.VarChar(255)
+  imageUntil DateTime?
   hiddenAt   DateTime?
   hiddenById Int?
   createdAt  DateTime  @default(now())
 
   @@index([channel, id])
   @@index([userId, createdAt])
+  @@index([imageUntil])
+}
+
+// One person's reaction (an emoji) to a chat message.
+model ChatReaction {
+  messageId Int
+  userId    Int
+  emoji     String   @db.VarChar(16)
+  createdAt DateTime @default(now())
+
+  @@id([messageId, userId, emoji])
+  @@index([messageId])
 }
 
 // The last message each person has seen in a channel (for unread counts).

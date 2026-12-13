@@ -148,7 +148,7 @@ async function post(path: string, body: Record<string, unknown> = {}, { quiet = 
   }
 }
 
-const form = reactive({ decision: '', comment: '', notify: 'auto', marks: {} as Record<string, string>, score: '' as string | number, checks: {} as Record<number, string>, to: '', appeal: '', rev: '' });
+const form = reactive({ decision: '', comment: '', notify: 'bell', marks: {} as Record<string, string>, score: '' as string | number, checks: {} as Record<number, string>, to: '', appeal: '', rev: '' });
 const commentInvalid = ref(false);
 const rsnOpen = ref(false);
 const handoverShown = ref(false);
@@ -162,7 +162,7 @@ function resetForm() {
   form.decision = mine ? mine.decision || '' : '';
   form.comment = (mine && mine.comment) || '';
   rsnOpen.value = false;
-  form.notify = d && d.hiddenEvent ? 'none' : 'auto';
+  form.notify = d && d.hiddenEvent ? 'none' : 'bell';
   form.marks = mine ? { ...parse(mine.marks) } : {};
   form.score = mine && mine.points != null ? mine.points : '';
   form.checks = {};

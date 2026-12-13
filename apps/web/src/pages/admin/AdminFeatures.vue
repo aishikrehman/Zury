@@ -3,7 +3,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { setTitle } from '@/lib/title';
-import AdminHeader from './AdminHeader.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, submitter } from './kit';
@@ -17,7 +16,7 @@ const onSubmit = submitter(async (r) => { if (r.ok !== false) saved.value = true
 <template>
 <ErrorPage v-if="error" :status="error.status" :message="error.message" />
 <div v-else-if="d" @click="onClick" @submit="onSubmit">
-<AdminHeader tab="features">
+<div class="z-admin-page">
   <form method="post" action="/admin/features" class="card">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-toggle-right me-2"></i>{{ t('Features') }}</h3><span v-if="saved" class="ms-auto text-green small"><i class="ti ti-circle-check me-1"></i>{{ t('Saved.') }}</span></div>
     <div class="list-group list-group-flush">
@@ -32,6 +31,6 @@ const onSubmit = submitter(async (r) => { if (r.ok !== false) saved.value = true
     </div>
     <div class="card-footer text-end"><button class="btn btn-primary" type="submit">{{ t('Save') }}</button></div>
   </form>
-</AdminHeader>
+</div>
 </div>
 </template>

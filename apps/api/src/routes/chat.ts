@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ServerResponse } from 'http';
+import fs from 'fs';
 import { chat, presence, live } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { HttpError, forbidden } from '../auth';
@@ -32,12 +33,15 @@ export default async function chatRoutes(app: FastifyInstance) {
   const daily = setInterval(prune, 24 * 60 * 60 * 1000); daily.unref();
   const streams = new Set<() => void>();
   app.addHook('preClose', async () => { for (const end of [...streams]) end(); });
-  app.addHook('onClose', async () => { stopSweep(); clearTimeout(first); clearInterval(daily); await live.close(); });
+  const sweep = () => chat.sweepPhotos().then((n) => { if (n) app.log.info(`Chat: ${n} photos removed.`); }).catch((err) => app.log.error(err));
+  const hourly = setInterval(sweep, 60 * 60 * 1000); hourly.unref();
+  const firstSweep = setTimeout(sweep, 2 * 60 * 1000); firstSweep.unref();
+  app.addHook('onClose', async () => { stopSweep(); clearTimeout(first); clearInterval(daily); clearInterval(hourly); clearTimeout(firstSweep); await live.close(); });
 
   app.get('/chat/rooms', async (req) => {
     const F = await features.all();
     const u = req.user!;
-    return { rooms: await chat.rooms(u.id, F), me: { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null }, can: { directMessages: !!F.directMessages } };
+    return { rooms: await chat.rooms(u.id, F), me: { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null }, can: { directMessages: !!F.directMessages, photos: !!F.chatPhotos } };
   });
 
   app.get<{ Querystring: Loose }>('/chat/where', async (req, reply) => {
@@ -58,13 +62,14 @@ export default async function chatRoutes(app: FastifyInstance) {
     const take = Math.max(1, Math.min(100, Number(q.take) || 50));
     const page = await chat.list(a.channel, { before: positive(q.before), after: positive(q.after), take, moderator: a.moderate });
     if (a.kind !== 'direct') live.publish({ type: 'allow', userId: req.user!.id, channel: a.channel }).catch(() => undefined);
-    return { items: page.items, more: page.more, canWrite: a.write, canModerate: a.moderate, readUpTo: await chat.readUpTo(a.channel, req.user!.id) };
+    const firstPage = !positive(q.before) && !positive(q.after);
+    return { items: page.items, more: page.more, canWrite: a.write, canModerate: a.moderate, canPin: a.moderate || a.kind === 'direct', readUpTo: await chat.readUpTo(a.channel, req.user!.id), ...(firstPage ? { pinned: await chat.pinned(a.channel) } : {}) };
   });
 
   app.post('/chat/c/:channel/messages', async (req: Req) => {
     const a = await accessOf(req);
     try {
-      return { ok: true, item: await chat.send(req.user!, a, (req.body || {}).body) };
+      return { ok: true, item: await chat.send(req.user!, a, (req.body || {}).body, (req.body || {}).replyTo) };
     } catch (err) {
       if (!(err instanceof chat.ChatError)) throw err;
       return { ok: false, message: say(err.message) };
@@ -90,6 +95,56 @@ export default async function chatRoutes(app: FastifyInstance) {
       return { ok: false, message: say(err.message) };
     }
     return { ok: true };
+  });
+
+  const act = async (req: Req, fn: (a: chat.Access, id: number) => Promise<unknown>) => {
+    const a = await accessOf(req);
+    const id = positive(req.params.id);
+    if (!id) throw notFound();
+    if (!a.write) throw forbidden();
+    try { return { ok: true, result: await fn(a, id) }; } catch (err) {
+      if (!(err instanceof chat.ChatError)) throw err;
+      return { ok: false, message: say(err.message) };
+    }
+  };
+  app.post('/chat/c/:channel/messages/:id/react', async (req: Req) => act(req, (a, id) => chat.react(req.user!, a, id, (req.body || {}).emoji)));
+  app.post('/chat/c/:channel/messages/:id/edit', async (req: Req) => act(req, (a, id) => chat.edit(req.user!, a, id, (req.body || {}).body)));
+  app.post('/chat/c/:channel/messages/:id/pin', async (req: Req) => act(req, (a, id) => chat.pin(req.user!, a, id, !!(req.body || {}).on)));
+
+  app.get('/chat/c/:channel/search', async (req: Req) => {
+    const a = await accessOf(req);
+    return { items: await chat.search(a.channel, (req.query || {}).q) };
+  });
+
+  app.post('/chat/c/:channel/typing', async (req: Req) => {
+    const a = await accessOf(req);
+    if (a.write) await chat.typing(req.user!, a);
+    return { ok: true };
+  });
+
+  app.post('/chat/c/:channel/photo', { bodyLimit: 1024 * 1024, config: { rateLimit: { max: 20, timeWindow: 60 * 60 * 1000 } } }, async (req: Req) => {
+    const F = await features.all();
+    if (!F.chatPhotos) throw forbidden();
+    const a = await accessOf(req);
+    if (!a.write) throw forbidden();
+    const b = req.body || {};
+    try {
+      return { ok: true, item: await chat.sendPhoto(req.user!, a, b.data, b.body, b.replyTo) };
+    } catch (err) {
+      if (!(err instanceof chat.ChatError)) throw err;
+      return { ok: false, message: say(err.message) };
+    }
+  });
+
+  app.get('/chat/c/:channel/photo/:id', async (req: Req, reply: FastifyReply) => {
+    const a = await accessOf(req);
+    const id = positive(req.params.id);
+    const p = id ? await chat.photoFile(a, id) : null;
+    if (!p) throw notFound();
+    const st = await fs.promises.stat(p.file).catch(() => null);
+    if (!st) throw notFound();
+    reply.header('Cache-Control', 'private, max-age=86400').header('X-Content-Type-Options', 'nosniff').header('Content-Disposition', 'inline').type(p.type);
+    return reply.send(fs.createReadStream(p.file));
   });
 
   app.post('/chat/c/:channel/read', async (req: Req) => {
