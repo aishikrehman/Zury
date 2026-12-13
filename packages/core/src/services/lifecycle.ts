@@ -60,6 +60,9 @@ export function applyAction(contest: Loose, settings: Loose | null | undefined, 
     case 'archive':
       if (!['completed', 'cancelled'].includes(current)) throw new LifecycleError('Only completed or cancelled events can be archived.');
       return { status: 'archived', statusMode: 'manual' };
+    case 'unarchive':
+      if (current !== 'archived') throw new LifecycleError('This event is not archived.');
+      return { status: computeAutoStatus(contest, settings, now), statusMode: 'auto' };
     default:
       throw new LifecycleError('Unknown action.');
   }

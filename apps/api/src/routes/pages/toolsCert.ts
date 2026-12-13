@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
-import { audit, notification } from '@zury/core';
+import { audit, notification, wikiApi } from '@zury/core';
 import { HttpError, forbidden, requireAuth } from '../../auth';
 import { eventFor, signedIn, type PReq } from '../../lib/event-part/common';
 import { canRunEdition, canRunSeries } from '../../lib/series/levels';
@@ -78,9 +78,24 @@ function sendSvg(reply: FastifyReply, svg: string, filename: string, download: b
   if (download) reply.header('Content-Disposition', `attachment; filename="${filename}"`);
   return reply.send(svg);
 }
-function sendText(reply: FastifyReply, text: string) {
-  reply.headers({ 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
-  return reply.send(text);
+// A medal as it will look on the talk page: its wikitext parsed by the wiki it is posted to (the event's own wiki),
+// with {{subst:}} expanded as a save would. Empty when there is no wiki or the wiki cannot be reached.
+async function onWiki(wiki: string | null | undefined, text: string, username: string): Promise<string> {
+  if (!wiki || !text.trim()) return '';
+  const d: Loose = await wikiApi.get(wiki, { action: 'parse', text: text.slice(0, 6000), title: `User talk:${username || 'Example'}`, contentmodel: 'wikitext', prop: 'text', disablelimitreport: '1', disableeditsection: '1', pst: '1' }).catch(() => null);
+  return (d && d.parse && typeof d.parse.text === 'string' && d.parse.text) || '';
+}
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+function sendWikiPage(reply: FastifyReply, wiki: string | null | undefined, title: string, html: string, text: string) {
+  const base = wiki ? `https://${wikiApi.apiUrl(wiki).replace(/^https?:\/\//, '').split('/')[0]}/wiki/` : '';
+  reply.headers({
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': "default-src 'none'; img-src https://upload.wikimedia.org https://*.wikipedia.org https://*.wikimedia.org data:; style-src 'unsafe-inline'; base-uri https:; sandbox allow-popups allow-popups-to-escape-sandbox",
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  });
+  const body = `<h2 style="font-weight:500;border-bottom:1px solid #a2a9b1">${esc(title)}</h2>` + (html || `<pre style="white-space:pre-wrap">${esc(text)}</pre>`);
+  return reply.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base ? `<base href="${esc(base)}" target="_blank">` : ''}<title>${esc(title)}</title><style>body{font:15px/1.6 system-ui,sans-serif;margin:1.5rem auto;max-width:52rem;padding:0 1rem;color:#202122}table{max-width:100%}img{max-width:100%;height:auto}</style></head><body>${body}</body></html>`);
 }
 
 const int = (v: unknown, min: number, max: number, dflt: number) => {
@@ -180,7 +195,7 @@ export default async function (app: FastifyInstance) {
       const r = cert.sample(contest, req.user as Loose, tpl.audience);
       const id = cert.idFor(r.letter, contest.id || 1, req.user!.id);
       const vals = cert.values(r, { id, url: cert.verifyUrl(req, id), t });
-      if (tpl.type === 'medal') return sendText(reply, cert.renderWiki(tpl.body, vals));
+      if (tpl.type === 'medal') { const text = cert.renderWiki(tpl.body, vals); return sendWikiPage(reply, contest.primaryWiki, cert.renderTitle(tpl.name, vals) || tpl.name, await onWiki(contest.primaryWiki, text, (req.user as Loose).username), text); }
       return sendSvg(reply, await cert.render(tpl.body, vals, { keepUnknown: true }), `preview-${tpl.id}.svg`, req.query.download === '1');
     });
   }
@@ -304,7 +319,8 @@ export default async function (app: FastifyInstance) {
     if (type === 'medal') {
       let text = '';
       try { text = raw ? cert.renderWiki(cert.cleanWiki(raw), vals) : ''; } catch (e) { return reply.code(422).type('text/plain; charset=utf-8').send(t((e as Error).message)); }
-      return sendText(reply, text);
+      const wiki = contest.primaryWiki || user.homeWiki || null;
+      return { text, html: await onWiki(wiki, text, user.username), wiki, title: cert.renderTitle(String(b.name || ''), vals) };
     }
     let body: string | null;
     try { body = raw ? cert.sanitize(raw) : null; } catch (e) { return reply.code(422).type('text/plain; charset=utf-8').send(t((e as Error).message)); }

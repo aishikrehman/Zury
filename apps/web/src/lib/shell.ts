@@ -4,6 +4,7 @@ import { takeShell } from './boot';
 
 export interface Shell {
   lang: i18n.Language;
+  wikiOrder?: { wiki?: string; lang?: string }[];
   ui: display.Ui;
   uiClasses: string;
   features: Record<string, boolean | number>;
@@ -11,6 +12,7 @@ export interface Shell {
   csrfToken: string;
   user: { id: number; username: string; avatarUrl: string | null; homeWiki?: string | null; preferredLanguage: string | null } | null;
   onJury: boolean;
+  askSetup?: boolean;
   approvalsWaiting: number;
   unreadNotifications: number;
   unreadRooms: number;
@@ -29,8 +31,11 @@ export function zone(): string | null {
 
 export async function loadShell(): Promise<void> {
   const tz = zone();
+  // The first visit: the page came before the time zone was known, and the site's language may follow it.
+  const first = !!tz && !/(?:^|;\s*)zury_tz=/.test(document.cookie);
   if (tz && !document.cookie.includes(`zury_tz=${encodeURIComponent(tz)}`)) document.cookie = `zury_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
   let data = takeShell<Shell>() as Shell;
+  if (first) data = null as unknown as Shell;
   for (let tries = 0; !data; tries++) {
     try {
       const r = await fetch('/api/shell', { credentials: 'same-origin' });

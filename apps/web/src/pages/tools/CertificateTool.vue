@@ -135,10 +135,11 @@ function follow(e: MouseEvent): void {
             </div>
             <div data-ctool-when="medal" hidden>
               <textarea class="form-control font-monospace" name="body" rows="6" disabled data-ctool-wiki placeholder="{{subst:Barnstar|1={{NAME}}, {{ACCEPTED_ARTICLES}} … {{EVENT}}}}"></textarea>
+              <div class="form-hint"><i class="ti ti-send me-1"></i>{{ t('Save it, then post the medals from the event’s Recognition page once the certificates are published. Each goes to the person’s talk page from your account.') }}</div>
             </div>
             <div class="d-flex gap-2 align-items-center">
               <button class="btn btn-primary" :class="{ 'btn-loading': saving }" type="submit" data-ctool-save><i class="ti ti-device-floppy me-1"></i>{{ t('Save') }}</button>
-              <a class="btn btn-icon btn-ghost-secondary ms-auto" :href="cur.base" data-ctool-open :title="t('Recognition')" :aria-label="t('Recognition')"><i class="ti ti-arrow-right"></i></a>
+              <a class="btn btn-ghost-secondary ms-auto" :href="cur.base" data-ctool-open><i class="ti ti-award me-1"></i>{{ t('Recognition') }}<i class="ti ti-arrow-right ms-1"></i></a>
             </div>
           </div>
         </form>
@@ -149,6 +150,7 @@ function follow(e: MouseEvent): void {
           <div class="card-body p-2 z-ctool-drop" data-ctool-drop :data-drop-text="t('Drop the SVG here')">
             <img class="z-ctool-img" :alt="t('Preview')" data-ctool-img>
             <pre class="z-ctool-wiki" hidden data-ctool-text></pre>
+            <div class="z-ctool-wikihtml z-mass-preview" hidden data-ctool-html></div>
             <div class="alert alert-danger m-0" hidden data-ctool-err :data-need="t('Choose an SVG file.')" :data-broken="t('This SVG could not be read')" :data-big="t('The file is too large (at most 3 MB).')"></div>
           </div>
         </div>

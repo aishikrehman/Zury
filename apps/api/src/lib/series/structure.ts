@@ -35,6 +35,12 @@ export async function archive({ actorId, level }: { actorId: number; level: Leve
 }
 
 export async function unarchive({ actorId, level }: { actorId: number; level: Level }) {
+  // The events archived with this level come back too, finished as they were.
+  const back = await prisma.contest.findMany({ where: { ...below(level), status: 'archived' }, select: { id: true } });
+  for (const c of back) {
+    await prisma.contest.update({ where: { id: c.id }, data: { status: 'completed', statusMode: 'auto' } });
+    await rec({ actorId, contestId: c.id, action: 'contest.statusChanged', entityType: 'Contest', entityId: c.id, details: { from: 'archived', to: 'completed', by: 'taken out of the archive with its parent' } });
+  }
   if (level.editionId) await prisma.edition.update({ where: { id: level.editionId }, data: { status: 'completed' } });
   else {
     await prisma.eventSeries.update({ where: { id: level.seriesId! }, data: { status: 'active' } });

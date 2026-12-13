@@ -163,8 +163,8 @@ async function savePrefs(e: SubmitEvent) {
   langOpen.value = false;
   const r = await api('/api/user/settings', { method: 'POST', body });
   if (!r.ok) { sayReply(r); return; }
-  if (String(body.preferredLanguage || '') !== before) { location.reload(); return; }
-  S.value = { ...S.value!, me: { ...S.value!.me, timezone: String(body.timezone || '') } };
+  if (String(body.preferredLanguage || '') !== before || (r.lang && shell.lang && r.lang !== shell.lang.code)) { location.reload(); return; }
+  S.value = { ...S.value!, me: { ...S.value!.me, timezone: String(body.timezone || ''), ownHomeWiki: String(body.homeWiki || '').trim().toLowerCase() } };
   saved.value = true;
 }
 
@@ -248,6 +248,10 @@ function findLangs(q: string) {
           <div class="z-set-row">
             <div class="z-set-what"><label for="timezone"><i class="ti ti-clock"></i>{{ t('Timezone') }}</label><small>{{ t('Dates and deadlines are shown in it') }}</small></div>
             <div class="z-set-ctl"><select id="timezone" name="timezone" class="form-select" @change="saved = false"><option value="">{{ t('Not set') }}</option><option v-for="o in S.timezones" :key="o.value" :value="o.value" :selected="S.me.timezone === o.value">{{ o.label }}</option></select></div>
+          </div>
+          <div class="z-set-row">
+            <div class="z-set-what"><label for="homeWiki"><i class="ti ti-home"></i>{{ t('Home wiki') }}</label><small>{{ t('Empty: your Wikimedia home wiki ({wiki})', { wiki: S.me.homeWiki }) }}</small></div>
+            <div class="z-set-ctl"><input id="homeWiki" name="homeWiki" class="form-control" maxlength="40" autocomplete="off" spellcheck="false" :value="S.me.ownHomeWiki" :placeholder="S.me.centralHomeWiki || 'enwiki'" @input="saved = false"></div>
           </div>
           <div class="z-set-foot">
             <span v-if="saved" class="text-green small"><i class="ti ti-circle-check me-1"></i>{{ t('Preferences saved.') }}</span>

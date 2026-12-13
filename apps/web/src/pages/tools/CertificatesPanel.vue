@@ -167,10 +167,11 @@ function follow(e: MouseEvent): void {
           </div>
           <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
             <RecogEdit :x="null" type="medal" :api="api" :q="q" @saved="load" />
-            <form v-if="S && S.publishedAt" method="post" :action="`${d.sc.base}/medals`" class="ms-auto" data-no-busy :data-confirm="t('Post the medals on talk pages with your account?')" @submit.prevent="act($event, 'medals')">
-              <button class="btn btn-warning" :class="{ 'btn-loading': busy === 'medals' }" type="submit" :disabled="!(S.canPost && S.given.all > S.medals) || !!busy" :title="S.canPost ? '' : t('Log in with your Wikimedia account to send messages.')"><i class="ti ti-send me-1"></i>{{ t('Post medals') }} <span class="badge bg-white text-warning ms-1">{{ num(S.medals) }}/{{ num(S.given.all) }}</span></button>
+            <form v-if="S" method="post" :action="`${d.sc.base}/medals`" class="ms-auto" data-no-busy :data-confirm="t('Post the medals on talk pages with your account?')" @submit.prevent="act($event, 'medals')">
+              <button class="btn btn-warning" :class="{ 'btn-loading': busy === 'medals' }" type="submit" :disabled="!S.publishedAt || !medals.length || !(S.canPost && S.given.all > S.medals) || !!busy" :title="!S.publishedAt ? t('Publish the certificates first.') : S.canPost ? '' : t('Log in with your Wikimedia account to send messages.')"><i class="ti ti-send me-1"></i>{{ t('Post medals') }} <span class="badge bg-white text-warning ms-1">{{ num(S.medals) }}/{{ num(S.given.all) }}</span></button>
             </form>
           </div>
+          <div v-if="S && !S.publishedAt && medals.length" class="card-body border-top small text-secondary"><i class="ti ti-info-circle me-1"></i>{{ t('Publish the certificates first.') }}</div>
           <div v-if="S && S.medalFails.length" class="card-body border-top small"><div class="text-danger mb-1"><i class="ti ti-alert-triangle me-1"></i>{{ t('Not sent') }}</div><div v-for="f in S.medalFails" :key="f.username" class="text-truncate"><span class="fw-medium">{{ f.username }}</span> <span class="text-secondary">— {{ f.error }}</span></div></div>
         </div>
       </div>

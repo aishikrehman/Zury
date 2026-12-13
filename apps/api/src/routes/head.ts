@@ -248,8 +248,9 @@ function controlsModel(c: EventContext, o: HeadOptions, wikiLocal: (db: string) 
     if (['published', 'upcoming'].includes(s)) main.push(act('unpublish', 'arrow-back-up', 'Back to draft', ''));
     if (running) main.push(act('pause', 'player-pause', 'Pause', ''));
     if (s === 'paused') main.push(act('resume', 'player-play', 'Resume', 'primary'));
-    if (['completed', 'cancelled'].includes(s)) main.push(act('archive', 'archive', 'Archive (results final)', 'warning', 'Archive this event? Results become final, editing stops and chats are deleted.'));
+    if (['completed', 'cancelled'].includes(s)) main.push(act('archive', 'archive', 'Archive (results final)', 'warning', 'Archive this event? Results become final and editing stops.'));
     if (s === 'cancelled') main.push(act('reopen', 'refresh', 'Reopen', ''));
+    if (s === 'archived') main.push(act('unarchive', 'archive-off', 'Take out of the archive', '', 'Take this event out of the archive? Editing opens again.'));
     if (!['cancelled', 'archived', 'draft'].includes(s)) main.push(act('cancel', 'ban', 'Cancel the event', 'ghost-danger', 'Cancel this event?'));
   }
   const canResults = byHand && can('publishResults') && typeDef.entries !== false && s !== 'archived' && s !== 'draft';

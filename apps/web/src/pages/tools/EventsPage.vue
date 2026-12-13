@@ -137,15 +137,24 @@ function groupsOf(list: any[]): any[] {
     const desc = (g.ed && g.ed.description) || g.sr.shortDescription || '';
     const ec = (d.value && d.value.entryCounts) || {};
     const sum = g.items.reduce((m, c) => { const n = ec[c.id] || {}; m.e += n.entries || 0; m.a += n.accepted || 0; return m; }, { e: 0, a: 0 });
-    const code = shell.lang ? shell.lang.code : 'en';
-    const localEv = g.items.find((c) => c.primaryWiki === code + 'wiki');
+    const localEv = localOf(g.items);
     const card = { ...g.items[0], description: desc, title: localEv ? localEv.title : g.sr.title + (eds.length === 1 ? ' ' + (text.value.digits(eds[0].replace(g.sr.title, '').trim()) || '') : ''), path: href, logoUrl: g.sr.logoUrl || (g.ed && g.ed.logoUrl) || null, status: st, startDate: st0, endDate: en0, wikis: [], visibility: 'public', _count: null };
     out.push({
       key: 'g' + href, card, sub: nWikis > 1 ? t('Multi-community campaign') : t('Series event'), stats: sum, communityCount: nWikis, langs: [...new Set(g.items.map((c) => c.primaryWiki))],
-      localLink: localEv && nWikis > 1 ? { href: localEv.path || `/contest/${localEv.id}`, name: (shell.lang && shell.lang.native) || wikiName(localEv.primaryWiki) } : null,
+      localLink: localEv && nWikis > 1 ? { href: localEv.path || `/contest/${localEv.id}`, name: wikiName(localEv.primaryWiki) } : null,
     });
   }
   return out;
+}
+// The community's event a joint card opens: the home wiki in settings, the person's language, the CentralAuth
+// home wiki, where they are (the order comes with the shell); none of them: the campaign's own page.
+const wikiLang = (db: string) => String(db || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-');
+function localOf<T extends { primaryWiki: string }>(items: T[]): T | undefined {
+  for (const p of shell.wikiOrder || []) {
+    const hit = p.wiki ? items.find((c) => c.primaryWiki === p.wiki) : p.lang ? items.find((c) => c.primaryWiki === p.lang!.replace(/-/g, '_') + 'wiki') || items.find((c) => wikiLang(c.primaryWiki) === p.lang) : undefined;
+    if (hit) return hit;
+  }
+  return undefined;
 }
 const pageList = computed(() => Array.from({ length: R.value.pages }, (_, i) => i + 1));
 </script>

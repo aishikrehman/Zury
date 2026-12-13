@@ -2,11 +2,12 @@
      nothing to show yet, grey shapes stand in for it (no white page); if they did not come, a small card offers
      to try again. With no connection a small mark says so (pages seen before still open: public/sw.js). -->
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import TopBar from '@/components/TopBar.vue';
 import SiteFooter from '@/components/SiteFooter.vue';
 import ToastNote from '@/components/ToastNote.vue';
 import ChatDock from '@/components/chat/ChatDock.vue';
+const SetupAsk = defineAsyncComponent(() => import('@/components/SetupAsk.vue'));
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { shell, text } from '@/lib/shell';
 import { pageLoading, pageFresh, pageFailed, arrived } from '@/lib/api';
@@ -79,5 +80,6 @@ onBeforeUnmount(() => { window.removeEventListener('online', onNet); window.remo
     <div v-if="offline" class="z-offline-mark" role="status"><i class="ti ti-wifi-off"></i>{{ text.t('Offline') }}</div>
     <SiteFooter />
     <ChatDock />
+    <SetupAsk v-if="shell.user && shell.askSetup" />
   </template>
 </template>

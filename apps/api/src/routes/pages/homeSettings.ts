@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
-import { config, time, user as userService, notification } from '@zury/core';
+import { config, time, user as userService, notification, wikiApi } from '@zury/core';
 import { i18n, display } from '@zury/shared';
 import { requireAuth } from '../../auth';
-import { dictionary, languageFor } from '../shell';
+import { dictionary, languageFor, chosenHomeWiki } from '../shell';
+import { catalog as wikiCatalog } from '../../lib/event-org/events';
 import { wikiLocalFor } from '../../eventLook';
 import { feed, feedPath, check } from '../../lib/home/ics';
 import { erasePersonalData } from '../../lib/home/erase';
@@ -68,7 +69,7 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     const lang = u.preferredLanguage ? await prisma.language.findUnique({ where: { code: u.preferredLanguage } }) : null;
     const origin = `${req.protocol}://${req.headers.host}`;
     return {
-      me: { username: u.username, avatarUrl: u.avatarUrl || null, homeWiki: u.homeWiki ? wikiLocal(u.homeWiki) : 'Wikimedia', preferredLanguage: u.preferredLanguage || '', timezone: myTz || '' },
+      me: { username: u.username, avatarUrl: u.avatarUrl || null, homeWiki: u.homeWiki ? wikiLocal(u.homeWiki) : 'Wikimedia', preferredLanguage: u.preferredLanguage || '', timezone: myTz || '', ownHomeWiki: chosenHomeWiki(u) || '', centralHomeWiki: u.homeWiki || '' },
       languageName: lang ? (code === 'en' ? lang.name : lang.localName || lang.name) : u.preferredLanguage || '',
       noMass: !!prefs.noMass,
       mute: Array.isArray(prefs.mute) ? prefs.mute : [],
@@ -79,9 +80,27 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get<{ Querystring: { q?: string } }>('/home/languages', async (req) => {
+  // Every language and every open wiki, for the pickers that filter as one types (small lists, kept by the browser).
+  app.get('/home/languages/all', async (req, reply) => {
+    reply.header('Cache-Control', 'private, max-age=3600');
+    const rows = await prisma.language.findMany({ select: { code: true, name: true, localName: true }, orderBy: { code: 'asc' } });
+    return rows.map((l) => ({ code: l.code, name: l.name, local: l.localName || l.name }));
+  });
+  app.get('/home/wikis', async (req, reply) => {
+    reply.header('Cache-Control', 'private, max-age=3600');
+    const rows = await prisma.wikiSite.findMany({ where: { private: false, closed: false }, select: { dbname: true, name: true, localName: true }, orderBy: { dbname: 'asc' } });
+    return rows.map((w) => ({ db: w.dbname, name: w.name, local: w.localName }));
+  });
+
+  app.get<{ Querystring: { q?: string; prefer?: string } }>('/home/languages', async (req) => {
     const term = String(req.query.q || '').trim();
     const lower = term.toLowerCase();
+    // Nothing typed yet: the languages asked for first (prefer=bn,en,…), in that order.
+    const prefer = term ? [] : String(req.query.prefer || '').split(',').map((c) => c.trim().toLowerCase()).filter((c) => /^[a-z][a-z0-9-]{1,19}$/.test(c)).slice(0, 20);
+    if (prefer.length) {
+      const got = await prisma.language.findMany({ where: { code: { in: prefer } } });
+      return prefer.map((c) => got.find((l) => l.code === c)).filter(Boolean).map((l) => ({ value: l!.code, text: l!.localName && l!.localName !== l!.name ? `${l!.name} · ${l!.localName}` : l!.name, local: l!.localName || l!.name, code: l!.code }));
+    }
     const rows = await prisma.language.findMany({
       where: term ? { OR: [{ code: { startsWith: lower } }, { name: { contains: term } }, { localName: { contains: term } }] } : {},
       orderBy: { code: 'asc' },
@@ -101,8 +120,62 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     const known = body.preferredLanguage ? !!(await prisma.language.findUnique({ where: { code: String(body.preferredLanguage).trim() } })) : true;
     const { errors, values } = userService.validatePreferences({ preferredLanguage: body.preferredLanguage, timezone: body.timezone }, () => known);
     if (Object.keys(errors).length) return { ok: false, danger: say(Object.values(errors)[0]) };
+    // The home wiki chosen here (kept with the display choices); empty: CentralAuth's is used.
+    const wantWiki = String(body.homeWiki ?? '').trim().toLowerCase();
+    const cat = await wikiCatalog();
+    if (wantWiki && (!/^[a-z0-9_]{2,40}$/.test(wantWiki) || !cat.known(wantWiki))) return { ok: false, danger: say('This wiki does not exist.') };
+    const me = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { uiPrefs: true } });
+    let prefs: Loose = {};
+    try { prefs = JSON.parse((me && me.uiPrefs) || '{}') || {}; } catch { prefs = {}; }
+    if (wantWiki) prefs.homeWiki = wantWiki; else delete prefs.homeWiki;
     await userService.updatePreferences(req.user!.id, values);
-    return { ok: true, saved: true };
+    const fresh = await prisma.user.update({ where: { id: req.user!.id }, data: { uiPrefs: JSON.stringify(prefs) } });
+    req.user = { ...(req.user as Loose), ...fresh } as never;
+    return { ok: true, saved: true, lang: languageFor(req) };
+  });
+
+  // Wikis to offer as the home wiki: where the person edits most (CentralAuth's attached accounts), busiest first.
+  app.get('/user/setup/wikis', { preHandler: requireAuth }, async (req) => {
+    const u = req.user as Loose;
+    const d: Loose = await wikiApi.get('metawiki', { action: 'query', meta: 'globaluserinfo', guiuser: u.username, guiprop: 'merged' }).catch(() => null);
+    const merged: Loose[] = (d && d.query && d.query.globaluserinfo && d.query.globaluserinfo.merged) || [];
+    const edits = merged.filter((m) => m.wiki && m.editcount > 0).sort((a, b) => b.editcount - a.editcount).slice(0, 40).map((m) => ({ wiki: String(m.wiki), n: Number(m.editcount) }));
+    let email = '';
+    try { const row = await prisma.user.findUnique({ where: { id: u.id }, select: { profile: true } }); email = String((JSON.parse((row && row.profile) || '{}') || {}).email || ''); } catch { email = ''; }
+    return { central: u.homeWiki || '', edits, email };
+  });
+
+  // The one-time question after signing in: the person's language and home wiki (both needed) and an email (if they like).
+  app.post<{ Body: Loose }>('/user/setup', { preHandler: requireAuth }, async (req) => {
+    const body = req.body || {};
+    const me = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { uiPrefs: true, preferredLanguage: true, profile: true } });
+    let prefs: Loose = {};
+    try { prefs = JSON.parse((me && me.uiPrefs) || '{}') || {}; } catch { prefs = {}; }
+    const data: Loose = {};
+    {
+      const lang = String(body.lang || '').trim();
+      if (!lang) return { ok: false, danger: say('Choose your language.') };
+      if (lang && (!/^[a-z][a-z0-9-]{1,19}$/.test(lang) || !(await prisma.language.findUnique({ where: { code: lang }, select: { code: true } })))) return { ok: false, danger: say('Unknown language.') };
+      const wiki = String(body.homeWiki || '').trim().toLowerCase();
+      if (!wiki) return { ok: false, danger: say('Choose your home wiki.') };
+      if (wiki && (!/^[a-z0-9_]{2,40}$/.test(wiki) || !(await wikiCatalog()).known(wiki))) return { ok: false, danger: say('This wiki does not exist.') };
+      // An email is not required; given, it is kept with the person's details, which event registrations reuse.
+      const email = String(body.email || '').trim();
+      if (email && (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return { ok: false, danger: say('Enter a valid email address.') };
+      if (email) {
+        let profile: Loose = {};
+        try { profile = JSON.parse((me && me.profile) || '{}') || {}; } catch { profile = {}; }
+        data.profile = JSON.stringify({ ...profile, email });
+      }
+      if (lang) data.preferredLanguage = lang;
+      if (wiki) prefs.homeWiki = wiki;
+    }
+    prefs.setupAsked = true;
+    data.uiPrefs = JSON.stringify(prefs);
+    await prisma.user.update({ where: { id: req.user!.id }, data });
+    const before = languageFor(req);
+    req.user = { ...(req.user as Loose), preferredLanguage: data.preferredLanguage ?? (req.user as Loose).preferredLanguage, uiPrefs: data.uiPrefs } as never;
+    return { ok: true, reload: languageFor(req) !== before };
   });
 
   app.post<{ Body: Loose }>('/user/settings/avatar', { preHandler: requireAuth }, async (req) => {

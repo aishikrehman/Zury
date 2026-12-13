@@ -28,6 +28,11 @@ export function cleanWiki(text: unknown): string {
   return s;
 }
 
+// A medal's section title with its placeholders filled: one plain line, as a talk-page heading takes it.
+export function renderTitle(name: string, vals: Loose): string {
+  return String(b.fill(String(name || ''), vals, { wrap: (v: unknown) => String(v == null ? '' : v), keepUnknown: true })).replace(/[\r\n]+/g, ' ').replace(/[[\]{}]/g, '').trim().slice(0, 250);
+}
+
 export function renderWiki(text: string, vals: Loose): string {
   const plain = (v: unknown) => {
     const x = String(v == null ? '' : v);
@@ -178,14 +183,16 @@ async function sendMedalsNow({ contest, actor, accessToken, site, t = (x: string
     const design = r && (await designFor(r, 'medal'));
     if (!design) { none += 1; continue; }
     const id = idFor(row.kind, contest.id, row.userId);
-    const text = renderWiki(design.body, values(r, { id, url: `${site}/verify/${id}`, t }));
+    const vals = values(r, { id, url: `${site}/verify/${id}`, t });
+    const text = renderWiki(design.body, vals);
+    const heading = renderTitle(design.name, vals) || design.name;
     try {
       if (!csrf) {
         const d: Loose = await userApi(wiki, token, { action: 'query', meta: 'tokens', type: 'csrf' });
         csrf = d && d.query && d.query.tokens && d.query.tokens.csrftoken;
         if (!csrf) throw new Error('No edit token');
       }
-      const res: Loose = await userApi(wiki, token, { action: 'edit', title: `User talk:${row.user.username}`, section: 'new', sectiontitle: design.name, text: `${text} ~~~~`, summary: `${contest.title}: ${design.name}`, token: csrf }, { post: true });
+      const res: Loose = await userApi(wiki, token, { action: 'edit', title: `User talk:${row.user.username}`, section: 'new', sectiontitle: heading, text: `${text} ~~~~`, summary: `${contest.title}: ${heading}`, token: csrf }, { post: true });
       if (res.error) throw new Error(res.error.info || res.error.code);
       await prisma.certificateIssue.update({ where: { id: row.id }, data: { medalAt: new Date(), medalError: '' } });
       sent += 1;

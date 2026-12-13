@@ -5,6 +5,7 @@ export function initCertTool(form: HTMLFormElement): void {
   form.dataset.ready = '1';
   const img = document.querySelector<HTMLImageElement>('[data-ctool-img]');
   const text = document.querySelector<HTMLElement>('[data-ctool-text]');
+  const html = document.querySelector<HTMLElement>('[data-ctool-html]');
   const err = document.querySelector<HTMLElement>('[data-ctool-err]');
   const busy = document.querySelector<HTMLElement>('[data-ctool-busy]');
   const open = form.querySelector<HTMLAnchorElement>('[data-ctool-open]');
@@ -33,7 +34,7 @@ export function initCertTool(form: HTMLFormElement): void {
     const id = ++n;
     const ty = type();
     const fd = new URLSearchParams();
-    ['_csrf', 'for', 'audience'].forEach((k) => fd.set(k, field(k)));
+    ['_csrf', 'for', 'audience', 'name'].forEach((k) => fd.set(k, field(k)));
     fd.set('type', ty);
     fd.set('body', ty === 'medal' ? wiki.value : svgBox.value);
     busy.hidden = false;
@@ -44,8 +45,15 @@ export function initCertTool(form: HTMLFormElement): void {
       err.hidden = res.ok;
       if (!res.ok) { err.textContent = body.slice(0, 300); return; }
       img.hidden = ty !== 'certificate';
-      text.hidden = ty !== 'medal';
-      if (ty === 'medal') text.textContent = body;
+      text.hidden = true;
+      if (html) html.hidden = true;
+      if (ty === 'medal') {
+        // The wiki's own rendering when it could be reached; the wikitext otherwise.
+        let j: { text?: string; html?: string; title?: string } = {};
+        try { j = JSON.parse(body); } catch { j = { text: body }; }
+        const head = j.title ? '<h3 class="z-ctool-medal-title">' + escH(j.title) + '</h3>' : '';
+        if (j.html && html) { html.innerHTML = head + j.html; html.hidden = false; } else { text.textContent = (j.title ? '== ' + j.title + ' ==\n' : '') + (j.text || ''); text.hidden = false; }
+      }
       else {
         const bad = new DOMParser().parseFromString(body, 'image/svg+xml').querySelector('parsererror');
         if (bad) { fail((err.dataset.broken || 'SVG') + ' — ' + (bad.textContent || '').trim().split(/\n/).slice(0, 2).join(' ').slice(0, 220)); img.hidden = true; return; }
@@ -71,7 +79,7 @@ export function initCertTool(form: HTMLFormElement): void {
     }
     soon();
   });
-  form.addEventListener('input', (e) => { if (e.target === wiki) soon(); });
+  form.addEventListener('input', (e) => { if (e.target === wiki || ((e.target as HTMLInputElement).name === 'name' && type() === 'medal')) soon(); });
   const find = form.querySelector<HTMLInputElement>('[data-ctool-find]');
   const list = form.querySelector<HTMLElement>('[data-ctool-list]');
   if (find && list) {

@@ -8864,3 +8864,19 @@ html body .z-set-grid.is-tabbed > .z-set-card { grid-column: 1 !important; grid-
 
 /* A card with an open menu sits above the cards after it, so the menu is never covered. */
 html body .page-body .card:has(.dropdown-menu.show), html body .page-body .card:has(.dropdown.show), .z-sub2-pick:has(.dropdown-menu.show), .z-sub2-result:has(.dropdown-menu.show) { z-index: 1030; }
+
+.z-ctool-medal-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 .6rem; padding-bottom: .3rem; border-bottom: 1px solid var(--z-border); }
+.z-ctool-wikihtml { padding: .75rem 1rem; overflow: auto; }
+.z-ctool-wikihtml img { max-width: 100%; height: auto; }
+
+.z-setup { position: fixed; inset: 0; z-index: 1060; display: flex; justify-content: center; padding: 1rem; overflow-y: auto; background: rgba(24, 36, 51, .45); }
+.z-setup-card { width: 100%; max-width: 26rem; margin: auto 0; height: max-content; background: var(--z-surface, #fff); border: 1px solid var(--z-border); border-radius: .75rem; padding: 1.25rem; box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, .18); }
+.z-setup-title { display: flex; align-items: center; gap: .5rem; font-size: 1.15rem; margin: 0 0 1rem; overflow-wrap: anywhere; }
+.z-setup-title .ti { color: var(--tblr-primary); }
+.z-setup-acts { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
+.z-setup-title { margin-bottom: .2rem; }
+.z-setup-note { display: flex; align-items: center; gap: .3rem; font-size: .75rem; color: var(--tblr-secondary); margin-bottom: 1rem; }
+.z-pickbox .dropdown-menu { max-height: 15rem; }
+.z-pickbox .dropdown-item { display: flex; gap: .5rem; align-items: center; min-width: 0; }
+.z-pickbox .dropdown-item.is-on:not(.active) { font-weight: 600; }
+.z-pickbox .dropdown-header { font-size: .7rem; padding-top: .35rem; padding-bottom: .2rem; }
