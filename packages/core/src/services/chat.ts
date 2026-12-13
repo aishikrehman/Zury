@@ -15,7 +15,6 @@ export const MAX_LEN = 1000;
 const MAX_LINKS = 2;
 const STAFF_ROLES = ['jury', 'organizer'];
 const OLD_DAYS = 90;
-export const DIRECT_DAYS = 90;
 export const PINNED = 'Aishik Rehman';
 
 export type Features = Record<string, boolean | number>;
@@ -260,29 +259,7 @@ export async function readUpTo(channel: string, userId: number): Promise<number 
   return r ? r.lastId : null;
 }
 
-export async function prune(directDays = DIRECT_DAYS): Promise<number> {
-  let count = await pruneArchived();
-  count += (await prisma.chatMessage.deleteMany({ where: { channel: { startsWith: 'd' }, createdAt: { lt: new Date(Date.now() - directDays * 86400000) } } })).count;
-  if (count) {
-    await prisma.$executeRawUnsafe('DELETE r FROM ChatRead r LEFT JOIN ChatMessage m ON m.channel = r.channel WHERE m.id IS NULL');
-    await prisma.$executeRawUnsafe('DELETE x FROM ChatReaction x LEFT JOIN ChatMessage m ON m.id = x.messageId WHERE m.id IS NULL');
-  }
-  return count;
-}
-
-export async function pruneArchived(): Promise<number> {
-  const [events, series, editions] = await Promise.all([
-    prisma.contest.findMany({ where: { OR: [{ status: 'archived' }, { deletedAt: { not: null } }] }, select: { id: true } }),
-    prisma.eventSeries.findMany({ where: { OR: [{ status: 'archived' }, { deletedAt: { not: null } }] }, select: { id: true } }),
-    prisma.edition.findMany({ where: { OR: [{ status: 'archived' }, { deletedAt: { not: null } }] }, select: { id: true } }),
-  ]);
-  const channels = [...events.flatMap((e) => [`e${e.id}`, `j${e.id}`]), ...series.map((s) => `s${s.id}`), ...editions.map((e) => `x${e.id}`)];
-  if (!channels.length) return 0;
-  const { count } = await prisma.chatMessage.deleteMany({ where: { channel: { in: channels } } });
-  await prisma.chatRead.deleteMany({ where: { channel: { in: channels } } });
-  return count;
-}
-
+// Messages are never deleted on their own: unsend, hide and delete only hide them.
 export async function mayWrite(a: number, b: number): Promise<boolean> {
   if (!a || !b || a === b) return false;
   return (await prisma.user.count({ where: { id: { in: [a, b] }, status: 'active' } })) === 2;

@@ -28,15 +28,12 @@ export default async function chatRoutes(app: FastifyInstance) {
 
   live.redis();
   const stopSweep = presence.start();
-  const prune = () => features.all().then((F) => chat.prune(Number(F.directDays) || chat.DIRECT_DAYS)).then((n) => { if (n) app.log.info(`Chat: ${n} old messages deleted.`); }).catch((err) => app.log.error(`Chat prune failed: ${err.message}`));
-  const first = setTimeout(prune, 15 * 60 * 1000); first.unref();
-  const daily = setInterval(prune, 24 * 60 * 60 * 1000); daily.unref();
   const streams = new Set<() => void>();
   app.addHook('preClose', async () => { for (const end of [...streams]) end(); });
   const sweep = () => chat.sweepPhotos().then((n) => { if (n) app.log.info(`Chat: ${n} photos removed.`); }).catch((err) => app.log.error(err));
   const hourly = setInterval(sweep, 60 * 60 * 1000); hourly.unref();
   const firstSweep = setTimeout(sweep, 2 * 60 * 1000); firstSweep.unref();
-  app.addHook('onClose', async () => { stopSweep(); clearTimeout(first); clearInterval(daily); clearInterval(hourly); clearTimeout(firstSweep); await live.close(); });
+  app.addHook('onClose', async () => { stopSweep(); clearInterval(hourly); clearTimeout(firstSweep); await live.close(); });
 
   app.get('/chat/rooms', async (req) => {
     const F = await features.all();

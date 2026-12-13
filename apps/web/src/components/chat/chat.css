@@ -333,3 +333,11 @@ a.zc-who, a.zc-who:hover { color: inherit; text-decoration: none; }
 .zc-dots i:nth-child(2) { animation-delay: .15s; } .zc-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes zc-dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
 .zc-photo-btn { flex: none; align-self: center; }
+
+.zc-commons { background: #fff; border: 1px solid var(--z-border); }
+.zc-commons img { object-fit: contain; }
+.zc-commons.is-svg img { padding: .4rem; }
+.zc-commons-name { display: none; align-items: center; gap: .35rem; padding: .45rem .6rem; font-size: .85rem; color: var(--z-brand); word-break: break-word; }
+.zc-commons.is-broken img { display: none; }
+.zc-commons.is-broken .zc-commons-name { display: flex; }
+.zc-commons.is-broken { background: var(--z-surface); }

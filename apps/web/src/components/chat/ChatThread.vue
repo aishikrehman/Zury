@@ -492,7 +492,7 @@ async function send() {
                   <a v-if="r.m.photo.url" class="zc-photo" :href="r.m.photo.url" target="_blank" rel="noopener"><img :src="r.m.photo.url" :alt="t('Photo')" loading="lazy" @load="stuck && toBottom()"></a>
                   <span v-else class="zc-photo-gone"><i class="ti ti-photo-off"></i>{{ t('This photo has expired') }}</span>
                 </template>
-                <a v-for="c in (r.m.hidden ? [] : commonsFiles(r.m.body))" :key="c.name" class="zc-photo" :href="c.href" target="_blank" rel="noopener noreferrer" :title="c.name"><img :src="c.src" :alt="c.name" loading="lazy" referrerpolicy="no-referrer" @load="stuck && toBottom()"></a>
+                <a v-for="c in (r.m.hidden ? [] : commonsFiles(r.m.body))" :key="c.name" :class="['zc-photo zc-commons', { 'is-svg': /\.svg$/i.test(c.name) }]" :href="c.href" target="_blank" rel="noopener noreferrer" :title="c.name"><img :src="c.src" :alt="c.name" loading="lazy" referrerpolicy="no-referrer" @load="stuck && toBottom()" @error="($event.target as HTMLElement).closest('a')?.classList.add('is-broken')"><span class="zc-commons-name"><i class="ti ti-photo" aria-hidden="true"></i>{{ c.name }}</span></a>
                 <a v-for="c in r.m.cards || []" :key="c.id" class="zc-entry" :href="c.href">
                   <i class="ti ti-file-text"></i>
                   <span><b dir="auto">{{ c.title }}</b><small dir="auto">{{ c.event }}<template v-if="c.words != null"> · {{ t('{n} words', { n: c.words }) }}</template></small></span>

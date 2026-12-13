@@ -18,7 +18,6 @@ export const SWITCHES: Record<string, [string, string, boolean, boolean]> = {
 export const NUMBERS: Record<string, [string, string, number, number, number]> = {
   checkSeconds: ['How often pages check for news (seconds)', 'For pop-up alerts and the inbox count.', 45, 15, 600],
   oldEventDays: ['Chats of events that ended more than … days ago leave the lists', '', 90, 7, 3650],
-  directDays: ['Direct messages are kept for … days', '', 90, 7, 3650],
 };
 export type Features = Record<string, boolean | number>;
 

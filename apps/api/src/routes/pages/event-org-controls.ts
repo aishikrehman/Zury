@@ -41,7 +41,6 @@ export default async function orgControlsRoutes(app: FastifyInstance) {
         const out = await controls.setResultsPublished({ actorId: req.user!.id, contest: c.contest, published: true }).then(() => true, () => false);
         if (out) await resultsCopy.save({ subject: req.subject, contestId: c.contest.id, actorId: req.user!.id }).catch(() => null);
       }
-      await chat.pruneArchived().catch(() => null);
     }
     return { ok: true, success: say('Event status updated.') };
   });
