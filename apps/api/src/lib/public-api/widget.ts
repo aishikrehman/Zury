@@ -1,4 +1,5 @@
 import type { Totals } from './data';
+import { LOGO_D } from '../logo';
 
 const WM = { blue: '#3366cc', green: '#339966', red: '#990000', dark: '#202122' };
 
@@ -25,7 +26,7 @@ export function badge({ totals, show = 'entries', t = (s) => s, fmt = (n) => Str
   const w = lw + rw;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="20" role="img" aria-label="${esc(left)}: ${esc(right)}"><title>${esc(left)}: ${esc(right)}</title>`
     + `<clipPath id="r"><rect width="${w}" height="20" rx="4"/></clipPath><g clip-path="url(#r)"><rect width="${lw}" height="20" fill="${WM.dark}"/><rect x="${lw}" width="${rw}" height="20" fill="${color}"/></g>`
-    + `<path transform="translate(6 3.5) scale(.55)" fill="#fff" d="M0 0V23.56H20.62C20.32 22.92 20.03 22.4 19.74 22.01 18.73 20.66 17.54 19.48 16.16 18.48 14.83 17.44 13.34 16.63 11.69 16.04 10.08 15.4 8.41 15 6.67 14.82l-5.71-5.84c1.83-1.31 3.58-2.51 5.23-3.6 1.7-1.13 3.28-2.11 4.75-2.92-1.19-.91-2.43-1.54-3.71-1.9-.68-.22-1.37-.4-2.06-.55zm14.84 0c1.3 1.42 2.57 3.1 3.8 5.03l-8.25 4.69c1.19.59 2.29 1.2 3.3 1.83 1.01.63 1.95 1.34 2.82 2.11.87.72 1.7 1.54 2.48 2.45.78.86 1.58 1.81 2.41 2.85V0z"/>`
+    + `<path transform="translate(6 3.5) scale(.55)" fill="#fff" d="${LOGO_D}"/>`
     + `<g fill="#fff" font-family="'Google Sans',Verdana,DejaVu Sans,Noto Sans,sans-serif" font-size="11" text-anchor="middle"><text x="${(lw + 16) / 2}" y="14">${esc(left)}</text><text x="${lw + rw / 2}" y="14">${esc(right)}</text></g></svg>`;
 }
 
@@ -41,7 +42,7 @@ a.c:hover{border-color:${WM.blue}}.h{display:flex;align-items:center;gap:8px}.l{
 @media(max-width:360px){.g{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-color-scheme:dark){body{color:#eaecf0}a.c{background:#141414;border-color:#3f3f3f}.m,.g span,.f{color:#aaaaaa}.g div{background:#202020}.s{background:#13264c}}
 </style></head><body><a class="c" href="${esc(url)}" target="_blank" rel="noopener">`
-    + `<div class="h"><span class="l"><svg viewBox="-1.09 0 23.56 23.56" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M0 0V23.56H20.62C20.32 22.92 20.03 22.4 19.74 22.01 18.73 20.66 17.54 19.48 16.16 18.48 14.83 17.44 13.34 16.63 11.69 16.04 10.08 15.4 8.41 15 6.67 14.82l-5.71-5.84c1.83-1.31 3.58-2.51 5.23-3.6 1.7-1.13 3.28-2.11 4.75-2.92-1.19-.91-2.43-1.54-3.71-1.9-.68-.22-1.37-.4-2.06-.55zm14.84 0c1.3 1.42 2.57 3.1 3.8 5.03l-8.25 4.69c1.19.59 2.29 1.2 3.3 1.83 1.01.63 1.95 1.34 2.82 2.11.87.72 1.7 1.54 2.48 2.45.78.86 1.58 1.81 2.41 2.85V0z"/></svg></span><div style="min-width:0"><div class="t">${esc(ev.title)}</div><div class="m">${status ? `<span class="s">${esc(status)}</span> ` : ''}${esc(dates)}</div></div></div>`
+    + `<div class="h"><span class="l"><svg viewBox="-1.09 0 23.56 23.56" width="16" height="16" aria-hidden="true"><path fill="#fff" d="${LOGO_D}"/></svg></span><div style="min-width:0"><div class="t">${esc(ev.title)}</div><div class="m">${status ? `<span class="s">${esc(status)}</span> ` : ''}${esc(dates)}</div></div></div>`
     + `<div class="g">${tiles.map(([k, label, c]) => `<div><b style="color:${c}">${esc(fmt(totals[k] || 0))}</b><span>${esc(t(label))}</span></div>`).join('')}</div>`
     + `<div class="f">${esc(t('Open on Zury'))} <b>→</b></div></a></body></html>`;
 }

@@ -9662,3 +9662,6 @@ html body .z-entry-title:has(> .z-copy-title) > .z-entry-sub2 { flex: 1 1 100%; 
 html body .z-entry-title.has-av > .z-copy-title { grid-column: 3; grid-row: 1; align-self: start; }
 html body .z-sign.z-wa.is-still, html body .z-sign.z-wa.is-still * { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
 html body .z-sign.z-wa .z-wa-wave.is-low { stroke-opacity: .22 !important; stroke-width: .8 !important; }
+
+.z-mark { display: inline-block; flex: none; background-color: currentColor; -webkit-mask: url(/images/logo.svg) center / contain no-repeat; mask: url(/images/logo.svg) center / contain no-repeat; }
+.zc-rail-mark { width: 26px; height: 26px; }
