@@ -12,10 +12,10 @@ import { takeEvent } from '@/lib/boot';
 import { prefetchEv } from '@/components/event/evKit';
 import { eventHere } from '@/lib/eventHead';
 import { shell } from '@/lib/shell';
-import ReviewWindow from '@/pages/ReviewWindow.vue';
-import SubmissionsPage from '@/pages/SubmissionsPage.vue';
 import EventHeader from '@/components/EventHeader.vue';
 import NotFound from '@/pages/NotFound.vue';
+const ReviewWindow = lazy(() => import('@/pages/ReviewWindow.vue'));
+const SubmissionsPage = lazy(() => import('@/pages/SubmissionsPage.vue'));
 
 const files = import.meta.glob<{ default: Component }>('./event/*.vue');
 const pages: Record<string, Component> = {};

@@ -35,6 +35,7 @@ const items = ref<Message[]>([]);
 const more = ref(false);
 const canWrite = ref(false);
 const canModerate = ref(false);
+const team = ref<number[]>([]);
 const readUpTo = ref(0);
 const loading = ref(true);
 const failed = ref(false);
@@ -48,7 +49,7 @@ const base = computed(() => `/api/chat/c/${encodeURIComponent(props.channel)}`);
 const lastId = () => { for (let i = items.value.length - 1; i >= 0; i--) if (items.value[i].id > 0) return items.value[i].id; return 0; };
 
 interface Mute { action: 'timeout' | 'ban'; until: string | null; reason: string; scope: 'room' | 'event' }
-interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; canPin?: boolean; readUpTo: number; pinned?: Message[]; mute?: Mute | null }
+interface Page { items: Message[]; more: boolean; canWrite: boolean; canModerate: boolean; team?: number[]; canPin?: boolean; readUpTo: number; pinned?: Message[]; mute?: Mute | null }
 const mute = ref<Mute | null>(null);
 const muteLine = computed(() => {
   const m = mute.value;
@@ -117,6 +118,7 @@ async function first() {
     more.value = !!d.more;
     canWrite.value = !!d.canWrite;
     canModerate.value = !!d.canModerate;
+    team.value = Array.isArray(d.team) ? d.team : [];
     canPin.value = !!d.canPin;
     mute.value = d.mute || null;
     pins.value = d.pinned || [];
@@ -558,7 +560,7 @@ async function send() {
                   <button v-if="mayEdit(r.m)" type="button" class="dropdown-item" @click="startEdit(r.m)"><i class="ti ti-pencil me-2"></i>{{ t('Edit') }}</button>
                   <button v-if="canPin && !r.m.hidden" type="button" class="dropdown-item" @click="togglePin(r.m)"><i :class="r.m.pinned ? 'ti ti-pinned-off me-2' : 'ti ti-pin me-2'"></i>{{ t(r.m.pinned ? 'Unpin' : 'Pin') }}</button>
                   <button v-if="mayUnsend(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-arrow-back-up me-2"></i>{{ t('Unsend') }}</button>
-                  <button v-if="canModerate && !direct && !r.mine && r.m.userId > 0 && r.m.user" type="button" class="dropdown-item" @click="openMod(r.m.user)"><i class="ti ti-shield me-2"></i>{{ t('Moderate {name}', { name: r.m.user.username }) }}</button>
+                  <button v-if="canModerate && !direct && !r.mine && r.m.userId > 0 && r.m.user && !team.includes(r.m.userId)" type="button" class="dropdown-item" @click="openMod(r.m.user)"><i class="ti ti-shield me-2"></i>{{ t('Moderate {name}', { name: r.m.user.username }) }}</button>
                   <button v-if="mayHide(r.m)" type="button" class="dropdown-item" @click="hide(r.m)"><i class="ti ti-eye-off me-2"></i>{{ t('Hide') }}</button>
                   <button v-if="mayDelete(r.m)" type="button" class="dropdown-item text-danger" @click="remove(r.m)"><i class="ti ti-trash me-2"></i>{{ t('Delete') }}</button>
                 </div>

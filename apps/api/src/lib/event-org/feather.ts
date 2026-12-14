@@ -6,7 +6,7 @@ import * as syncLog from './syncLog';
 import { addWiki, EventWikiError } from './wikis';
 import { createEvent } from './events';
 import { moveEvent } from './structure';
-import { ensureMember, mergeRepeats, pageIds, people, type Placement } from './fountain';
+import { ensureMember, mergeRepeats, pageIds, people, wordCounts, type Placement } from './fountain';
 
 const API = 'https://feather.toolforge.org/api/contests';
 const PAGE = 50;
@@ -165,6 +165,9 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const ids = await pageIds(wiki, [...new Set(articles.map((a) => String(a.title || '')).filter(Boolean))]);
   const existing = await prisma.submission.findMany({ where: { contestId, wiki }, select: { id: true, pageKey: true, status: true, wordCount: true, metadata: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
+  const fresh = [...new Set(articles.map((a) => ids.get(a.title)).filter((id): id is number => !!id && !byKey.has(`${wiki}:${id}`)))];
+  const method = fresh.length ? (await prisma.contestSettings.findUnique({ where: { contestId }, select: { wordCountMethod: true } }))?.wordCountMethod || undefined : undefined;
+  const counts = fresh.length ? await wordCounts(wiki, fresh, method).catch(() => new Map<string, number>()) : new Map<string, number>();
   const juryDone = new Set<number>();
   const ensureJury = async (id: number) => { if (!juryDone.has(id)) { juryDone.add(id); await ensureMember(contestId, id, 'jury', wiki, actorId, 'feather'); } };
   let added = 0;
@@ -178,7 +181,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     if (!pageid || !u) continue;
     const pageKey = `${wiki}:${pageid}`;
     let status = statusOf(a);
-    const wordCount = Number(a.word_count) > 0 ? Number(a.word_count) : null;
+    const wordCount = counts.get(String(pageid)) ?? (Number(a.word_count) > 0 ? Number(a.word_count) : null);
     const have = byKey.get(pageKey);
     if (have) {
       if (status === 'pending') status = have.status;

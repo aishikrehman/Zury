@@ -62,7 +62,7 @@ export default async function chatRoutes(app: FastifyInstance) {
     const page = await chat.list(a.channel, { before: positive(q.before), after: positive(q.after), take, moderator: a.moderate });
     if (a.kind !== 'direct') live.publish({ type: 'allow', userId: req.user!.id, channel: a.channel }).catch(() => undefined);
     const firstPage = !positive(q.before) && !positive(q.after);
-    return { items: chat.shownAll(a, page.items), more: page.more, canWrite: a.write, canModerate: a.moderate, canPin: a.moderate || a.kind === 'direct', mute: a.mute || null, readUpTo: await chat.readUpTo(a.channel, req.user!.id), ...(firstPage ? { pinned: chat.shownAll(a, await chat.pinned(a.channel)) } : {}) };
+    return { items: chat.shownAll(a, page.items), more: page.more, canWrite: a.write, canModerate: a.moderate, team: await chat.teamOf(a), canPin: a.moderate || a.kind === 'direct', mute: a.mute || null, readUpTo: await chat.readUpTo(a.channel, req.user!.id), ...(firstPage ? { pinned: chat.shownAll(a, await chat.pinned(a.channel)) } : {}) };
   });
 
   app.post('/chat/c/:channel/messages', async (req: Req) => {

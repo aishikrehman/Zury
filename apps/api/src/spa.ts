@@ -45,12 +45,13 @@ export default async function spa(app: FastifyInstance) {
 
 const versionOf = (rel: string): string => { try { const st = fs.statSync(path.join(DIST, rel)); return Math.abs(Math.round(st.mtimeMs) ^ st.size).toString(36); } catch { return ''; } };
 const SCRIPT_CUT: Record<string, string> = { bn: 'bengali', as: 'bengali', hi: 'devanagari', mr: 'devanagari', ne: 'devanagari', ar: 'arabic', fa: 'arabic', ur: 'arabic', ru: 'cyrillic', uk: 'cyrillic', el: 'greek', he: 'hebrew', ta: 'tamil', te: 'telugu', kn: 'kannada', ml: 'malayalam', gu: 'gujarati', pa: 'gurmukhi', or: 'oriya', si: 'sinhala', th: 'thai', vi: 'vietnamese' };
-function fontPreloads(lang: unknown): string {
+const PAGE_MODS: Record<string, string> = { '/review': 'src/pages/ReviewWindow.vue', '/submissions': 'src/pages/SubmissionsPage.vue' };
+function fontPreloads(lang: unknown, page = ''): string {
   const cuts = ['latin', SCRIPT_CUT[String(lang || '').split('-')[0]]].filter(Boolean);
   const fonts = cuts.map((c) => `<link rel="preload" href="/fonts/google-sans/${c}.woff2" as="font" type="font/woff2" crossorigin>\n`).join('');
   const files = builtFiles();
   const code = String(lang || '').split('-')[0];
-  const mods = [files[`../../packages/shared/i18n/${code}.json`], ...Object.entries(files).filter(([k]) => /zury-base/.test(k)).map(([, v]) => v)].filter(Boolean);
+  const mods = [files[`../../packages/shared/i18n/${code}.json`], ...Object.entries(files).filter(([k]) => /zury-base/.test(k)).map(([, v]) => v), PAGE_MODS[page] && files[PAGE_MODS[page]]].filter(Boolean);
   return fonts + mods.map((f) => `<link rel="modulepreload" href="/${f}">\n`).join('');
 }
 let manifest: Record<string, string> = {};
@@ -107,7 +108,7 @@ export async function notFound(req: FastifyRequest, reply: FastifyReply) {
     const [data, found, there] = await Promise.all([bootFor(req, req.url), previewFor(pathname, siteOrigin).catch(() => null), pageExists(pathname).catch(() => true)]);
     const pre = await preload(req, (data as unknown as boot.Boot).event).catch(() => ({}));
     if (Object.keys(pre).length) (data as unknown as boot.Boot).pre = pre;
-    return reply.code(there ? 200 : 404).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), found || (there ? siteDefault(pathname, siteOrigin) : { ...siteDefault(pathname, siteOrigin), title: 'Zury', noindex: true })), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
+    return reply.code(there ? 200 : 404).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), found || (there ? siteDefault(pathname, siteOrigin) : { ...siteDefault(pathname, siteOrigin), title: 'Zury', noindex: true })), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code, (String((data as unknown as boot.Boot).event?.data?.page || '').match(/^\/[a-z-]+/) || [''])[0])));
   }
   return reply.code(404).send({ error: 'Not Found' });
 }

@@ -71,18 +71,22 @@ const HILLS = ['M520 160 L640 92 L700 126 L790 58 L880 120 L960 84 L1080 160 Z',
 const narrow = ref(false);
 let mq: MediaQueryList | null = null;
 const onMq = () => { narrow.value = !!mq && mq.matches; };
-onMounted(() => { mq = window.matchMedia('(max-width: 991.98px)'); onMq(); mq.addEventListener('change', onMq); if (root.value && 'ResizeObserver' in window) { ro = new ResizeObserver(([e]) => { const { width, height } = e.contentRect; if (width > 0) vbH.value = Math.max(220, Math.min(1600, Math.round((740 * height) / width))); }); ro.observe(root.value); } });
+onMounted(() => { mq = window.matchMedia('(max-width: 991.98px)'); onMq(); mq.addEventListener('change', onMq); if (root.value && 'ResizeObserver' in window) { ro = new ResizeObserver(([e]) => { const { width, height } = e.contentRect; if (width > 0) vbH.value = Math.max(220, Math.min(1600, Math.round((740 * height) / width))); measure(); }); ro.observe(root.value); const cr = crumbs(); if (cr) ro.observe(cr); } });
 onBeforeUnmount(() => { if (mq) mq.removeEventListener('change', onMq); if (ro) ro.disconnect(); });
 const tall = computed(() => true);
 const root = ref<HTMLElement | null>(null);
 const vbH = ref(300);
 let ro: ResizeObserver | null = null;
-const bottom = computed(() => (narrow.value ? vbH.value : 300));
+const crumbDrop = ref(90);
+const crumbs = () => root.value?.closest('.z-evhead')?.querySelector<HTMLElement>('.z-crumbs') || null;
+function measure() { const cr = crumbs(); const el = root.value; if (!cr || !el) return; const a = el.getBoundingClientRect(); if (a.width > 0) crumbDrop.value = Math.max(0, Math.round(((cr.getBoundingClientRect().bottom - a.top) * 740) / a.width) + 30); }
+const drop = computed(() => (narrow.value && ['event', 'series', 'edition', 'org'].includes(props.kind) ? crumbDrop.value : 0));
+const bottom = computed(() => (narrow.value ? vbH.value - drop.value : 300));
 const SEATS = [[0, 0, 62], [104, 34, 40], [-98, 46, 34]];
 const seals = computed(() => (props.art?.logos || []).slice(0, 3).map((src, i) => ({ src, x: CX + SEATS[i][0], y: CY + SEATS[i][1], r: SEATS[i][2], i })));
-const box = computed(() => (narrow.value ? (props.kind === 'create' ? `860 ${300 - vbH.value} 740 ${vbH.value}` : `860 0 740 ${vbH.value}`) : props.kind === 'create' ? '0 -100 1600 300' : '0 0 1600 300'));
+const box = computed(() => (narrow.value ? (props.kind === 'create' ? `860 ${300 - vbH.value} 740 ${vbH.value}` : `860 ${-drop.value} 740 ${vbH.value}`) : props.kind === 'create' ? '0 -100 1600 300' : '0 0 1600 300'));
 const lowAt = (y: number) => Array.from({ length: 6 }, (_, i) => { const k = i - 2.5; return `M-20 ${y + k * 7} C300 ${y - 30 + k * 5} 700 ${y + 64 + k * 4} 1000 ${y + 26 + k * 5} S1450 ${y - 10 + k * 6} 1620 ${y + 14 + k * 8}`; });
-const LOW = computed(() => { const out: string[] = []; for (let y = 236; y < bottom.value - 30; y += 130) out.push(...lowAt(y)); return out; });
+const LOW = computed(() => (narrow.value ? [] : lowAt(236)));
 </script>
 
 <template>

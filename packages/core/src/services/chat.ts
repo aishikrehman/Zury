@@ -393,6 +393,11 @@ export async function access(subject: Subject, channel: string, F: Features): Pr
   return mute ? { ...r, write: false, mute } : r;
 }
 
+export async function teamOf(a: Access): Promise<number[]> {
+  if (!a.moderate || !a.contest) return [];
+  const rows = await prisma.contestMembership.findMany({ where: { contestId: Number(a.contest.id), status: 'active', role: { in: STAFF_ROLES } }, select: { userId: true } });
+  return [...new Set(rows.map((r) => r.userId))];
+}
 export async function moderate(actor: Loose, a: Access, { userId, action, duration, scope, reason }: Loose): Promise<Mute | null> {
   if (!a.moderate || a.kind === 'direct') throw new ChatError("You don't have permission to do that.");
   const target = Number(userId);
@@ -401,6 +406,7 @@ export async function moderate(actor: Loose, a: Access, { userId, action, durati
   if (!who) throw new ChatError('Unknown person.');
   const act = ['warn', 'timeout', 'ban', 'unban'].includes(action) ? String(action) : '';
   if (!act) throw new ChatError('Unknown action.');
+  if (act !== 'unban' && (await teamOf(a)).includes(target)) throw new ChatError('Organisers and reviewers of the event are moderators already.');
   const why = String(reason || '').trim().slice(0, 500);
   if (act !== 'unban' && why.length < 3) throw new ChatError('Give a reason.');
   const contestId = a.contest ? Number(a.contest.id) : null;

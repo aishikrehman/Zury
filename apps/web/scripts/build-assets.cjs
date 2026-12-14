@@ -24,7 +24,9 @@ const RUNTIME = ['show', 'showing', 'hiding', 'collapsing', 'collapse', 'fade', 
   'focus', 'form-select', 'form-control', 'tab-pane', 'nav-link'];
 const runtimePrefixes = ['bs-', 'apexcharts', 'tooltip', 'popover', 'offcanvas', 'modal'];
 const used = (cls) => (/^bg-(pattern|gradient)/.test(cls) ? words.has(cls) : true) && usedAny(cls);
-const usedAny = (cls) => words.has(cls) || RUNTIME.includes(cls) || dynamicPrefixes.some((p) => cls.startsWith(p)) || runtimePrefixes.some((p) => cls.startsWith(p));
+const STRICT = /^(z-|is-|zury-)/;
+const fits = (cls, p) => cls.startsWith(p) && (!STRICT.test(p) || words.has(cls.slice(p.length)) || /^\d+$/.test(cls.slice(p.length)));
+const usedAny = (cls) => words.has(cls) || RUNTIME.includes(cls) || dynamicPrefixes.some((p) => fits(cls, p)) || runtimePrefixes.some((p) => cls.startsWith(p));
 
 function parse(css) {
   let i = 0;
