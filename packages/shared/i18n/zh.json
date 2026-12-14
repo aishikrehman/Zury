@@ -2132,7 +2132,7 @@
   "Listed events (status, wiki, type, page)": "列出的活动（状态、维基、类型、页面）",
   "A series: editions, events, totals": "一个系列：届次、活动、总计",
   "An edition: events, totals": "一届：活动、总计",
-  "One event: details, wikis, totals": "一个活动：详情、维基、总计",
+  "One event: details, wikis, team, totals": "一个活动：详情、维基、团队、总计",
   "Its entries (500 a page, ?page=2)": "其条目（每页 500 个，?page=2）",
   "Its ranking, once results are open": "其排名，结果公开后可用",
   "At most 120 requests a minute. Entry status is one of: pending, accepted, not_accepted.": "每分钟最多 120 次请求。条目状态为：pending、accepted、not_accepted 之一。",

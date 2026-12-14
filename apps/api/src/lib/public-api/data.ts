@@ -74,10 +74,20 @@ const scopeWiki = (c: EventContext): string | null => (c.wikiScope ? c.wikiScope
 
 export async function event(c: EventContext) {
   const ev = c.contest; const wiki = scopeWiki(c);
-  const t = (await totals([ev.id], wiki)).get(ev.id);
+  const [t, team] = await Promise.all([
+    totals([ev.id], wiki).then((m) => m.get(ev.id)),
+    prisma.contestMembership.findMany({
+      where: { contestId: ev.id, status: 'active', role: { in: ['organizer', 'jury'] }, ...(wiki ? { wiki: { in: ['', wiki] } } : {}) },
+      select: { role: true, user: { select: { username: true } } },
+      orderBy: { user: { username: 'asc' } },
+    }),
+  ]);
+  const names = (role: string) => [...new Set(team.filter((m) => m.role === role).map((m) => m.user.username))];
   return {
     ...eventSummary({ ...ev, wikis: c.allWikis }, t),
     ...(wiki && { scope: wiki }),
+    organizers: names('organizer'),
+    reviewers: names('jury'),
     series: c.series ? { slug: c.series.slug, title: c.series.title, url: `${SITE}/${c.series.slug}` } : null,
     edition: c.edition && c.series ? { slug: c.edition.slug, title: c.edition.title, url: `${SITE}/${c.series.slug}/${c.edition.slug}` } : null,
     resultsOpen: eventContext.resultsOpen(ev, c.settings),

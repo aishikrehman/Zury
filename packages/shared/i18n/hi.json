@@ -2132,7 +2132,7 @@
   "Listed events (status, wiki, type, page)": "सूचीबद्ध आयोजन (स्थिति, विकि, प्रकार, पृष्ठ)",
   "A series: editions, events, totals": "एक शृंखला: संस्करण, आयोजन, कुल",
   "An edition: events, totals": "एक संस्करण: आयोजन, कुल",
-  "One event: details, wikis, totals": "एक आयोजन: विवरण, विकियाँ, कुल",
+  "One event: details, wikis, team, totals": "एक आयोजन: विवरण, विकियाँ, टीम, कुल",
   "Its entries (500 a page, ?page=2)": "इसकी प्रविष्टियाँ (500 प्रति पृष्ठ, ?page=2)",
   "Its ranking, once results are open": "इसकी रैंकिंग, परिणाम खुलने पर",
   "At most 120 requests a minute. Entry status is one of: pending, accepted, not_accepted.": "प्रति मिनट अधिकतम 120 अनुरोध। प्रविष्टि की स्थिति इनमें से एक है: pending, accepted, not_accepted।",

@@ -2132,7 +2132,7 @@
   "Listed events (status, wiki, type, page)": "Eventos listados (estado, wiki, tipo, página)",
   "A series: editions, events, totals": "Una serie: ediciones, eventos, totales",
   "An edition: events, totals": "Una edición: eventos, totales",
-  "One event: details, wikis, totals": "Un evento: detalles, wikis, totales",
+  "One event: details, wikis, team, totals": "Un evento: detalles, wikis, equipo, totales",
   "Its entries (500 a page, ?page=2)": "Sus participaciones (500 por página, ?page=2)",
   "Its ranking, once results are open": "Su clasificación, cuando los resultados están abiertos",
   "At most 120 requests a minute. Entry status is one of: pending, accepted, not_accepted.": "Como máximo 120 solicitudes por minuto. El estado de la participación es uno de: pending, accepted, not_accepted.",

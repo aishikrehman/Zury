@@ -12,7 +12,7 @@ const site: Row[] = [
   ['/api/v1/series/wam/2026', 'An edition: events, totals', 'calendar'],
 ];
 const event: Row[] = [
-  ['…/api.json', 'One event: details, wikis, totals', 'braces'],
+  ['…/api.json', 'One event: details, wikis, team, totals', 'braces'],
   ['…/entries.json', 'Its entries (500 a page, ?page=2)', 'list-details'],
   ['…/results.json', 'Its ranking, once results are open', 'trophy'],
 ];

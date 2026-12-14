@@ -2132,7 +2132,7 @@
   "Listed events (status, wiki, type, page)": "الفعاليات المدرجة (الحالة، الويكي، النوع، الصفحة)",
   "A series: editions, events, totals": "سلسلة: النسخ والفعاليات والمجاميع",
   "An edition: events, totals": "نسخة: الفعاليات والمجاميع",
-  "One event: details, wikis, totals": "فعالية واحدة: التفاصيل والويكيات والمجاميع",
+  "One event: details, wikis, team, totals": "فعالية واحدة: التفاصيل والويكيات والفريق والمجاميع",
   "Its entries (500 a page, ?page=2)": "مشاركاتها (500 في الصفحة، ?page=2)",
   "Its ranking, once results are open": "ترتيبها، عند فتح النتائج",
   "At most 120 requests a minute. Entry status is one of: pending, accepted, not_accepted.": "120 طلبًا في الدقيقة كحدّ أقصى. حالة المشاركة إحدى: pending وaccepted وnot_accepted.",
