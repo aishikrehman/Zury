@@ -1,3 +1,4 @@
+import { commonsImage } from '../commonsImage';
 import { eventTypes, participation, organizers, eventContext, time, wordCount } from '@zury/core';
 import type { Loose } from '@zury/core';
 
@@ -7,7 +8,6 @@ const { zonedLocalToUtc, utcToZonedLocal, isValidTimezone } = time;
 export const WIKI_DBNAME = /^[a-z][a-z0-9_]*(wiki|wiktionary|wikibooks|wikinews|wikiquote|wikisource|wikiversity|wikivoyage)$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LANGUAGE_CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
-const IMAGE_HOSTS = new Set(['upload.wikimedia.org']);
 
 export const PROJECT_CATEGORIES: Record<string, string> = {
   glam: 'GLAM (galleries, libraries, archives, museums)',
@@ -69,14 +69,9 @@ export function slugify(title: string): string {
 }
 
 function imageUrl(value: string, errors: Record<string, string>, key: string): string | null {
-  if (!value) return null;
-  let url: URL;
-  try { url = new URL(value); } catch { errors[key] = 'Enter a full URL.'; return null; }
-  if (url.protocol !== 'https:' || !IMAGE_HOSTS.has(url.hostname)) {
-    errors[key] = 'Use an https://upload.wikimedia.org/ file URL (the "Original file" link on Commons).';
-    return null;
-  }
-  return url.toString();
+  const v = commonsImage(value);
+  if (v === false) { errors[key] = 'Use a Wikimedia Commons file: File:Name.svg, its Commons page link or its upload.wikimedia.org link.'; return null; }
+  return v;
 }
 
 function intField(value: unknown, { min, max, optional = false }: { min: number; max: number; optional?: boolean }, errors: Record<string, string>, key: string): number | null {

@@ -1,3 +1,4 @@
+import { commonsImage } from '../commonsImage';
 import type { FastifyRequest } from 'fastify';
 import { prisma, Prisma } from '@zury/db';
 import { organizers, audit, eventContext } from '@zury/core';
@@ -351,9 +352,9 @@ export async function createSeries({ actorId, slug, title, description = '' }: {
 
 const imageUrl = (v: unknown) => {
   const s = String(v || '').trim();
-  if (!s) return null;
-  if (!/^https:\/\/(upload|commons)\.wikimedia\.org\//.test(s)) throw new LevelError('Images must come from Wikimedia Commons (https://upload.wikimedia.org/…).', 'logoUrl');
-  return s.slice(0, 1000);
+  const out = commonsImage(s);
+  if (out === false) throw new LevelError('Use a Wikimedia Commons file: File:Name.svg, its Commons page link or its upload.wikimedia.org link.', 'logoUrl');
+  return out;
 };
 function parseLinks(text: unknown) {
   const out: { label: string; url: string }[] = [];

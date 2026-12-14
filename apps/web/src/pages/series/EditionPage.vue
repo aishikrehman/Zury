@@ -116,8 +116,8 @@ onMounted(() => { if (root.value) initPickers(root.value); });
             <div class="z-set-row"><label class="z-set-label" for="ed-end">{{ t('Ends') }}</label><div class="z-set-control is-stack"><input class="form-control" type="date" id="ed-end" name="endDate" :value="day(ed.endDate)"></div></div>
           </div></section>
           <section data-pane="images"><div class="z-set-list">
-            <div class="z-set-row is-wide"><label class="z-set-label" for="ed-logo">{{ t('Logo') }}</label><div class="z-set-control is-stack"><input class="form-control" id="ed-logo" name="logoUrl" :value="ed.logoUrl || ''" placeholder="https://upload.wikimedia.org/…" dir="ltr"></div></div>
-            <div class="z-set-row is-wide"><label class="z-set-label" for="ed-banner">{{ t('Banner') }}</label><div class="z-set-control is-stack"><input class="form-control" id="ed-banner" name="bannerUrl" :value="ed.bannerUrl || ''" :placeholder="sr.bannerUrl || 'https://upload.wikimedia.org/…'" dir="ltr"></div></div>
+            <div class="z-set-row is-wide"><label class="z-set-label" for="ed-logo">{{ t('Logo') }}</label><div class="z-set-control is-stack"><input class="form-control" id="ed-logo" name="logoUrl" :value="ed.logoUrl || ''" placeholder="File:Logo.svg" dir="ltr"></div></div>
+            <div class="z-set-row is-wide"><label class="z-set-label" for="ed-banner">{{ t('Banner') }}</label><div class="z-set-control is-stack"><input class="form-control" id="ed-banner" name="bannerUrl" :value="ed.bannerUrl || ''" :placeholder="sr.bannerUrl || 'File:Banner.svg'" dir="ltr"></div></div>
           </div></section>
           <section data-pane="orgs"><div class="z-set-list"><OrgPickers :orgs="ed.orgs" /></div></section>
           <section data-pane="prizes"><div class="z-set-list">

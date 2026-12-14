@@ -209,9 +209,10 @@ export function initEventForm(root: ParentNode): void {
     const prev = input.parentElement!.querySelector('.z-img-prev');
     if (!prev) return;
     input.addEventListener('change', () => {
-      const url = input.value.trim();
+      const raw = input.value.trim();
+      const url = /^https:\/\//.test(raw) ? raw : /\.(svg|png|jpe?g|gif|webp|tiff?)$/i.test(raw) ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(raw.replace(/^(File|Image|চিত্র):/i, '').trim().replace(/ /g, '_')) : '';
       prev.replaceChildren();
-      if (/^https:\/\//.test(url)) {
+      if (url) {
         const img = new Image();
         img.alt = '';
         img.onerror = () => prev.replaceChildren(Object.assign(document.createElement('i'), { className: 'ti ti-photo-off' }));

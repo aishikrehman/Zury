@@ -107,7 +107,7 @@ export function configFormHtml({ d, base, eventBase, creating = false, action, s
     h += `            <div class="z-set-list">\n              <div class="z-set-head"><i class="ti ti-photo me-1"></i>${esc(t('Images'))}</div>\n`;
     for (const [key, label] of [['logoUrl', 'Logo'], ['bannerUrl', 'Banner']]) {
       const src = v(key);
-      h += `                <div class="z-set-row"><label class="z-set-label" for="${key}">${esc(t(label))}</label><div class="z-set-control is-stack"><div class="z-img-field"><input class="form-control${inv(key)}" id="${key}" name="${key}" value="${esc(src)}" placeholder="${esc(t('https://upload.wikimedia.org/…'))}" data-img-url><span class="z-img-prev${key === 'bannerUrl' ? ' is-wide' : ''}">${/^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<i class="ti ti-photo"></i>'}</span></div>${err(key)}</div></div>\n`;
+      h += `                <div class="z-set-row"><label class="z-set-label" for="${key}">${esc(t(label))}</label><div class="z-set-control is-stack"><div class="z-img-field"><input class="form-control${inv(key)}" id="${key}" name="${key}" value="${esc(src)}" placeholder="${esc(t('File:Banner.svg'))}" data-img-url><span class="z-img-prev${key === 'bannerUrl' ? ' is-wide' : ''}">${/^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<i class="ti ti-photo"></i>'}</span></div>${err(key)}</div></div>\n`;
     }
     h += `            </div>\n`;
   }

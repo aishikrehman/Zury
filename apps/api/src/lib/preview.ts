@@ -1,6 +1,7 @@
 import { prisma } from '@zury/db';
 
-export type Preview = { title: string; description: string; image: string; url: string };
+export type Preview = { title: string; description: string; image: string; url: string; ld?: Record<string, unknown> | null; noindex?: boolean };
+const SITE_DESC = 'Zury runs Wikimedia contests and events in one place: registration, submissions, jury review, results and certificates.';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const plain = (s: unknown, n = 200) => {
@@ -14,8 +15,13 @@ export async function previewFor(pathname: string, origin: string): Promise<Prev
   if (!segs.length) return null;
   const url = origin + pathname;
   for (let n = Math.min(segs.length, 3); n >= 1; n -= 1) {
-    const c = await prisma.contest.findUnique({ where: { path: '/' + segs.slice(0, n).join('/') }, select: { title: true, description: true, bannerUrl: true, logoUrl: true, visibility: true, status: true, deletedAt: true } }).catch(() => null);
-    if (c) return open(c) ? { title: c.title, description: plain(c.description), image: c.bannerUrl || c.logoUrl || '', url } : null;
+    const c = await prisma.contest.findUnique({ where: { path: '/' + segs.slice(0, n).join('/') }, select: { title: true, description: true, bannerUrl: true, logoUrl: true, visibility: true, status: true, deletedAt: true, startDate: true, endDate: true, organizingCommunity: true } }).catch(() => null);
+    if (c) {
+      if (!open(c)) return { title: '', description: '', image: '', url, noindex: true };
+      const org = String(c.organizingCommunity || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
+      const ld = c.startDate ? { '@context': 'https://schema.org', '@type': 'Event', name: c.title, description: plain(c.description, 300) || undefined, url, image: c.bannerUrl || c.logoUrl || undefined, startDate: new Date(c.startDate).toISOString(), endDate: c.endDate ? new Date(c.endDate).toISOString() : undefined, eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode', eventStatus: 'https://schema.org/EventScheduled', location: { '@type': 'VirtualLocation', url }, organizer: org ? { '@type': 'Organization', name: org } : undefined } : null;
+      return { title: c.title, description: plain(c.description) || SITE_DESC, image: c.bannerUrl || c.logoUrl || '', url, ld };
+    }
   }
   const sSlug = segs[0] === 'series' ? segs[1] : segs[0];
   const eSlug = segs[0] === 'series' ? segs[2] : segs[1];
@@ -32,12 +38,26 @@ export async function previewFor(pathname: string, origin: string): Promise<Prev
 
 export function previewTags(p: Preview | null): string {
   if (!p) return '';
+  if (p.noindex) return '<meta name="robots" content="noindex">';
   const m = (k: string, v: string, attr = 'property') => (v ? `<meta ${attr}="${k}" content="${esc(v)}">` : '');
   return [
     m('og:site_name', 'Zury'), m('og:type', 'website'), m('og:title', p.title), m('og:description', p.description), m('og:url', p.url), m('og:image', p.image),
     m('twitter:card', p.image ? 'summary_large_image' : 'summary', 'name'), m('twitter:title', p.title, 'name'), m('twitter:description', p.description, 'name'), m('twitter:image', p.image, 'name'),
     m('description', p.description, 'name'),
+    `<link rel="canonical" href="${esc(p.url)}">`,
+    p.ld ? `<script type="application/ld+json">${JSON.stringify(p.ld).replace(/</g, '\\u003c')}</script>` : '',
   ].filter(Boolean).join('');
 }
 
-export const titled = (html: string, p: Preview | null) => (p ? html.replace('<title>Zury</title>', `<title>${esc(p.title)} — Zury</title>${previewTags(p)}`) : html);
+const PRIVATE = /^\/(admin|api|user\/settings|preferences|dashboard|review|login|chat|notifications)(\/|$)|\/(export|settings|submit|import|clone)(\/|$)/;
+export function siteDefault(pathname: string, origin: string): Preview {
+  const home = pathname === '/' || pathname === '/home';
+  return { title: home ? 'Zury — Wikimedia contests and events' : 'Zury', description: SITE_DESC, image: origin + '/images/apple-touch.png', url: origin + (home ? '/' : pathname), noindex: PRIVATE.test(pathname), ld: home ? { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Zury', url: origin + '/', applicationCategory: 'CollaborationApplication', operatingSystem: 'Any', description: SITE_DESC, offers: { '@type': 'Offer', price: '0' } } : null };
+}
+export const titled = (html: string, p: Preview | null) => {
+  if (!p) return html;
+  if (p.noindex && !p.title) return html.replace('<title>Zury</title>', '<title>Zury</title><meta name="robots" content="noindex">');
+  const title = p.title === 'Zury' || p.title.startsWith('Zury —') ? p.title : `${p.title} — Zury`;
+  const tags = p.noindex ? '<meta name="robots" content="noindex">' + previewTags({ ...p, noindex: false }) : previewTags(p);
+  return html.replace('<title>Zury</title>', `<title>${esc(title)}</title>${tags}`);
+};

@@ -180,8 +180,8 @@ function spanPct(a: unknown, b: unknown): number | null {
             <div class="z-set-row"><label class="z-set-label" for="sr-langs">{{ t('Other languages') }}</label><div class="z-set-control is-stack"><input class="form-control" id="sr-langs" name="supportedLanguages" :value="langs.join(', ')" placeholder="en, as" dir="ltr"></div></div>
           </div></section>
           <section data-pane="images"><div class="z-set-list">
-            <div class="z-set-row is-wide"><label class="z-set-label" for="sr-logo">{{ t('Logo') }}</label><div class="z-set-control is-stack"><input class="form-control" id="sr-logo" name="logoUrl" :value="sr.logoUrl || ''" placeholder="https://upload.wikimedia.org/…" dir="ltr"></div></div>
-            <div class="z-set-row is-wide"><label class="z-set-label" for="sr-banner">{{ t('Banner') }}</label><div class="z-set-control is-stack"><input class="form-control" id="sr-banner" name="bannerUrl" :value="sr.bannerUrl || ''" placeholder="https://upload.wikimedia.org/…" dir="ltr"></div></div>
+            <div class="z-set-row is-wide"><label class="z-set-label" for="sr-logo">{{ t('Logo') }}</label><div class="z-set-control is-stack"><input class="form-control" id="sr-logo" name="logoUrl" :value="sr.logoUrl || ''" placeholder="File:Logo.svg" dir="ltr"></div></div>
+            <div class="z-set-row is-wide"><label class="z-set-label" for="sr-banner">{{ t('Banner') }}</label><div class="z-set-control is-stack"><input class="form-control" id="sr-banner" name="bannerUrl" :value="sr.bannerUrl || ''" placeholder="File:Logo.svg" dir="ltr"></div></div>
           </div></section>
           <section data-pane="orgs"><div class="z-set-list">
             <OrgPickers :orgs="sr.orgs" />

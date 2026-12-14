@@ -40,28 +40,30 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   const typeDef = eventTypes.EVENT_TYPES[contest.type];
   const entriesOn = typeDef.entries !== false;
   const landing = entriesOn && !typeDef.activity;
+  const notYet = ['draft', 'published', 'upcoming'].includes(contest.status) || (!!contest.startDate && new Date(contest.startDate).getTime() > Date.now());
+  const staffNow = can('manageEvent') || can('editEvent') || can('reviewEvent');
 
   const tabs: [string, string, string, string, string?][] = landing ? [] : [['overview', 'Overview', '', 'info-circle']];
   if (typeDef.activity) tabs.push(['sessions', 'Sessions', '/sessions', 'calendar-event']);
   if (landing) tabs.push(['about', 'About', '', 'info-circle']);
   if (contest.type === 'proofread') tabs.push(['books', 'Books', '/books', 'books']);
-  if (entriesOn) tabs.push(['submissions', typeDef.activity ? 'Uploads' : 'Submissions', '/submissions', 'files']);
+  if (entriesOn && (!notYet || staffNow)) tabs.push(['submissions', typeDef.activity ? 'Uploads' : 'Submissions', '/submissions', 'files']);
   const tracked = settings.contributionDiscoveryEnabled || settings.trackHashtags !== '[]' || settings.trackCategories !== '[]';
-  if (tracked && contest.type !== 'proofread' && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['tracking', 'Contributions', '/tracking', 'activity']);
+  if (!notYet && tracked && contest.type !== 'proofread' && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['tracking', 'Contributions', '/tracking', 'activity']);
   const canReview = entriesOn && (can('reviewAssignedEntry') || !!(scope.wikisWith && scope.wikisWith('reviewAssignedEntry').length));
-  if (entriesOn && (hiddenNow || contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', 'Results', '/results', 'trophy']);
+  if (!notYet && entriesOn && (hiddenNow || contest.resultsPublishedAt || can('reviewEvent') || can('manageEvent') || settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['results', 'Results', '/results', 'trophy']);
   const listN = Number((/^{"n":(\d+)/.exec((c.baseSettings && c.baseSettings.worklist) || '') || [])[1] || 0);
   let listX: unknown; try { listX = JSON.parse(settings.extras || '{}').worklist; } catch { listX = undefined; }
   const listOn = typeof listX === 'boolean' ? listX : listN > 0;
   if (listOn && listN) tabs.push(['list', 'List', '/list', 'list-check']);
   tabs.push(['people', 'People', '/participants', 'users', '']);
-  if (entriesOn && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['statistics', 'Statistics', '/statistics', 'chart-bar']);
+  if (!notYet && entriesOn && (settings.publicStatisticsEnabled || can('viewStatistics'))) tabs.push(['statistics', 'Statistics', '/statistics', 'chart-bar']);
   let appealsOpen = true; try { appealsOpen = ((JSON.parse(settings.participation || '{}').rules) || {}).appealsPublic !== 'no'; } catch {}
   const patrolStaff = entriesOn && (can('reviewAppeal') || can('manageAppeals') || can('manageEvent') || canReview);
   let chatX: Loose = {}; try { chatX = JSON.parse(settings.extras || '{}'); } catch {}
   const chatHere = currentUser && contest.status !== 'archived' && !c.linkedFrom && ((o.features.chat && chatX.chat !== false) || (o.features.juryChat && patrolStaff && chatX.juryChat !== false));
-  if (!hiddenNow && (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser)))) tabs.push(['appeals', 'Patrol room', '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
-  if (entriesOn && currentUser && !hiddenNow && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', 'Review statistics', '/review-stats', 'chart-dots', 'team']);
+  if (!notYet && !hiddenNow && (patrolStaff || (settings.appealsEnabled && (appealsOpen || currentUser)))) tabs.push(['appeals', 'Patrol room', '/patrol', 'shield-search', patrolStaff ? 'team' : '']);
+  if (!notYet && entriesOn && currentUser && !hiddenNow && (canReview || ['reviewEvent', 'manageEvent', 'manageJury', 'assignJury'].some((p) => can(p)))) tabs.push(['reviewstats', 'Review statistics', '/review-stats', 'chart-dots', 'team']);
   if (['photo', 'photowalk'].includes(contest.type) && entriesOn && can('manageEvent')) tabs.push(['rounds', 'Rounds', '/rounds', 'stairs']);
   if (listOn && !listN && !wikiScope && can('manageEvent')) tabs.push(['list', 'List', '/list', 'list-check', 'team']);
   if (can('editEvent') || can('manageEvent')) tabs.push(['configuration', 'Configuration', '/config', 'settings', 'team']);
@@ -102,8 +104,8 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
 
   const syncName = syncFrom === 'feather' ? 'Feather' : syncFrom === 'fountain' ? 'Fountain' : '';
   const syncUrl = c.syncSourceUrl;
-  const review = canReview && !CLOSED.includes(contest.status) ? (syncFrom ? { href: syncUrl, sync: true } : { href: `${base}/review`, sync: false }) : null;
-  const eventOver = CLOSED.includes(contest.status) || !!(contest.endDate && new Date(contest.endDate) < new Date());
+  const review = !notYet && canReview && !CLOSED.includes(contest.status) ? (syncFrom ? { href: syncUrl, sync: true } : { href: `${base}/review`, sync: false }) : null;
+  const eventOver = notYet || CLOSED.includes(contest.status) || !!(contest.endDate && new Date(contest.endDate) < new Date());
   const viaFountain = (pj.rules || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
   const viaFeather = (pj.rules || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);
   const organizerSubmit = !eventOver && !!currentUser && can('manageEvent') && entriesOn && active !== 'submit';
@@ -176,13 +178,16 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   const headOrgs = organizers.withLevels(contest.organizingCommunity, contest.editionOf && contest.editionOf.organizingCommunity, (contest.editionOf && contest.editionOf.series && contest.editionOf.series.organizingCommunity) || (contest.series && contest.series.organizingCommunity))
     .filter((e) => e.role === 'organizer');
 
+  const orgLogos = headOrgs.length ? (await prisma.organizer.findMany({ where: { slug: { in: headOrgs.map((e) => organizers.slugOf(e.name)) } }, select: { logoUrl: true } })).map((o) => o.logoUrl).filter(Boolean) : [];
+  const upLogo = (contest.editionOf && (contest.editionOf.logoUrl || (contest.editionOf.series && contest.editionOf.series.logoUrl))) || (contest.series && contest.series.logoUrl) || '';
+  const artLogos = [...new Set([headProj.logo, ...orgLogos, upLogo].filter((u) => u && u !== contest.logoUrl))].slice(0, 3);
   let teamStarted = false;
   return {
     chat: !!chatHere,
     banner,
     proj: { color: headProj.color, label: headProj.label, logo: headProj.logo },
     typeName: CONTEST_TYPES[contest.type],
-    art: { type: contest.type, wikis: (shownWikis.length ? shownWikis.map((w) => w.wiki) : [contest.primaryWiki]).filter(Boolean).slice(0, 6) },
+    art: { logos: artLogos, cheer: !!contest.resultsPublishedAt && Date.now() - new Date(contest.resultsPublishedAt).getTime() < 864e5, type: contest.type, wikis: (shownWikis.length ? shownWikis.map((w) => w.wiki) : [contest.primaryWiki]).filter(Boolean).slice(0, 6) },
     logo,
     path: {
       series: series ? { href: `/${series.slug}`, title: series.title } : null,

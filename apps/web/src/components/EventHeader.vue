@@ -100,8 +100,8 @@ onBeforeUnmount(() => { clearInterval(tick); });
               </form>
             </template>
             <template v-if="head.review">
-              <a v-if="head.review.sync && head.sync" :href="head.review.href" class="btn z-btn-soft" target="_blank" rel="noopener" :title="syncTip(head.sync.name)" :data-confirm="syncAsk(head.sync.name)"><i class="ti ti-grid-scan me-1"></i>{{ t('Review') }}</a>
-              <a v-else :href="head.review.href" class="btn z-btn-soft"><i class="ti ti-grid-scan me-1"></i>{{ t('Review') }}</a>
+              <a v-if="head.review.sync && head.sync" :href="head.review.href" class="btn z-ev-rev" target="_blank" rel="noopener" :title="syncTip(head.sync.name)" :data-confirm="syncAsk(head.sync.name)"><i class="ti ti-grid-scan me-1"></i>{{ t('Review') }}</a>
+              <a v-else :href="head.review.href" class="btn z-ev-rev"><i class="ti ti-grid-scan me-1"></i>{{ t('Review') }}</a>
             </template>
             <template v-if="head.submit">
               <a v-if="head.submit.kind === 'sync' && head.sync" :href="head.submit.href" class="btn btn-primary" target="_blank" rel="noopener" :title="syncTip(head.sync.name)" :data-confirm="syncAsk(head.sync.name)"><i class="ti ti-upload me-1"></i>{{ t('Submit entries') }}</a>

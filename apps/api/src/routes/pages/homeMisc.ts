@@ -149,20 +149,21 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
 
   const originOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.host}`;
   app.get('/robots.txt', async (req, reply) => {
-    return reply.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /user/settings', 'Disallow: /preferences/', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /*/export/', `Sitemap: ${originOf(req)}/sitemap.xml`, ''].join('\n'));
+    return reply.type('text/plain').send(['User-agent: *', 'Disallow: /admin', 'Disallow: /api', 'Disallow: /user/settings', 'Disallow: /preferences/', 'Disallow: /dashboard', 'Disallow: /review', 'Disallow: /login', 'Disallow: /chat', 'Disallow: /notifications', 'Disallow: /*/settings', 'Disallow: /*/submit', 'Disallow: /*/export/', `Sitemap: ${originOf(req)}/sitemap.xml`, ''].join('\n'));
   });
   app.get('/sitemap.xml', async (req, reply) => {
     const origin = originOf(req);
     const [events, series] = await Promise.all([
-      prisma.contest.findMany({ where: { deletedAt: null, visibility: 'public', status: { notIn: ['draft'] } }, select: { id: true, path: true, updatedAt: true, wikis: { where: { status: 'active' }, select: { code: true } } } }),
-      prisma.eventSeries.findMany({ where: { deletedAt: null, visibility: 'public', status: { not: 'draft' } }, select: { slug: true, createdAt: true } }),
+      prisma.contest.findMany({ where: { deletedAt: null, visibility: 'public', status: { notIn: ['draft'] } }, select: { id: true, path: true, updatedAt: true, resultsPublishedAt: true, wikis: { where: { status: 'active' }, select: { code: true } } } }),
+      prisma.eventSeries.findMany({ where: { deletedAt: null, visibility: 'public', status: { not: 'draft' } }, select: { slug: true, createdAt: true, editionRecords: { where: { deletedAt: null, visibility: 'public', status: { not: 'draft' } }, select: { slug: true, updatedAt: true } } } }),
     ]);
     const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const url = (loc: string, at?: Date | null) => `<url><loc>${xml(origin + loc)}</loc>${at ? `<lastmod>${new Date(at).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
-    const urls = [url('/'), url('/events'), ...series.map((sr) => url(`/${sr.slug}`, sr.createdAt))];
+    const urls = [url('/'), url('/events'), url('/events/active'), url('/series'), url('/organizers'), ...series.flatMap((sr) => [url(`/${sr.slug}`, sr.createdAt), ...sr.editionRecords.map((ed) => url(`/series/${sr.slug}/${ed.slug}`, ed.updatedAt))])];
     for (const e of events) {
       const base = e.path || `/contest/${e.id}`;
-      urls.push(url(base, e.updatedAt), url(`${base}/results`, e.updatedAt));
+      urls.push(url(base, e.updatedAt));
+      if (e.resultsPublishedAt) urls.push(url(`${base}/results`, e.resultsPublishedAt));
       if (e.wikis.length > 1) for (const w of e.wikis) urls.push(url(`${base}/${w.code}`, e.updatedAt));
     }
     return reply.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
