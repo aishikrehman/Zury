@@ -16,3 +16,12 @@ export function takeEvent(path: string): Record<string, unknown> | null | undefi
   given.event = null;
   return e && e.path === path ? e.data : undefined;
 }
+
+const pre = new Map<string, unknown>(Object.entries(given.pre || {}));
+delete given.pre;
+export function takePre(url: string): unknown {
+  if (!pre.has(url)) return undefined;
+  const v = pre.get(url);
+  pre.delete(url);
+  return v;
+}

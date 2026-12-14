@@ -23,7 +23,9 @@ export const key = (k: string) => `${prefix()}:${k}`;
 
 export function redisUrl(vars: NodeJS.ProcessEnv = process.env): URL {
   const toolforge = vars.ZURY_DB === 'toolsdb' || !!vars.TOOL_DATA_DIR;
-  return new URL(vars.ZURY_REDIS_URL || (toolforge ? 'redis://redis.svc.tools.eqiad1.wikimedia.cloud:6379' : 'redis://127.0.0.1:6379'));
+  const url = new URL(vars.ZURY_REDIS_URL || (toolforge ? 'redis://redis.svc.tools.eqiad1.wikimedia.cloud:6379' : 'redis://127.0.0.1:6379'));
+  if (vars.ZURY_REDIS_URL && vars.ZURY_REDIS_PASS && !url.password) url.password = encodeURIComponent(vars.ZURY_REDIS_PASS);
+  return url;
 }
 
 function connect(subscriber = false): Redis | null {

@@ -171,6 +171,7 @@ async function main() {
       fs.mkdirSync(path.dirname(path.join(dist, rel)), { recursive: true });
       fs.copyFileSync(path.join(ROOT, 'public', rel), path.join(dist, rel));
     }
+    require('./precompress.cjs').precompress(['css/style.css', 'icons/icons.css'].map((rel) => path.join(dist, rel)));
   }
   console.log(`style.css: ${Math.round(style.length / 1024)} KB`);
 }

@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { noteChange } from './pageMemo';
 import { shell } from './shell';
+import { takePre } from './boot';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body: Record<string, unknown> = {}) { super(message); }
@@ -80,6 +81,8 @@ export async function api<T = any>(url: string, { method = 'GET', body }: { meth
   if (method === 'GET') {
     const first = Date.now() - openedAt < WINDOW;
     if (first) learn(url);
+    const given = takePre(url);
+    if (given !== undefined) { memory.set(url, { data: given, at: Date.now() }); return copy(given) as T; }
     const m = memory.get(url);
     if (first && m && Date.now() - m.at < KEEP) {
       if (Date.now() - m.at > FRESH) {

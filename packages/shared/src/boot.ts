@@ -2,6 +2,7 @@
 export interface Boot {
   shell: { lang: { code: string; dir: string; locale: string }; uiClasses: string } & Record<string, unknown>;
   event: { path: string; data: Record<string, unknown> | null } | null;
+  pre?: Record<string, unknown>;
 }
 
 export const BOOT_ID = 'zury-boot';

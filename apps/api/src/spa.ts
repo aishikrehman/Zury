@@ -6,7 +6,7 @@ import { ROOT } from '@zury/db';
 import { boot } from '@zury/shared';
 import { env } from './config';
 import { bootFor } from './routes/shell';
-import { previewFor, siteDefault, titled } from './lib/preview';
+import { pageExists, previewFor, siteDefault, titled } from './lib/preview';
 
 const DIST = path.join(ROOT, 'apps', 'web', 'dist');
 export const servesWeb = () => (env.production || process.env.ZURY_SERVE_WEB === '1') && fs.existsSync(path.join(DIST, 'index.html'));
@@ -34,7 +34,8 @@ export default async function spa(app: FastifyInstance) {
     root: DIST,
     index: false,
     cacheControl: false,
-    setHeaders: (res, file) => { res.header('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(css|js)$/.test(file) ? 'no-cache' : 'public, max-age=86400'); },
+    preCompressed: true,
+    setHeaders: (res, file) => { res.header('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.(css|js)(\.br|\.gz)?$/.test(file) ? 'no-cache' : 'public, max-age=86400'); },
   });
   app.addHook('onSend', async (req, reply, payload) => {
     if (/^\/(css|icons)\/[^?]+\.css\?v=[0-9a-z]+$/.test(req.url) && reply.statusCode === 200) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
@@ -81,13 +82,32 @@ function indexHtml(): string {
   }
   return index;
 }
+const PASS = ['cookie', 'accept-language', 'user-agent', 'host', 'x-forwarded-proto', 'x-forwarded-for', 'x-forwarded-host'];
+async function preload(req: FastifyRequest, ev: { path: string; data: Record<string, unknown> | null } | null): Promise<Record<string, unknown>> {
+  const d = ev && ev.data as { contest?: { id?: number }; wikiScope?: { code?: string } | null; page?: string } | null;
+  const id = d && d.contest && d.contest.id;
+  if (!ev || !id || !['', '/'].includes(String(d.page || ''))) return {};
+  const code = d.wikiScope && d.wikiScope.code ? String(d.wikiScope.code) : '';
+  const q = new URLSearchParams({ active: 'overview', path: ev.path });
+  if (code) q.set('wiki', code);
+  const sc = code ? '?' + new URLSearchParams({ scope: code }) : '';
+  const urls = [`/api/events/${id}/head?${q}`, `/api/events/${id}/front${sc}`, `/api/events/${id}/invitation${sc}`];
+  const headers: Record<string, string> = { accept: 'application/json' };
+  for (const k of PASS) { const v = req.headers[k]; if (typeof v === 'string') headers[k] = v; }
+  const got = await Promise.all(urls.map((url) => req.server.inject({ method: 'GET', url, headers }).then((r) => (r.statusCode === 200 ? JSON.parse(r.body) : undefined), () => undefined)));
+  const out: Record<string, unknown> = {};
+  urls.forEach((u, i) => { if (got[i] !== undefined) out[u] = got[i]; });
+  return out;
+}
 export async function notFound(req: FastifyRequest, reply: FastifyReply) {
   const pathname = req.url.split('?')[0];
   if (pathname === '/favicon.ico') return reply.header('Cache-Control', 'public, max-age=86400').redirect("/images/logo.svg?v=3", 301);
   if (servesWeb() && req.method === 'GET' && !NOT_A_PAGE.test(pathname)) {
     const siteOrigin = env.siteUrl.replace(/\/+$/, '') || `${req.protocol}://${req.headers.host}`;
-    const [data, found] = await Promise.all([bootFor(req, req.url), previewFor(pathname, siteOrigin).catch(() => null)]);
-    return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), found || siteDefault(pathname, siteOrigin)), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
+    const [data, found, there] = await Promise.all([bootFor(req, req.url), previewFor(pathname, siteOrigin).catch(() => null), pageExists(pathname).catch(() => true)]);
+    const pre = await preload(req, (data as unknown as boot.Boot).event).catch(() => ({}));
+    if (Object.keys(pre).length) (data as unknown as boot.Boot).pre = pre;
+    return reply.code(there ? 200 : 404).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), found || (there ? siteDefault(pathname, siteOrigin) : { ...siteDefault(pathname, siteOrigin), title: 'Zury', noindex: true })), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code)));
   }
   return reply.code(404).send({ error: 'Not Found' });
 }

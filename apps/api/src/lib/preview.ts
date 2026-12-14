@@ -61,3 +61,15 @@ export const titled = (html: string, p: Preview | null) => {
   const tags = p.noindex ? '<meta name="robots" content="noindex">' + previewTags({ ...p, noindex: false }) : previewTags(p);
   return html.replace('<title>Zury</title>', `<title>${esc(title)}</title>${tags}`);
 };
+
+const APP_ROOTS = new Set(['home', 'admin', 'api', 'chat', 'create', 'dashboard', 'events', 'notifications', 'organizers', 'preferences', 'review', 'series', 'tools', 'user', 'users', 'verify', 'contest', 'login', 'logout']);
+export async function pageExists(pathname: string): Promise<boolean> {
+  const segs = pathname.split('/').filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
+  if (!segs.length || APP_ROOTS.has(segs[0])) return true;
+  const paths = Array.from({ length: Math.min(segs.length, 3) }, (_, i) => '/' + segs.slice(0, i + 1).join('/'));
+  const [c, sr] = await Promise.all([
+    prisma.contest.findFirst({ where: { path: { in: paths }, deletedAt: null }, select: { id: true } }),
+    prisma.eventSeries.findFirst({ where: { slug: segs[0], deletedAt: null }, select: { id: true } }),
+  ]);
+  return !!(c || sr);
+}

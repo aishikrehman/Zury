@@ -9663,3 +9663,4 @@ html body .z-entry-title:has(> .z-copy-title) > .z-entry-name { flex: 0 1 auto; 
 html body .z-entry-title:has(> .z-copy-title) > :is(.z-copy-title, .z-evmenu-btn) { flex: none; align-self: center; }
 html body .z-entry-title:has(> .z-copy-title) > .z-entry-sub2 { flex: 1 1 100%; }
 html body .z-entry-title.has-av > .z-copy-title { grid-column: 3; grid-row: 1; align-self: start; }
+html body .z-sign.z-wa.is-still, html body .z-sign.z-wa.is-still * { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }

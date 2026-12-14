@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { text } from '@/lib/shell';
+let seen = false;
+try { seen = sessionStorage.getItem('z-art-seen') === '1'; } catch { seen = false; }
+const still = seen;
+if (!seen) { seen = true; try { sessionStorage.setItem('z-art-seen', '1'); } catch { seen = true; } }
 
 type Mark = { at: number; type?: string };
 const props = defineProps<{
@@ -82,7 +86,7 @@ const LOW = computed(() => { const out: string[] = []; for (let y = 236; y < bot
 </script>
 
 <template>
-<div :class="`z-cart z-sign z-wa z-sx-${one} is-${kind}${band ? ' is-band' : ''}${kind === 'create' ? ' is-foot' : ''}`" aria-hidden="true" ref="root">
+<div :class="`z-cart z-sign z-wa z-sx-${one} is-${kind}${still ? ' is-still' : ''}${band ? ' is-band' : ''}${kind === 'create' ? ' is-foot' : ''}`" aria-hidden="true" ref="root">
   <svg class="z-sign-svg z-wa-fade" :viewBox="box" :preserveAspectRatio="tall ? (kind === 'create' ? 'xMidYMax meet' : 'xMidYMin meet') : 'xMaxYMid meet'" font-family="Google Sans, sans-serif">
     <defs><clipPath :id="`wa-a-${uid}`"><circle :cx="CX - 190" :cy="CY - 18" r="96" /></clipPath><clipPath :id="`wa-b-${uid}`"><circle cx="400" cy="122" r="66" /></clipPath></defs>
     <clipPath :id="`wa-s-${uid}`"><rect x="0" y="0" width="1600" :height="SUN.y" /></clipPath>
