@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';
 import { api } from '@/lib/api';
@@ -57,7 +58,7 @@ const COLS: [string, string, string][] = [['Series', '', ''], ['Editions', '', '
           <a class="card-link-cover" :href="`/${sr.slug}`" :aria-label="sr.title"></a>
           <div class="card-body d-flex flex-column">
             <div class="d-flex align-items-center gap-3">
-              <img v-if="sr.logoUrl" class="z-sr-logo" :src="sr.logoUrl" alt="" loading="lazy"><span v-else class="z-sr-logo z-sr-logo-ico"><i class="ti ti-stack-2"></i></span>
+              <img v-if="sr.logoUrl" class="z-sr-logo" :src="sized(sr.logoUrl, 96)" alt="" loading="lazy"><span v-else class="z-sr-logo z-sr-logo-ico"><i class="ti ti-stack-2"></i></span>
               <div class="min-w-0">
                 <div class="z-sr-title text-truncate">{{ sr.title }}</div>
                 <div class="small text-secondary text-truncate">{{ sr.shortDescription || tn('{n} edition', '{n} editions', sr.editionCount) }}</div>

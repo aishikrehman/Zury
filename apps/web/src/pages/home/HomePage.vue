@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { loginHref } from '@/lib/login';
 import { computed, shallowRef } from 'vue';
@@ -124,7 +125,7 @@ const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.le
     <HomeHead icon="category" :title="t('Events by project')" :sub="t('Wikipedia, Commons, Wikidata and more.')" more="/events" />
     <div class="z-projects z-projects-wide">
       <a v-for="p in H.projects" :key="p.key" class="z-project card card-link" :href="`/events?project=${p.key}`" :style="`--z-proj: ${p.color}`">
-        <span class="z-project-ico"><img v-if="p.logo" :src="p.logo" alt="" loading="lazy"><i v-else :class="`ti ti-${p.icon}`"></i></span>
+        <span class="z-project-ico"><img v-if="p.logo" :src="sized(p.logo, 96)" alt="" loading="lazy"><i v-else :class="`ti ti-${p.icon}`"></i></span>
         <span class="z-project-name">{{ t(p.label) }}</span>
         <span class="z-project-n">{{ tn('{n} event', '{n} events', p.total) }}<template v-if="p.running"> · <span class="text-green">{{ t('{n} running', { n: fmt(p.running) }) }}</span></template></span>
       </a>
@@ -137,7 +138,7 @@ const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.le
     <HomeHead icon="stack-2" :title="t('Series')" :sub="t('Events that come back every year.')" more="/series" />
     <div class="z-series-grid z-series-wide">
       <a v-for="sr in H.series" :key="sr.slug" class="card card-sm card-link d-flex flex-row align-items-center gap-3 p-3" :href="`/${sr.slug}`">
-        <img v-if="sr.logoUrl" :src="sr.logoUrl" width="40" height="40" alt="" loading="lazy" style="object-fit: contain"><span v-else class="avatar bg-primary-lt"><i class="ti ti-stack-2"></i></span>
+        <img v-if="sr.logoUrl" :src="sized(sr.logoUrl, 96)" width="40" height="40" alt="" loading="lazy" style="object-fit: contain"><span v-else class="avatar bg-primary-lt"><i class="ti ti-stack-2"></i></span>
         <span class="flex-fill min-w-0"><span class="d-block fw-medium text-truncate">{{ sr.title }}</span><span class="small text-secondary text-truncate d-block">{{ sr.shortDescription || tn('{n} edition', '{n} editions', sr.editions) }}</span></span>
         <i class="ti ti-chevron-right text-secondary"></i>
       </a>

@@ -13,6 +13,7 @@ const tabs = computed<Tab[]>(() => [
   ['activity', '/admin/activity', 'history', t('Activity')],
   ...(can('maintainSite') ? [['features', '/admin/features', 'toggle-right', t('Features')] as Tab] : []),
   ['links', '/admin/links', 'link', t('Links')],
+  ['speed', '/admin/speed', 'gauge', t('Slow pages')],
   ...(can('viewDatabase') ? [['database', '/admin/database', 'database', t('Database and maintenance')] as Tab] : []),
 ]);
 const pendingN = computed(() => (typeof props.pendingCount === 'number' ? props.pendingCount : null));

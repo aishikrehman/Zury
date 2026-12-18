@@ -4,6 +4,8 @@ import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
 import { env } from './config';
 import { live as liveBus } from '@zury/core';
+import { bump } from './lib/memo';
+import * as slow from './lib/admin/slow';
 import sessions from './session';
 import users, { HttpError } from './auth';
 import csrf from './csrf';
@@ -48,10 +50,12 @@ export async function buildApp({ logger = true, prune = true }: { logger?: boole
   await app.register(async (api) => {
     const changedAt = new Map<number, number>();
     api.addHook('onResponse', async (req, reply) => {
+      slow.record(req.method, req.routeOptions?.url || req.url.split('?')[0], req.url, reply.elapsedTime, reply.statusCode);
       if (req.method === 'GET' || req.method === 'HEAD' || reply.statusCode >= 400) return;
       const m = /^\/api\/events\/(\d+)\//.exec(req.url);
       if (!m) return;
       const contestId = Number(m[1]);
+      bump(contestId);
       const now = Date.now();
       if (now - (changedAt.get(contestId) || 0) < 3000) return;
       changedAt.set(contestId, now);

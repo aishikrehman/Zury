@@ -35,7 +35,9 @@ export default async function orgMessageRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/org/message', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await orgEvent(req as Req, reply, 'sendNotifications');
-    return view(req as Req, c, {}, await findPeople(c, { audience: 'participant' }));
+    const asked = String((req.query as Loose).audience || '');
+    const audience = msg.AUDIENCES[asked] ? asked : 'participant';
+    return view(req as Req, c, audience === 'participant' ? {} : { audience, method: 'bell' }, await findPeople(c, { audience }).catch(() => []));
   });
 
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/message', { config: { rateLimit: { max: 20, timeWindow: 60 * 1000 } } }, async (req, reply) => {

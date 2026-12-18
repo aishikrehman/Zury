@@ -1,3 +1,4 @@
+import { memo } from '../memo';
 import { prisma } from '@zury/db';
 import { config, eventTypes } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -9,7 +10,7 @@ export const canSeeStats = (c: EventContext) => !c.hiddenNow && (!!c.settings.pu
 
 const when = (e: Loose) => (e.startDate ? new Date(e.startDate).getTime() : 0) || (e.year ? Date.UTC(e.year, 0, 1) : 0) || Number.parseInt(e.slug, 10) || 0;
 
-export async function compareWithPrevious(contest: Loose) {
+export async function previousOf(contest: Loose) {
   if (!contest.editionId) return null;
   const ed = await prisma.edition.findUnique({ where: { id: contest.editionId }, select: { id: true, seriesId: true, startDate: true, year: true, slug: true, identifier: true } });
   if (!ed) return null;
@@ -19,6 +20,22 @@ export async function compareWithPrevious(contest: Loose) {
   const cands = await prisma.contest.findMany({ where: { editionId: prev.id, deletedAt: null }, select: { id: true, slug: true, primaryWiki: true, title: true, path: true } });
   const before = cands.find((x) => x.slug === contest.slug) || cands.find((x) => x.primaryWiki === contest.primaryWiki);
   if (!before) return null;
+  return { prev, before };
+}
+
+export async function earlierPeople(contestId: number): Promise<Set<number>> {
+  const rows = await prisma.submission.groupBy({ by: ['participantId'], where: { contestId, status: { not: 'withdrawn' } } });
+  return new Set(rows.map((r) => r.participantId));
+}
+
+export function compareWithPrevious(contest: Loose) {
+  return memo(contest.id, 'prev', 600_000, () => comparePrevNow(contest));
+}
+
+async function comparePrevNow(contest: Loose) {
+  const found = await previousOf(contest);
+  if (!found) return null;
+  const { prev, before } = found;
   const side = async (cid: number) => {
     const rows = await prisma.submission.groupBy({ by: ['participantId'], where: { contestId: cid, status: { not: 'withdrawn' } }, _count: { _all: true } });
     const words = await prisma.submission.aggregate({ where: { contestId: cid, status: 'approved' }, _sum: { wordCount: true }, _count: { _all: true } });

@@ -28,13 +28,15 @@ watch(() => (props.only === 'staff' ? '' : route.fullPath), load, { immediate: t
 
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '');
 watch(() => route.query.q, (v) => { if (document.activeElement?.id !== `${tid}-q`) q.value = typeof v === 'string' ? v : ''; });
-function go(next: { show?: string; via?: string; q?: string; page?: number }) {
+function go(next: { show?: string; via?: string; ret?: string; q?: string; page?: number }) {
   const show = next.show ?? (d.value ? d.value.filter.show : '');
   const via = next.via ?? (d.value ? d.value.filter.via || '' : '');
+  const ret = next.ret ?? (d.value ? d.value.filter.ret || '' : '');
   const qq = (next.q ?? q.value).trim();
   const query: Record<string, string> = {};
   if (show) query.show = show;
   if (via) query.via = via;
+  if (ret) query.ret = ret;
   if (qq) query.q = qq;
   if (next.page && next.page > 1) query.page = String(next.page);
   if (props.only === 'staff') return `${base.value}/participants${Object.keys(query).length ? '?' + new URLSearchParams(query) : ''}`;
@@ -44,9 +46,10 @@ let timer = 0;
 function typed() { clearTimeout(timer); timer = window.setTimeout(() => { void router.replace(go({ q: q.value }) as any); }, 300); }
 function searchNow() { clearTimeout(timer); void router.replace(go({ q: q.value }) as any); }
 const pageHref = (n: number) => router.resolve(go({ page: n }) as any).fullPath;
-const filtered = computed(() => !!(d.value && (d.value.filter.show || d.value.filter.via || d.value.filter.q)));
+const filtered = computed(() => !!(d.value && (d.value.filter.show || d.value.filter.via || d.value.filter.ret || d.value.filter.q)));
 
-const cols = computed(() => (bulkOn.value ? 1 : 0) + 3 + (d.value && d.value.staffView ? 2 : 0));
+const cols = computed(() => (bulkOn.value ? 1 : 0) + 4 + (d.value && d.value.staffView ? 1 : 0) + (d.value && d.value.team ? 1 : 0) + (d.value && d.value.prev ? 1 : 0));
+const RET: Record<string, [string, string, string]> = { back: ['Came back', 'arrow-back-up', 'green'], new: ['New', 'sparkles', 'blue'], gone: ['Did not come back', 'user-off', 'secondary'] };
 const profile = (p: any) => `/users/${encodeURIComponent(p.user.username).replace(/%20/g, '_')}`;
 const resetTo = computed(() => ({ path: route.path, query: {} }));
 const busyTitle = (b: any) => (b && b.until ? t('Busy until {when}', { when: fd(b.until) }) : t('Busy now'));
@@ -127,6 +130,12 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
             <option value="">{{ t('How they came') }}</option>
             <option v-for="x in d.sources" :key="x.key" :value="x.key">{{ t(x.label) }} ({{ fmt(x.n) }})</option>
           </select>
+          <select v-if="d.prev" class="form-select" name="ret" :aria-label="t('Previous edition')" :title="d.prev.title" :value="d.filter.ret" @change="router.push(go({ ret: ($event.target as HTMLSelectElement).value }) as any)">
+            <option value="">{{ t('Previous edition') }}</option>
+            <option value="back">{{ t('Came back') }} ({{ fmt(d.prev.back) }})</option>
+            <option value="new">{{ t('New') }} ({{ fmt(d.prev.fresh) }})</option>
+            <option value="gone">{{ t('Did not come back') }} ({{ fmt(d.prev.gone) }})</option>
+          </select>
         </form>
         <RouterLink v-if="filtered" class="btn btn-icon btn-ghost-danger z-f-reset" :to="resetTo" :title="t('Reset filters')" :aria-label="t('Reset filters')" @click="q = ''"><i class="ti ti-filter-off"></i></RouterLink>
       </div>
@@ -164,6 +173,22 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
           <div class="col-sm-2"><button class="btn btn-primary w-100" type="submit">{{ t('Add') }}</button></div>
         </form>
       </div>
+    </div>
+
+    <div v-if="d.canInviteGone || (d.filter.ret === 'gone' && d.canMessage && d.prev && d.prev.gone)" class="card-body border-bottom z-gone-bar">
+      <form method="post" :action="act('invitations/gone')" class="z-gone-form" :data-confirm="tn('Send an invitation to {n} person?', 'Send invitations to {n} people?', d.prev.gone, { n: fmt(d.prev.gone) })">
+        <div class="z-gone-row">
+          <span class="z-gone-say"><i class="ti ti-user-off me-1"></i>{{ tn('{n} person took part in {event} but has not joined yet.', '{n} people took part in {event} but have not joined yet.', d.prev.gone, { n: fmt(d.prev.gone), event: d.prev.title }) }}</span>
+          <RouterLink v-if="d.canMessage" :to="`${base}/message?audience=lapsed`" class="btn btn-outline-primary"><i class="ti ti-mail me-1"></i>{{ t('Message') }}</RouterLink>
+          <button v-if="d.canInviteGone" type="button" class="btn btn-primary" data-bs-toggle="collapse" :data-bs-target="`#${tid}-gone`" aria-expanded="false" :aria-controls="`${tid}-gone`"><i class="ti ti-mail-forward me-1"></i>{{ t('Invite all') }}</button>
+        </div>
+        <div v-if="d.canInviteGone" :id="`${tid}-gone`" class="collapse">
+          <label class="form-label mt-3" :for="`${tid}-gm`">{{ t('Note with the invitation') }}</label>
+          <textarea :id="`${tid}-gm`" class="form-control" name="message" rows="2" maxlength="300" :placeholder="t('Optional')"></textarea>
+          <div class="form-hint">{{ t('Each person gets a Zury notification with buttons to accept or decline. At most 100 invitations a day.') }}</div>
+          <button class="btn btn-primary mt-2" type="submit"><i class="ti ti-send me-1"></i>{{ tn('Send {n} invitation', 'Send {n} invitations', d.prev.gone, { n: fmt(d.prev.gone) }) }}</button>
+        </div>
+      </form>
     </div>
 
     <div v-if="bulkOn && (ticked.length || bulkResult)" class="card-body border-bottom">
@@ -231,7 +256,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
               <span class="z-pc-av"><EvAvatar :u="p.user" size="lg" /></span>
               <span class="z-tm-body">
                 <a class="z-tm-name" :href="profile(p)" :title="p.user.username">{{ p.user.username }}</a>
-                <span class="z-tm-rights"><EvPersonRoles :event="event" :p="p" :d="d" :hide="g.key" /><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span><span v-if="p.busy" class="badge bg-orange-lt" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span></span>
+                <span class="z-tm-rights"><EvPersonRoles :event="event" :p="p" :d="d" :hide="g.key" /><span v-if="p.team" class="badge bg-azure-lt"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span><span v-if="p.block" class="badge bg-red-lt"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span><span v-if="p.busy" class="badge bg-orange-lt" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span><span v-if="RET[p.ret]" :class="`badge bg-${RET[p.ret][2]}-lt z-ret`"><i :class="`ti ti-${RET[p.ret][1]} me-1`"></i>{{ t(RET[p.ret][0]) }}</span><span v-if="srcOf(p.via)" class="badge z-via-b"><i :class="`ti ti-${srcOf(p.via).icon} me-1`"></i>{{ t(srcOf(p.via).label) }}</span></span>
               </span>
               <EvPersonMenu class="z-pc-menu" :event="event" :p="p" :d="d" @note="openNote(p)" />
             </div>
@@ -242,7 +267,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
     </div>
     <div v-else class="table-responsive">
       <table id="people-table" class="table table-vcenter card-table z-no-stack">
-        <thead><tr><th v-if="bulkOn" class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" :checked="allOnPage" :aria-label="t('Choose everyone on this page')" :title="t('Choose everyone on this page')" @change="tickPage(($event.target as HTMLInputElement).checked)"></th><th>{{ t('User') }}</th><th>{{ t('Roles') }}</th><template v-if="d.staffView"><th>{{ t('Status') }}</th><th>{{ t('Since') }}</th></template><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
+        <thead><tr><th v-if="bulkOn" class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" :checked="allOnPage" :aria-label="t('Choose everyone on this page')" :title="t('Choose everyone on this page')" @change="tickPage(($event.target as HTMLInputElement).checked)"></th><th>{{ t('User') }}</th><th>{{ t('Roles') }}</th><th v-if="d.team">{{ t('How they came') }}</th><th v-if="d.prev" :title="d.prev.title">{{ t('Previous edition') }}</th><th v-if="d.staffView">{{ t('Status') }}</th><th>{{ t('Since') }}</th><th class="w-1"><span class="visually-hidden">{{ t('Actions') }}</span></th></tr></thead>
         <tbody>
           <tr v-if="!d.rows.length" class="z-ppl-none"><td :colspan="cols"><div class="z-ppl-empty"><i class="ti ti-users"></i><span>{{ filtered ? t('Nothing matches these filters') : t('No members yet.') }}</span><RouterLink v-if="filtered" class="btn btn-sm" :to="resetTo" @click="q = ''"><i class="ti ti-filter-off"></i>{{ t('Reset filters') }}</RouterLink></div></td></tr>
           <template v-for="(p, i) in d.rows" :key="p.section ? 's-' + p.section + i : 'u-' + p.user.id">
@@ -256,7 +281,7 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                     <div class="min-w-0">
                       <a class="z-p-name" :href="profile(p)">{{ p.user.username }}</a>
                       <span v-if="p.team" class="badge bg-azure-lt ms-1"><i class="ti ti-users-group me-1"></i>{{ p.team }}</span>
-                      <span v-if="p.busy" class="badge bg-orange-lt ms-1" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span><span v-if="p.via && p.via !== 'unknown' && srcOf(p.via)" :class="`badge bg-${srcOf(p.via).color}-lt ms-1 z-via`" :title="t(srcOf(p.via).label)" role="img" :aria-label="t(srcOf(p.via).label)"><i :class="`ti ti-${srcOf(p.via).icon}`"></i></span>
+                      <span v-if="p.busy" class="badge bg-orange-lt ms-1" :title="busyTitle(p.busy)"><i class="ti ti-coffee me-1"></i>{{ t('Busy now') }}</span>
                       <div v-if="p.details" class="small text-secondary">{{ p.details }}</div>
                       <EvPersonNote v-if="d.team" :event="event" :p="p" :editing="noteFor === p.user.id" @edit="openNote(p)" @cancel="noteFor = 0" />
                       <div v-if="p.fromWikis" class="text-secondary small">{{ p.fromWikis }}</div>
@@ -266,16 +291,18 @@ const onSubmit = submitter(async (r: Reply, form: HTMLFormElement) => {
                 <td class="z-p-roles">
                   <div class="d-flex flex-wrap gap-1"><EvPersonRoles :event="event" :p="p" :d="d" /></div>
                 </td>
+                <td v-if="d.team" class="z-p-via"><span v-if="srcOf(p.via)" class="z-via-c"><i :class="`ti ti-${srcOf(p.via).icon}`"></i>{{ t(srcOf(p.via).label) }}</span><span v-else class="z-nil">—</span></td>
+                <td v-if="d.prev" class="z-p-ret"><span v-if="RET[p.ret]" :class="`badge bg-${RET[p.ret][2]}-lt`"><i :class="`ti ti-${RET[p.ret][1]} me-1`"></i>{{ t(RET[p.ret][0]) }}</span><span v-else class="z-nil">—</span></td>
                 <template v-if="d.staffView">
                   <td class="z-p-status">
                     <div class="d-flex flex-wrap gap-1">
                       <span v-if="p.block && p.block.auto" class="badge bg-red-lt" :title="p.block.auto === 'wiki' ? t('Blocked on the wiki') : t('Too many rejected entries in a row')"><i class="ti ti-user-x me-1"></i>{{ t('Disqualified') }}</span>
                       <span v-else-if="p.block" class="badge bg-red-lt" :title="p.block.reason || t('No reason given')"><i class="ti ti-ban me-1"></i>{{ t('Blocked') }}</span>
-                      <span v-else class="text-secondary">{{ t('Active') }}</span>
+                      <span v-else-if="p.roles.length" class="text-secondary">{{ t('Active') }}</span><span v-else class="z-nil">—</span>
                     </div>
                   </td>
-                  <td class="text-secondary text-nowrap z-p-since">{{ p.since ? fd(p.since) : p.block ? fd(p.block.createdAt) : '—' }}</td>
                 </template>
+                <td class="text-secondary text-nowrap z-p-since">{{ p.since ? fd(p.since) : p.block ? fd(p.block.createdAt) : '—' }}</td>
                 <td class="z-p-act"><EvPersonMenu :event="event" :p="p" :d="d" :panel="`${tid}-p${p.user.id}`" @note="openNote(p)" /></td>
               </tr>
               <tr v-if="d.manage" :id="`${tid}-p${p.user.id}`" class="collapse z-person-panel">

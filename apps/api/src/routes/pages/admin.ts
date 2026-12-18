@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import * as slow from '../../lib/admin/slow';
 import fs from 'fs';
 import path from 'path';
 import { prisma } from '@zury/db';
@@ -156,6 +157,8 @@ export default async function adminRoutes(app: FastifyInstance) {
     for (const key of Object.keys(PERMISSIONS)) groups[PERMISSION_GROUPS.findIndex(([, re]) => re.test(key))].keys.push(key);
     return { roles, groups: groups.filter((g) => g.keys.length), permissions: PERMISSIONS, changed: svc.roleChanges().map((c) => `${c.kind}:${c.role}:${c.permission}`), canEdit: req.permissions.has('maintainSite') };
   });
+
+  app.get<G>('/admin/speed', { preHandler: need('accessAdmin') }, async () => slow.report());
 
   app.get<G>('/admin/features', { preHandler: need('accessAdmin') }, async (req: R, reply) => {
     if (!req.permissions.has('maintainSite')) throw forbidden();

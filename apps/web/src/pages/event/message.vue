@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useRoute, onBeforeRouteLeave } from 'vue-router';
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { readDraft, dropDraft, watchDraft, fill } from '@/lib/draft';
 import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
@@ -8,6 +10,7 @@ import EventHeader from '@/components/EventHeader.vue';
 import { post, formParams, apiFor } from '@/components/event/orgPost';
 
 const props = defineProps<{ event: Record<string, any> }>();
+const route = useRoute();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const d = ref<any | null>(null);
@@ -15,10 +18,30 @@ const busy = ref(false);
 const base = computed(() => props.event.base as string);
 const NOTE: Record<string, [string, string, string, string]> = { massmessage: ['robot', 'Posted by the MassMessage bot', 'Recommended', 'green'], bell: ['bell', 'Zury users only', '', ''], talk: ['message', 'From your account, up to 200', 'Risky', 'red'], email: ['mail', 'From your account, up to 200', 'Risky', 'red'] };
 const note = (k: string) => NOTE[k] || ['send', '', '', ''];
+const formEl = ref<HTMLFormElement | null>(null);
+const draftKey = computed(() => `message:${props.event.contest.id}`);
+const draft = ref<{ at: number } | null>(null);
+const dirty = ref(false);
+let unwatch: (() => void) | null = null;
+async function track() {
+  await nextTick();
+  if (unwatch) unwatch();
+  unwatch = null;
+  dirty.value = false;
+  if (!formEl.value) return;
+  const old = readDraft(draftKey.value);
+  draft.value = old ? { at: old.at } : null;
+  unwatch = watchDraft(formEl.value, draftKey.value, (x) => { dirty.value = x; if (x) draft.value = null; });
+}
+function restoreDraft() { const old = readDraft(draftKey.value); if (old && formEl.value) fill(formEl.value, old.v); draft.value = null; }
+function discardDraft() { dropDraft(draftKey.value); draft.value = null; }
+onBeforeRouteLeave(() => (dirty.value ? window.confirm(t('You have changes that are not saved. Leave this page?')) : true));
+onBeforeUnmount(() => { if (unwatch) unwatch(); });
 
 onMounted(async () => {
   setTitle(`Message — ${props.event.contest.title}`);
-  try { d.value = await api(apiFor(props.event as any, '/org/message')); } catch (e) { d.value = { error: e instanceof ApiError ? e.message : 'Could not load.', form: {}, methods: {}, audiences: {}, people: null }; }
+  try { const aud = typeof route.query.audience === 'string' ? `?audience=${encodeURIComponent(route.query.audience)}` : '';
+    d.value = await api(apiFor(props.event as any, '/org/message') + aud); void track(); } catch (e) { d.value = { error: e instanceof ApiError ? e.message : 'Could not load.', form: {}, methods: {}, audiences: {}, people: null }; }
 });
 
 async function onSubmit(e: SubmitEvent) {
@@ -27,7 +50,7 @@ async function onSubmit(e: SubmitEvent) {
   busy.value = true;
   const r: any = await post(props.event as any, '/message', formParams(form, e.submitter as HTMLElement | null));
   busy.value = false;
-  if (r && r.form) d.value = r;
+  if (r && r.form) { d.value = r; if (r.result) { dropDraft(draftKey.value); } void track(); }
   else if (d.value) d.value = { ...d.value, error: r && r.danger ? (typeof r.danger === 'string' ? r.danger : r.danger.text) : 'Not sent.', result: null };
 }
 </script>
@@ -52,7 +75,8 @@ async function onSubmit(e: SubmitEvent) {
         </template>
       </div>
       <div v-if="!d.hasToken" class="alert alert-warning" role="alert">{{ t("Log in with Wikimedia to send messages.") }}</div>
-      <form method="post" :action="`${base}/message`" class="card" @submit="onSubmit">
+      <div v-if="draft" class="alert alert-warning d-flex flex-wrap align-items-center gap-2 z-draft-bar"><i class="ti ti-device-floppy"></i><span class="me-auto">{{ t('Changes from {when} were not saved.', { when: text.formatDateTime(new Date(draft.at)) }) }}</span><button class="btn btn-sm btn-warning" type="button" @click="restoreDraft">{{ t('Bring them back') }}</button><button class="btn btn-sm" type="button" @click="discardDraft">{{ t('Discard') }}</button></div>
+      <form ref="formEl" method="post" :action="`${base}/message`" class="card" @submit="onSubmit">
         <input type="hidden" name="_csrf" :value="shell.csrfToken">
         <div class="card-header"><h3 class="card-title"><i class="ti ti-mail me-2"></i>{{ d.scopeWiki ? t('Message people on {wiki}', { wiki: d.scopeWiki }) : t('Message people in this event') }}</h3></div>
         <div class="card-body">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, shallowRef, computed, watch, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -226,7 +227,7 @@ const pageList = computed(() => Array.from({ length: R.value.pages }, (_, i) => 
               </div>
               <div v-else class="z-ev-done">
                 <a v-for="(c, i) in s.list" :key="c.id" :class="['z-ev-row z-proj', i >= 12 && 'is-more']" :style="`--z-proj: ${projOf(c).color}`" :href="c.path || `/contest/${c.id}`">
-                  <span class="avatar avatar-sm z-ev-logo"><img :src="rowLogo(c)" alt="" loading="lazy"></span>
+                  <span class="avatar avatar-sm z-ev-logo"><img :src="sized(rowLogo(c), 64)" alt="" loading="lazy"></span>
                   <span class="z-ev-row-main"><span class="z-ev-row-title">{{ c.title }}</span><span class="z-ev-row-sub">{{ wikisLine(c) }} · {{ TYPES[c.type] ? t(TYPES[c.type]) : c.type }}</span></span>
                   <span class="z-ev-row-date">{{ c.startDate ? fd(c.endDate || c.startDate, c.timezone) : '' }}</span>
                   <span class="z-ev-row-people" :title="t('Participants')"><i class="ti ti-users"></i>{{ fmt(c._count ? c._count.memberships : 0) }}</span>

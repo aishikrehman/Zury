@@ -67,6 +67,8 @@ function wikiFile() {
 
 const rebalanceAt = computed(() => evApi(props.event, 'review-stats/rebalance').replace(/^\/api/, ''));
 const onSubmit = submitter(async () => { await load(); });
+const avgRate = computed(() => { const rows: any[] = hub.value ? hub.value.rows : []; const n = rows.reduce((a, x) => a + (x.reviews || 0), 0); return n ? Math.round((rows.reduce((a, x) => a + (x.accepted || 0), 0) / n) * 100) : 0; });
+const lean = (x: any): '' | 'strict' | 'soft' => { if (!x.reviews || x.reviews < 5) return ''; const r = Math.round((x.accepted / x.reviews) * 100); return r <= avgRate.value - 15 ? 'strict' : r >= avgRate.value + 15 ? 'soft' : ''; };
 </script>
 
 <template>
@@ -155,7 +157,7 @@ const onSubmit = submitter(async () => { await load(); });
                     <td class="text-end">{{ fmt(x.reviews) }}</td>
                     <td class="text-end text-green">{{ fmt(x.accepted) }}</td>
                     <td class="text-end text-red">{{ fmt(x.rejected) }}</td>
-                    <td class="text-end">{{ x.reviews ? fmt(Math.round((x.accepted / x.reviews) * 100)) + '%' : '—' }}</td>
+                    <td class="text-end text-nowrap">{{ x.reviews ? fmt(Math.round((x.accepted / x.reviews) * 100)) + '%' : '—' }}<span v-if="d.compare && lean(x)" :class="`badge ms-1 ${lean(x) === 'strict' ? 'bg-orange-lt' : 'bg-blue-lt'}`" :title="t('Average {n}%', { n: fmt(avgRate) })">{{ lean(x) === 'strict' ? t('Stricter') : t('Softer') }}</span></td>
                     <td class="text-end">{{ x.agreement === null || x.agreement === undefined ? '—' : fmt(x.agreement) + '%' }}</td>
                     <td v-if="hub.rows.some((y) => y.holding)" class="text-end text-yellow">{{ x.holding ? fmt(x.holding) : '—' }}</td>
                     <td class="text-end">{{ x.days ? fmt(x.days) : '—' }}</td>

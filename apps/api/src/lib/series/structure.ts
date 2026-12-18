@@ -219,7 +219,7 @@ const chosen = (v: unknown): Date | null => {
   return d;
 };
 const pick = (given: Record<string, unknown> | undefined, key: string, fallback: Date | null) => (given && key in given ? chosen(given[key]) : fallback);
-const shift = (d: Date | null | undefined, years: number) => {
+export const shift = (d: Date | null | undefined, years: number) => {
   if (!d || !years) return d || null;
   const n = new Date(d);
   n.setUTCFullYear(n.getUTCFullYear() + years);

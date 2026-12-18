@@ -14,6 +14,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'features', component: () => import('./AdminFeatures.vue') },
       { path: 'links', component: () => import('./AdminLinks.vue') },
       { path: 'database', component: () => import('./AdminDatabase.vue') },
+      { path: 'speed', component: () => import('./AdminSpeed.vue') },
     ],
   },
 ];

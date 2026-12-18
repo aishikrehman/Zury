@@ -26,6 +26,11 @@ const apiBase = computed(() => `/api/events/${contest.value.id}`);
 const scopeQ = computed(() => { const c = props.event.wikiScope && props.event.wikiScope.code; return c ? `scope=${encodeURIComponent(c)}` : ''; });
 const perms = computed(() => new Set<string>(props.event.permissions || []));
 const can = (p: string) => perms.value.has(p);
+const sim = ref<{ busy: boolean; data: Any }>({ busy: false, data: null });
+async function checkSimilar() {
+  sim.value = { ...sim.value, busy: true };
+  try { sim.value = { busy: false, data: await api(`${apiBase.value}/patrol/similar${scopeQ.value ? `?${scopeQ.value}` : ''}`) }; } catch (e) { sim.value = { ...sim.value, busy: false }; say('error', e instanceof Error ? e.message : String(e)); }
+}
 const me = computed(() => shell.user || null);
 
 const over = computed(() => ['completed', 'archived', 'cancelled'].includes(contest.value.status) && !can('deleteAnything'));
@@ -33,7 +38,7 @@ const statusColor: Record<string, string> = { open: 'yellow', upheld: 'green', d
 const statusLabel = (s: string) => ({ open: t('Open'), upheld: t('Upheld'), dismissed: t('Dismissed') } as Record<string, string>)[s] || s;
 const photoEv = computed(() => ['photo', 'photowalk'].includes(contest.value.type));
 const FLAGS = computed<Record<string, string[]>>(() => {
-  const all: Record<string, string[]> = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] };
+  const all: Record<string, string[]> = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] , burst: ['Many short entries at once', 'bolt', 'orange'] };
   if (photoEv.value) { delete all.shrunk; delete all.grew; }
   return all;
 });
@@ -102,7 +107,7 @@ async function act(path: string, body: Record<string, unknown> = {}, confirm = '
 const responses = ref<Record<number, string>>({});
 const settle = (a: Any, action: string) => act(`/appeals/${a.id}/${action}`, { response: responses.value[a.id] || '' });
 const rowAct = (r: Any, a: string, confirm = '', flag = '') => act(`/patrol/${r.id}/${a}`, { show: show.value, ...(flag ? { flag } : {}) }, confirm);
-const seenFlag = (r: Any) => (r.flags.length === 1 && ['shrunk', 'grew', 'split'].includes(r.flags[0]) ? r.flags[0] : 'state');
+const seenFlag = (r: Any) => (r.flags.length === 1 && ['shrunk', 'grew', 'split', 'burst'].includes(r.flags[0]) ? r.flags[0] : 'state');
 const picked = ref(new Set<number>());
 const busy = ref(false);
 const allPicked = computed(() => shown.value.length > 0 && shown.value.every((r) => picked.value.has(r.id)));
@@ -255,6 +260,25 @@ onMounted(async () => {
               </div>
             </div>
     </div>
+  </section>
+  <section v-if="staff" class="card z-sec">
+    <div class="card-header flex-wrap gap-2"><h3 class="card-title"><i class="ti ti-copy me-2"></i>{{ t('Similar texts') }}</h3>
+      <div class="card-actions"><button class="btn btn-sm" type="button" :disabled="sim.busy" @click="checkSimilar"><i :class="`ti ti-${sim.busy ? 'loader-2 z-spin' : 'search'} me-1`"></i>{{ sim.data ? t('Check again') : t('Check') }}</button></div>
+    </div>
+    <div v-if="!sim.data" class="card-body text-secondary small">{{ t('Compares the newest {n} entries with each other and lists pairs by different people that share much of their text. It is a hint to look closer, not proof.', { n: formatNumber(200) }) }}</div>
+    <template v-else>
+      <div class="card-body text-secondary small py-2 border-bottom">{{ t('{n} texts compared.', { n: formatNumber(sim.data.checked) }) }}</div>
+      <div v-if="!sim.data.pairs.length" class="card-body text-secondary">{{ t('No pairs share much of their text.') }}</div>
+      <div v-else class="list-group list-group-flush">
+        <div v-for="(p, i) in sim.data.pairs" :key="i" class="list-group-item z-sim-row">
+          <span class="badge bg-orange-lt z-sim-pct">{{ formatNumber(p.share) }}%</span>
+          <span class="z-sim-two">
+            <span><a :href="p.a.url" target="_blank" rel="noopener">{{ p.a.title }}</a><span v-if="p.a.by" class="text-secondary"> · {{ p.a.by }}</span></span>
+            <span><a :href="p.b.url" target="_blank" rel="noopener">{{ p.b.title }}</a><span v-if="p.b.by" class="text-secondary"> · {{ p.b.by }}</span></span>
+          </span>
+        </div>
+      </div>
+    </template>
   </section>
 </div>
 </template>

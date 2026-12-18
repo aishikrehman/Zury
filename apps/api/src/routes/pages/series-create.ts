@@ -35,12 +35,19 @@ export default async function seriesCreateRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/clone-form', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await orgEvent(req as never, reply, 'manageEvent');
-    const form = F.toForm({ ...c.contest, series: c.edition ? null : c.series, editionOf: c.edition ? { ...c.edition, series: c.series } : null }, c.baseSettings || c.eventSettings || c.settings);
+    let years = 0;
+    const start = c.contest.startDate ? new Date(c.contest.startDate) : null;
+    if (start && start.getTime() < Date.now()) {
+      years = new Date().getUTCFullYear() - start.getUTCFullYear();
+      if ((S.shift(start, years) as Date).getTime() < Date.now()) years += 1;
+    }
+    const moved = Object.fromEntries(S.DATE_KEYS.map((k) => [k, S.shift((c.contest as Loose)[k], years)]));
+    const form = F.toForm({ ...c.contest, ...moved, series: c.edition ? null : c.series, editionOf: c.edition ? { ...c.edition, series: c.series } : null }, c.baseSettings || c.eventSettings || c.settings);
     Object.assign(form, { title: '', slug: '', primaryWiki: '', additionalWikis: '', language: '' });
     const team = await prisma.contestMembership.findMany({ where: { contestId: c.contest.id, status: 'active', role: { in: ['organizer', 'jury'] }, userId: { not: req.user!.id } }, select: { role: true, user: { select: { username: true } } } });
     form.organizers = team.filter((x) => x.role === 'organizer').map((x) => x.user.username);
     form.jury = team.filter((x) => x.role === 'jury').map((x) => x.user.username);
-    return { type: c.contest.type, cloneOf: { title: c.contest.title, href: c.eventBase }, page: await C.pageData(req, { type: c.contest.type, form, project: String(req.query.project || ''), typeFixed: true }) };
+    return { type: c.contest.type, cloneOf: { title: c.contest.title, href: c.eventBase, years }, page: await C.pageData(req, { type: c.contest.type, form, project: String(req.query.project || ''), typeFixed: true }) };
   });
 
   app.post<{ Body: Loose }>('/events/create', { preHandler: requireAuth }, async (req) => {

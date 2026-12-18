@@ -104,7 +104,8 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
 
   const syncName = syncFrom === 'feather' ? 'Feather' : syncFrom === 'fountain' ? 'Fountain' : '';
   const syncUrl = c.syncSourceUrl;
-  const review = !notYet && canReview && !CLOSED.includes(contest.status) ? (syncFrom ? { href: syncUrl, sync: true } : { href: `${base}/review`, sync: false }) : null;
+  const lateReview = contest.status === 'completed' && canReview && !!(await prisma.submission.findFirst({ where: { contestId: contest.id, status: { in: ['pending', 'validated', 'under_review'] } }, select: { id: true } }));
+  const review = !notYet && canReview && (!CLOSED.includes(contest.status) || lateReview) ? (syncFrom ? { href: syncUrl, sync: true } : { href: `${base}/review`, sync: false }) : null;
   const eventOver = notYet || CLOSED.includes(contest.status) || !!(contest.endDate && new Date(contest.endDate) < new Date());
   const viaFountain = (pj.rules || {}).submitVia === 'fountain' && (eventWikis || []).find((w) => w.fountainCode);
   const viaFeather = (pj.rules || {}).submitVia === 'feather' && (eventWikis || []).find((w) => w.featherCode);

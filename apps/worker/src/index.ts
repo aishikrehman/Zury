@@ -56,6 +56,9 @@ async function pickUpRequests(): Promise<void> {
 async function main(): Promise<void> {
   await queue.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep', data: { contestId: null } });
   const timer = setInterval(() => pickUpRequests().catch((err) => console.error('Intake requests:', err.message)), REQUESTS_EVERY_MS);
+  const remindCheck = () => assignment.deadlineSweep().then((n) => { if (n) console.log(`Deadline reminders sent for ${n} events.`); }).catch((err) => console.error('Deadline reminders:', err.message));
+  const remindTimer = setInterval(remindCheck, 3 * 3600 * 1000);
+  setTimeout(remindCheck, 90_000);
   const staleCheck = () => assignment.staleSweep().then((n) => { if (n) console.log(`Waiting-entry alerts sent for ${n} events.`); }).catch((err) => console.error('Waiting-entry alerts:', err.message));
   const staleTimer = setInterval(staleCheck, 6 * 3600 * 1000);
   setTimeout(staleCheck, 60_000);
@@ -64,6 +67,7 @@ async function main(): Promise<void> {
   const stop = async () => {
     clearInterval(timer);
     clearInterval(staleTimer);
+    clearInterval(remindTimer);
     await worker.close();
     await queue.close();
     redis.disconnect();

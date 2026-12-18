@@ -10,6 +10,16 @@ type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-e
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v : '').slice(0, n);
 
 export default async function (app: FastifyInstance) {
+  app.get<{ Querystring: Loose }>('/tools/suggest', { config: { rateLimit: { max: 60, timeWindow: 60 * 1000 } } }, async (req) => {
+    const q = str(req.query.q, 200).trim().slice(0, 80);
+    if (q.length < 2) return { events: [] };
+    const rows = await prisma.contest.findMany({
+      where: { visibility: 'public', status: { not: 'draft' }, deletedAt: null, path: { not: null }, OR: [{ title: { contains: q } }, { path: { contains: q.toLowerCase().replace(/\s+/g, '-') } }] },
+      select: { title: true, path: true, status: true, startDate: true, resultsPublishedAt: true },
+      orderBy: { startDate: 'desc' }, take: 6,
+    });
+    return { events: rows.map((r) => ({ title: r.title, path: r.path, status: r.status, results: !!r.resultsPublishedAt })) };
+  });
   app.get<{ Querystring: Loose }>('/tools/events', async (req) => {
     const q = req.query;
     const group = STATUS_GROUPS[q.group] ? String(q.group) : undefined;

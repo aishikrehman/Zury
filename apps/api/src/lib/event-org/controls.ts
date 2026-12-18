@@ -71,7 +71,7 @@ function fold(line: string): string {
   out.push(buf.toString('utf8'));
   return out.join('\r\n ');
 }
-const EVENT_DATES: [string, string][] = [['registrationClosesAt', 'Registration closes'], ['submissionDeadline', 'Submission deadline'], ['reviewDeadline', 'Review deadline'], ['appealDeadline', 'Appeal deadline']];
+const EVENT_DATES: [string, string][] = [['registrationClosesAt', 'Registration closes'], ['submissionDeadline', 'Submission deadline'], ['reviewDeadline', 'Review deadline'], ['appealDeadline', 'Appeal deadline'], ['resultsAnnouncedAt', 'Results day']];
 
 export function eventFile(c: Loose, { site, t = (s: string) => s }: { site: string; t?: (s: string) => string }): string {
   const url = `${site}${c.path || `/contest/${c.id}`}`;

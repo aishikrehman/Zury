@@ -89,13 +89,13 @@ function readExtras(settings: Loose | null | undefined): Loose {
   let x: Loose = {};
   try { x = JSON.parse((settings && settings.extras) || '{}') || {}; } catch { x = {}; }
   const listOn = typeof x.worklist === 'boolean' ? x.worklist : Number((/^{"n":(\d+)/.exec((settings && settings.worklist) || '') || [])[1] || 0) > 0;
-  return { prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], faq: x.faq || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false, worklist: listOn };
+  return { prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], faq: x.faq || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false, worklist: listOn, remind: x.remind === true };
 }
 function parseExtras(body: Loose, previous: string): string {
   const prizes = lines(body.extras_prizes).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
   const topics = lines(body.extras_topics).slice(0, 200).map((s) => s.slice(0, 200));
   const faq = String(body.extras_faq || '').split(/\r?\n\s*\r?\n/).map((b) => b.trim()).filter(Boolean).slice(0, 40).map((b) => { const [q, ...a] = b.split(/\r?\n/); return { q: q.trim().slice(0, 300), a: a.join('\n').trim().slice(0, 2000) }; });
-  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on', proof: (() => { try { return JSON.parse(previous || '{}').proof; } catch { return undefined; } })() });
+  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on', remind: body.extras_remind === 'on', proof: (() => { try { return JSON.parse(previous || '{}').proof; } catch { return undefined; } })() });
 }
 function extrasToForm(settings: Loose | null | undefined): Loose {
   const x = readExtras(settings);
@@ -107,6 +107,7 @@ function extrasToForm(settings: Loose | null | undefined): Loose {
     extras_chat: x.chat ? 'on' : 'off',
     extras_juryChat: x.juryChat ? 'on' : 'off',
     extras_worklist: x.worklist ? 'on' : 'off',
+    extras_remind: x.remind ? 'on' : 'off',
   };
 }
 

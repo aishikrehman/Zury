@@ -45,6 +45,9 @@ const contrib = computed(() => { const c = totals.value.contributions; return c 
 const FIGS = computed(() => [[t('Editions'), R.value.length, 'calendar'], [t('Participants'), totals.value.participants, 'users'], [t('Came back'), insights.value.repeaters, 'repeat', insights.value.people ? pc(insights.value.repeaters / insights.value.people) : ''], [t('Entries'), totals.value.entries, 'files'], [t('Accepted'), totals.value.approved, 'circle-check', pc(totals.value.entries ? totals.value.approved / totals.value.entries : null)], [t('Words accepted'), totals.value.approvedWords, 'align-justified'], [t('Wikis'), totals.value.wikis.length, 'world'], ...contrib.value] as [string, number, string, string?][]);
 const GROW: [string, string, string][] = [['Participants', 'people', 'users'], ['Entries', 'entries', 'files'], ['Accepted', 'approved', 'circle-check'], ['Words accepted', 'words', 'align-justified']];
 const lineSpec = computed(() => ({ type: 'line', steps: true, height: 260, legend: true, series: [{ name: t('Participants'), data: R.value.map((r) => r.people) }, { name: t('Entries'), data: R.value.map((r) => r.entries) }, { name: t('Accepted'), data: R.value.map((r) => r.approved) }], labels: R.value.map((r) => r.label), colors: ['purple', 'primary', 'green'] }));
+const peopleSpec = computed(() => ({ type: 'bar', stacked: true, height: 240, legend: true, labels: R.value.map((r) => r.label), series: [{ name: t('New'), data: R.value.map((r) => r.fresh) }, { name: t('Came back'), data: R.value.map((r) => r.back) }], colors: ['blue', 'green'] }));
+const wordSpec = computed(() => ({ type: 'bar', height: 240, labels: R.value.map((r) => r.label), series: [{ name: t('Words accepted'), data: R.value.map((r) => r.words) }], colors: ['purple'] }));
+const showYears = computed(() => R.value.length > 1 && R.value.some((r) => r.fresh || r.back));
 const matrix = computed(() => props.v.wikiMatrix || { wikis: [], cells: {} });
 const maxCell = computed(() => Math.max(1, ...Object.values(matrix.value.cells as Record<string, number>)));
 const cell = (w: string, r: any) => matrix.value.cells[`${w}|${r.e.id}`] || 0;
@@ -79,6 +82,10 @@ const onSubmit = submitter(async (r) => { if (r && r.ok !== false) emit('reload'
               <template v-for="[label, k, icon] in GROW" :key="k"><div v-if="grow(k) != null" class="z-an-tile"><i :class="`ti ti-${icon}`"></i><div><b>{{ fmt(last[k]) }}</b><Delta :now="last[k]" :was="first[k]" /><span>{{ t(label) }}</span><small>{{ first.label }}: {{ fmt(first[k]) }}</small></div></div></template>
             </div>
             <ZChart tools :spec="lineSpec" :label="t('Edition over edition')" />
+            <div v-if="showYears" class="row g-3 mt-1">
+              <div class="col-md-6"><div class="small fw-medium mb-1">{{ t('New and returning people') }}</div><ZChart tools :spec="peopleSpec" :label="t('New and returning people')" /></div>
+              <div class="col-md-6"><div class="small fw-medium mb-1">{{ t('Words accepted') }}</div><ZChart tools :spec="wordSpec" :label="t('Words accepted')" /></div>
+            </div>
           </div>
           <div class="table-responsive"><table class="table table-vcenter card-table z-an-table">
             <thead><tr><th>{{ t('Edition') }}</th><th class="text-end" :title="t('Events')"><i class="ti ti-calendar-event"></i></th><th class="text-end" :title="t('Wikis')"><i class="ti ti-world"></i></th><th class="text-end">{{ t('Participants') }}</th><th class="text-end">{{ t('New') }}</th><th class="text-end">{{ t('Came back') }}</th><th class="text-end" :title="t('Of the edition before, how many took part again')">{{ t('Stayed') }}</th><th class="text-end">{{ t('Entries') }}</th><th class="text-end">{{ t('Accepted') }}</th><th class="text-end">{{ t('Acceptance rate') }}</th><th class="text-end">{{ t('Words') }}</th></tr></thead>

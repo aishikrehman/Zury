@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onMounted, onUnmounted } from 'vue';
 import { t, tn, fmt, fd } from './srcKit';
@@ -31,7 +32,7 @@ const MEDAL = ['🥇', '🥈', '🥉'];
     </div>
 
     <header class="z-report-head">
-      <span class="z-report-logo"><img v-if="view.c.logoUrl" :src="view.c.logoUrl" alt=""><i v-else class="ti ti-report-analytics"></i></span>
+      <span class="z-report-logo"><img v-if="view.c.logoUrl" :src="sized(view.c.logoUrl, 240)" alt=""><i v-else class="ti ti-report-analytics"></i></span>
       <div class="min-w-0">
         <div class="z-report-kicker">{{ t('Report') }}<template v-if="!view.r.final"> · {{ t('not final') }}</template></div>
         <h1>{{ view.c.title }}</h1>

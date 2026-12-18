@@ -343,7 +343,7 @@ const artBars = computed(() => { const cells = ((D.value as any)?.streak?.cells 
                   <tr v-for="s in g.items" :key="s.id">
                     <td class="min-w-0 z-m-title"><a :href="s.url" target="_blank" rel="noopener">{{ s.title }}</a>
                       <template v-if="['approved', 'rejected', 'disqualified'].includes(s.status)"><div v-for="(rv, i) in s.reviews" :key="i" class="z-review-note small mt-1"><i class="ti ti-message-2 me-1 text-secondary"></i>{{ rv.comment }}</div></template></td>
-                    <td class="z-m-status"><span :class="`badge bg-${(SUB[s.status] || [s.status, 'secondary'])[1]}-lt`">{{ t((SUB[s.status] || [s.status])[0]) }}</span></td>
+                    <td class="z-m-status"><span :class="`badge bg-${(SUB[s.status] || [s.status, 'secondary'])[1]}-lt`">{{ t((SUB[s.status] || [s.status])[0]) }}</span><div v-if="s.stage" class="small text-secondary mt-1 z-m-stage"><span>{{ s.stage.days ? tn('Waiting {n} day', 'Waiting {n} days', s.stage.days) : t('Sent today') }}</span><span v-if="s.stage.need"> · {{ t('{done} of {need} reviews', { done: fmt(s.stage.done), need: fmt(s.stage.need) }) }}</span></div></td>
                     <td v-if="g.contest.words" class="text-end z-m-words">{{ s.wordCount != null ? fmt(s.wordCount) : '—' }}</td>
                     <td class="text-secondary text-nowrap z-m-date">{{ fd(s.submittedAt) }}</td>
                     <td class="z-m-act">

@@ -166,16 +166,23 @@ async function main() {
   const banner = '/*! Built from src/styles/zury.css by apps/web/scripts/build-assets.cjs; edit that, not this. Contains MIT-licensed code and OFL-licensed fonts. */\n';
   const style = banner + fonts() + build('vendor/zury-base.css', 'base') + build('src/styles/zury.css', 'zury');
   fs.writeFileSync(path.join(ROOT, 'public/icons/icons.css'), `/*! Zury icons. Built by apps/web/scripts/build-assets.cjs. */\n${await icons()}`);
-  fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), dropOverridden(dropUnusedVars(style)));
+  const parts = require('./split-css.cjs').split(dropOverridden(dropUnusedVars(style)));
+  fs.writeFileSync(path.join(ROOT, 'public/css/style.css'), parts.main);
+  const kept = ['css/style.css', 'icons/icons.css'];
+  for (const [name, css] of Object.entries(parts.areas)) {
+    fs.writeFileSync(path.join(ROOT, `public/css/${name}.css`), css);
+    kept.push(`css/${name}.css`);
+    console.log(`${name}.css: ${Math.round(css.length / 1024)} KB (${parts.moved[name]} rules)`);
+  }
   const dist = path.join(ROOT, 'dist');
   if (fs.existsSync(path.join(dist, 'index.html'))) {
-    for (const rel of ['css/style.css', 'icons/icons.css', 'icons/zury-icons.woff2']) {
+    for (const rel of [...kept, 'icons/zury-icons.woff2']) {
       fs.mkdirSync(path.dirname(path.join(dist, rel)), { recursive: true });
       fs.copyFileSync(path.join(ROOT, 'public', rel), path.join(dist, rel));
     }
-    require('./precompress.cjs').precompress(['css/style.css', 'icons/icons.css'].map((rel) => path.join(dist, rel)));
+    require('./precompress.cjs').precompress(kept.map((rel) => path.join(dist, rel)));
   }
-  console.log(`style.css: ${Math.round(style.length / 1024)} KB`);
+  console.log(`style.css: ${Math.round(parts.main.length / 1024)} KB`);
 }
 
 const VENDOR_READ = ['--bs-position'];

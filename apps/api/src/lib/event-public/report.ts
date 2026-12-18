@@ -1,3 +1,4 @@
+import { memo } from '../memo';
 import { prisma, Prisma } from '@zury/db';
 import { eventContext, config } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -7,7 +8,11 @@ import { eventStats, statsPrivacy } from './stats';
 import { leaderboard } from './leaderboard';
 import { publishedBoard } from './resultsCopy';
 
-async function pictures(contestIds: number[]) {
+function pictures(contestIds: number[]) {
+  return memo(contestIds[0], `pics|${contestIds.join(',')}`, 1_800_000, () => picturesNow(contestIds));
+}
+
+async function picturesNow(contestIds: number[]) {
   const rows: Loose[] = await prisma.submission.findMany({
     where: { contestId: { in: contestIds }, status: 'approved' },
     orderBy: [{ wordCount: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, ApiError, onForget } from '@/lib/api';
+import { api, ApiError, onForget, setGuess } from '@/lib/api';
 import { lazy, stubborn } from '@/lib/lazy';
+import { withCss } from '@/lib/css';
 import { setTitle } from '@/lib/title';
 import { takeEvent } from '@/lib/boot';
-import { prefetchEv } from '@/components/event/evKit';
+import { prefetchEv, evApi } from '@/components/event/evKit';
 import { eventHere } from '@/lib/eventHead';
 import { shell } from '@/lib/shell';
 import EventHeader from '@/components/EventHeader.vue';
 import NotFound from '@/pages/NotFound.vue';
 import LoginWall from '@/components/LoginWall.vue';
 import { loginWall, wallHosts } from '@/lib/login';
-const ReviewWindow = lazy(() => import('@/pages/ReviewWindow.vue'));
+const ReviewWindow = lazy(withCss('review', () => import('@/pages/ReviewWindow.vue')));
 const SubmissionsPage = lazy(() => import('@/pages/SubmissionsPage.vue'));
 
 const files = import.meta.glob<{ default: Component }>('./event/*.vue');
@@ -55,6 +56,10 @@ function fromKnown(path: string): Record<string, any> | null { // eslint-disable
   return { ...known, page: (rest || '/') + q };
 }
 
+const tabOf = (page: string) => { const segs = String(page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/'); return segs[0] === 'review' && segs[1] === 'others' ? 'review-others' : segs[0]; };
+setGuess((path) => { const k = fromKnown(path); const d = k && DATA[tabOf(k.page) || 'index']; return k && d ? [evApi(k, d)] : []; });
+onBeforeUnmount(() => setGuess(null));
+
 watch(() => route.path, async (path) => {
   try {
     const given = takeEvent(path);
@@ -63,8 +68,7 @@ watch(() => route.path, async (path) => {
     const found = (given as Record<string, any>) || cached || await stubborn(() => api(`/api/resolve?path=${encodeURIComponent(path)}`)); // eslint-disable-line @typescript-eslint/no-explicit-any
     if (cached) api(`/api/resolve?path=${encodeURIComponent(path)}`).then((x) => { if (known && x && x.contest && x.contest.id === known.contest.id) known = x; }).catch(() => undefined);
     else if (found && found.contest) known = found;
-    const segs = String(found.page || '').split('?')[0].replace(/^\/+|\/+$/g, '').split('/');
-    const name = segs[0] === 'review' && segs[1] === 'others' ? 'review-others' : segs[0];
+    const name = tabOf(found.page);
     if (DATA[name || 'index']) prefetchEv(found, DATA[name || 'index'], route.query as Record<string, unknown>);
     missing.value = false;
     event.value = found;

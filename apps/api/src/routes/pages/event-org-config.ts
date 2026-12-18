@@ -205,7 +205,7 @@ export default async function orgConfigRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: Loose }>('/events/:id/org/config', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await orgEvent(req as Req, reply, 'editEvent', 'manageEvent');
-    return pageData(req as Req, c, { form: formFor(c) });
+    return { ...(await pageData(req as Req, c, { form: formFor(c) })), canHistory: c.permissions.has('manageEvent') };
   });
 
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/config', async (req, reply) => {

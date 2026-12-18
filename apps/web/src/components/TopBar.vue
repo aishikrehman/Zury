@@ -8,6 +8,7 @@ import BellMenu from '@/components/BellMenu.vue';
 import ChatMenu from '@/components/chat/ChatMenu.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
+import SearchSuggest from '@/components/SearchSuggest.vue';
 
 const { t, fmt, navItems, unread } = useNav();
 startBell();
@@ -24,8 +25,7 @@ startPwa();
 
       <form action="/events" method="get" role="search" class="z-search" data-z-top-search>
         <i class="ti ti-search"></i>
-        <input type="search" name="q" :placeholder="t('Search events…')" :aria-label="t('Search events')" data-hotkey="/">
-        <kbd>/</kbd>
+        <SearchSuggest />
       </form>
 
       <div class="z-topbar-end">

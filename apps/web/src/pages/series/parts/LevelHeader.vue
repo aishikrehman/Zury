@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 import { computed, ref } from 'vue';
 import SignArt from '@/components/SignArt.vue';
 import ShareItems from '@/components/ShareItems.vue';
@@ -19,7 +20,7 @@ const HERE = { series: ['stack-3', 'Series'], edition: ['stack-2', 'Edition'], o
   </div>
   <div class="container-xl">
     <div class="z-evhead-main">
-      <span v-if="logo" class="z-evhead-logo" :style="`background-image: url('${logo}')`"></span>
+      <span v-if="logo" class="z-evhead-logo" :style="`background-image: url('${sized(logo, 240)}')`"></span>
       <span v-else class="z-evhead-logo is-icon" aria-hidden="true"><i :class="`ti ti-${logoIcon || 'stack-2'}`"></i></span>
       <div class="z-evhead-text">
         <h1 class="z-evhead-title">{{ heading }}</h1>

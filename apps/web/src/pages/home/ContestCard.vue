@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 import { text } from '@/lib/shell';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,7 +21,7 @@ const ROLE_LABELS: Record<string, string> = { organizer: 'Organizer', jury: 'Jur
       <span v-if="c.over && c.endShort" class="ms-auto small text-secondary text-nowrap">{{ c.endShort }}</span>
     </div>
     <div class="z-camp-head">
-      <span class="z-camp-logo" :title="c.projLabel"><img v-if="c.logo" :src="c.logo" alt="" loading="lazy"><img v-else class="is-proj" :src="c.projLogo" alt="" loading="lazy"></span>
+      <span class="z-camp-logo" :title="c.projLabel"><img v-if="c.logo" :src="sized(c.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="c.projLogo" alt="" loading="lazy"></span>
       <h3 class="z-camp-title"><a :href="c.href" class="text-reset">{{ c.title }}</a></h3>
     </div>
     <template v-if="!c.over">

@@ -22,16 +22,18 @@ export const pageFailed = ref(0);
 
 const LEARN_KEY = 'z-asks';
 let learned: Record<string, string[]> = {};
-try { learned = JSON.parse(sessionStorage.getItem(LEARN_KEY) || '{}') || {}; } catch { learned = {}; }
+try { learned = JSON.parse(localStorage.getItem(LEARN_KEY) || '{}') || {}; } catch { learned = {}; }
 function learn(url: string) {
   const list = learned[openedPath] || (learned[openedPath] = []);
   if (list.includes(url) || list.length >= 6) return;
   list.push(url);
   const keys = Object.keys(learned);
   if (keys.length > 150) delete learned[keys[0]];
-  try { sessionStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch {}
+  try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch {}
 }
-export const asksOf = (path: string): string[] => learned[path] || [];
+let guess: ((path: string) => string[]) | null = null;
+export function setGuess(fn: ((path: string) => string[]) | null): void { guess = fn; }
+export const asksOf = (path: string): string[] => [...new Set([...(learned[path] || []), ...((guess && guess(path)) || [])])];
 
 export function arrived(path: string): void { openedAt = Date.now(); openedPath = path; pageFailed.value = 0; }
 

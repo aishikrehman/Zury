@@ -23,6 +23,11 @@ export function notOver(c: EventContext): void {
   if (['completed', 'archived', 'cancelled'].includes(ev.status) && !c.permissions.has('deleteAnything')) throw new HttpError(409, 'This event is over: it can no longer change.');
 }
 
+export function lateOk(c: EventContext, status: string): void {
+  const ev = c.effectiveContest || c.contest;
+  if (ev.status !== 'completed' || !OPEN.includes(status)) notOver(c);
+}
+
 export async function load(req: Req, reply: unknown, { write = false, entries = true, closed = req.method === 'POST' } = {}): Promise<EventContext> {
   await requireAuth(req, reply as never);
   const c = await byId(req.subject, Number(req.params.id), typeof req.query.scope === 'string' ? req.query.scope : null);
@@ -367,12 +372,13 @@ export default async function reviewRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid', async (req, reply) => {
-    const c = await load(req as Req, reply, { write: true });
+    const c = await load(req as Req, reply, { write: true, closed: false });
     const id = sid(req as Req);
     const body = req.body || {};
     const filters = reviewFilters(req.query, body);
     const entry = await svc.entryForReview(c.contest.id, id);
     if (!entry || !canJudge(c, entry)) throw notFound();
+    lateOk(c, entry.status);
     const marks: Loose = {};
     for (const [k, v] of Object.entries(body)) if (k.startsWith('mark:')) marks[k.slice(5)] = v;
     svc.releaseLock(id, req.user!.id).catch(() => null);
@@ -399,12 +405,13 @@ export default async function reviewRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Params: { id: string; sid: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/:sid/fix', async (req, reply) => {
-    const c = await load(req as Req, reply, { write: true });
+    const c = await load(req as Req, reply, { write: true, closed: false });
     const id = sid(req as Req);
     const body = req.body || {};
     const filters = reviewFilters(req.query, body);
     const entry = await svc.entryForReview(c.contest.id, id);
     if (!entry || !canJudge(c, entry)) throw notFound();
+    lateOk(c, entry.status);
     try {
       await svc.sendBack({ actor: req.user, contest: c.effectiveContest || c.contest, settings: c.eventSettings, submission: entry, note: body.note, permissions: c.permissions });
     } catch (err) {
@@ -620,10 +627,14 @@ export default async function reviewRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Params: { id: string }; Querystring: Loose; Body: Loose }>('/events/:id/review/bulk', async (req, reply) => {
-    const c = await load(req as Req, reply, { write: true });
+    const c = await load(req as Req, reply, { write: true, closed: false });
     const body = { ...(req.body || {}) };
     const t = helpersFor(req).t;
     if (req.query.one) body.ids = [req.query.one];
+    if ((c.effectiveContest || c.contest).status === 'completed') {
+      const asked = (Array.isArray(body.ids) ? body.ids : [body.ids]).map(Number).filter(Boolean);
+      body.ids = (await prisma.submission.findMany({ where: { contestId: c.contest.id, id: { in: asked }, status: { in: OPEN } }, select: { id: true } })).map((s) => String(s.id));
+    } else notOver(c);
     if (body.decision === 'reject' && !String(body.comment || '').trim()) body.comment = t('Not accepted in quick review.');
     const marks: Loose = {};
     for (const [k, v] of Object.entries(body)) if (k.startsWith('mark:')) marks[k.slice(5)] = v;

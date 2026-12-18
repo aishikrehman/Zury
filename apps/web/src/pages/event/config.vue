@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, shallowRef, computed, nextTick, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, shallowRef, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { useRouter, onBeforeRouteLeave } from 'vue-router';
+import { readDraft, dropDraft, watchDraft, fill } from '@/lib/draft';
 import { api, ApiError } from '@/lib/api';
 import { text, shell } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
@@ -12,6 +13,7 @@ import { initEventFormPage } from '@/components/event/orgFormScripts';
 import { sendForm, msgText, type Reply } from '@/components/event/orgPost';
 import { inheritValueText } from '@/components/event/inheritValue';
 import { initWikiAdd, addWikis, removeWiki } from '@/components/event/orgWikis';
+import EvHistory from '@/components/event/EvHistory.vue';
 
 type Any = any;
 const props = defineProps<{ event: Record<string, Any> }>();
@@ -37,6 +39,26 @@ const pendingCount = computed(() => inheritedList.value.filter((i: Any) => i.pen
 const formHtml = computed(() => (d.value ? configFormHtml({ d: d.value, base: base.value, eventBase: eventBase.value, action: `${base.value}/config`, submitLabel: 'Save settings' }) : ''));
 const dbOnly = computed(() => (d.value && !can('editEvent') ? databasePane(d.value, base.value, eventBase.value) : ''));
 
+const draftKey = computed(() => `config:${props.event.contest.id}:${props.event.wikiScope ? props.event.wikiScope.code : ''}`);
+const draft = ref<{ at: number } | null>(null);
+const dirty = ref(false);
+let unwatch: (() => void) | null = null;
+const mainForm = () => (box.value ? box.value.querySelector<HTMLFormElement>('form[data-event-form]') : null);
+function track() {
+  if (unwatch) unwatch();
+  unwatch = null;
+  dirty.value = false;
+  const f = mainForm();
+  if (!f) return;
+  const old = readDraft(draftKey.value);
+  draft.value = old ? { at: old.at } : null;
+  unwatch = watchDraft(f, draftKey.value, (x) => { dirty.value = x; if (x) draft.value = null; });
+}
+function restoreDraft() { const old = readDraft(draftKey.value); const f = mainForm(); if (old && f) fill(f, old.v); draft.value = null; }
+function discardDraft() { dropDraft(draftKey.value); draft.value = null; }
+onBeforeRouteLeave(() => (dirty.value ? window.confirm(t('You have changes that are not saved. Leave this page?')) : true));
+onBeforeUnmount(() => { if (unwatch) unwatch(); });
+
 const inEvent = (): string[] => ((d.value && d.value.allWikis) || []).map((w: Any) => w.wiki);
 
 async function load() {
@@ -44,7 +66,7 @@ async function load() {
     d.value = await api(`/api/events/${props.event.contest.id}/org/config${scopeQ.value}`);
     gen.value += 1;
     await nextTick();
-    if (box.value) { initEventFormPage(box.value); initWikiAdd(box.value, inEvent()); }
+    if (box.value) { initEventFormPage(box.value); initWikiAdd(box.value, inEvent()); track(); }
   } catch (e) {
     failed.value = e instanceof ApiError ? e.message : 'Could not load.';
   }
@@ -55,7 +77,8 @@ async function after(r: Reply & { page?: Any; notes?: Any[] }) {
     d.value = r.page;
     gen.value += 1;
     await nextTick();
-    if (box.value) { initEventFormPage(box.value); initWikiAdd(box.value, inEvent()); }
+    if (box.value) { initEventFormPage(box.value); initWikiAdd(box.value, inEvent()); track(); }
+    draft.value = null;
     return;
   }
   if (r.notes && r.notes.length) {
@@ -67,7 +90,7 @@ async function after(r: Reply & { page?: Any; notes?: Any[] }) {
     });
     say(worst ? (worst.kind === 'danger' ? 'error' : 'warn') : 'success', texts.join(' '));
   }
-  if (r.ok !== false) await load();
+  if (r.ok !== false) { dropDraft(draftKey.value); dirty.value = false; await load(); }
 }
 
 async function onSubmit(e: Event) {
@@ -134,8 +157,10 @@ onMounted(() => { setTitle(`Configuration — ${props.event.contest.title}`); vo
         </div>
       </div>
 
+      <div v-if="draft && can('editEvent')" class="alert alert-warning d-flex flex-wrap align-items-center gap-2 z-draft-bar"><i class="ti ti-device-floppy"></i><span class="me-auto">{{ t('Changes from {when} were not saved.', { when: text.formatDateTime(new Date(draft.at)) }) }}</span><button class="btn btn-sm btn-warning" type="button" @click="restoreDraft">{{ t('Bring them back') }}</button><button class="btn btn-sm" type="button" @click="discardDraft">{{ t('Discard') }}</button></div>
       <div v-if="can('editEvent')" :key="`f${gen}`" v-html="formHtml"></div>
       <div v-else :key="`db${gen}`" v-html="dbOnly"></div>
+      <EvHistory v-if="d.canHistory" :event-id="props.event.contest.id" :scope="props.event.wikiScope ? props.event.wikiScope.code : ''" />
     </template>
   </div>
   </div>

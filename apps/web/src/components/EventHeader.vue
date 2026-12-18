@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { text, shell } from '@/lib/shell';
 import { useEventHead, type HeadModel } from '@/lib/eventHead';
@@ -41,7 +42,7 @@ onBeforeUnmount(() => { clearInterval(tick); });
       <div :class="`z-evhead-cover${head.banner ? '' : ' is-art has-art'}`" :style="head.banner ? `background-image: url('${head.banner}')` : undefined"><div class="container-xl z-kind-row"><nav class="z-crumbs" :aria-label="t('Breadcrumb')"><a href="/events">{{ t('Events') }}</a><span class="z-crumb-sep" aria-hidden="true">/</span><template v-if="head.path.series"><a :href="head.path.series.href">{{ head.path.series.title }}</a><span class="z-crumb-sep" aria-hidden="true">/</span></template><template v-if="head.path.edition"><a :href="head.path.edition.href">{{ text.digits(head.path.edition.text) }}</a><span class="z-crumb-sep" aria-hidden="true">/</span></template><template v-if="head.path.event"><a :href="head.path.event.href">{{ head.path.event.title }}</a><span class="z-crumb-sep" aria-hidden="true">/</span></template><span class="z-kind-here is-event" aria-current="page"><i class="ti ti-calendar-event" aria-hidden="true"></i>{{ t('Event') }}</span></nav></div><SignArt v-if="!head.banner" kind="event" :art="head.art" :progress="artDone" /></div>
       <div class="container-xl">
         <div class="z-evhead-main">
-          <span v-if="head.logo" class="z-evhead-logo" :style="`background-image: url('${head.logo}')`"></span>
+          <span v-if="head.logo" class="z-evhead-logo" :style="`background-image: url('${sized(head.logo, 240)}')`"></span>
           <span v-else class="z-evhead-logo is-proj" :title="`${head.proj.label} · ${t(head.typeName)}`" :style="`background-image: url('${head.proj.logo}')`"></span>
           <div class="z-evhead-text">
             <h1 class="z-evhead-title">{{ head.title }}<template v-if="head.scopeCode"> <span class="z-evhead-wiki">/{{ head.scopeCode }}</span></template></h1>

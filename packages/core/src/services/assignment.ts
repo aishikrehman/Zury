@@ -247,3 +247,31 @@ export async function staleSweep(now = Date.now()): Promise<number> {
   for (const key of touched) await prisma.siteSetting.upsert({ where: { key }, update: { value: stamp }, create: { key, value: stamp } });
   return touched.length;
 }
+
+const REMIND_KEY = 'deadline-reminder:';
+const REMIND_DAYS = 3;
+
+export async function deadlineSweep(now = Date.now()): Promise<number> {
+  const soon = new Date(now + REMIND_DAYS * 864e5);
+  const events = await prisma.contest.findMany({
+    where: { status: 'active', deletedAt: null, endDate: { gt: new Date(now + 3600e3), lte: soon } },
+    select: { id: true, title: true, path: true, endDate: true, settings: { select: { extras: true } } },
+  });
+  let sent = 0;
+  for (const contest of events) {
+    let on = false;
+    try { on = (JSON.parse((contest.settings && contest.settings.extras) || '{}') || {}).remind === true; } catch { on = false; }
+    if (!on) continue;
+    const key = REMIND_KEY + contest.id;
+    if (await prisma.siteSetting.findUnique({ where: { key } })) continue;
+    await prisma.siteSetting.create({ data: { key, value: new Date(now).toISOString() } });
+    const people = await prisma.contestMembership.findMany({
+      where: { contestId: contest.id, role: 'participant', status: 'active', user: { status: 'active', eventBlocks: { none: { contestId: contest.id, liftedAt: null } } } },
+      select: { userId: true }, distinct: ['userId'],
+    });
+    const days = Math.max(1, Math.ceil(((contest.endDate as Date).getTime() - now) / 864e5));
+    for (const p of people) await notifications.notify(p.userId, { kind: 'event.deadline', message: days === 1 ? '{event} closes for entries tomorrow.' : '{event} closes for entries in {n} days.', params: { event: contest.title, n: days }, link: pathOf(contest), contestId: contest.id });
+    sent += 1;
+  }
+  return sent;
+}

@@ -6,6 +6,7 @@ import { eventProject, CONTEST_STATUSES } from '../../eventLook';
 import { json, jsonList, extrasOf, type Loose } from './common';
 import { leaderboard, rankingFor, figureOf, figureValue, eventEnded, type Board } from './leaderboard';
 import { publishedBoard } from './resultsCopy';
+import { memo } from '../memo';
 import { eventStats, statsPrivacy } from './stats';
 
 type H = { t: (s: string, v?: Loose) => string; formatDate: (d: unknown, tz?: string) => string; formatNumber: (n: unknown) => string };
@@ -216,6 +217,24 @@ function display(f: eventTypes.FieldDef, value: unknown, h: H): string {
 
 export interface FrontOptions { user: Loose | null; features: Loose; h: H; wikiLocal: (db: string) => string }
 
+async function perDayNow(contestId: number, wiki: string | null, from: Date, to: Date): Promise<{ day: string; n: number }[]> {
+  const rows = await prisma.submission.findMany({ where: { contestId, status: { not: 'withdrawn' }, submittedAt: { gte: from, lte: to }, ...(wiki && { wiki }) }, select: { submittedAt: true } });
+  const by = new Map<string, number>();
+  for (const r of rows) { const k = new Date(r.submittedAt).toISOString().slice(0, 10); by.set(k, (by.get(k) || 0) + 1); }
+  const out: { day: string; n: number }[] = [];
+  for (let t = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()); t <= to.getTime(); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); out.push({ day: k, n: by.get(k) || 0 }); }
+  return out;
+}
+async function perDay(c: EventContext): Promise<{ day: string; n: number }[] | null> {
+  const start = c.contest.startDate ? new Date(c.contest.startDate) : null;
+  if (!start || start.getTime() > Date.now() || !eventTypes.takesEntries(c.contest.type)) return null;
+  const end = new Date(Math.min(Date.now(), c.contest.endDate ? new Date(c.contest.endDate).getTime() : Date.now()));
+  if ((end.getTime() - start.getTime()) / 864e5 > 120) return null;
+  const wiki = c.wikiScope ? c.wikiScope.wiki : null;
+  const days = await memo(c.contest.id, `perday|${wiki || ''}`, 300_000, () => perDayNow(c.contest.id, wiki, start, end));
+  return days.length > 1 && days.some((d) => d.n) ? days : null;
+}
+
 export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loose> {
   const { user, h } = o;
   const { t } = h;
@@ -244,6 +263,7 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
   const common = {
     view: isAbout ? 'about' : 'show',
     can: { editEvent: can('editEvent'), manageParticipants: can('manageParticipants') },
+    perDay: await perDay(c).catch(() => null),
     timeline: DATE_FIELDS.filter(([key]) => contest[key] && !['reviewOpensAt', 'reviewDeadline'].includes(key)).map(([key, label]) => ({ key, label, at: contest[key] })),
     wikiParts: parts,
     bringWiki,

@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, watch } from 'vue';
 import SpotArt from '@/components/SpotArt.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import EvStats from '@/components/event/EvStats.vue';
 import EvResultsCopy from '@/components/event/EvResultsCopy.vue';
 import { evText, useEvData } from '@/components/event/evKit';
@@ -20,6 +21,7 @@ watch(missing, (m) => emit('missing', m), { immediate: true });
 
 
 const medal: Record<number, string> = { 1: 'gold', 2: 'silver', 3: 'bronze' };
+const podium = computed(() => { const rows: any[] = (d.value && d.value.showRanking && d.value.rows) || []; const top = rows.filter((r) => r.rank >= 1 && r.rank <= 3).slice(0, 3); return top.length >= 2 ? top : []; });
 const SUMMARY: [string, string, string][] = [['wiki', 'Wikitext (for a wiki page)', 'brand-wikipedia'], ['md', 'Markdown', 'markdown'], ['csv', 'CSV', 'file-spreadsheet'], ['xls', 'Excel', 'file-spreadsheet']];
 const EXPORTS = computed<[string, string, string][]>(() => [['csv', 'CSV', 'file-type-csv'], ['xls', 'Excel', 'file-spreadsheet'], ['wiki', t('Wikitext'), 'brand-wikipedia'], ['md', 'Markdown', 'markdown'], ['txt', 'TXT', 'file-text'], ['json', 'JSON', 'braces']]);
 const allW = (r: any) => (d.value.withWordsBy && r.wordsBy ? (r.wordsBy.approved || 0) + (r.wordsBy.pending || 0) + (r.wordsBy.rejected || 0) : r.words);
@@ -128,6 +130,15 @@ const commons = computed(() => {
               </div>
             </div>
           </details>
+      </div>
+    </div>
+    <div v-if="podium.length" class="z-podium mb-3" :aria-label="t('Top three')">
+      <div v-for="r in podium" :key="r.rank + (r.username || '')" :class="`card z-pod is-${r.rank}`">
+        <div class="card-body">
+          <div class="z-pod-av"><UserAvatar class="avatar avatar-lg rounded-circle" :name="d.showNames ? r.username : '?'" /><span class="z-medal">{{ fmt(r.rank) }}</span></div>
+          <a v-if="d.showNames" class="z-pod-name" :href="`/users/${encodeURIComponent(r.username).replace(/%20/g, '_')}`">{{ r.username }}</a><span v-else class="z-pod-name text-secondary">{{ t('Participant') }}</span>
+          <div class="z-pod-score"><b>{{ fmt(d.withWordsBy && r.wordsBy ? r.wordsBy.approved : d.byWords ? allW(r) : r.points) }}</b><span>{{ d.withWordsBy ? t('Accepted words') : d.byWords ? t('Words') : t('Points') }}</span></div>
+        </div>
       </div>
     </div>
     <div class="card">

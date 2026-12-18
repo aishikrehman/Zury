@@ -44,7 +44,7 @@ export default async function eventReviewStatsRoutes(app: FastifyInstance) {
     const h = helpersFor(req as never);
     const reasons = await reasonStats(c.contest.id, c.wikiScope ? c.wikiScope.wiki : null, (x) => h.t(x)).catch(() => null);
     const pairs = c.permissions.has('manageEvent') ? await juryPairs(c.contest.id, c.wikiScope ? c.wikiScope.wiki : null).catch(() => []) : [];
-    return { jury: hub ? hub.jury : null, canRebalance: hub ? hub.canRebalance : false, canReviewHere: hub ? hub.canReviewHere : false, pairs, reasons };
+    return { jury: hub ? hub.jury : null, canRebalance: hub ? hub.canRebalance : false, canReviewHere: hub ? hub.canReviewHere : false, pairs, reasons, compare: c.permissions.has('manageEvent') };
   });
 
   app.get('/events/:id/review/others', async (req, reply) => {

@@ -6,9 +6,10 @@ import { json } from './common';
 import { entryUrl } from './front';
 import { SOURCES, sourcesFor, notesFor } from './peopleExtras';
 import { autoKind } from '../event-org/discipline';
+import { previousOf, earlierPeople } from './statistics';
 
 const PER = 50;
-const SEC_ICON: Record<string, string> = { organizer: 'crown', jury: 'gavel', participant: 'users', viewer: 'eye', blocked: 'ban', none: 'user' };
+const SEC_ICON: Record<string, string> = { gone: 'user-off', organizer: 'crown', jury: 'gavel', participant: 'users', viewer: 'eye', blocked: 'ban', none: 'user' };
 const ROLE_COLOR: Record<string, string> = { organizer: 'green', jury: 'orange', participant: 'blue', viewer: 'secondary' };
 const userSel = { select: { id: true, username: true, homeWiki: true, avatarUrl: true, lastLoginAt: true } };
 
@@ -60,15 +61,22 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const team = can('manageParticipants') || can('manageEvent');
   const via = team ? await sourcesFor(c.contest.id, rows.map((p) => ({ id: p.user.id, participant: p.roles.some((m) => m.role === 'participant') })), pp.mode) : new Map<number, string>();
   const notes = team ? await notesFor(c.contest.id) : new Map();
+  const isPart = (p: P) => p.roles.some((m) => m.role === 'participant');
+  const earlier = only !== 'staff' && (staff || !c.settings.anonymousParticipants) ? await previousOf(c.contest) : null;
+  const then = earlier ? await earlierPeople(earlier.before.id) : null;
+  const retOf = (p: P) => (then && isPart(p) ? (then.has(p.user.id) ? 'back' : 'new') : '');
+  const goneIds = then ? [...then].filter((id) => !(people.has(id) && isPart(people.get(id)!))) : [];
+  const qRet = then && ['back', 'new', 'gone'].includes(o.query.ret) ? String(o.query.ret) : '';
+  const goneRows: P[] = qRet === 'gone' ? (await prisma.user.findMany({ where: { id: { in: goneIds.slice(0, 3000) } }, ...userSel, orderBy: { username: 'asc' } })).map((user) => people.get(user.id) || { user, roles: [], block: null, overrides: [], since: null }) : [];
   const qVia = team && typeof o.query.via === 'string' && SOURCES[o.query.via] ? o.query.via : '';
-  const shown = rows.filter(matches).filter((p) => !q || p.user.username.toLowerCase().includes(q)).filter((p) => !qVia || via.get(p.user.id) === qVia);
+  const shown = qRet === 'gone' ? goneRows.filter((p) => !q || p.user.username.toLowerCase().includes(q)) : rows.filter(matches).filter((p) => !q || p.user.username.toLowerCase().includes(q)).filter((p) => !qVia || via.get(p.user.id) === qVia).filter((p) => !qRet || retOf(p) === qRet);
   const pages = Math.max(1, Math.ceil(shown.length / PER));
   const pageNo = Math.min(pages, Math.max(1, Number.parseInt(o.query.page, 10) || 1));
   const pageRows = shown.slice((pageNo - 1) * PER, pageNo * PER);
   const count = (key: string) => rows.filter((p) => (key === 'blocked' ? p.block : p.roles.some((m) => m.role === key))).length;
   const canRemove = (m: Loose) => (m.wiki ? c.scope.forWiki(m.wiki) : (c.wikiScope && m.role !== 'participant' ? c.scope.global : c.scope.permissions)).has(RMP[m.role]);
   const manage = can('manageEvent');
-  const secOf = (p: P) => { if (only === 'participants' && p.roles.some((m) => m.role === 'participant')) return 'participant'; const r = rank(p); return r >= 98 ? (p.block ? 'blocked' : 'none') : roleOrder[r]; };
+  const secOf = (p: P) => { if (qRet === 'gone') return 'gone'; if (only === 'participants' && p.roles.some((m) => m.role === 'participant')) return 'participant'; const r = rank(p); return r >= 98 ? (p.block ? 'blocked' : 'none') : roleOrder[r]; };
   const secCount: Record<string, number> = {};
   for (const p of rows) { const s = secOf(p); secCount[s] = (secCount[s] || 0) + 1; }
   const me = o.user;
@@ -88,7 +96,7 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
     const sec = secOf(p);
     if (sec !== lastSec) {
       lastSec = sec;
-      out.push({ section: sec, icon: SEC_ICON[sec] || 'user', label: sec === 'blocked' ? 'Blocked' : EVENT_ROLES[sec] ? EVENT_ROLES[sec].label : 'Others', n: secCount[sec] || 0 });
+      out.push({ section: sec, icon: SEC_ICON[sec] || 'user', label: sec === 'gone' ? 'Did not come back' : sec === 'blocked' ? 'Blocked' : EVENT_ROLES[sec] ? EVENT_ROLES[sec].label : 'Others', n: sec === 'gone' ? goneRows.length : secCount[sec] || 0 });
     }
     const pm = p.roles.find((m) => m.role === 'participant');
     const det = json(pm && pm.details);
@@ -105,6 +113,7 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
       block: p.block ? { id: p.block.id, reason: p.block.reason || '', createdAt: p.block.createdAt, auto: autoKind(p.block.reason) } : null,
       busy: busy.get(u.id) || null,
       via: team && p.roles.length ? via.get(u.id) || 'unknown' : '',
+      ret: qRet === 'gone' ? 'gone' : retOf(p),
       note: team ? notes.get(u.id) || null : undefined,
       since: p.since,
       talk: entryUrl({ wiki: pw, title: 'User talk:' + u.username }),
@@ -118,14 +127,16 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
     manage,
     canBlock,
     canMessage: can('sendNotifications'),
+    canInviteGone: qRet === 'gone' && goneIds.length > 0 && !peopleClosed && c.permissions.has(registry.ROLE_MANAGEMENT_PERMISSION.participant),
     canImport: only !== 'staff' && can('manageParticipants') && importable && !peopleClosed,
     roleOpts: roleOpts.map(([key, role]) => ({ key, label: role.label })),
     memberWikis: memberWikis.map((w) => ({ wiki: w.wiki, name: o.wikiLocal(w.wiki) })),
     overridable: !manage ? [] : registry.OVERRIDABLE_PERMISSIONS.map((p) => ({ key: p, label: registry.PERMISSIONS[p] })),
     team,
+    prev: then && earlier ? { title: earlier.before.title, path: earlier.before.path, label: earlier.prev.identifier || earlier.prev.slug, back: rows.filter((p) => retOf(p) === 'back').length, fresh: rows.filter((p) => retOf(p) === 'new').length, gone: goneIds.length } : null,
     sources: team ? Object.entries(SOURCES).map(([key, [label, icon, color]]) => ({ key, label, icon, color, n: rows.filter((p) => p.roles.length && via.get(p.user.id) === key).length })).filter((x) => x.n || x.key === qVia) : [],
     ids: team ? shown.map((p) => p.user.id) : [],
-    filter: { via: qVia, show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
+    filter: { via: qVia, ret: qRet, show, q: qRaw, total: rows.length, roles: roleOrder.filter((r) => count(r)).map((r) => ({ key: r, label: labelOf(r), n: count(r) })), blocked: count('blocked') },
     page: { no: pageNo, pages, per: PER, shown: shown.length },
     rows: out,
   };

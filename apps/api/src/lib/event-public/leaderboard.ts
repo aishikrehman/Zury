@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+import { memo } from '../memo';
 import { prisma } from '@zury/db';
 import { eventTypes, review, proofread, eventContext } from '@zury/core';
 import type { EventContext } from '../../event';
@@ -25,7 +27,12 @@ export interface ProofCounts { proofread: number; accepted: number; pending: num
 export interface Row { participantId: number; submitted?: number; entries: number; points: number; words: number; username: string; rank: number; proof?: ProofCounts }
 export type Board = Row[] & { byWords?: boolean };
 
-export async function leaderboard({ contest, settings, wiki }: { contest: Loose; settings: Loose; wiki?: string | null }): Promise<Board> {
+export function leaderboard({ contest, settings, wiki }: { contest: Loose; settings: Loose; wiki?: string | null }): Promise<Board> {
+  const sig = createHash('md5').update(JSON.stringify([contest.type, contest.status, contest.startDate, contest.endDate, settings])).digest('hex');
+  return memo(contest.id, `board|${wiki || ''}|${sig}`, 120_000, () => boardNow({ contest, settings, wiki }));
+}
+
+async function boardNow({ contest, settings, wiki }: { contest: Loose; settings: Loose; wiki?: string | null }): Promise<Board> {
   const where = { contestId: contest.id, ...(wiki && { wiki }) };
   const typeConfig = eventTypes.readTypeConfig(contest.type, settings.typeConfig);
   let byWords = settings.rankBy ? ['words', 'both'].includes(settings.rankBy) : !!settings.wordCountEnabled;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, reactive, ref, shallowRef } from 'vue';
 import { useRouter } from 'vue-router';
@@ -56,7 +57,7 @@ const heads = computed(() => [sth(t('Name')), sth(t('Kind'), '', '-'), sth(t('Ev
         <a class="card-link-cover" :href="href(o)" :aria-label="o.name"></a>
         <div class="card-body d-flex flex-column">
           <div class="d-flex align-items-center gap-3">
-            <img v-if="o.profile && o.profile.logoUrl" class="z-sr-logo" :src="o.profile.logoUrl" alt="" loading="lazy"><span v-else class="z-sr-logo z-sr-logo-ico"><i :class="`ti ti-${KIND_ICON[(o.profile && o.profile.kind) || ''] || 'users-group'}`"></i></span>
+            <img v-if="o.profile && o.profile.logoUrl" class="z-sr-logo" :src="sized(o.profile.logoUrl, 96)" alt="" loading="lazy"><span v-else class="z-sr-logo z-sr-logo-ico"><i :class="`ti ti-${KIND_ICON[(o.profile && o.profile.kind) || ''] || 'users-group'}`"></i></span>
             <div class="min-w-0">
               <div class="z-sr-title text-truncate">{{ o.name }}</div>
               <div class="small text-secondary text-truncate">{{ local(o) || (o.profile && o.profile.kind ? t(KIND_NAME[o.profile.kind]) : tn('{n} event', '{n} events', o.events)) }}</div>

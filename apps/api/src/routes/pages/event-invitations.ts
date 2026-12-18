@@ -5,6 +5,7 @@ import { requireAuth, forbidden } from '../../auth';
 import type { EventContext } from '../../event';
 import { eventFor, wikiNames, notFound, type PReq, type Loose } from '../../lib/event-public/common';
 import * as inv from '../../lib/event-public/invitations';
+import { previousOf, earlierPeople } from '../../lib/event-public/statistics';
 
 const say = (text: string, params: Loose = {}) => ({ text, params });
 const CLOSED = ['completed', 'archived', 'cancelled'];
@@ -62,6 +63,31 @@ export default async function eventInvitationRoutes(app: FastifyInstance) {
       await inv.send(c, req.user as Loose, user, { role, wiki, message: String(body.message || '').trim() });
       return { ok: true, success: say('{user} is invited.', { user: user.username }) };
     });
+  });
+
+  app.post('/events/:id/people/invitations/gone', { config: { rateLimit: { max: 5, timeWindow: 60 * 1000 } } }, async (req, reply) => {
+    const c = await signedIn(req as PReq, reply);
+    if (closed(c)) return { ok: false, danger: say('This event is over: it can no longer change.') };
+    if (!mayGive(c, 'participant')) return { ok: false, danger: say("You can't add people with that role.") };
+    const found = await previousOf(c.contest);
+    if (!found) return { ok: false, danger: say('This event has no previous edition.') };
+    const then = await earlierPeople(found.before.id);
+    const now = new Set((await prisma.contestMembership.findMany({ where: { contestId: c.contest.id, role: 'participant', status: 'active' }, select: { userId: true } })).map((m) => m.userId));
+    const ids = [...then].filter((id) => !now.has(id));
+    const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'active' }, orderBy: { username: 'asc' } });
+    const message = String(((req.body || {}) as Loose).message || '').trim();
+    const wiki = c.wikiScope ? c.wikiScope.wiki : '';
+    let sent = 0;
+    const skipped: string[] = [];
+    for (const user of users) {
+      try { await inv.send(c, req.user as Loose, user, { role: 'participant', wiki, message }); sent += 1; } catch (err) {
+        if (!(err instanceof membership.MembershipError)) throw err;
+        skipped.push(user.username);
+        if (/at most/.test(err.message)) { skipped.push(...users.slice(users.indexOf(user) + 1).map((u) => u.username)); break; }
+      }
+    }
+    if (!sent) return { ok: false, warning: say('No invitations were sent: everyone already has one, a role here, or a block.') };
+    return { ok: true, success: say('{n} invitations sent.', { n: sent }), ...(skipped.length && { warning: say('{n} people were skipped (already invited, already in the event, or the daily limit was reached).', { n: skipped.length }) }) };
   });
 
   app.post<{ Params: { id: string; uid: string } }>('/events/:id/people/invitations/:uid/withdraw', async (req, reply) => {

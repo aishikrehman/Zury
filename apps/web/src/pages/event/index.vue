@@ -41,6 +41,7 @@ const tl = computed(() => {
   const daysTo = next ? Math.ceil((new Date(next.at).getTime() - now) / 86400000) : 0;
   return { stops, current, done, next, daysTo };
 });
+const days = computed(() => { const l: any[] = (d.value && d.value.perDay) || []; if (!l.length) return null; const top = Math.max(...l.map((x) => x.n)); return { top, list: l.map((x) => ({ ...x, h: top ? Math.max(4, Math.round((x.n / top) * 100)) : 0 })) }; });
 const mostEntries = computed(() => Math.max(1, ...((d.value && d.value.wikiParts) || []).map((w: any) => w.entries)));
 const joinSteps = computed(() => {
   const x = d.value;
@@ -110,6 +111,10 @@ async function announce() {
                 </li>
             </ol>
             <div v-if="tl.done != null" class="z-tl-bar" :title="`${fmt(tl.done)}%`"><i :style="`width: ${tl.done}%`"></i></div>
+            <div v-if="days" class="z-days mt-3">
+              <div class="small text-secondary mb-1">{{ t('Entries each day') }} · {{ t('busiest {n}', { n: fmt(days.top) }) }}</div>
+              <div class="z-days-bars" role="img" :aria-label="t('Entries each day')"><span v-for="x in days.list" :key="x.day" :style="`height: ${x.h}%`" :title="`${fd(x.day)}: ${fmt(x.n)}`" :class="{ 'is-zero': !x.n }"></span></div>
+            </div>
           </div>
         </div>
 

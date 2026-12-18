@@ -8,11 +8,37 @@ import { eventFor, signedIn, notFound, say, type Loose, type PReq } from '../../
 import { checkEvent, flagsOf } from '../../lib/event-part/patrolWatch';
 import { statsPrivacy } from '../../lib/event-public/stats';
 import { untemplateLater } from '../../lib/event-part/untemplate';
+import { similarFor } from '../../lib/event-part/similar';
 
 type R = { Params: { id: string; sid?: string; aid?: string }; Querystring: Loose; Body: Loose };
 const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
 const patrolStaff = (c: EventContext) => c.permissions.has('reviewAppeal') || c.permissions.has('manageAppeals') || c.permissions.has('manageEvent') || (c.scope.eventRoles || []).includes('jury');
-const SHOWS = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'appeals', 'mine'];
+const SHOWS = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'burst', 'appeals', 'mine'];
+const BURST_N = 5;
+const BURST_WORDS = 300;
+const DAY = 864e5;
+
+async function burstIds(contestId: number, wikis: string[] | null): Promise<number[]> {
+  const all = await prisma.submission.findMany({
+    where: { contestId, status: { not: 'withdrawn' }, wordCount: { not: null }, ...(wikis && { wiki: { in: wikis } }) },
+    select: { id: true, participantId: true, submittedAt: true, wordCount: true }, orderBy: { submittedAt: 'asc' }, take: 20000,
+  });
+  if (all.length < BURST_N * 2) return [];
+  const sorted = all.map((r) => r.wordCount || 0).sort((x, y) => x - y);
+  const short = Math.min(BURST_WORDS, Math.floor(sorted[Math.floor(sorted.length / 2)] / 2));
+  const rows = all.filter((r) => (r.wordCount || 0) < short);
+  const by = new Map<number, { id: number; at: number }[]>();
+  for (const r of rows) { const list = by.get(r.participantId) || []; list.push({ id: r.id, at: new Date(r.submittedAt).getTime() }); by.set(r.participantId, list); }
+  const out = new Set<number>();
+  for (const list of by.values()) {
+    let i = 0;
+    for (let j = 0; j < list.length; j += 1) {
+      while (list[j].at - list[i].at > DAY) i += 1;
+      if (j - i + 1 >= BURST_N) for (let k = i; k <= j; k += 1) out.add(list[k].id);
+    }
+  }
+  return [...out];
+}
 
 async function flaggedFor(c: EventContext): Promise<Loose[]> {
   const wikis = judgedWikis(c);
@@ -45,6 +71,16 @@ async function flaggedFor(c: EventContext): Promise<Loose[]> {
       if (r.status !== 'under_review' && w0.seen && w0.seen.split) continue;
       const have = flagged.find((x) => x.id === r.id);
       if (have) { have.flags.push('split'); have.votes = r.reviews; have.gap = true; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews, gap: true });
+    }
+  }
+  const bursts = await burstIds(c.contest.id, wikis);
+  if (bursts.length) {
+    const rows2: Loose[] = await prisma.submission.findMany({ where: { id: { in: bursts.slice(0, 2000) } }, select: pick as Loose, orderBy: { id: 'desc' } });
+    for (const r of rows2) {
+      const w0 = parse(r.metadata).watch || {};
+      if (w0.seen && w0.seen.burst) continue;
+      const have = flagged.find((x) => x.id === r.id);
+      if (have) have.flags.push('burst'); else flagged.push({ ...r, flags: ['burst'], watch: w0 });
     }
   }
   const secret = !!(c.eventSettings || {}).secretBallot && !c.permissions.has('manageEvent');
@@ -126,6 +162,15 @@ export default async function eventPartPatrol(app: FastifyInstance) {
     };
   });
 
+  app.get<R>('/events/:id/patrol/similar', { config: { rateLimit: { max: 6, timeWindow: 60 * 1000 } } }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const c = await eventFor(req as PReq);
+    signedIn(req as PReq);
+    if (!patrolStaff(c)) throw forbidden();
+    const found = await similarFor(c.contest.id, judgedWikis(c));
+    return statsPrivacy(c).hideNames ? { ...found, pairs: found.pairs.map((p: Loose) => ({ ...p, a: { ...p.a, by: '' }, b: { ...p.b, by: '' } })) } : found;
+  });
+
   app.post<R>('/events/:id/patrol/check', { config: { rateLimit: { max: 5, timeWindow: 60 * 1000 } } }, async (req) => {
     const c = await actionEvent(req as PReq);
     if (!patrolStaff(c)) throw forbidden();
@@ -145,7 +190,7 @@ export default async function eventPartPatrol(app: FastifyInstance) {
       if (!['manageEvent', 'manageAppeals', 'reviewAppeal'].some((p) => c.permissions.has(p)) && !canJudge(c, s1)) throw notFound('Not Found');
       const body = req.body || {};
       if (action === 'seen') {
-        await articleWatch.markSeen(s1, ['shrunk', 'grew', 'split'].includes(body.flag) ? body.flag : 'state');
+        await articleWatch.markSeen(s1, ['shrunk', 'grew', 'split', 'burst'].includes(body.flag) ? body.flag : 'state');
         return { ok: true, success: say('Marked as looked at.') };
       }
       if (action === 'refresh') {

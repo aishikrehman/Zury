@@ -7,6 +7,7 @@ import { eventProject } from '../../eventLook';
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const DAY = 86400000;
 
+const OPEN_STAGE = ['pending', 'validated', 'under_review'];
 export async function listForUser(userId: number, { publicOnly = false } = {}) {
   const memberships = await prisma.contestMembership.findMany({
     where: { userId, status: 'active', contest: publicOnly ? { visibility: 'public', status: { not: 'draft' }, deletedAt: null } : { deletedAt: null } },
@@ -49,7 +50,7 @@ export async function listMine(userId: number, { status = '', contestId = null a
       where,
       orderBy: [MINE_SORTS[sort] || MINE_SORTS.newest, { id: 'desc' }],
       take: 500,
-      select: { id: true, contestId: true, title: true, url: true, wiki: true, status: true, wordCount: true, submittedAt: true, contest: { select: { id: true, title: true, status: true, path: true, settings: { select: { participation: true, wordCountEnabled: true, rankBy: true } } } }, reviews: { where: { comment: { not: '' } }, select: { comment: true }, orderBy: { createdAt: 'asc' } } },
+      select: { id: true, contestId: true, title: true, url: true, wiki: true, status: true, wordCount: true, submittedAt: true, contest: { select: { id: true, title: true, status: true, path: true, settings: { select: { participation: true, wordCountEnabled: true, rankBy: true, requiredReviews: true, juryReviewEnabled: true } } } }, reviews: { where: { comment: { not: '' } }, select: { comment: true }, orderBy: { createdAt: 'asc' } }, _count: { select: { reviews: { where: { decision: { in: ['accept', 'reject'] } } } } } },
     }),
     prisma.submission.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
     prisma.submission.aggregate({ where: { ...shownBase, status: 'approved' }, _sum: { wordCount: true } }),
@@ -57,7 +58,7 @@ export async function listMine(userId: number, { status = '', contestId = null a
   let counts: Record<string, number> = Object.fromEntries(byStatus.map((g) => [g.status, g._count._all]));
   if (hiddenIds.length) {
     const hid = new Set(hiddenIds);
-    for (const it of items as Loose[]) if (hid.has(it.contestId)) { it.status = maskStatus(it.status); it.reviews = []; }
+    for (const it of items as Loose[]) if (hid.has(it.contestId)) { it.status = maskStatus(it.status); it.reviews = []; it._count = { reviews: 0 }; }
     const inHidden = await prisma.submission.groupBy({ by: ['status'], where: { ...base, contestId: { in: hiddenIds } }, _count: { _all: true } });
     for (const g of inHidden) { if (!HIDDEN_AS_WAITING.includes(g.status)) continue; counts[g.status] -= g._count._all; counts.pending = (counts.pending || 0) + g._count._all; }
     counts = Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
@@ -250,7 +251,7 @@ export async function dashboard(req: FastifyRequest, query: Loose, pendingFor: (
     notable: notableRows.map((x) => ({ title: x.title, status: x.status, contest: { id: x.contest.id, title: x.contest.title, path: x.contest.path || `/contest/${x.contest.id}` }, comment: x.reviews[0] ? x.reviews[0].comment : '' })),
     mine: {
       counts: mine.counts, total: mine.total, approvedWords: mine.approvedWords,
-      items: mine.items.map((s) => ({ id: s.id, contestId: s.contestId, title: s.title, url: s.url, status: s.status, wordCount: s.wordCount, submittedAt: s.submittedAt, reviews: s.reviews, canWithdraw: canWithdraw.has(s.id), contest: { id: s.contest.id, title: s.contest.title, status: s.contest.status, path: s.contest.path || `/contest/${s.contest.id}`, words: wordsOn(s.contest.settings), organizersOnly: organizersOnly(s.contest.settings) } })),
+      items: mine.items.map((s) => ({ id: s.id, contestId: s.contestId, title: s.title, url: s.url, status: s.status, wordCount: s.wordCount, submittedAt: s.submittedAt, reviews: s.reviews, canWithdraw: canWithdraw.has(s.id), ...(OPEN_STAGE.includes(s.status) && { stage: { days: Math.max(0, Math.floor((Date.now() - +new Date(s.submittedAt)) / 864e5)), done: s._count ? s._count.reviews : 0, need: s.contest.settings && s.contest.settings.juryReviewEnabled !== false ? Math.max(1, s.contest.settings.requiredReviews || 1) : 0 } }), contest: { id: s.contest.id, title: s.contest.title, status: s.contest.status, path: s.contest.path || `/contest/${s.contest.id}`, words: wordsOn(s.contest.settings), organizersOnly: organizersOnly(s.contest.settings) } })),
     },
     filters: mineFilters,
     withdrawable: submission.WITHDRAWABLE,

@@ -3,7 +3,7 @@
 import { ref, shallowRef, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
-import { shell, can } from '@/lib/shell';
+import { shell, can, text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';
 import { say } from '@/lib/toast';
 import { postTo } from '@/pages/admin/kit';
@@ -19,6 +19,7 @@ import { buildReview } from './createReview';
 const props = defineProps<{ event?: Record<string, any> }>();
 const route = useRoute();
 const router = useRouter();
+const tnY = (n: number) => text.value.tn('Dates moved {n} year ahead.', 'Dates moved {n} years ahead.', n);
 const d = shallowRef<any | null>(null);
 const page = shallowRef<any | null>(null);
 const gen = ref(0);
@@ -226,7 +227,7 @@ async function onSubmit(e: Event) {
       </div>
     </template>
     <template v-else-if="page">
-      <div v-if="d.cloneOf" class="z-clone-note mb-3"><i class="ti ti-copy"></i><span>{{ t('A copy of') }} <RouterLink :to="d.cloneOf.href">{{ d.cloneOf.title }}</RouterLink> — {{ t('settings, dates and team; give it its own name and wiki.') }}</span></div>
+      <div v-if="d.cloneOf" class="z-clone-note mb-3"><i class="ti ti-copy"></i><span>{{ t('A copy of') }} <RouterLink :to="d.cloneOf.href">{{ d.cloneOf.title }}</RouterLink> — {{ t('settings, dates and team; give it its own name and wiki.') }}<span v-if="d.cloneOf.years" class="ms-1">{{ tnY(d.cloneOf.years) }}</span></span></div>
       <div :key="gen" v-html="formHtml"></div>
     </template>
   </div>

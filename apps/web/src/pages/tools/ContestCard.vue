@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/thumb';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';
 import { text, zone } from '@/lib/shell';
@@ -67,7 +68,7 @@ const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiqu
       <span v-if="D.over && c.endDate" class="ms-auto small text-secondary text-nowrap">{{ short(c.endDate) }}</span>
     </div>
     <div class="z-camp-head">
-      <span class="z-camp-logo" :title="D.proj.label"><img v-if="D.logo" :src="D.logo" alt="" loading="lazy"><img v-else class="is-proj" :src="D.proj.logo" alt="" loading="lazy"></span>
+      <span class="z-camp-logo" :title="D.proj.label"><img v-if="D.logo" :src="sized(D.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="D.proj.logo" alt="" loading="lazy"></span>
       <h3 class="z-camp-title"><a :href="D.href" class="text-reset">{{ c.title }}</a></h3>
     </div>
     <template v-if="!D.over">
