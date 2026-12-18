@@ -1,5 +1,3 @@
-<!-- One conversation: its header, the messages (grouped by sender and day), and the box to write in.
-     New messages come in without moving the reader; older ones load at the top, keeping the place. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { api, ApiError } from '@/lib/api';

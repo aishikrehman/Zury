@@ -1,5 +1,3 @@
-<!-- Who reviews which entry: assignment on or off, sharing entries out, each reviewer's load, the waiting
-     entries with their reviewers, and conflicts of interest. Every form answers in place and the page reads itself again. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, nextTick, onMounted } from 'vue';

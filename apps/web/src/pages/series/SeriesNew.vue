@@ -1,5 +1,3 @@
-<!-- A new series (/create/series): name, address (checked as it is
-     typed, lib/ui.ts) and description. The form goes to the API; a new series opens at its address. -->
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';

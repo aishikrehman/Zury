@@ -1,5 +1,3 @@
-<!-- A person's entries as a list: title (to the wiki), status, words, date,
-     and review notes when shown. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { t, fmt, fd } from '../srcKit';

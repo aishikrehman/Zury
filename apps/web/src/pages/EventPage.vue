@@ -1,7 +1,3 @@
-<!-- An event's page by its address: resolved by the API, then the page its last part names (the review
-     window, the entries list, …). Each other event page is its own file in pages/event/<name>.vue (the event's
-     front page is pages/event/index.vue), with the prop `event` and, if it wants the event header, `headless`
-     left false. An address that is no event goes to pages/series/Resolver.vue (series, editions, people). -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
@@ -14,6 +10,8 @@ import { eventHere } from '@/lib/eventHead';
 import { shell } from '@/lib/shell';
 import EventHeader from '@/components/EventHeader.vue';
 import NotFound from '@/pages/NotFound.vue';
+import LoginWall from '@/components/LoginWall.vue';
+import { loginWall, wallHosts } from '@/lib/login';
 const ReviewWindow = lazy(() => import('@/pages/ReviewWindow.vue'));
 const SubmissionsPage = lazy(() => import('@/pages/SubmissionsPage.vue'));
 
@@ -38,8 +36,10 @@ watch(() => !!event.value && !missing.value && BARE.has(page.value), (bare) => d
 onBeforeUnmount(() => document.documentElement.classList.remove('z-bare'));
 watch(() => (event.value && !missing.value ? event.value : null), (e) => { eventHere.value = e; }, { immediate: true });
 onBeforeUnmount(() => { eventHere.value = null; });
+const hosting = computed(() => !!event.value && !missing.value);
+watch(hosting, (on, was) => { if (on !== !!was) wallHosts.value += on ? 1 : -1; }, { immediate: true });
+onBeforeUnmount(() => { if (hosting.value) wallHosts.value -= 1; });
 
-// One Resolver for all the pages of a series (and its editions), so its header stays while the tabs change.
 const resolverKey = computed(() => { const p = route.path.split('/').filter(Boolean); return p[0] === 'series' ? p[1] || '' : p[0] || ''; });
 let known: Record<string, any> | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
 onForget(() => { known = null; });
@@ -84,15 +84,18 @@ watch(() => route.path, async (path) => {
   </template>
   <template v-else-if="event && page === 'review'">
     <EventHeader v-if="reviewMode !== 'full'" :key="`head-${event.contest.id}`" :event="event" :active="'review'" />
-    <ReviewWindow :key="`${event.contest.id}-${reviewMode}`" :event="event" />
+    <LoginWall v-if="loginWall" :back="loginWall" />
+    <ReviewWindow v-else :key="`${event.contest.id}-${reviewMode}`" :event="event" />
   </template>
   <template v-else-if="event && page === 'submissions'">
     <EventHeader :key="`head-${event.contest.id}`" :event="event" :active="'submissions'" />
-    <SubmissionsPage :key="event.contest.id" :event="event" />
+    <LoginWall v-if="loginWall" :back="loginWall" />
+    <SubmissionsPage v-else :key="event.contest.id" :event="event" />
   </template>
   <template v-else-if="event && other">
     <EventHeader v-if="!NO_HEADER.has(page)" :key="`head-${event.contest.id}`" :event="event" :active="TAB[page] || page" />
-    <component :is="other" :key="`${event.contest.id}-${OWN_QUERY.has(page) ? route.path : route.fullPath}`" :event="event" />
+    <LoginWall v-if="loginWall" :back="loginWall" />
+    <component :is="other" v-else :key="`${event.contest.id}-${OWN_QUERY.has(page) ? route.path : route.fullPath}`" :event="event" />
   </template>
   <NotFound v-else-if="event" />
 </template>

@@ -1,9 +1,6 @@
-<!-- Mass message on one page: who gets it (left)
-     and the message (right), then a check before sending. Left: every source. Right: recipients above, the
-     message below, one open at a time. The check step keeps the answers in hidden fields; the server gathers
-     the people again. The form goes to /api/tools/mass in place; the reply is the next step. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, onMounted } from 'vue';
 import { api, ApiError } from '@/lib/api';
 import { text } from '@/lib/shell';
@@ -39,7 +36,7 @@ async function load(): Promise<void> {
   try {
     d.value = await api('/api/tools/mass');
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { location.assign('/login'); return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     if (e instanceof ApiError) { failed.value = { status: e.status, message: e.message }; return; }
     throw e;
   }
@@ -63,7 +60,7 @@ async function submit(e: SubmitEvent): Promise<void> {
     d.value = r;
     if (moved || r.error) window.scrollTo({ top: 0 });
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) { location.assign('/login'); return; }
+    if (err instanceof ApiError && err.status === 401) { needLogin(); return; }
     if (err instanceof ApiError) { failed.value = { status: err.status, message: err.message }; return; }
     throw err;
   } finally {

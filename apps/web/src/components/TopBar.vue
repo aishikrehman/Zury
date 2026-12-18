@@ -1,5 +1,5 @@
-<!-- The top bar and the navigation under it. -->
 <script setup lang="ts">
+import { loginHref } from '@/lib/login';
 import { shell } from '@/lib/shell';
 import { useNav, startBell } from '@/lib/nav';
 import { startPwa } from '@/pages/home/pwa';
@@ -17,9 +17,6 @@ startPwa();
 <template>
   <header class="z-topbar d-print-none">
     <div class="container-xl z-topbar-inner">
-      <button class="z-icon-btn z-menu-btn" type="button" data-bs-toggle="collapse" data-bs-target="#z-navbar" aria-controls="z-navbar" aria-expanded="false" :aria-label="t('Toggle primary navigation')">
-        <i class="ti ti-menu-2"></i>
-      </button>
       <a :href="shell.user ? '/dashboard' : '/'" class="z-brand" :aria-label="t('Zury')">
         <span class="z-logo z-mark" aria-hidden="true"></span>
         <span>{{ t('Zury') }}</span>
@@ -60,8 +57,11 @@ startPwa();
             </div>
           </div>
         </template>
-        <a v-else href="/login" class="btn btn-primary"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in') }}</a>
+        <a v-else :href="loginHref($route.fullPath)" class="btn btn-primary"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in') }}</a>
       </div>
+      <button class="z-icon-btn z-menu-btn" type="button" data-bs-toggle="collapse" data-bs-target="#z-navbar" aria-controls="z-navbar" aria-expanded="false" :aria-label="t('Toggle primary navigation')">
+        <i class="ti ti-menu-2"></i>
+      </button>
     </div>
   </header>
 

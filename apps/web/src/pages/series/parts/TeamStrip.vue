@@ -1,4 +1,3 @@
-<!-- A level's team in one line: the groups running it first, then each person. -->
 <script setup lang="ts">
 import { t, orgHref } from '../srcKit';
 import UserAvatar from '@/components/UserAvatar.vue';

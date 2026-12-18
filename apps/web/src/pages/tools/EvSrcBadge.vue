@@ -1,6 +1,3 @@
-<!-- How an event is tied to Feather or Fountain, as one joined pill: the site's mark, linked (in its colours) or unlinked (grey), and for an event only
-     tracked there, "Tracked" after it. Nothing for events made in Zury, unless zury is set (lists).
-     c: the event with its wikis' Feather and Fountain fields and _umb (its edition follows a Feather bundle). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

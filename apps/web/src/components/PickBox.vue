@@ -1,5 +1,3 @@
-<!-- A box that opens a list on click and filters it as one types: the suggestions first, then everything else in
-     order. free: what is typed is kept too (e.g. a wiki not in the list). -->
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 
@@ -22,7 +20,6 @@ const lists = computed(() => {
   const firstSet = new Set(props.first || []);
   const top = (props.first || []).map((v) => byValue.value.get(v) || { value: v, label: v }).filter(hit);
   const rest = props.items.filter((i) => !firstSet.has(i.value) && hit(i));
-  // Closest first: the exact value, a value or name that starts with what was typed, then the rest.
   const rank = (i: PickItem) => { const v = norm(i.value); const l = norm(i.label); return v === q || l === q ? 0 : v.startsWith(q) || l.startsWith(q) ? 1 : v.replace(/wiki$/, '') === q.replace(/wiki$/, '') ? 0 : 2; };
   if (q) rest.sort((a, b) => rank(a) - rank(b));
   return { top, rest: rest.slice(0, 150) };

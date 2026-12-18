@@ -1,5 +1,3 @@
-<!-- Administration's overview around its first page: the site's figures on top, the page (slot) in the middle,
-     then the last 30 days' activity, events by type and status, and the wikis with the most entries. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onMounted, shallowRef } from 'vue';

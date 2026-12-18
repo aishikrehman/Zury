@@ -8,3 +8,5 @@ npm-debug.log*
 # Database backups (scripts and the server make them; never commit)
 backups/
 dist/
+# Local MariaDB data (never commit)
+.mariadb/

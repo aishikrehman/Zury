@@ -1,8 +1,3 @@
-<!-- Importing entries: a source (a wiki page, CSV or a plain list,
-     Fountain; photo events also a Commons category and Montage), Check shows the first rows with the event's
-     own checks, and Import starts the import on the server: every row is checked again there and saved, with
-     a progress bar (read from the server, so it is there after leaving and coming back) and, at the end, the
-     rows that did not come in as a CSV. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';

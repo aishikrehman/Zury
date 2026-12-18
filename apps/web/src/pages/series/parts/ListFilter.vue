@@ -1,5 +1,3 @@
-<!-- One filter bar for a list on the page:
-     search, choices and sort, done in the browser on the list's elements (each carries data-lf-*). -->
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { t, asTable, setView, type LfField } from '../srcKit';

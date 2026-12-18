@@ -1,6 +1,3 @@
-<!-- An event's statistics. Same markup and classes; the data comes from
-     /api/events/:id/statistics, and the impact card's numbers from /statistics/impact once the page is up
-     Copying the embed codes and the "since last time" tabs are lib/ui.ts's. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref, watch } from 'vue';

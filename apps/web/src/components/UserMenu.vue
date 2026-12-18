@@ -1,4 +1,3 @@
-<!-- The user menu's items (profile, settings, log out): in the top bar and the chat rail. -->
 <script setup lang="ts">
 import { shell } from '@/lib/shell';
 import { useNav } from '@/lib/nav';
@@ -9,6 +8,7 @@ const { t } = useNav();
 <template>
   <template v-if="shell.user">
     <a :href="`/users/${encodeURIComponent(shell.user.username).replace(/%20/g, '_')}`" class="dropdown-item"><i class="ti ti-user me-2"></i>{{ t('Profile') }}</a>
+    <a href="/dashboard" class="dropdown-item"><i class="ti ti-layout-dashboard me-2"></i>{{ t('Dashboard') }}</a>
     <a href="/user/settings" class="dropdown-item"><i class="ti ti-settings me-2"></i>{{ t('Settings') }}</a>
     <div class="dropdown-divider"></div>
     <form action="/logout" method="post" class="m-0">

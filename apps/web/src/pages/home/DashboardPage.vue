@@ -1,6 +1,3 @@
-<!-- The dashboard:
-     hello and numbers, my progress, what's waiting, my events, my entries, deadlines and the rest at the side.
-     Actions (approve, withdraw, my goal) and the entry filters work in place; the data is read again quietly. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, shallowRef, watch } from 'vue';

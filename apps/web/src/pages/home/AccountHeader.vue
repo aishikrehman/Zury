@@ -1,6 +1,3 @@
-<!-- The account pages' frame, shared by Profile, Dashboard and Settings: one sidebar card (who you are,
-     then the page's own sections) beside the page (the dashboard: no sidebar, its section links in the top bar); the Profile / Dashboard / Settings switch above, at the end.
-     Slots: default (the page), side (replaces the plain "who" block), nav (the page's own section links), actions. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { shell, text } from '@/lib/shell';
@@ -23,10 +20,7 @@ const current = computed(() => tabs.value.find(([key]) => key === props.tab));
     <div class="z-account-bar mb-4">
       <div v-if="tab === 'dashboard'" class="z-acct-jump"><slot name="nav" /></div>
       <h1 v-if="tab !== 'dashboard' && current" class="z-account-title"><i :class="`ti ti-${current[2]}`"></i>{{ current[3] }}</h1>
-      <nav class="z-seg ms-auto" :aria-label="t('Account')">
-        <RouterLink v-for="[key, href, icon, label] in tabs" :key="key" :to="href" :class="key === tab ? 'active' : ''" :aria-current="key === tab ? 'page' : undefined"><i :class="`ti ti-${icon}`"></i>{{ label }}</RouterLink>
-      </nav>
-      <div v-if="$slots.actions" class="btn-list"><slot name="actions" /></div>
+      <div v-if="$slots.actions" class="btn-list ms-auto"><slot name="actions" /></div>
     </div>
     <div v-if="tab === 'dashboard'" data-live><slot /></div>
     <div v-else class="row g-4 z-prof-layout z-acct">

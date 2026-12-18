@@ -1,4 +1,3 @@
-<!-- Every series (/series): cards or a table, with a filter bar. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

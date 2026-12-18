@@ -1,10 +1,3 @@
-<!-- An event's entries. Same markup and classes (a space that opens an element is
-     written {{ ' ' }}: Vue drops leading whitespace-only text even when keeping whitespace); the data comes from
-     /api/events/:id/submissions (the EJS locals) and everything changes in place: filters, search, sorting,
-     paging and the views follow the address's query through the router, a person's entries in the
-     by-participant view are fetched from the API when they are opened, and actions post to the API and read
-     the list again without leaving the page. The site-wide behaviours (ticking, the bulk bar, people's folding
-     and sorting, notes, confirm/ask) stay in lib/ui.ts and lib/uiPeople.ts; the quick look is lib/quickLook.ts. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';

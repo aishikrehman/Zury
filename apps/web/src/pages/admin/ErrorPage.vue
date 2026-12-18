@@ -1,4 +1,3 @@
-<!-- The error page: access denied and the like. -->
 <script setup lang="ts">
 import SpotArt from '@/components/SpotArt.vue';
 import { setTitle } from '@/lib/title';

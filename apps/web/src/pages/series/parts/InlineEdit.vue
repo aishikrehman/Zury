@@ -1,5 +1,3 @@
-<!-- A value shown with a pencil that turns into a field; lib/ui.ts opens
-     and cancels it; the page sends the form in place. -->
 <script setup lang="ts">
 import { t } from '../srcKit';
 

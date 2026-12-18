@@ -1,4 +1,3 @@
-<!-- A round picture for a person or a room: the image, else the first letter or the room's icon; a dot when online is known. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { kindIcon } from '@/lib/chat';

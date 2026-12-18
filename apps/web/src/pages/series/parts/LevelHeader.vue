@@ -1,5 +1,3 @@
-<!-- A series' or an edition's header, built like an event's: cover, logo, path, name, status, the facts (slot),
-     buttons (actions slot) and the row of tabs. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import SignArt from '@/components/SignArt.vue';

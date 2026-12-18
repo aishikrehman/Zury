@@ -1,7 +1,3 @@
-<!-- Invitations on an event's People page (/api/events/:id/people/invitations): the team invites a
-     Wikimedia user by name with a role (only the roles they may give) and an optional short message; the
-     list shows who was invited and how they answered, and a waiting one can be withdrawn. Hidden from
-     those who may not add people. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onMounted, ref } from 'vue';

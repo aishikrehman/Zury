@@ -1,9 +1,6 @@
-<!-- An event's submit page. Same markup and
-     classes; the form's data comes from /api/events/:id/submit. Left: what to submit (the person's articles
-     found automatically, from /submit/mine, or titles written by hand); right: a receipt where the check's
-     result comes back in place (/submit/preview), then Submit (/submit) goes on to the entries page. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, reactive, watch, nextTick, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -291,7 +288,7 @@ onMounted(async () => {
   try {
     data = await api<Any>(apiUrl('', extra.toString()));
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { window.location.href = '/login'; return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     say('error', e instanceof ApiError ? t(e.message) : t('Could not load.'));
     return;
   }

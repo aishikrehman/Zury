@@ -1,5 +1,3 @@
-<!-- Faint scenes of rural Bengal. Series, edition and event covers without a picture of their own: village and paddy fields, river and boat, pond and water lilies.
-     Page bands of village Bengal: monsoon with a bamboo bridge (home), a working river with sail boats and a lift net (dashboard), a winter morning with date palms and mustard (create, at the foot, shore above). A click replays the motion. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 

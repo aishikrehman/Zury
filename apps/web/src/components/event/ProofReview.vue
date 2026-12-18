@@ -1,7 +1,3 @@
-<!-- The review view for a proofreading entry: the page's scan on the left, its text and the change the
-     participant made on the right (stacked on phones), with the page as shown, its wikitext and the change from the
-     event's start to now. If the organizers allow it, the reviewer can have the page
-     set to validated on the wiki when they accept. Data from /api/events/:id/books/review/:sid. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, watch, computed } from 'vue';

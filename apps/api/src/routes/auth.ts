@@ -4,6 +4,7 @@ import * as oauth from '../oauth';
 import { localOr } from '../security';
 import { ensureCsrfToken } from '../csrf';
 import { onJury } from '../auth';
+import { notFound, servesWeb } from '../spa';
 
 function loginError(reply: import('fastify').FastifyReply, status: number, message: string) {
   return reply.code(status).type('text/html; charset=utf-8').send(`<!DOCTYPE html><meta charset="utf-8"><title>Login Failed</title><p>${message}</p><p><a href="/login">Log in</a></p>`);
@@ -12,8 +13,16 @@ function loginError(reply: import('fastify').FastifyReply, status: number, messa
 export default async function authRoutes(app: FastifyInstance) {
   const limited = { config: { rateLimit: { max: 30, timeWindow: 10 * 60 * 1000 } } };
 
-  app.get('/login', limited, async (req, reply) => {
-    if (req.user) return reply.redirect('/dashboard');
+  app.get<{ Querystring: { to?: string } }>('/login', async (req, reply) => {
+    if (req.user) return reply.redirect(localOr(req.query.to, '/dashboard'));
+    if (typeof req.query.to === 'string' && req.query.to.length < 1000) req.session.returnTo = localOr(req.query.to, '/dashboard');
+    if (!servesWeb()) return reply.redirect('/login/start');
+    return notFound(req, reply);
+  });
+
+  app.get<{ Querystring: { to?: string } }>('/login/start', limited, async (req, reply) => {
+    if (req.user) return reply.redirect(localOr(req.query.to, '/dashboard'));
+    if (typeof req.query.to === 'string' && req.query.to.length < 1000) req.session.returnTo = localOr(req.query.to, '/dashboard');
     try {
       return reply.redirect(await oauth.start(req.session));
     } catch (err) {

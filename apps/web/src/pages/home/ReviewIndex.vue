@@ -1,5 +1,3 @@
-<!-- My review queue across events: my numbers, a card per event with what is waiting, my target and last 30 days, the
-     Patrol room across my events, and finished events folded away. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, nextTick, shallowRef } from 'vue';

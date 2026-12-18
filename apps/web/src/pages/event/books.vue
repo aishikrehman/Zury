@@ -1,6 +1,3 @@
-<!-- A proofreading event's books: each Index page as a grid of its scanned pages, coloured by proofreading
-     level, with progress per book. Participants pick pages from the grids and submit them here; organizers set
-     points, left-out pages and dates per book. Data from /api/events/:id/books. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, reactive, ref, watch, onMounted } from 'vue';

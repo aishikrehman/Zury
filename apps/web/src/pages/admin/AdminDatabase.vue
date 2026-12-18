@@ -1,6 +1,3 @@
-<!-- Administration › Database and maintenance: the tables down the side
-     (with the size and a backup at the bottom); the open table, or with none open the clean-up and server cards.
-     Tables, pages and clean-ups change in place; the backup downloads as a file. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { setTitle } from '@/lib/title';

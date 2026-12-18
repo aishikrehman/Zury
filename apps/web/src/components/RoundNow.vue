@@ -1,4 +1,3 @@
-<!-- The round under way and the next one, in one line. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { text } from '@/lib/shell';

@@ -1,4 +1,3 @@
-<!-- Settings a series or an edition gives the events below it: the value box follows the chosen setting (a switch, a list or a number). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed } from 'vue';

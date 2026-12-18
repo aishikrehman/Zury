@@ -1,4 +1,3 @@
-<!-- The 404 page. -->
 <script setup lang="ts">
 import { text } from '@/lib/shell';
 import { setTitle } from '@/lib/title';

@@ -31,7 +31,6 @@ export function zone(): string | null {
 
 export async function loadShell(): Promise<void> {
   const tz = zone();
-  // The first visit: the page came before the time zone was known, and the site's language may follow it.
   const first = !!tz && !/(?:^|;\s*)zury_tz=/.test(document.cookie);
   if (tz && !document.cookie.includes(`zury_tz=${encodeURIComponent(tz)}`)) document.cookie = `zury_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
   let data = takeShell<Shell>() as Shell;

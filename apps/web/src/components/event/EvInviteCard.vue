@@ -1,6 +1,3 @@
-<!-- The signed-in person's invitation to this event (from /api/events/:id/invitation), with Accept and
-     Decline. Accepting a role reloads the event (its tabs and rights change); a participant whose event
-     asks for details goes to the join form first. Nothing shows when no invitation is waiting. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, onMounted } from 'vue';

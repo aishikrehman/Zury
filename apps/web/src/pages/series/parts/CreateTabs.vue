@@ -1,4 +1,3 @@
-<!-- The three things one can create, as tabs on the one Create page. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { can } from '@/lib/shell';

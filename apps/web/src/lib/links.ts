@@ -1,6 +1,6 @@
 import type { Router } from 'vue-router';
 
-const NATIVE = /^\/(api|login|logout|auth|calendar|vendor|css|fonts|img|preferences)(\/|$)|^\/(robots\.txt|sitemap\.xml)$|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$|\/export\/|\/(download|widget)$/i;
+const NATIVE = /^\/(api|login\/start|logout|auth|calendar|vendor|css|fonts|img|preferences)(\/|$)|^\/(robots\.txt|sitemap\.xml)$|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$|\/export\/|\/(download|widget)$/i;
 
 export function installLinks(router: Router): void {
   window.addEventListener('click', (e) => {

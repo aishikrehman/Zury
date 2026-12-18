@@ -1,9 +1,6 @@
-<!-- Recognition: certificate and wiki-medal designs for an event, an edition
-     or a series; for an event, also publishing the certificates, posting the medals and every certificate at
-     once. One component for every level: api is the level's address in the API (/api/events/12/certificates,
-     /api/series/wam/certificates, /api/series/wam/2026/certificates), q an event's wiki part (?scope=bn). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, onMounted, nextTick, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api as call, ApiError } from '@/lib/api';
@@ -44,7 +41,7 @@ async function load(): Promise<void> {
     failed.value = null;
     setTitle('Recognition');
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { location.assign('/login'); return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     if (e instanceof ApiError) { failed.value = { status: e.status, message: e.message }; return; }
     throw e;
   }

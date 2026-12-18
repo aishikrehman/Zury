@@ -1,5 +1,3 @@
-<!-- An event card, campaign style: status, kind and dates; title;
-     description; countdown; numbers; the way in. The figures come ready from the API (lib/home/cards.ts). -->
 <script setup lang="ts">
 import { text } from '@/lib/shell';
 

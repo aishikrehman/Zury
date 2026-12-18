@@ -1,4 +1,3 @@
-<!-- The flash note: the message, its icon, a close button; a success goes by itself. -->
 <script setup lang="ts">
 import { watch } from 'vue';
 import { toast } from '@/lib/toast';

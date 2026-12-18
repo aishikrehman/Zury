@@ -1,5 +1,3 @@
-<!-- Messaging the event's people: the list, the way of sending, the words; who gets it beside them "Show recipients" and
-     "Send" answer in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

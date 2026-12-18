@@ -1,6 +1,3 @@
-<!-- The submit page's "whose entries" box: "For someone else" opens a name box; the event's
-     own participants come first (from an empty box), then wiki usernames that start with what is typed.
-     A name loads when it is picked from the list or the box is left (Enter too): the page hears `pick`. -->
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { api } from '@/lib/api';

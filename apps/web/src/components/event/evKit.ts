@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { shallowRef, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError, onForget } from '@/lib/api';
@@ -48,7 +49,7 @@ export function useEvData<T = any>(event: Record<string, any>, page: string) {
       data.value = (await (got || api<T>(url))) as T;
       missing.value = false;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401 && !shell.user) { window.location.href = '/login'; return; }
+      if (e instanceof ApiError && e.status === 401 && !shell.user) { needLogin(); return; }
       if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 401)) missing.value = true;
       else error.value = e instanceof Error ? e.message : String(e);
     }

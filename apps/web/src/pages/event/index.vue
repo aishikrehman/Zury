@@ -1,8 +1,6 @@
-<!-- An event's front page: the About page for events with entries, the overview for activity events and events without
-     entries (show.ejs). Same markup and classes; the data comes from /api/events/:id/front. The announcement
-     is posted in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { loginHref } from '@/lib/login';
 import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '@/lib/api';
 import { shell } from '@/lib/shell';
@@ -48,7 +46,7 @@ const joinSteps = computed(() => {
   const x = d.value;
   if (!x || !x.join) return [];
   return [
-    { icon: 'brand-wikipedia', title: t('Log in with your Wikimedia account'), note: me.value ? t('You are logged in.') : '', done: !!me.value, link: '' },
+    { icon: 'brand-wikipedia', title: t('Log in with your Wikimedia account'), note: '', done: !!me.value, link: '' },
     ...(x.signUp && x.signUp.url ? [{ icon: 'list-check', title: x.signUp.campaign ? t('Register for the event on Wikimedia') : x.signUp.onwiki ? t('Sign up on the event page on the wiki') : t('Add your name to the event page on the wiki'), note: '', done: false, link: x.signUp.url }] : []),
     ...(x.join.registrationRequired ? [{ icon: 'user-plus', title: t('Join the event here'), note: x.join.isParticipant ? t('You have joined.') : '', done: !!x.join.isParticipant, link: '' }] : []),
   ];
@@ -150,7 +148,7 @@ async function announce() {
                 </span>
               </li>
           </ol>
-          <a v-if="!me" class="btn btn-primary mt-3" href="/login"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in with Wikipedia') }}</a>
+          <a v-if="!me" class="btn btn-primary mt-3" :href="loginHref($route.fullPath)"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in with Wikipedia') }}</a>
         </div>
       </div>
 
@@ -196,7 +194,7 @@ async function announce() {
                 <div class="z-team-grid">
                   <a v-for="u in list" :key="u.id" class="z-tm" :href="`/users/${encodeURIComponent(u.username).replace(/%20/g, '_')}`">
                     <EvAvatar :u="u" size="lg" />
-                    <span class="z-tm-body"><span class="z-tm-name">{{ u.username }}</span><span v-if="u.rights.length" class="z-tm-rights"><span v-for="r in u.rights" :key="r.key" :class="`z-tm-right is-${r.key}`">{{ t(r.label) }}</span></span></span>
+                    <span class="z-tm-body"><span class="z-tm-name">{{ u.username }}</span></span>
                   </a>
                 </div>
               </section>

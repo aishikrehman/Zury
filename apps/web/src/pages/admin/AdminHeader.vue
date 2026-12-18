@@ -1,5 +1,3 @@
-<!-- Administration's header and tabs, then the page. pendingCount: the number waiting for approval, shown beside
-     its tab (null: not shown). Slot: default (the page). -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { can } from '@/lib/shell';

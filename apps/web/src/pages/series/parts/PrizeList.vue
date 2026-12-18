@@ -1,4 +1,3 @@
-<!-- Prizes in groups: the series', the edition's; empty groups are left out. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { t, fmt } from '../srcKit';

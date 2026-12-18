@@ -1,7 +1,3 @@
-<!-- Asked once after signing in (people who signed in before are asked at their next visit): their language, home
-     wiki and, if they like, an email. Both boxes open a list: suggestions first, then the rest in order. The home wiki is
-     chosen by them, never filled in: its suggestions follow the language (the wiki in it where they edit most first).
-     Nothing is chosen for them. Language and home wiki must be given before going on; the email may stay empty. -->
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue';
 import { i18n } from '@zury/shared';
@@ -30,9 +26,7 @@ const langItems = computed<PickItem[]>(() => languages.value.map((l) => ({ value
 const langFirst = computed(() => [...new Set([langOf(central.value), shell.lang ? shell.lang.code : '', ...edits.value.slice(0, 6).map((e) => langOf(e.wiki)), ...Object.keys(i18n.LANGUAGES)].filter((c) => c && languages.value.some((l) => l.code === c)))]);
 const wikiItems = computed<PickItem[]>(() => wikis.value.map((w) => { const label = wikiLocal(w.db, locale(), t); return { value: w.db, label, sub: w.db, search: label + ' ' + w.local + ' ' + w.name + ' ' + w.db }; }));
 
-// The home wiki a language points to: the person's busiest wiki in it, else its Wikipedia.
 const forLang = (code: string) => (edits.value.find((e) => langOf(e.wiki) === code) || { wiki: code.replace(/-/g, '_') + 'wiki' }).wiki;
-// Suggested home wikis: the language's, its other projects they edit, CentralAuth's, where they edit most.
 const wikiFirst = computed(() => {
   const code = lang.value;
   const same = code ? edits.value.filter((e) => langOf(e.wiki) === code).map((e) => e.wiki) : [];

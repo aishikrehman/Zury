@@ -1,4 +1,3 @@
-<!-- The display picker's panel (language, mode, colours, live updates): in the top bar's menu and the chat rail's. -->
 <script setup lang="ts">
 import { ref } from 'vue';
 import { shell } from '@/lib/shell';

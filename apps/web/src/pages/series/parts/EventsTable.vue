@@ -1,5 +1,3 @@
-<!-- Events as a table: language (its own name and English), project, event,
-     source, dates, numbers, status. Each heading's data-ic is its icon when the table turns into cards on a phone. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

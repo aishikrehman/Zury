@@ -1,4 +1,3 @@
-<!-- The notifications menu's inside (the bell's list): in the top bar and the chat rail. -->
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { shell } from '@/lib/shell';

@@ -1,6 +1,3 @@
-<!-- A person's profile:
-     who they are and their numbers, badges, teams and public events. Only the person themself (and platform
-     administrators) see it; anyone else goes on to the person's Wikimedia account. The event filters work in place. -->
 <script setup lang="ts">
 import BusyToggle from '@/components/BusyToggle.vue';
 import { toLogin } from './signIn';

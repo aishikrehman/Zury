@@ -20,14 +20,11 @@ export function dictionary(code: string): i18n.Dictionary {
 
 const cookieOf = (req: FastifyRequest, name: string) => decodeURIComponent((String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`)) || [])[1] || '');
 
-// A wiki's language code from its database name: bnwiki → bn, zh_yuewiki → zh-yue.
 export const wikiLangOf = (db: unknown): string => String(db || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-');
-// The home wiki a person chose in their settings (uiPrefs.homeWiki), apart from CentralAuth's.
 export function chosenHomeWiki(u: { uiPrefs?: string | null } | null | undefined): string | null {
   if (!u) return null;
   try { const w = (JSON.parse(u.uiPrefs || '{}') || {}).homeWiki; return typeof w === 'string' && /^[a-z0-9_]{2,40}$/.test(w) ? w : null; } catch { return null; }
 }
-// Where the viewer is, told by the browser's time zone (no address is looked up): the main language there.
 const ZONE_LANG: Record<string, string> = {
   'Asia/Dhaka': 'bn',
   'Asia/Shanghai': 'zh', 'Asia/Chongqing': 'zh', 'Asia/Urumqi': 'zh', 'Asia/Harbin': 'zh', 'Asia/Hong_Kong': 'zh', 'Asia/Macau': 'zh', 'Asia/Taipei': 'zh',
@@ -39,12 +36,9 @@ export function locationLanguage(req: FastifyRequest): string | null {
   const tz = viewerZone(req);
   if (!tz) return null;
   if (ZONE_LANG[tz]) return ZONE_LANG[tz];
-  // The Americas south of the United States and Canada speak Spanish, but for Brazil and a few others.
   if (/^America\/(Argentina\/|Mexico_City|Monterrey|Merida|Matamoros|Chihuahua|Ciudad_Juarez|Hermosillo|Mazatlan|Bahia_Banderas|Cancun|Tijuana|Ojinaga|Bogota|Lima|Santiago|Punta_Arenas|Caracas|La_Paz|Asuncion|Montevideo|Guayaquil|Panama|Costa_Rica|Managua|Tegucigalpa|El_Salvador|Guatemala|Havana|Santo_Domingo|Puerto_Rico)/.test(tz)) return 'es';
   return null;
 }
-// The site's language: the one the person picked; else where they are; else their home wiki's (CentralAuth,
-// then their settings); else English. Only languages Zury is translated into count.
 export function languageFor(req: FastifyRequest): string {
   const u = req.user as { preferredLanguage?: string; homeWiki?: string | null; uiPrefs?: string | null } | null;
   const chosen = u?.preferredLanguage || (req.session.lang as string | undefined);
@@ -52,8 +46,6 @@ export function languageFor(req: FastifyRequest): string {
   for (const c of [locationLanguage(req), wikiLangOf(u?.homeWiki), wikiLangOf(chosenHomeWiki(u))]) if (c && i18n.LANGUAGES[c]) return c;
   return i18n.DEFAULT_LANGUAGE;
 }
-// Which community's event a joint card opens: the home wiki in settings, the person's language, the CentralAuth
-// home wiki, where they are; else none.
 export function wikiOrder(req: FastifyRequest, siteLang: string): { wiki?: string; lang?: string }[] {
   const u = req.user as { preferredLanguage?: string | null; homeWiki?: string | null; uiPrefs?: string | null } | null;
   const out: { wiki?: string; lang?: string }[] = [];
@@ -110,7 +102,6 @@ export async function shellFor(req: FastifyRequest) {
   return {
     ...base,
     user: { id: u.id, username: u.username, avatarUrl: u.avatarUrl ?? null, homeWiki: u.homeWiki ?? null, preferredLanguage: u.preferredLanguage ?? null },
-    // Asked once after signing in (also people who signed up before): the site's language and their home wiki.
     askSetup: !saved.setupAsked,
     onJury: await onJury(u.id),
     approvalsWaiting: req.permissions.has('accessAdmin') ? await approvalsWaiting(req).catch(() => 0) : 0,

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
@@ -15,7 +16,7 @@ export function useAdmin<T = any>(apiPath: (route: RouteLocationNormalizedLoaded
       data.value = await api<T>(apiPath(route));
       error.value = null;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) { location.assign('/login'); return; }
+      if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
       error.value = { status: e instanceof ApiError ? e.status : 500, message: e instanceof ApiError ? e.message : 'An unexpected error occurred.' };
     }
   }

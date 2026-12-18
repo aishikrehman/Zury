@@ -1,0 +1,1 @@
+addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='SCRIPT'&&t.tagName!=='LINK'||!/\/assets\//.test(t.src||t.href||''))return;var k='z-boot-again',n=+sessionStorage.getItem(k)||0;if(Date.now()-n<30000)return;sessionStorage.setItem(k,Date.now());setTimeout(function(){location.reload()},800)},true)

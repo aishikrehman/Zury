@@ -1,5 +1,3 @@
-<!-- One event on my review page: what is waiting for me, my
-     verdicts, how far the event is decided, and the way in. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

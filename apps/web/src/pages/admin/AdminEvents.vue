@@ -1,4 +1,3 @@
-<!-- Administration: every event, searched and filtered, a page at a time, with hold and delete. Filters work in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, watchEffect } from 'vue';

@@ -1,5 +1,3 @@
-<!-- The row of tabs under a page header (an event, a series, an edition): it scrolls sideways on narrow screens,
-     shows arrows where more tabs are hidden, and keeps the open tab in view. -->
 <script setup lang="ts">
 import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { text } from '@/lib/shell';

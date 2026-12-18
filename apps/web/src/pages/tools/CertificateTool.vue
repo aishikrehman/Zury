@@ -1,9 +1,6 @@
-<!-- Certificate tool (beta): make a certificate or wiki-medal design for
-     an event, an edition or a series one runs, see it drawn with sample details as it changes, and save it there.
-     The form's own behaviour (the place finder, the live preview, files, downloads) is lib/certTool.ts, set up
-     when the form appears ([data-cert-tool]); saving goes to the chosen place's designs in the API. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -41,7 +38,7 @@ onMounted(async () => {
   try {
     d.value = await api(`/api/tools/certificates${q ? '?for=' + encodeURIComponent(q) : ''}`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { location.assign('/login'); return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     if (e instanceof ApiError && e.status === 404) { missing.value = true; return; }
     throw e;
   }

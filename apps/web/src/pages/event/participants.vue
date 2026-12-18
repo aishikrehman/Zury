@@ -1,5 +1,3 @@
-<!-- An event's people: everyone with a role, blocked or with a
-     permission change, with the team's tools on each row (components/event/EvPeopleTable.vue). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, watch } from 'vue';

@@ -1,6 +1,3 @@
-<!-- Adding or changing one certificate or medal design: a small form that opens in place. x: the design (null to add one); type: certificate | medal when adding.
-     The chosen SVG file goes into the hidden text box and the criteria follow the audience (lib/ui.ts,
-     [data-recog-form]); the form goes to the API in place and says "saved" to the page. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed } from 'vue';

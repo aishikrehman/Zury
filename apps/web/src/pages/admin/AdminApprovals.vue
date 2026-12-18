@@ -1,6 +1,3 @@
-<!-- Administration's first page, the overview: the site's figures (OverviewPanel), requests
-     waiting for approval with the tools to decide them and
-     Decisions work in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, watch, watchEffect } from 'vue';

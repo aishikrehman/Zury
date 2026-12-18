@@ -1,4 +1,3 @@
-<!-- Of the accepted articles, how many still stand on their wikis. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { t, fmt } from '../srcKit';

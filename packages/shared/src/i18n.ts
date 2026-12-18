@@ -1,4 +1,3 @@
-
 export interface Language { code: string; name: string; native: string; locale: string; dir: 'ltr' | 'rtl' }
 export const LANGUAGES: Record<string, Language> = {
   en: { code: 'en', name: 'English', native: 'English', locale: 'en-GB', dir: 'ltr' },
@@ -93,8 +92,6 @@ export function helpers(code: string, dict: Dictionary, own: string | null = nul
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const t = translator(lang.code, dict);
   const numbers = new Intl.NumberFormat(lang.locale);
-  // A day on its own (no time) is shown as that day in the zone it was given, such as an event's own time zone, so an
-  // event ending 31 March 23:59 does not show 1 April to someone east of it. Times are shown in the viewer's own zone.
   const dateFormat = (options: Intl.DateTimeFormatOptions, dayOnly = false) => (date: unknown, timeZone?: string | null): string => {
     if (!date) return '';
     try {

@@ -78,8 +78,6 @@ function sendSvg(reply: FastifyReply, svg: string, filename: string, download: b
   if (download) reply.header('Content-Disposition', `attachment; filename="${filename}"`);
   return reply.send(svg);
 }
-// A medal as it will look on the talk page: its wikitext parsed by the wiki it is posted to (the event's own wiki),
-// with {{subst:}} expanded as a save would. Empty when there is no wiki or the wiki cannot be reached.
 async function onWiki(wiki: string | null | undefined, text: string, username: string): Promise<string> {
   if (!wiki || !text.trim()) return '';
   const d: Loose = await wikiApi.get(wiki, { action: 'parse', text: text.slice(0, 6000), title: `User talk:${username || 'Example'}`, contentmodel: 'wikitext', prop: 'text', disablelimitreport: '1', disableeditsection: '1', pst: '1' }).catch(() => null);

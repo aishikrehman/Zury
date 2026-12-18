@@ -1,4 +1,3 @@
-<!-- What accepted articles did afterwards: readers, women and men among the biographies. Its numbers come from the wikis after the page is up. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

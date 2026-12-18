@@ -1,8 +1,6 @@
-<!-- An address that is no event (EventPage sends it here): a series (/wam), an edition (/wam/2026), their
-     statistics, settings and report, a person across a series or an edition, /wam/current, /series/wam/new-edition.
-     The API says what the address is (/api/series-resolve); nothing found is the not-found page. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, watch } from 'vue';
 import { lazy, stubborn } from '@/lib/lazy';
 import { useRoute, useRouter } from 'vue-router';
@@ -45,13 +43,12 @@ async function load(quiet = false) {
     missing.value = false;
     if (x.kind !== 'newEdition') setTitle(titleOf(x));
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { location.replace('/login'); return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     if (e instanceof ApiError && (e.status === 404 || e.status === 403)) { if (!quiet) { v.value = null; missing.value = true; } return; }
     throw e;
   }
 }
 watch(() => route.path, () => { void load(); }, { immediate: true });
-// Links inside a series or an edition (its tabs, its editions) open in place: the header stays, the content changes.
 const onLevelClick = (e: MouseEvent) => {
   const x = v.value;
   const slug = x && (x.kind === 'series' ? x.series.slug : x.kind === 'edition' ? x.sr.slug : null);

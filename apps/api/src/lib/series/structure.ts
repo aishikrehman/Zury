@@ -35,7 +35,6 @@ export async function archive({ actorId, level }: { actorId: number; level: Leve
 }
 
 export async function unarchive({ actorId, level }: { actorId: number; level: Level }) {
-  // The events archived with this level come back too, finished as they were.
   const back = await prisma.contest.findMany({ where: { ...below(level), status: 'archived' }, select: { id: true } });
   for (const c of back) {
     await prisma.contest.update({ where: { id: c.id }, data: { status: 'completed', statusMode: 'auto' } });

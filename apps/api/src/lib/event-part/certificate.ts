@@ -16,7 +16,6 @@ const AUDIENCES = ['participant', 'winner', 'reviewer', 'organizer'];
 const TYPES = ['certificate', 'medal'];
 const MAX_SVG = 3 * 1024 * 1024;
 
-
 const secret = () => process.env.CERT_SECRET || env.sessionSecret;
 const sign = (body) => crypto.createHmac('sha256', secret()).update('zury-cert:' + body).digest('base64url').replace(/[-_]/g, '').slice(0, 10).toUpperCase();
 
@@ -34,7 +33,6 @@ function parse(id) {
   if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
   return { kind: m[1].toLowerCase(), contestId: parseInt(m[2], 36), userId: parseInt(m[3], 36) };
 }
-
 
 function origin(req) {
   try {
@@ -70,8 +68,6 @@ async function issued(contestId, userId, kind) {
   return { ok: true, kind: KINDS[kind], letter: kind, contest, user: row.user, facts: { ...facts, issued: row.issuedAt }, issuedAt: row.issuedAt, issue: row };
 }
 
-
-
 function levelsOf(contest) {
   const out = [{ level: 'event', levelId: contest.id }];
   if (contest.editionId) out.push({ level: 'edition', levelId: contest.editionId });
@@ -102,7 +98,6 @@ async function designFor(r, type = 'certificate') {
 }
 
 const list = (level, levelId) => prisma.certificateTemplate.findMany({ where: { level, levelId } }).then((rows) => rows.sort(order));
-
 
 function sanitize(svg) {
   let s = String(svg || '').replace(/^﻿/, '').trim();
@@ -138,7 +133,6 @@ function sanitize(svg) {
   }
   return s;
 }
-
 
 const FILTERS = ['upper', 'lower', 'title', 'capitalize', 'initials', 'word:1', 'truncate:20', 'slice:0:10', 'length', 'default:—', 'prefix:#', 'suffix:.', 'digits:latin', 'digits:bn', 'digits:deva', 'digits:arab', 'number:en', 'ordinal', 'roman', 'pad:3', 'plural:# article:# articles', 'date:full', 'date:long:en', 'date:long:bn:indian', 'date:year', 'date:weekday', 'date:iso', 'replace:/\\s+/_/g', 'match:/^\\S+/', 'remove:/[()]/g', 'url'];
 
@@ -301,8 +295,6 @@ function fill(text, vals, { wrap, keepUnknown, decode = (x) => x }) {
 
 const xml = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-// The language figures and dates are written in: the event wiki's own (an event's stored language is often just the
-// site's English), else the event's; with that language's digits where the plain locale would give Latin ones.
 const NOT_LANGUAGES = new Set(['commons', 'wikidata', 'meta', 'species', 'mediawiki', 'incubator', 'wikifunctions', 'sources', 'outreach', 'foundation', 'test', 'test2', 'testwikidata', 'testcommons', 'beta']);
 const NATIVE_DIGITS = { bn: 'beng', as: 'beng', bpy: 'beng', hi: 'deva', mr: 'deva', ne: 'deva', mai: 'deva', sa: 'deva', dty: 'deva', new: 'deva', gu: 'gujr', pa: 'guru', or: 'orya', sat: 'olck', mni: 'mtei', bo: 'tibt', dz: 'tibt', my: 'mymr' };
 function localeOf(c) {

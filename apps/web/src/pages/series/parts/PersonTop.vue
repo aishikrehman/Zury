@@ -1,4 +1,3 @@
-<!-- A person's header and number tiles. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { t, tn, fmt, fd, nameInPath } from '../srcKit';

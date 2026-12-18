@@ -1,6 +1,3 @@
-<!-- Photo events judged in rounds: each round's counts and figures, closing, pausing or reopening the round
-     under way, and the later rounds' settings. Every form answers in
-     place and the page reads itself again. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, onMounted } from 'vue';

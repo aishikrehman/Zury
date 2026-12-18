@@ -1,5 +1,3 @@
-<!-- Moving this event into another one: what moves, then the address typed to confirm
-     (the answer to the settings page's "Move into another event"). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

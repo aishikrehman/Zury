@@ -1,6 +1,3 @@
-<!-- A series' or an edition's people: one row per person,
-     their roles on this level, and (on an edition) the series' roles that reach it, shown but managed there.
-     Two roles are given here: organizer and member; older reviewer and viewer roles are shown, not given. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

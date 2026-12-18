@@ -1,5 +1,3 @@
-<!-- Administration › Activity: the log of who did what, newest first; by kind of action or person, a page at a time.
-     Filters work in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

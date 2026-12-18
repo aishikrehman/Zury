@@ -1,4 +1,3 @@
-<!-- A conversation's details: who or what it is, the event it belongs to, its members (with presence) and counts. -->
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 import { text, shell } from '@/lib/shell';

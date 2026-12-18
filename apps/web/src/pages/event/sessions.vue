@@ -1,9 +1,6 @@
-<!-- An activity's sessions: /sessions lists the
-     upcoming and past sessions, one's own attendance, and for organizers the add-a-session form and the
-     attendance table; /sessions/12 is one session with registering, who came, its status and report.
-     /sessions/certificate is the sessions certificate (certificate.vue with ?as=sessions). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { loginHref } from '@/lib/login';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -183,7 +180,7 @@ onMounted(() => {
           </form>
           <span v-else class="text-secondary">{{ t('Registration is closed.') }}</span>
         </div>
-        <div v-else-if="canRegister" class="card-footer"><a class="btn btn-primary" href="/login">{{ t('Log in to register') }}</a></div>
+        <div v-else-if="canRegister" class="card-footer"><a class="btn btn-primary" :href="loginHref($route.fullPath)">{{ t('Log in to register') }}</a></div>
       </div>
     </div>
 

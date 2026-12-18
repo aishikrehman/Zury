@@ -1,5 +1,3 @@
-<!-- Administration › Links: every Zury address in one list (the site's pages, an event's pages, the API),
-     searched, narrowed to one kind and sorted; the well-known ones carry a name and an icon. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref } from 'vue';

@@ -1,4 +1,3 @@
-<!-- /api, opened in a browser: what the public, read-only API offers. Addresses are written out, not linked: this is data for programs. -->
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { text } from '@/lib/shell';

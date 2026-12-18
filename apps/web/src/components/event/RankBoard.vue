@@ -1,6 +1,3 @@
-<!-- A ranking round's board in the review window: the reviewer drags the round's photos into order (or uses
-     their arrows), best first, then saves (POST /api/events/:id/review/rank). The large view and the picture
-     sizes are the review window's own (lib/reviewDom.ts: [data-view-open], [data-thumb-size]). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, watch } from 'vue';

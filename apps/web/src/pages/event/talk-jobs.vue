@@ -1,6 +1,3 @@
-<!-- The talk-page template queue:
-     the event's texts, the counts, Dry run (what would be posted where), Queue, Run (a few posts at a time
-     until nothing waits, the counts updating in place), Retry failed, and the failures. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

@@ -1,5 +1,3 @@
-<!-- One month of events, on the home page and the dashboard. The month
-     buttons change the address's ?month= in place; the page loads that month (emit `month`). -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

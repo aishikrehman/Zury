@@ -1,6 +1,3 @@
-<!-- Addresses that only do something and then go elsewhere (open a notification, save a display or
-     language choice): the API does it and answers where to go; the page goes there without a step in history.
-     A notification's target opens in place; a display or language choice loads the page anew (its frame changes). -->
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useRouter } from 'vue-router';

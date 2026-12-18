@@ -1,6 +1,3 @@
-<!-- A chart: ApexCharts with Zury's defaults,
-     its script fetched only on pages that have a chart. With tools: drag to zoom on time charts, a log scale
-     where the numbers vary widely, and the same data as a table. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';

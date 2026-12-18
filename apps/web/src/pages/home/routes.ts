@@ -4,6 +4,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/', component: () => import('./HomePage.vue') },
   { path: '/home', component: () => import('./HomePage.vue'), props: { own: true } },
   { path: '/dashboard', component: () => import('./DashboardPage.vue') },
+  { path: '/login', component: () => import('./LoginPage.vue') },
   { path: '/user/settings', component: () => import('./SettingsPage.vue') },
   { path: '/users/:username', component: () => import('./ProfilePage.vue') },
   { path: '/review', component: () => import('./ReviewIndex.vue') },

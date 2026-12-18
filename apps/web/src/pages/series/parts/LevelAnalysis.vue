@@ -1,6 +1,3 @@
-<!-- Analysis for an edition or a series. Editions often run for
-     different lengths, so they are compared per day: a running edition counts the days so far. Either cur (this
-     edition) with prev (the one before), or eds (a series' editions, any order). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

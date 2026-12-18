@@ -1,5 +1,3 @@
-<!-- Settings: a section menu on the left (a strip on phones), each
-     section a card of rows: what it is on the left, the control on the right. Each part saves in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';

@@ -1,7 +1,3 @@
-<!-- An event's end report:
-     its numbers, a day-by-day chart, the winners once results are open, some of the work and the wikis; to
-     print or save as PDF, to copy as wikitext, or (organizers) to put on a wiki page with their own login (sent
-     in place). Printing and copying are lib/ui.ts's [data-print] and [data-copy]. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, watch } from 'vue';

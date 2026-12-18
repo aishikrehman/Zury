@@ -1,15 +1,3 @@
-<!-- The chat windows at the foot of the screen (lib/chatDock.ts), for a signed-in person, on every page but the
-     chat page itself:
-     - windows side by side (as many as fit, up to three), each with its picture and name, a button to the full
-       chat page, one to make it small and one to close it;
-     - bubbles at the edge: conversations made small or with news, with their count; a click opens the window,
-       the ✕ on a bubble (pointed at) closes it;
-     - on an event's pages, the event's own bubble (its logo) when its chat is open to this person;
-     - a new message elsewhere: its bubble comes forward with its count, and a soft sound. On the device (the tab
-       hidden, or Zury closed) the browser's own notification, by push (lib/push on the server, public/sw.js).
-     Live: one shared stream per tab (lib/live.ts, let go while the tab is hidden); a soft sound for a new message
-     from someone else (muted from a window's button, kept for next time). Chat news never goes to the bell.
-     Phones: no windows; bubbles open the chat page. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
@@ -19,7 +7,7 @@ import { chat, chatPath, loadRooms, roomGotMessage, isEntryTalk, type Message } 
 import { onLive } from '@/lib/live';
 import { eventHere, headNow } from '@/lib/eventHead';
 import { load, store } from '@/lib/uiBase';
-import { levelHere, dock, openWindow, minimize, closeChat, bubbleUp, shownInDock, itemOf, phoneDock, type DockItem } from '@/lib/chatDock';
+import { levelHere, dock, openWindow, minimize, closeChat, tuckAll, bubbleUp, shownInDock, itemOf, phoneDock, type DockItem } from '@/lib/chatDock';
 import ChatThread from './ChatThread.vue';
 import ChatAvatar from './ChatAvatar.vue';
 import EvChatBox from '@/components/event/EvChatBox.vue';
@@ -27,6 +15,7 @@ import './chat.css';
 
 const t = (s: string) => text.value.t(s);
 const route = useRoute();
+watch(() => route.path, (to, from) => { if (to !== from) tuckAll(); });
 const shown = computed(() => !!shell.user && !!shell.features?.inbox && !route.path.startsWith('/chat'));
 
 const fit = () => { dock.room = Math.max(1, Math.min(3, Math.floor((window.innerWidth - 90) / 344))); };

@@ -28,7 +28,6 @@ export function cleanWiki(text: unknown): string {
   return s;
 }
 
-// A medal's section title with its placeholders filled: one plain line, as a talk-page heading takes it.
 export function renderTitle(name: string, vals: Loose): string {
   return String(b.fill(String(name || ''), vals, { wrap: (v: unknown) => String(v == null ? '' : v), keepUnknown: true })).replace(/[\r\n]+/g, ' ').replace(/[[\]{}]/g, '').trim().slice(0, 250);
 }
@@ -51,7 +50,6 @@ export function sample(contest: Loose, user: Loose | null, audience: string): Lo
     facts: { accepted: 12, words: 9400, entries: 14, improved: 3, rank: audience === 'winner' ? 1 : 7, of: 48, reviews: 85, sessions: 4, issued: new Date() },
   };
 }
-
 
 function details(m: Loose | undefined): Loose {
   try { return JSON.parse((m && m.details) || '{}'); } catch { return {}; }
@@ -170,8 +168,6 @@ export async function sendMedals(opts: { contest: Loose; actor: Loose; accessTok
   try { return await sendMedalsNow(opts); } finally { medalsBusy.delete(key); }
 }
 
-// Medals go to everyone who qualifies now, certificates published or not; each person's figures are the published
-// ones when there is a certificate, else today's. A medal posted once is not posted again.
 async function sendMedalsNow({ contest, actor, accessToken, site, t = (x: string) => x, limit = 100 }: Parameters<typeof sendMedals>[0]): Promise<MedalsResult> {
   const all = await holders(contest);
   const done = new Set((await prisma.medalPost.findMany({ where: { contestId: contest.id, postedAt: { not: null } }, select: { userId: true, kind: true } })).map((m) => m.userId + ':' + m.kind));

@@ -1,6 +1,3 @@
-<!-- The tracking tool: everything followed elsewhere (series, editions,
-     events, on its own), and the form: an event on Fountain, Feather or the Dashboard opens its own page; articles by
-     title, a category or a user's new articles are counted here, on this device (track.ts). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { shallowRef, nextTick, onMounted } from 'vue';

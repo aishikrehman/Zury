@@ -1,7 +1,3 @@
-<!-- The review page's rail (the page is full screen, so the event header is not shown): the chat page's rail
-     (logo; chat, notifications, display and user menu at the end) with the event header's tabs in the middle,
-     from the same data as the header (lib/eventHead.ts); Review is the current one.
-     Wide screens: a column at the window's start edge; phones: one scrolling row across the top. -->
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';

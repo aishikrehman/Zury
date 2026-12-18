@@ -312,7 +312,6 @@ export async function readUpTo(channel: string, userId: number): Promise<number 
   return r ? r.lastId : null;
 }
 
-// Messages are never deleted on their own: unsend, hide and delete only hide them.
 export async function mayWrite(a: number, b: number): Promise<boolean> {
   if (!a || !b || a === b) return false;
   return (await prisma.user.count({ where: { id: { in: [a, b] }, status: 'active' } })) === 2;

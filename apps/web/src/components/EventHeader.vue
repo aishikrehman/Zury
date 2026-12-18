@@ -1,6 +1,3 @@
-<!-- The header on top of every event page: its picture, name, path, status and dates, the buttons for taking
-     part, reviewing and running it, and its tabs What it shows is
-     worked out by the API (/api/events/:id/head), so the event's settings stay on the server. -->
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { text, shell } from '@/lib/shell';

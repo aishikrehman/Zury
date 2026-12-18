@@ -1,5 +1,3 @@
-<!-- The groups running a series or an edition: organizers,
-     partners and sponsors; supporters show and save as partners. The page turns the lists into pickers. -->
 <script setup lang="ts">
 import { t } from '../srcKit';
 

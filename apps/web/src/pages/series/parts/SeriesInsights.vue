@@ -1,5 +1,3 @@
-<!-- Across a series' editions: newcomers and returning people per
-     edition, the hall of fame, the all-time leaderboard; show picks which. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

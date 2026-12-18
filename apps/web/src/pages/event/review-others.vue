@@ -1,5 +1,3 @@
-<!-- Other reviewers (/<event>/review/others): the other reviewers' decisions, newest first, read-only, for
-     organizers and those who assign reviewers. ?reviewer=<id> shows one of them. Data: /api/events/:id/review/others. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, watch } from 'vue';

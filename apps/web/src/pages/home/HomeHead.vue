@@ -1,5 +1,3 @@
-<!-- One heading style for every home section: the shared section heading (icon badge, title, dotted rule,
-     "See all"), with a one-line note under the title. -->
 <script setup lang="ts">
 import SecHead from '@/components/SecHead.vue';
 

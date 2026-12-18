@@ -1,5 +1,3 @@
-<!-- A person in one event (/<event>/user/<name> by agent 2): someone with
-     entries is sent to the entries list filtered to them; otherwise their roles and the reviews they gave. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, onMounted } from 'vue';

@@ -1,4 +1,3 @@
-<!-- The page foot. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { shell, text } from '@/lib/shell';

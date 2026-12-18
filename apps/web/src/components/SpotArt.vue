@@ -1,4 +1,3 @@
-<!-- Small SVG pictures for empty states, error pages and the dashboard. -->
 <script setup lang="ts">
 withDefaults(defineProps<{ kind?: string; size?: number }>(), { kind: 'people', size: 160 });
 </script>

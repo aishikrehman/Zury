@@ -1,6 +1,3 @@
-<!-- Every control of an event in one place: its life (publish, pause, results, archive, cancel), its links to
-     Feather and Fountain, and moving or deleting it. Opened from the header's "Manage" button.
-     (The model comes from /api/events/:id/head.) -->
 <script setup lang="ts">
 import { text, shell } from '@/lib/shell';
 import { th, escapeHtml } from '@/lib/html';

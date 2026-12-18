@@ -1,5 +1,3 @@
-<!-- What an edition is, at the top of its Statistics tab: how many articles survived, its team, description and
-     prizes. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

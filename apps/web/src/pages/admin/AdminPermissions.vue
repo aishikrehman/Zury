@@ -1,5 +1,3 @@
-<!-- Administration › Permissions: every role's permissions as a
-     matrix; those who maintain the site toggle a cell in place (superusers keep everything). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref } from 'vue';

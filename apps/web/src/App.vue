@@ -1,11 +1,10 @@
-<!-- The page frame: skip link, top bar, the page, the foot. While a page waits for its first answers and has
-     nothing to show yet, grey shapes stand in for it (no white page); if they did not come, a small card offers
-     to try again. With no connection a small mark says so (pages seen before still open: public/sw.js). -->
 <script setup lang="ts">
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import TopBar from '@/components/TopBar.vue';
 import SiteFooter from '@/components/SiteFooter.vue';
 import ToastNote from '@/components/ToastNote.vue';
+import LoginWall from '@/components/LoginWall.vue';
+import { loginWall, wallHosts } from '@/lib/login';
 const SetupAsk = defineAsyncComponent(() => import('@/components/SetupAsk.vue'));
 const ChatDock = defineAsyncComponent(() => import('@/components/chat/ChatDock.vue'));
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
@@ -63,8 +62,9 @@ onBeforeUnmount(() => { window.removeEventListener('online', onNet); window.remo
   <template v-if="shell.ready">
     <a href="#content" class="visually-hidden-focusable skip-link">{{ text.t('Skip to main content') }}</a>
     <TopBar />
-    <main id="content" ref="main" class="z-main">
+    <main id="content" ref="main" :class="['z-main', loginWall && !wallHosts ? 'is-walled' : '']">
       <ToastNote />
+      <LoginWall v-if="loginWall && !wallHosts" :back="loginWall" />
       <RouterView v-slot="{ Component, route }"><component :is="Component" :key="pageKey(route)" /></RouterView>
       <div v-if="skel || first" :class="['z-skel container-xl', first ? 'is-now' : '']" aria-busy="true">
         <div class="z-skel-line is-title"></div>

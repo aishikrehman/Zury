@@ -1,5 +1,3 @@
-<!-- What a series is, at the top of its Statistics tab: its description, team, prizes, the current edition and its
-     languages, communities and links. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

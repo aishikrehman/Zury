@@ -1,7 +1,5 @@
-<!-- The chat page: the site's rail, the conversations, the open conversation and its details. On a phone one
-     column at a time. The page fits the visible part of the screen (visualViewport), so with the keyboard open
-     the box to write in sits right above it and the header stays in view. -->
 <script setup lang="ts">
+import { loginHref } from '@/lib/login';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '@/lib/api';
@@ -130,7 +128,7 @@ onBeforeUnmount(() => {
     </template>
     <section v-else class="zc-thread zc-none">
       <i class="ti ti-messages"></i>
-      <a href="/login" class="btn btn-primary"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in') }}</a>
+      <a :href="loginHref($route.fullPath)" class="btn btn-primary"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in') }}</a>
     </section>
   </div>
 </template>

@@ -1,7 +1,6 @@
-<!-- The front page. Visitors get it at
-     /; people signed in start on their dashboard and have it at /home. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { loginHref } from '@/lib/login';
 import { computed, shallowRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/lib/api';
@@ -182,7 +181,7 @@ const calSoft = computed(() => !!H.value?.communities.length || !H.value?.top.le
       <div class="z-types">
         <div v-for="k in data.types" :key="k.key" class="z-type"><span class="z-type-ico"><i :class="`ti ti-${k.icon}`"></i></span><span>{{ t(k.label) }}</span></div>
       </div>
-      <a class="btn btn-primary btn-lg mt-4" :href="shell.user ? '/create/event' : '/login'"><i class="ti ti-plus me-1"></i>{{ t('Start an event') }}</a>
+      <a class="btn btn-primary btn-lg mt-4" :href="shell.user ? '/create/event' : loginHref('/create/event')"><i class="ti ti-plus me-1"></i>{{ t('Start an event') }}</a>
     </div>
   </div>
 </section>

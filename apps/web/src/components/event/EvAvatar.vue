@@ -1,4 +1,3 @@
-<!-- A person's round picture, or their first letter. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { text } from '@/lib/shell';

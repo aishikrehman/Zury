@@ -1,5 +1,3 @@
-<!-- An address that only leads elsewhere: the API says
-     where (go), or why not (danger: shown, then the tracking tool). -->
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

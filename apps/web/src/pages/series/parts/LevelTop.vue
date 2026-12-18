@@ -1,6 +1,3 @@
-<!-- The header of a series' or an edition's pages, made once from what the API sent (Resolver keeps it while the
-     tabs change, so only the content under it is drawn again). It also puts the series' or the edition's chat
-     bubble in the chat dock. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onBeforeUnmount, watch } from 'vue';
@@ -16,7 +13,6 @@ const sr = computed(() => (isSeries.value ? props.v.series : props.v.sr));
 const ed = computed(() => (isSeries.value ? null : props.v.edition));
 const base = computed(() => `/${sr.value.slug}${isSeries.value ? '' : `/${ed.value.slug}`}`);
 const tabs = computed(() => (isSeries.value ? seriesTabs(sr.value.slug, !!props.v.canRun) : editionTabs(base.value, !!props.v.canRun)));
-// The open tab follows the address at once, before the new content has come.
 const active = computed(() => {
   const last = route.path.replace(/\/+$/, '').split('/').pop() || '';
   return last === 'statistics' || last === 'settings' ? last : isSeries.value ? 'editions' : 'events';
@@ -26,7 +22,6 @@ const allEvents = computed(() => (props.v.directEvents || []).length + summary.v
 const nEvents = computed(() => (props.v.events || []).length);
 const CYCLES: Record<string, string> = { annual: 'Annual', season: 'Season', phase: 'Phase', special: 'Special', other: 'Other' };
 const stepTitle = (e: any, dir: string) => `${t(dir === 'left' ? 'Previous edition' : 'Next edition')}: ${digits(e.identifier || e.slug)}`;
-// Facts the cover drawing shows: the latest editions (series); how far the dates have gone and how many events (edition).
 const newest = computed(() => [...summary.value].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime()));
 const layers = computed(() => newest.value.map((e) => digits(e.identifier || e.slug)));
 const progress = computed(() => {

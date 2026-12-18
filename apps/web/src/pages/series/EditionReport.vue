@@ -1,7 +1,3 @@
-<!-- An edition's end report (/series/wam/2026/report; a page of its own without the site's frame): its events' numbers together, a
-     day-by-day chart, its top people, some of the work and the wikis; to print or save as PDF or to copy as
-     wikitext (no wiki posting for an edition). The markup is the event report's (pages/event/report.vue).
-     Printing and copying are lib/ui.ts's [data-print] and [data-copy]. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, onMounted, onUnmounted } from 'vue';

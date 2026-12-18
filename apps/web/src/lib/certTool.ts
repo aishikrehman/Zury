@@ -48,7 +48,6 @@ export function initCertTool(form: HTMLFormElement): void {
       text.hidden = true;
       if (html) html.hidden = true;
       if (ty === 'medal') {
-        // The wiki's own rendering when it could be reached; the wikitext otherwise.
         let j: { text?: string; html?: string; title?: string } = {};
         try { j = JSON.parse(body); } catch { j = { text: body }; }
         const head = j.title ? '<h3 class="z-ctool-medal-title">' + escH(j.title) + '</h3>' : '';

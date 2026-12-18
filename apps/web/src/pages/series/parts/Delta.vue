@@ -1,5 +1,3 @@
-<!-- The change from one number to the one before, up or down by so many
-     percent, = when the same, nothing when there is nothing to compare with. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { fmt } from '../srcKit';

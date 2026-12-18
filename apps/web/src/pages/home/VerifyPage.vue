@@ -1,4 +1,3 @@
-<!-- Checking a certificate: from its QR code (/verify/<ID>), or by typing its ID. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { shallowRef, watch } from 'vue';

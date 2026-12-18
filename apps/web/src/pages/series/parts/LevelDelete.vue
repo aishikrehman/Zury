@@ -1,5 +1,3 @@
-<!-- Deleting a series or an edition: what is still inside, ways to move
-     it out, and for Zury administrators everything at once (the address typed to confirm). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

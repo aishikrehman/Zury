@@ -1,5 +1,3 @@
-<!-- A series' statistics, its own page (/wam/statistics): the
-     editions compared one after another. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

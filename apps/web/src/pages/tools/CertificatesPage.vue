@@ -1,5 +1,3 @@
-<!-- A series' or an edition's recognition page (/series/wam/certificates, /series/wam/2026/certificates): the
-     designs panel for that level. An event's own page mounts CertificatesPanel the same way with its API address. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';

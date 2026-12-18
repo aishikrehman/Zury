@@ -1,8 +1,6 @@
-<!-- An event's chat: everyone's room, and a lock switch to the reviewers' and organizers' own room (for them) and the conversation
-     (components/chat/ChatThread.vue, the full chat page's own: live, sending, hiding, deleting). Used by the
-     event's chat page and by the floating chat box (components/chat/ChatDock.vue) on the event's pages. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { loginHref } from '@/lib/login';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { shell, text } from '@/lib/shell';
 import { chat, chatPath, loadRooms, roomRead } from '@/lib/chat';
@@ -53,6 +51,6 @@ onBeforeUnmount(() => { if (chat.open === channel.value) chat.open = ''; });
   <section v-else-if="shell.user" class="zc-thread zc-none"><span class="spinner-border spinner-border-sm text-secondary"></span></section>
   <section v-else class="zc-thread zc-none">
     <i class="ti ti-messages"></i>
-    <a href="/login" class="btn btn-primary"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in') }}</a>
+    <a :href="loginHref($route.fullPath)" class="btn btn-primary"><i class="ti ti-brand-wikipedia me-1"></i>{{ t('Log in') }}</a>
   </section>
 </template>

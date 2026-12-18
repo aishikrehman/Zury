@@ -1,5 +1,3 @@
-<!-- Organizers: every group that runs events, as cards like the series list: logo, both names, its years,
-     numbers. Filtered, sorted and switched to a table in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, reactive, ref, shallowRef } from 'vue';

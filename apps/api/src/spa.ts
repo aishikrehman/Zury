@@ -22,7 +22,7 @@ export function rewriteUrl(url: string, accept = ''): string {
   return url;
 }
 
-const NOT_A_PAGE = /^\/(api\/|auth\/|login$|logout$|healthz$|i18n\/|assets\/)|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$/i;
+const NOT_A_PAGE = /^\/(api\/|auth\/|login\/start$|logout$|healthz$|i18n\/|assets\/)|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$/i;
 
 export default async function spa(app: FastifyInstance) {
   if (!servesWeb()) return;

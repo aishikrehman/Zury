@@ -14,7 +14,7 @@ const ver = (() => {
 })();
 
 const api = process.env.ZURY_API || 'http://127.0.0.1:5100';
-const NOT_A_PAGE = /^\/(api\/|@|src\/|node_modules\/|login|logout|auth\/|calendar\/|healthz)|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$/i;
+const NOT_A_PAGE = /^\/(api\/|@|src\/|node_modules\/|login\/start|logout|auth\/|calendar\/|healthz)|\.(?:m?js|css|map|json|xml|txt|ics|csv|tsv|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|webmanifest|html?|pdf|zip|xlsx?|ods|odt|docx?|wasm|mp3|ogg|oga|webm|mp4)$/i;
 const BY_PATH = /\/(widget|badge\.svg|api\.json|entries\.json|results\.json|calendar\.ics|chat\/download|participants\/jury\.csv|rounds\/[a-z]+\.csv|export\/[a-z]+\.[a-z]+)$/;
 
 async function page(server: ViteDevServer, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -72,7 +72,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: api, changeOrigin: false, bypass: (req) => (/^\/api\/?(\?.*)?$/.test(req.url || '') && /text\/html/.test(String(req.headers.accept || '')) ? '/index.html' : undefined) },
-      ...Object.fromEntries(['/login', '/logout', '/auth', '/healthz'].map((p) => [p, { target: api, changeOrigin: false }])),
+      ...Object.fromEntries(['/login/start', '/logout', '/auth', '/healthz'].map((p) => [p, { target: api, changeOrigin: false }])),
       ...Object.fromEntries(['/calendar', '/robots.txt', '/sitemap.xml'].map((p) => [p, { target: api, changeOrigin: false, rewrite: (path: string) => '/api' + path }])),
     },
   },

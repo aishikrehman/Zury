@@ -1,5 +1,3 @@
-<!-- A level's numbers: surviving articles and number tiles (unless tiles is
-     false), entries per row, entries by wiki, top people, by wiki, and the rows' table. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

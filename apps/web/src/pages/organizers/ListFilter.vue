@@ -1,6 +1,3 @@
-<!-- One filter bar for a list on the page:
-     search, choices and sort, all in the page, nothing reloads. The page filters its items with lfApply() over
-     each item's values (data-lf-* attributes); views adds the cards / table switch. -->
 <script lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface LfField { key: string; icon: string; label: string; all: string; opts: [string, string][] }

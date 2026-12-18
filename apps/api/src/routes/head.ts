@@ -95,7 +95,7 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   const joinPage = (pj.ask || []).length > 0 || (settings.participationMode && settings.participationMode !== 'individual');
   const joinWikis = !wikiScope && eventWikis.length > 1 ? eventWikis.filter((w) => w.status === 'active') : [];
   let join: Loose | null = null;
-  if (!currentUser && joinable) join = { kind: 'login', href: '/login' };
+  if (!currentUser && joinable) join = { kind: 'login', href: `/login?to=${encodeURIComponent(base || '/')}` };
   else if (currentUser && !roles.length && joinable && o.eligible !== false) {
     if (joinPage) join = { kind: 'page', href: `${base}/join` };
     else if (joinWikis.length) join = { kind: 'wikis', action: `${base}/join`, wikis: joinWikis.map((w) => ({ wiki: w.wiki, name: wikiLocal(w.wiki) })) };
@@ -115,7 +115,7 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
   else if (organizerSubmit) submit = { kind: 'submit', href: `${base}/submit` };
   else if (!eventOver && viaFeather) submit = { kind: 'feather', href: `https://feather.toolforge.org/contests/${encodeURIComponent(viaFeather.featherCode)}` };
   else if (!eventOver && viaFountain) submit = { kind: 'fountain', href: `https://fountain.toolforge.org/editathons/${encodeURIComponent(viaFountain.fountainCode)}` };
-  else if (!eventOver && canSubmit && !(currentUser && !roles.length && joinable)) submit = { kind: 'submit', href: currentUser ? `${base}/submit` : '/login' };
+  else if (!eventOver && canSubmit && !(currentUser && !roles.length && joinable)) submit = { kind: 'submit', href: currentUser ? `${base}/submit` : `/login?to=${encodeURIComponent(`${base}/submit`)}` };
 
   let upload: Loose | null = null;
   if (['photo', 'photowalk'].includes(contest.type) && !eventOver && !syncFrom) {

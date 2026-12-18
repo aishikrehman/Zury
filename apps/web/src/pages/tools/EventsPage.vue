@@ -1,6 +1,3 @@
-<!-- The public list of events.
-     The data is /api/tools/events. Filters, search, the view switch, source
-     chips and pages change the list in place, following the address's query. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, shallowRef, computed, watch, onBeforeUnmount } from 'vue';
@@ -146,8 +143,6 @@ function groupsOf(list: any[]): any[] {
   }
   return out;
 }
-// The community's event a joint card opens: the home wiki in settings, the person's language, the CentralAuth
-// home wiki, where they are (the order comes with the shell); none of them: the campaign's own page.
 const wikiLang = (db: string) => String(db || '').replace(/(wiki|wiktionary|wikibooks|wikisource|wikiquote|wikivoyage|wikinews|wikiversity)$/, '').replace(/_/g, '-');
 function localOf<T extends { primaryWiki: string }>(items: T[]): T | undefined {
   for (const p of shell.wikiOrder || []) {

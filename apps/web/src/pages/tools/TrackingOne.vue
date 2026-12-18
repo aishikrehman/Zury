@@ -1,5 +1,3 @@
-<!-- One tracked editathon or campaign, laid out like an event page: the same header and tabs (overview, entries, results, statistics).
-     Fountain, Feather and Dashboard pages are read in full on this device after the page shows (track.ts). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { shallowRef, computed, watch, nextTick } from 'vue';

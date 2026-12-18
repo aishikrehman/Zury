@@ -1,7 +1,5 @@
-<!-- The chat page's rail: the site's main navigation and the top bar's buttons as icons. On a phone the same
-     rail slides in from the side, with the names shown. Also the review page's rail (EventRail.vue), whose
-     slot puts the event's tabs where the site's navigation is. -->
 <script setup lang="ts">
+import { loginHref } from '@/lib/login';
 import { shell } from '@/lib/shell';
 import { useNav } from '@/lib/nav';
 import DisplayMenu from '@/components/DisplayMenu.vue';
@@ -64,7 +62,7 @@ const popper = JSON.stringify({ strategy: 'fixed' });
         </button>
         <div class="dropdown-menu zc-rail-menu"><UserMenu /></div>
       </div>
-      <a v-else href="/login" class="zc-rail-btn" :title="t('Log in')" :aria-label="t('Log in')"><i class="ti ti-login"></i><span class="zc-rail-label">{{ t('Log in') }}</span></a>
+      <a v-else :href="loginHref($route.fullPath)" class="zc-rail-btn" :title="t('Log in')" :aria-label="t('Log in')"><i class="ti ti-login"></i><span class="zc-rail-label">{{ t('Log in') }}</span></a>
     </div>
   </nav>
 </template>

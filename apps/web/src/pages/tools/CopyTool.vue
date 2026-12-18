@@ -1,6 +1,3 @@
-<!-- Copy check, as Earwig's Copyvio Detector has it: a page (title, link or
-     revision ID) searched on the web or compared with one address, many at once, or pasted text against the wiki's
-     articles. Everything runs in the browser (lib/copyCheck.ts, copyTool.ts) and is kept on this device. -->
 <script setup lang="ts">
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { api, ApiError } from '@/lib/api';

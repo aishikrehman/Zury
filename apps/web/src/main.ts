@@ -8,6 +8,7 @@ import { say } from './lib/toast';
 import { installUi } from './lib/ui';
 import { startHeartbeat } from './lib/presence';
 import { installLinks, installPrefetch } from './lib/links';
+import { watchWall } from './lib/login';
 import { freshLoad } from '@/lib/lazy';
 
 if (window.self !== window.top) document.documentElement.classList.add('z-embed');
@@ -16,7 +17,7 @@ const told = (err: unknown): boolean => { if (!(err instanceof ApiError)) return
 window.addEventListener('unhandledrejection', (e) => { if (told(e.reason)) e.preventDefault(); });
 
 loadShell().finally(() => {
-  installUi(); installLinks(router); installPrefetch(router, prefetch, asksOf); startHeartbeat();
+  installUi(); installLinks(router); watchWall(router); installPrefetch(router, prefetch, asksOf); startHeartbeat();
   const HOLD = 900;
   let line = 0;
   router.beforeEach(async (to, from) => {

@@ -1,5 +1,3 @@
-<!-- Administration › Features: site-wide features on or off, and the
-     numbers some of them use; saved in place. -->
 <script setup lang="ts">
 import { ref } from 'vue';
 import { setTitle } from '@/lib/title';

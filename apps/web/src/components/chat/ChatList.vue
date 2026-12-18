@@ -1,7 +1,3 @@
-<!-- The conversations, filtered as on the big chat sites: All, Unread, People (direct), Events (an event's, a series',
-     an edition's and the site's rooms) and Staff (the private rooms of organizers and reviewers); a search box that
-     filters them, and a new chat that finds people.
-     In the floating chat box (dock): a row opens its conversation in the box (open) instead of the chat page. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';

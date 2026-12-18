@@ -1,5 +1,3 @@
-<!-- An edition's statistics, its own page (/series/wam/2026/statistics):
-     the analysis against the edition before, who came back, advice for the next one, impact and the numbers. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

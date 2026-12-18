@@ -1,5 +1,3 @@
-<!-- A filter pill with a choice: the chosen option is shown as ordinary text (so it always fits, in any script),
-     and an invisible <select> covers the pill to open the browser's own list. Works in a GET form via `name`. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 

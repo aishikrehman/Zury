@@ -80,5 +80,4 @@ export function setView(v: 'cards' | 'table'): void {
   document.cookie = `zury_view=${v}; path=/; max-age=31536000; samesite=lax`;
 }
 
-// The number of events waiting for approval, shown beside the Overview tab; set by the pages that load it.
 export const adminPending = ref<number | null>(null);

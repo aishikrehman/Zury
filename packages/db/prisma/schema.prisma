@@ -1,7 +1,3 @@
-// Zury database schema. Models are added incrementally per the project roadmap.
-// Role and permission definitions live in src/permissions/registry.js; the
-// database stores only who holds which role, and where.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,37 +9,27 @@ datasource db {
 
 model User {
   id                    Int       @id @default(autoincrement())
-  // Central (global) Wikimedia user ID from the OAuth identify `sub` claim.
-  // Demo users use negative IDs so they can never collide with real accounts.
   wikimediaId           Int       @unique
-  // The current Wikimedia username; refreshed (by wikimediaId) when the account is renamed.
   username              String    @unique
-  // Earlier usernames of this account, one per line (newest last): old links and searches still find them.
   formerNames           String    @default("") @db.VarChar(2000)
-  // When the username was last checked against the wikis (by wikimediaId) for a rename.
   nameCheckedAt         DateTime?
   avatarUrl             String?   @db.Text
   homeWiki              String?
   wikimediaRegisteredAt DateTime?
-  // Global edit count from CentralAuth, refreshed with rights; used for eligibility.
   globalEditCount       Int?
   preferredLanguage     String?
   timezone              String?
   status                String    @default("active")
   rightsCheckedAt       DateTime?
-  // Display preferences.
   uiLayout              String?
   uiWide                Boolean   @default(false)
   uiTextLarge           Boolean   @default(false)
   uiSidebarCollapsed    Boolean   @default(false)
-  // JSON: the other display options (see src/config/displayOptions.js).
   uiPrefs               String    @default("{}") @db.Text
-  // Details given when registering for events (email, legal name, phone), reused next time.
   profile               String    @default("{}") @db.Text
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
   lastLoginAt           DateTime?
-  // The first time this person logged in to Zury (earlier accounts: when the account was made).
   firstLoginAt          DateTime?
 
   globalRoles         UserGlobalRole[]    @relation("GlobalRoleHolder")
@@ -74,7 +60,6 @@ model User {
   medalPosts          MedalPost[]
 }
 
-// Zury-assigned platform roles (e.g. platform-admin). Never derived from Wikimedia.
 model UserGlobalRole {
   id           Int      @id @default(autoincrement())
   userId       Int
@@ -88,8 +73,6 @@ model UserGlobalRole {
   @@unique([userId, role])
 }
 
-// Wikimedia user groups verified through the MediaWiki API.
-// `wiki` is a database name such as "bnwiki", or "*" for global groups.
 model UserWikiRole {
   id                 Int      @id @default(autoincrement())
   userId             Int
@@ -106,41 +89,29 @@ model UserWikiRole {
 
 model Contest {
   id                  Int     @id @default(autoincrement())
-  // Unique within its parent (standalone, a series, or an edition), not across Zury.
   slug                String
-  // Its address, kept from its actual parent: /events/<slug>, /<series>/<slug> or
-  // /<series>/<edition>/<slug>. Unique; empty for deleted events.
   path                String? @unique @db.VarChar(255)
   title               String  @db.VarChar(1000)
   description         String  @default("") @db.Text
   type                String
   status              String  @default("draft")
-  // "auto": status follows the dates once published. "manual": pinned by an organizer.
   statusMode          String  @default("auto")
-  // approved | pending (waits for an approver) | rejected
   approval            String  @default("approved")
   visibility          String  @default("public")
-  // Order and featuring among the series' direct events.
   sortOrder           Int     @default(0)
   featured            Boolean @default(false)
-  // Organizing groups, one per line (each has a page: Organizer, by slug).
   organizingCommunity String  @default("") @db.Text
   primaryWiki         String
-  // JSON array of wiki database names.
   additionalWikis     String  @default("[]") @db.Text
   language            String  @default("en")
   timezone            String  @default("UTC")
   contactInfo         String  @default("") @db.Text
-  // Kind of project, e.g. "glam", "education" (see PROJECT_CATEGORIES).
   category            String  @default("")
-  // Link to the previous edition's page, for recurring events run elsewhere before.
   previousEditionUrl  String  @default("") @db.Text
-  // The event's main category on the wiki, without "Category:".
   mainCategory        String  @default("") @db.Text
   logoUrl             String? @db.Text
   bannerUrl           String? @db.Text
 
-  // All stored in UTC; entered and shown in the event's timezone.
   registrationOpensAt  DateTime?
   registrationClosesAt DateTime?
   startDate            DateTime?
@@ -152,17 +123,13 @@ model Contest {
   appealDeadline       DateTime?
   resultsAnnouncedAt   DateTime?
 
-  // At most one parent: a series directly, or an edition (whose series it then belongs to),
-  // or neither. The database refuses both.
   seriesId           Int?
   editionId          Int?
   createdById        Int?
   deletedAt          DateTime?
   deletedById        Int?
-  // Set when the event was moved into another one; its address then redirects there.
   mergedIntoId       Int?
   mergedWikiCode     String?
-  // When the results were made public; until then only organizers and jury see them.
   resultsPublishedAt DateTime? @default(now())
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -171,7 +138,6 @@ model Contest {
   deletedBy           User?               @relation("ContestDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
   settings            ContestSettings?
   wikis               ContestWiki[]
-  // Restrict: MariaDB allows the "not both" check only on links that don't cascade.
   series              EventSeries?        @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   editionOf           Edition?            @relation("EditionEvents", fields: [editionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   localEvents         LocalEvent[]
@@ -200,7 +166,6 @@ model Contest {
   @@index([slug])
 }
 
-// A recurring event such as Wikipedia Asian Month; each year is an edition (a Contest).
 model EventSeries {
   id          Int       @id @default(autoincrement())
   slug        String    @unique
@@ -209,31 +174,22 @@ model EventSeries {
   shortDescription String @default("") @db.VarChar(300)
   logoUrl     String?   @db.Text
   bannerUrl   String?   @db.Text
-  // The language the series is run in, and the others it supports (JSON list of codes).
   defaultLanguage    String @default("")
   supportedLanguages String @default("[]") @db.Text
-  // Communities taking part, one per line.
   communities String    @default("") @db.Text
-  // Groups running it ("role|Name" lines, as an event's): every edition and event under it is theirs too.
   organizingCommunity String @default("") @db.Text
-  // JSON [{ label, url }].
-  // Prizes for every event in the series: [{ place, prize }].
   prizes      String    @default("[]") @db.Text
   externalLinks String  @default("[]") @db.Text
-  // public | unlisted (open from its link, not listed) | private (only those with a role)
   visibility  String    @default("public")
-  // draft | active | paused | archived
   status      String    @default("active")
   approval    String    @default("approved")
   createdById Int?
   archivedAt  DateTime?
-  // While deleted the address is freed (slug renamed); the one it gets back on restore.
   originalSlug String?
   deletedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @default(now()) @updatedAt
 
-  // Events linked through the old seriesId (until stage 2).
   editions       Contest[]
   editionRecords Edition[]
   slugs          SeriesSlug[]
@@ -241,39 +197,30 @@ model EventSeries {
   settings       LevelSetting[]
 }
 
-// One occurrence of a series (WLM 2026). Belongs to exactly one series; holds zero or more events.
 model Edition {
   id          Int       @id @default(autoincrement())
   seriesId    Int
   slug        String
   title       String    @db.VarChar(1000)
   year        Int?
-  // How the edition is named, free text: 2026, Season 2, 2026–2027, Special edition. Not the address.
   identifier  String    @default("") @db.VarChar(100)
-  // annual | season | phase | special | other (optional)
   cycleType   String?
   description String    @default("") @db.Text
-  // Prizes for every event in the edition: [{ place, prize }].
   prizes      String    @default("[]") @db.Text
-  // Groups running it ("role|Name" lines): every event in it is theirs too.
   organizingCommunity String @default("") @db.Text
   logoUrl     String?   @db.VarChar(1000)
   bannerUrl   String?   @db.Text
-  // draft | planned | upcoming | active | completed | archived | cancelled
   status      String    @default("draft")
   approval    String    @default("approved")
   visibility  String    @default("public")
-  // Order on the series page (smaller first; 0: by date), and the one shown first.
   sortOrder   Int       @default(0)
   featured    Boolean   @default(false)
   createdById Int?
   archivedAt  DateTime?
-  // While deleted the address is freed (slug renamed); the one it gets back on restore.
   originalSlug String?
   startDate   DateTime?
   endDate     DateTime?
   deletedAt   DateTime?
-  // A Feather umbrella contest this edition follows: its contests come in as events, new ones on each sync.
   featherCode     String    @default("")
   featherAuto     Boolean   @default(true)
   featherSyncedAt DateTime?
@@ -289,7 +236,6 @@ model Edition {
   @@unique([seriesId, slug])
 }
 
-// The names directly under a series (/wlm/<name>): an edition or a direct event, never both.
 model SeriesSlug {
   seriesId  Int
   slug      String
@@ -297,24 +243,18 @@ model SeriesSlug {
   contestId Int?   @unique
 
   series  EventSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  // Restrict, so the database can check "an edition or an event, never both" (MariaDB allows
-  // no check on a column whose foreign key cascades); the entry is removed before its owner.
   edition Edition?    @relation(fields: [editionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   contest Contest?    @relation(fields: [contestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([seriesId, slug])
 }
 
-// An optional, separately managed local part of an event (its bnwiki edition, say).
-// Created only when a community needs its own management; wikis an event simply accepts
-// stay as ContestWiki rows.
 model LocalEvent {
   id        Int       @id @default(autoincrement())
   contestId Int
   slug      String
   title     String?   @db.VarChar(1000)
   wiki      String?
-  // active | paused | archived
   status    String    @default("active")
   deletedAt DateTime?
   createdAt DateTime  @default(now())
@@ -326,26 +266,18 @@ model LocalEvent {
   @@unique([contestId, slug])
 }
 
-// A wiki taking part in an event. Settings it doesn't override come from the event.
 model ContestWiki {
   id               Int       @id @default(autoincrement())
   contestId        Int
   wiki             String
-  // Short code used in URLs, e.g. "bn" in /wam/2026/bn.
   code             String
-  // active | pending (requested, awaiting approval) | paused
   status           String    @default("active")
-  // JSON: { contest: {...}, settings: {...}, typeConfig: {...} } — only overridden fields.
   overrides        String    @default("{}") @db.Text
   requestedById    Int?
-  // The Fountain editathon this wiki follows (fountain.toolforge.org/editathons/<code>), if any.
   fountainCode     String    @default("")
   fountainSyncedAt DateTime?
-  // Brought up to date every hour by itself (else only with Update now).
   fountainAuto     Boolean   @default(true)
-  // Only tracked: numbers are read from Fountain when shown; no entries are copied into Zury.
   fountainTrackOnly Boolean  @default(false)
-  // The Feather contest this wiki follows (feather.toolforge.org/contests/<code>), if any.
   featherCode      String    @default("")
   featherSyncedAt  DateTime?
   featherAuto      Boolean   @default(true)
@@ -359,13 +291,10 @@ model ContestWiki {
   @@unique([contestId, code])
 }
 
-// Per-event feature switches and participation rules. Type-specific options
-// (validated against src/events/eventTypes.js) are the only JSON here.
 model ContestSettings {
   contestId Int @id
 
   juryReviewEnabled               Boolean @default(true)
-  // How words are counted: auto (the ztools rule on Bengali wikis), ztools or plain.
   wordCountMethod                 String  @default("auto")
   appealsEnabled                  Boolean @default(false)
   registrationEnabled             Boolean @default(true)
@@ -373,13 +302,11 @@ model ContestSettings {
   autoValidationEnabled           Boolean @default(true)
   contributionDiscoveryEnabled    Boolean @default(false)
   badgesEnabled                   Boolean @default(false)
-  // Count the words of each article and show them in tables, results and statistics.
   wordCountEnabled                Boolean @default(false)
   publicStatisticsEnabled         Boolean @default(true)
   participantNotificationsEnabled Boolean @default(true)
 
   registrationRequired        Boolean   @default(false)
-  // individual | team | both
   participationMode           String    @default("individual")
   minAccountAgeDays           Int       @default(0)
   minEditCount                Int       @default(0)
@@ -387,72 +314,38 @@ model ContestSettings {
   allowJuryParticipation      Boolean   @default(false)
   allowOrganizerParticipation Boolean   @default(false)
   anonymousParticipants       Boolean   @default(false)
-  // JSON array of namespace numbers; empty means the event type's default.
   eligibleNamespaces          String    @default("[]") @db.Text
   typeConfig                  String    @default("{}") @db.Text
-  // How people take part, JSON (see src/services/participationService.js): mode, asked
-  // details, the on-wiki page, a fixed list, outsiders, eligible articles.
   participation               String    @default("{}") @db.Text
-  // About page extras (JSON): prizes, topics, questions and answers, announcements.
   extras                      String    @default("{}") @db.Text
-  // The articles that may be submitted, resolved from participation.eligible; empty: any.
   eligibleTitles              String    @default("[]") @db.MediumText
-  // Contribution tracking. Participant tracking uses contributionDiscoveryEnabled.
-  // JSON arrays: hashtags without "#", categories without "Category:".
   trackHashtags               String    @default("[]") @db.Text
   editSummary                 String?   @db.Text
   trackCategories             String    @default("[]") @db.Text
-  // Jury marks (Fountain-style), JSON: [{ name, values: [{ label, points }] }].
   marks                       String    @default("[]") @db.Text
-  // Reviews an entry needs before it is decided; the majority decides.
   requiredReviews             Int       @default(1)
-  // How the reviews decide an entry: majority | unanimous | any | veto | first | score.
   decisionRule                String    @default("majority")
-  // With decisionRule score: the average points an entry needs to pass.
   passScore                   Float     @default(0)
-  // Accepted entries one needs for the certificate (0: no certificate).
   certificateMin              Int       @default(1)
-  // When the organizers published the certificates (and medals); once out, they stay.
   certificatesAt              DateTime?
-  // A majority tie: reject | accept | wait (for one more review).
   tieBreak                    String    @default("reject")
-  // Reviewers do not see each other's reviews until the entry is decided.
   secretBallot                Boolean   @default(false)
-  // open: any jury member of the entry's wiki may review it.
-  // assigned: jury members review only the entries assigned to them.
-  // open: any reviewer may take any entry; assigned: by hand; equal: shared out automatically
-  // in equal parts as entries arrive; fixed: automatically, at most assignPerJuror each.
   reviewAssignment            String    @default("open")
   assignPerJuror              Int       @default(0)
-  // What the results count: words | articles | points (marks or scores).
   rankBy                      String    @default("articles")
-  // How a reviewer judges: yesno (1/0) | stars (1–5) | number (scoreMin–scoreMax; no limit when
-  // empty) | marks (the custom marks).
   reviewMethod                String    @default("yesno")
   scoreMin                    Float?    @default(0)
   scoreMax                    Float?    @default(10)
-  // Who reviews, JSON list of: jury (the event's chosen reviewers), localAdmins (admins of the
-  // entry's wiki), participants (any participant: peer review).
   reviewers                   String    @default("[\"jury\"]") @db.Text
-  // May someone review their own entry?
   selfReview                  Boolean   @default(false)
   bulkReviewEnabled           Boolean   @default(true)
-  // Reviewer statistics shown to everyone (else only to the organizers).
   juryStatsEnabled            Boolean   @default(true)
-  // Settings taken from the series or edition, JSON { key: "series" | "edition" }. A key listed
-  // here follows its parent; one the event changes itself drops out and stays its own.
   followed                    String    @default("{}") @db.Text
   trackedAt                   DateTime?
-  // Photo events judged in rounds, JSON: the rounds after the first (the first is the review
-  // settings above): [{ name, method, requiredReviews, scoreMin, scoreMax, advance, top, minScore }].
   rounds                      String    @default("[]") @db.Text
-  // The round under way (1 when there are no rounds).
   round1Due                   DateTime?
-  // Photo events, per round (round 1 first): [{ note, paused, jurors: [userId] }].
   roundMeta                   String    @default("[]") @db.Text
   currentRound                Int       @default(1)
-  // The event's list (monuments, places or articles to cover), JSON: { n, text, items, at, error }.
-  // Each item: { id, name, lat, lon, article, cat, image }. See src/services/worklistService.js.
   worklist                    String    @default("{}") @db.MediumText
 
   updatedAt DateTime @updatedAt
@@ -460,18 +353,15 @@ model ContestSettings {
   contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
 }
 
-// Event-level roles: organizer, jury, participant, viewer. A user may hold several.
 model ContestMembership {
   id           Int      @id @default(autoincrement())
   contestId    Int
   userId       Int
   role         String
-  // Wiki database name this role is limited to; "" means the whole event.
   wiki         String   @default("")
   status       String   @default("active")
   assignedAt   DateTime @default(now())
   assignedById Int?
-  // A participant's answers when registering (email, legal name, phone…), JSON.
   details      String   @default("{}") @db.Text
   teamId       Int?
 
@@ -484,8 +374,6 @@ model ContestMembership {
   @@index([userId])
 }
 
-// Per-event permission overrides. They adjust event-role permissions only and
-// never reduce platform-level authority.
 model ContestPermission {
   id         Int     @id @default(autoincrement())
   contestId  Int
@@ -499,36 +387,26 @@ model ContestPermission {
   @@unique([contestId, userId, permission])
 }
 
-// An entry (page, file or Wikidata entity) submitted to an event.
 model Submission {
   id            Int       @id @default(autoincrement())
   contestId     Int
   participantId Int
   submittedById Int
-  // Wiki database name, e.g. "commonswiki".
   wiki          String
   title         String    @db.VarChar(1000)
   url           String    @db.Text
-  // Stable identity for duplicate checks: page ID, or entity ID on Wikidata.
   pageKey       String
-  // article | file | item | property | lexeme | page
   entryType     String
-  // new | improved (an article created before the event and expanded during it; its words are those added)
   kind          String    @default("new") @db.VarChar(10)
-  // pending | validated | invalid | under_review | approved | rejected | disqualified | withdrawn | appealed
   status        String
-  // JSON: normalized metadata from the wiki at the last check.
   metadata      String    @default("{}") @db.Text
-  // JSON: { errors: [], warnings: [] } from the last rule check.
   validation    String    @default("{}") @db.Text
   checkedAt     DateTime?
-  // The page's revision when it was submitted (or sent for another review); reviews are of it.
   revId         Int?
   submittedAt   DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   contest      Contest             @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  // The local event it was made in, if its event has local events.
   localEventId Int?
   localEvent   LocalEvent?         @relation(fields: [localEventId], references: [id], onDelete: Restrict)
   participant  User                @relation("SubmissionParticipant", fields: [participantId], references: [id], onDelete: Cascade)
@@ -538,18 +416,12 @@ model Submission {
   appeals      Appeal[]
   assignments  ReviewAssignment[]
 
-  // Average points of its reviews, set when the entry is decided.
   score Float?
 
-  // Words in the article at the last check (from metadata), for sorting and totals.
   wordCount Int?
-  // Photo events: the award category the entry competes in ('' for none); chosen at submission,
-  // set from its Commons categories, or changed by a reviewer.
   award String @default("") @db.VarChar(80)
-  // Photo events judged in rounds: the round the entry has reached.
   round Int @default(1)
   roundReviews RoundReview[]
-  // Review lock: who has the entry open in the review window, and until when (15 minutes).
   reviewLockBy    Int?
   reviewLockUntil DateTime?
 
@@ -564,7 +436,6 @@ model Submission {
   @@index([submittedAt])
 }
 
-// The reviews of a round already closed, with what the entry came to in it.
 model RoundReview {
   id           Int      @id @default(autoincrement())
   contestId    Int
@@ -589,7 +460,6 @@ model SubmissionHistory {
   id            Int      @id @default(autoincrement())
   submissionId  Int
   actorId       Int?
-  // submitted | status_changed | revalidated | withdrawn
   action        String
   previousValue String?  @db.VarChar(1000)
   newValue      String?  @db.VarChar(1000)
@@ -602,17 +472,12 @@ model SubmissionHistory {
   @@index([submissionId])
 }
 
-// Wikimedia wikis from Meta-Wiki's sitematrix, refreshed periodically.
 model WikiSite {
   dbname    String   @id
   url       String
-  // Project family code, e.g. "wiki", "wiktionary", "commons".
   family    String
-  // The wiki's own name for itself, e.g. "উইকিপিডিয়া".
   sitename  String
-  // English name, e.g. "Bangla Wikipedia".
   name      String   @default("")
-  // Name in the wiki's language, e.g. "বাংলা উইকিপিডিয়া".
   localName String   @default("")
   lang      String?
   closed    Boolean  @default(false)
@@ -626,14 +491,11 @@ model WikiSite {
 
 model Language {
   code      String   @id
-  // English name, e.g. "Bangla".
   name      String
-  // The language's name for itself, e.g. "বাংলা".
   localName String?
   fetchedAt DateTime @default(now())
 }
 
-// Namespaces of a wiki, from its siteinfo API.
 model WikiNamespace {
   wiki      String
   id        Int
@@ -654,7 +516,6 @@ model AuditLog {
   action     String
   entityType String
   entityId   String?
-  // JSON-encoded text.
   details    String?  @db.Text
   createdAt  DateTime @default(now())
 
@@ -667,7 +528,6 @@ model AuditLog {
   @@index([action])
 }
 
-// A person barred from one event: they can't join, submit or hold a role there.
 model EventBlock {
   id          Int       @id @default(autoincrement())
   contestId   Int
@@ -684,16 +544,12 @@ model EventBlock {
   @@index([contestId, userId])
 }
 
-// A scheduled meeting of an activity: a workshop, training session or photowalk.
 model EventSession {
   id         Int       @id @default(autoincrement())
   contestId  Int
-  // Wiki database name the session belongs to; "" means the whole event.
   wiki       String    @default("")
   title      String    @db.VarChar(1000)
-  // planned | open | held | cancelled
   status     String    @default("planned")
-  // online | offline | hybrid
   mode       String    @default("offline")
   startsAt   DateTime
   endsAt     DateTime?
@@ -701,7 +557,6 @@ model EventSession {
   meetingUrl String    @default("") @db.Text
   capacity   Int?
   agenda     String    @default("") @db.Text
-  // Written after the session: what happened, outcomes.
   report     String    @default("") @db.Text
   createdAt  DateTime  @default(now())
 
@@ -715,7 +570,6 @@ model SessionAttendance {
   id          Int       @id @default(autoincrement())
   sessionId   Int
   userId      Int
-  // registered | waitlisted | attended | absent | cancelled
   status      String    @default("registered")
   createdAt   DateTime  @default(now())
   checkedInAt DateTime?
@@ -726,15 +580,11 @@ model SessionAttendance {
   @@unique([sessionId, userId])
 }
 
-// Edits and pages found by tracking: participants' contributions, hashtags in
-// edit summaries, or pages in a category.
 model Contribution {
   id        Int      @id @default(autoincrement())
   contestId Int
   wiki      String
-  // "<wiki>:rev:<revid>" or "<wiki>:page:<pageid>"; unique per event.
   key       String
-  // participant | hashtag | category
   source    String
   username  String   @default("")
   userId    Int?
@@ -746,11 +596,8 @@ model Contribution {
   comment   String   @default("") @db.Text
   timestamp DateTime
   foundAt   DateTime @default(now())
-  // Not counted: the edit was reverted, or it (or its page) was deleted. Cleared again when a re-check finds it restored.
   excluded    Boolean   @default(false)
-  // reverted | deleted | hidden ("" while counted)
   excludedWhy String    @default("") @db.VarChar(20)
-  // When the wiki was last asked whether it still counts.
   checkedAt   DateTime?
 
   contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -762,7 +609,6 @@ model Contribution {
   @@index([userId])
 }
 
-// Login sessions, kept in the database so they survive restarts.
 model Session {
   sid       String   @id
   data      String   @db.Text
@@ -771,19 +617,15 @@ model Session {
   @@index([expiresAt])
 }
 
-// One jury member's verdict on one entry.
 model Review {
   id           Int      @id @default(autoincrement())
   contestId    Int
   submissionId Int
   jurorId      Int
-  // accept | reject
   decision     String
-  // JSON: { "<mark name>": "<value label>" }
   marks        String   @default("{}") @db.Text
   points       Float    @default(0)
   comment      String   @default("") @db.Text
-  // Where it was made: "" in Zury; "fountain" or "import" when it came from elsewhere.
   source       String   @default("") @db.VarChar(32)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -796,14 +638,12 @@ model Review {
   @@index([contestId, jurorId])
 }
 
-// A participant asking organizers to look at a decision again.
 model Appeal {
   id           Int       @id @default(autoincrement())
   contestId    Int
   submissionId Int
   userId       Int
   reason       String    @db.Text
-  // open | upheld | dismissed
   status       String    @default("open")
   response     String    @default("") @db.Text
   resolvedById Int?
@@ -818,7 +658,6 @@ model Appeal {
   @@index([contestId, status])
 }
 
-// An entry given to a jury member to review (when the event assigns entries).
 model ReviewAssignment {
   id           Int      @id @default(autoincrement())
   contestId    Int
@@ -835,11 +674,8 @@ model ReviewAssignment {
   @@index([contestId, jurorId])
 }
 
-// A change to what a role may do, made by a superuser on the Permissions page.
-// Roles keep their built-in permissions; these rows add (allowed) or take away (not allowed) one.
 model RolePermissionChange {
   id          Int      @id @default(autoincrement())
-  // platform | event
   kind        String
   role        String
   permission  String
@@ -850,13 +686,9 @@ model RolePermissionChange {
   @@unique([kind, role, permission])
 }
 
-// A role held on a series or an edition: exactly one of the two (checked by the database).
-// It covers that level only; with appliesToChildren it also counts on every event below it.
-// Event and local-event roles are ContestMembership (local event = wiki set); platform roles UserGlobalRole.
 model ScopeRole {
   id                Int      @id @default(autoincrement())
   userId            Int
-  // organizer | jury | viewer
   role              String
   seriesId          Int?
   editionId         Int?
@@ -874,18 +706,12 @@ model ScopeRole {
   @@index([editionId])
 }
 
-// A setting given on a series or an edition (exactly one; checked by the database) for the events below.
-// locked: every event below uses it and cannot change it. default: events use it until they
-// set their own. optional: only suggested, never applied. Kept apart from roles (ScopeRole).
 model LevelSetting {
   id          Int      @id @default(autoincrement())
   seriesId    Int?
   editionId   Int?
-  // A ContestSettings field, e.g. secretBallot.
   key         String   @db.VarChar(64)
-  // JSON value.
   value       String   @db.Text
-  // locked | default | optional
   mode        String   @default("default")
   updatedAt   DateTime @updatedAt
   updatedById Int?
@@ -898,12 +724,9 @@ model LevelSetting {
   @@index([editionId])
 }
 
-// Zury's own notifications (the bell). The text is a message key with values, shown in the
-// reader's language; link is where it leads.
 model Notification {
   id        Int       @id @default(autoincrement())
   userId    Int
-  // entry.decided | appeal.resolved | review.assigned | role.given
   kind      String    @db.VarChar(40)
   message   String    @db.VarChar(255)
   params    String    @default("{}") @db.Text
@@ -918,7 +741,6 @@ model Notification {
   @@index([userId, createdAt])
 }
 
-// A team in an event; participants join one when the event takes teams.
 model Team {
   id        Int      @id @default(autoincrement())
   contestId Int
@@ -931,8 +753,6 @@ model Team {
   @@unique([contestId, name])
 }
 
-
-// Chat: everyone ("all"), an event ("e<id>"), its reviewers ("j<id>"), or two people ("d<low>.<high>").
 model ChatMessage {
   id         Int       @id @default(autoincrement())
   channel    String    @db.VarChar(64)
@@ -942,7 +762,6 @@ model ChatMessage {
   editedAt   DateTime?
   pinnedAt   DateTime?
   pinnedById Int?
-  // A photo: "tmp:<file>" while kept, "gone" once removed.
   image      String?   @db.VarChar(255)
   imageUntil DateTime?
   hiddenAt   DateTime?
@@ -954,7 +773,6 @@ model ChatMessage {
   @@index([imageUntil])
 }
 
-// One person's reaction (an emoji) to a chat message.
 model ChatReaction {
   messageId Int
   userId    Int
@@ -965,7 +783,6 @@ model ChatReaction {
   @@index([messageId])
 }
 
-// The last message each person has seen in a channel (for unread counts).
 model ChatRead {
   userId  Int
   channel String @db.VarChar(64)
@@ -974,20 +791,17 @@ model ChatRead {
   @@id([userId, channel])
 }
 
-// Site-wide switches and numbers set by administrators on Admin → Features (see featureService).
 model SiteSetting {
   key       String   @id @db.VarChar(64)
   value     String   @db.Text
   updatedAt DateTime @updatedAt
 }
 
-// Something followed elsewhere for its numbers only (nothing copied): a Fountain editathon or a
-// CampWiz campaign, on a series, an edition or one event.
 model Tracker {
   id          Int      @id @default(autoincrement())
-  level       String   @db.VarChar(10) // series | edition | event
+  level       String   @db.VarChar(10)
   levelId     Int
-  kind        String   @db.VarChar(10) // fountain | campwiz
+  kind        String   @db.VarChar(10)
   code        String   @db.VarChar(300)
   category    String   @default("") @db.VarChar(255)
   createdById Int?
@@ -996,7 +810,6 @@ model Tracker {
   @@index([level, levelId])
 }
 
-// A reviewer who must not review one participant's entries (a conflict of interest).
 model ReviewConflict {
   id            Int      @id @default(autoincrement())
   contestId     Int
@@ -1010,7 +823,6 @@ model ReviewConflict {
   @@unique([contestId, jurorId, participantId])
 }
 
-// A talk-page template to post for one entry: waiting, done or failed (with the error).
 model TalkJob {
   id           Int       @id @default(autoincrement())
   contestId    Int
@@ -1029,26 +841,16 @@ model TalkJob {
   @@index([contestId, status])
 }
 
-// A recognition design for an event, an edition or a series: a certificate (SVG with {{PLACEHOLDERS}})
-// or a wiki medal (wikitext with the same placeholders, posted on talk pages). An event uses its own
-// designs first, then its edition's, then its series'; within a level, the first whose audience and
-// criteria fit the person.
 model CertificateTemplate {
   id          Int      @id @default(autoincrement())
-  // certificate | medal
   type        String   @default("certificate") @db.VarChar(12)
-  // event | edition | series, and that thing's id.
   level       String   @db.VarChar(10)
   levelId     Int
   name        String   @db.VarChar(200)
-  // participant | winner | reviewer | organizer
   audience    String   @default("participant") @db.VarChar(12)
-  // Participants: accepted entries at least (0: the event's own minimum). Winners: places 1..maxRank.
   minAccepted Int      @default(0)
   maxRank     Int      @default(0)
-  // Reviewers: reviews at least.
   minReviews  Int      @default(1)
-  // The SVG, or the wikitext.
   body        String   @db.MediumText
   sort        Int      @default(0)
   createdById Int?
@@ -1058,15 +860,11 @@ model CertificateTemplate {
   @@index([level, levelId])
 }
 
-// A certificate given out: written when the organizers publish an event's certificates, with the
-// figures of that moment, and kept from then on (publishing again only adds people who qualify since).
-// kind: p participant, j reviewer, o organizer, s sessions. The wiki medal is posted from here too.
 model CertificateIssue {
   id         Int       @id @default(autoincrement())
   contestId  Int
   userId     Int
   kind       String    @db.VarChar(1)
-  // { accepted, words, entries, improved, rank, reviews, sessions, legalName, nameEn }
   facts      String    @db.Text
   issuedAt   DateTime  @default(now())
   issuedById Int?
@@ -1080,8 +878,6 @@ model CertificateIssue {
   @@index([userId])
 }
 
-// A wiki medal posted (or tried) on a person's talk page for an event, one per kind of recognition. Kept apart from
-// CertificateIssue: medals can go out before, or without, the certificates being published.
 model MedalPost {
   id        Int       @id @default(autoincrement())
   contestId Int
@@ -1098,16 +894,12 @@ model MedalPost {
   @@index([userId])
 }
 
-// An organizing group's page: affiliate, chapter, user group or team. Events name it in
-// Contest.organizingCommunity (one per line); this keeps what the page shows about it.
 model Organizer {
   id          Int      @id @default(autoincrement())
   slug        String   @unique
   name        String   @db.VarChar(200)
   localName   String   @default("") @db.VarChar(200)
-  // Its former names, one per line: old addresses and events that still use them lead here.
   aliases     String   @default("") @db.VarChar(2000)
-  // affiliate | chapter | usergroup | team | other
   kind        String   @default("") @db.VarChar(20)
   logoUrl     String   @default("") @db.VarChar(500)
   website     String   @default("") @db.VarChar(500)
@@ -1119,12 +911,10 @@ model Organizer {
   members     OrganizerMember[]
 }
 
-// An organizer's team: admins change its page and team; members are shown as its people.
 model OrganizerMember {
   id          Int      @id @default(autoincrement())
   organizerId Int
   userId      Int
-  // admin | member
   role        String   @default("member") @db.VarChar(20)
   createdAt   DateTime @default(now())
 
@@ -1135,7 +925,6 @@ model OrganizerMember {
   @@index([userId])
 }
 
-// A juror's favourite photos in an event (their own list).
 model Fave {
   id           Int      @id @default(autoincrement())
   contestId    Int

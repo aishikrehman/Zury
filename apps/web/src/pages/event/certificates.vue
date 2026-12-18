@@ -1,5 +1,3 @@
-<!-- An event's recognition page (/wam/2026/bn/certificates): the certificate and wiki-medal designs, publishing
-     and every certificate at once. The panel is the same one a series and an edition use. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

@@ -1,6 +1,3 @@
-<!-- A new event (/create/event, or <event>/clone): first a card per kind of event, then that
-     kind's settings form step by step (components/event/orgConfigForm.ts, creating), ending on a review of what was
-     filled in. The form goes to the API; problems come back marked on it, a new draft opens at its settings. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, shallowRef, computed, watch, nextTick, onBeforeUnmount } from 'vue';

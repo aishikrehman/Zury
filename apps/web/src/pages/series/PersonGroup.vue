@@ -1,5 +1,3 @@
-<!-- One person across a series or an edition (/series/wam/user/Name): their
-     numbers, then each event they took part in with its first few entries. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { t, tn, fmt, nameInPath } from './srcKit';

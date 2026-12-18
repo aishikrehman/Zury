@@ -1,6 +1,3 @@
-<!-- An event's list: what it asks people to cover. A map of the items
-     that have a place (covered ones marked), then the table: each item, where it is on the wiki, and its entries
-     or a way to make one. The organizers set the list below it (sent in place). The map is lib/ui.ts's [data-map]. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, watch } from 'vue';

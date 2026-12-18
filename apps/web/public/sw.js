@@ -1,6 +1,6 @@
-const CACHE = 'zury-v4';
+const CACHE = 'zury-v5';
 const DATA = 'zury-data-v1';
-const KEPT = ['/images/logo.svg', '/images/app-192.png'];
+const KEPT = ['/images/logo.svg', '/images/app-192.png', '/again.js'];
 const MAX_DATA = 300;
 const SHELL = '/__page';
 

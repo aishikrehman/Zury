@@ -1,7 +1,3 @@
-<!-- An event's review statistics: totals,
-     overall progress, per-reviewer charts, and three views (workload, decisions, a wikitable to copy). The data
-     comes from /api/events/:id/review-stats; "share out again" is sent in place. The reviewers' CSV is made here
-     from the same rows. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref, watch } from 'vue';

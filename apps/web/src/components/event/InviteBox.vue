@@ -1,4 +1,3 @@
-<!-- Invite someone to an event with a message on their talk page on the event's wiki. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref, watch } from 'vue';

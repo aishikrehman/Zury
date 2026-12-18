@@ -1,6 +1,3 @@
-<!-- An event's contributions found on the wikis: what is counted,
-     when it was last checked (and Check now for organizers), the totals, found by, by wiki, every contributor ranked (sortable, a page at a time)
-     and the latest contributions. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

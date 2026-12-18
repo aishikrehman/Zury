@@ -1,6 +1,3 @@
-<!-- The top bar's chat icon: a dot when something is unread. Wide screens: a click opens the conversations
-     (people, groups, a new chat) under it; picking one opens its window at the foot of the screen
-     (lib/chatDock.ts). Phones: the list as a sheet under the bar; a conversation opens the chat page. -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';

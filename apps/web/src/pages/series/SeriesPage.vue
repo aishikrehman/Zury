@@ -1,5 +1,3 @@
-<!-- A series: its overview (the current edition, the others, its own events)
-     and, for those who run it, its settings. Forms go to the API in place; the page then reads its data again. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref, onMounted } from 'vue';

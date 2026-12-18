@@ -1,4 +1,3 @@
-<!-- Administration: the header and tabs stay put while only the page under them changes. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';

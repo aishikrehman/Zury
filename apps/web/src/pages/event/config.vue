@@ -1,6 +1,3 @@
-<!-- An event's settings. The draft's checklist, a wiki part's note, the series' settings, then the settings form
-     (components/event/orgConfigForm.ts its scripts are orgFormScripts.ts). Saving and
-     every other form here go to the API in place: the page is read again without leaving it. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, shallowRef, computed, nextTick, onMounted } from 'vue';

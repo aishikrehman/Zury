@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { needLogin } from '@/lib/login';
 
 export async function transitionDone(): Promise<void> {
   const vt = (document as unknown as { activeViewTransition?: { finished: Promise<unknown> } | null }).activeViewTransition;
@@ -12,7 +12,5 @@ export async function leaveFor(url: string): Promise<void> {
 }
 
 export async function toLogin(): Promise<void> {
-  const here = location.pathname + location.search + location.hash;
-  await api(`/api/home/return-to?to=${encodeURIComponent(here)}`).catch(() => null);
-  await leaveFor('/login');
+  needLogin();
 }

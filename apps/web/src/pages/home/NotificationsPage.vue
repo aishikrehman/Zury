@@ -1,5 +1,3 @@
-<!-- All notifications: a head (title, unread count, all or unread, actions) over the list.
-     The switch, pages and "mark all as read" change it in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, shallowRef, watch } from 'vue';

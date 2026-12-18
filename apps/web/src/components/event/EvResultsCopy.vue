@@ -1,7 +1,3 @@
-<!-- The results page, for organizers and reviewers: the copy of the published results the public sees, what changed
-     since in the live ranking (who moved, scores, added and removed), "Publish again" (a new copy) and the older copies.
-     The data is the results page's own (copy, from lib/event-public/resultsCopy.ts); a copy opens from
-     /api/events/:id/results/copy/:v. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, reactive, ref } from 'vue';

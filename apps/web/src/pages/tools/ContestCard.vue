@@ -1,8 +1,3 @@
-<!-- An event card, campaign style: status, kind and dates; title;
-     description; countdown; numbers; the way in. Used by the list of events; other lists may use it too.
-     Props as the partial's locals: c (the event; c.proj is its project from the API), roles, sub (a line instead of
-     the wiki and type), stats ({ e, a }; else from entryCounts), communityCount and langs (a group of events),
-     localLink ({ href, name }); wikiName: the wikis' names in the page's language. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

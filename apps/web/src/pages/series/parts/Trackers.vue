@@ -1,5 +1,3 @@
-<!-- What a series or an edition tracks elsewhere, with its numbers: Feather
-     and Fountain numbers come with the page; CampWiz and Dashboard ones are linked to. Nothing is copied. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

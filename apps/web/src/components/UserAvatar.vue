@@ -1,4 +1,3 @@
-<!-- A person's picture inside their usual letter circle; the first letter when there is no picture or it fails to load. The circle's look comes from the class given to it. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 

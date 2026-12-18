@@ -275,7 +275,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
       if (!found) return reply.code(404).send({ error: 'No Wikimedia user named “{name}” was found.', params: { name: asked } });
       person = found;
     }
-    // The event's own namespaces; the main namespace when none are set.
     let nsList: number[] = [];
     try { nsList = submissionRules.eligibleNamespaces(c.contest, c.settings, tc).filter((n: unknown) => Number.isInteger(n)); } catch { nsList = []; }
     const ucns = (nsList.length ? nsList : [0]).join('|');
@@ -301,7 +300,6 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         if (!d || !d.continue) break;
         cont = d.continue;
       }
-      // Redirects (made directly or left behind by a move) and pages since deleted are not articles to enter.
       const gone = new Set<string>();
       const names = [...touched.keys()];
       for (let i = 0; i < names.length; i += 50) {

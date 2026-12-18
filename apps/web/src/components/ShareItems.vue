@@ -1,4 +1,3 @@
-<!-- The share panel: the link, the share sheet, social links, the announcement wikitext and the wiki invite. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { api } from '@/lib/api';

@@ -1,5 +1,3 @@
-<!-- Administration › Users: one
-     line per person, searched and filtered, sorted by a column; Zury roles and deleting in one ⋮ menu. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

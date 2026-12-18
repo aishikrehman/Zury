@@ -1,6 +1,3 @@
-<!-- A team's people, like an event's people tab: find, filter by role, add
-     any Wikimedia user, add or take off roles on each row, and a menu per person. The forms are sent in place by
-     the page (its @submit). roles: [key, label, color, icon, shownOnly]; single: one role each. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, reactive, ref } from 'vue';

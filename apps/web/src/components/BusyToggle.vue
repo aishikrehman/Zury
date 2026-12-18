@@ -1,5 +1,3 @@
-<!-- "Busy now": one's own switch, for every event. While on (until a day, or until turned off) no new entries
-     come to them when entries are shared out; what they already have stays. Saves in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { onMounted, ref } from 'vue';

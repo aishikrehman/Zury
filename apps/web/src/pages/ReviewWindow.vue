@@ -1,7 +1,3 @@
-<!-- The jury's review window.
-     Same markup and classes; the data comes from /api/events/:id/review and every move (save, skip, pick an
-     entry, filter) happens in place: the address follows with ?entry= / ?after=, the page never reloads.
-     Layout-only behaviour (full screen, frame sizing, phone sheet, zoom, contents…) is lib/reviewDom.ts. -->
 <script setup lang="ts">
 import { READY_REASONS } from '@zury/shared';
 /* eslint-disable @typescript-eslint/no-explicit-any */

@@ -1,6 +1,3 @@
-<!-- Where an edition's or a series' events come from:
-     Sync (events that come into Zury from Feather or Fountain and stay up to date) and Track (another site's
-     numbers, only watched). Each has two sizes: an umbrella or a single contest. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';

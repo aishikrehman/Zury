@@ -1,9 +1,6 @@
-<!-- An event's Patrol room: appeals first (when any); for the event's staff, one list of articles to look at
-     (deleted, redirected, moved, much shorter or longer since their decision, reviewers who disagree), narrowed by
-     kind, with actions for many at once. Data from
-     /api/events/:id/patrol; every action posts to the API and the room is read again in place. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -82,7 +79,7 @@ async function load(quiet = false) {
     if (my === seq) d.value = data;
   } catch (e) {
     if (my !== seq) return;
-    if (e instanceof ApiError && e.status === 401) { window.location.href = '/login'; return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     if (!quiet) say('error', e instanceof ApiError ? t(e.message) : t('Could not load.'));
   }
 }

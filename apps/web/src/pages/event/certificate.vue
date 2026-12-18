@@ -1,9 +1,6 @@
-<!-- One's own certificate in an event: the certificate as an image (its SVG from /api/events/:id/certificate.svg),
-     Download as a PDF made in the browser (A4, print quality, so Bangla shows exactly as on screen), PNG,
-     SVG, Print and Check, the person's other certificates in the event, and Back. With no certificate
-     yet the event page says why. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -112,7 +109,7 @@ onMounted(async () => {
   try {
     data = await api(`/api/events/${contest.value.id}/certificate?${q}`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { window.location.href = '/login'; return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     say('error', e instanceof ApiError ? t(e.message) : t('Could not load.'));
     return;
   }

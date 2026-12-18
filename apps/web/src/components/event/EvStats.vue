@@ -1,6 +1,3 @@
-<!-- An event's numbers and charts. part: '' (everything, on the
-     statistics page), 'summary', 'tiles' (the overview), 'charts' or 'breakdown' (under the results). The
-     charts are pages/admin/ZChart.vue. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';

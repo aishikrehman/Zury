@@ -1,7 +1,6 @@
-<!-- A new edition of a series (/series/wam/new-edition): blank, or a copy
-     of an earlier one. The choices change the address' query in place; the form goes to the API. -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -24,7 +23,7 @@ async function load() {
     d.value = await api(`/api/series/${encodeURIComponent(slug.value)}/new-edition?${q}`);
     setTitle(`${t('New edition')} — ${d.value.sr.title}`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { location.replace('/login'); return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     if (e instanceof ApiError && (e.status === 404 || e.status === 403)) { missing.value = true; return; }
     throw e;
   }

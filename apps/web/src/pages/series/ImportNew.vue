@@ -1,5 +1,3 @@
-<!-- Import an event from Fountain or Feather (/create/import): the source,
-     its link or code, single or umbrella, the type, and where it goes (on its own, a series or an edition). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, onMounted } from 'vue';

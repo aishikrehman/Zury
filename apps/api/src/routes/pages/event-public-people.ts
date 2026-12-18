@@ -10,15 +10,12 @@ import * as extras from '../../lib/event-public/peopleExtras';
 import * as msg from '../../lib/event-org/message';
 
 const say = (text: string, params: Loose = {}) => ({ text, params });
-const CLOSED = ['completed', 'archived', 'cancelled'];
 const anyOf = (c: EventContext, ...perms: string[]) => { if (!perms.some((p) => c.permissions.has(p))) throw forbidden(); };
 const eventWide = (c: EventContext, permission: string) => { if (!(c.wikiScope || c.eventWikis.length > 1 ? c.scope.global : c.permissions).has(permission)) throw forbidden(); };
-const closedCheck = (c: EventContext) => { const ev = c.effectiveContest || c.contest; if (CLOSED.includes(ev.status) && !c.permissions.has('deleteAnything')) throw Object.assign(new Error('This event is over: it can no longer change.'), { status: 409 }); };
 const num = (v: unknown) => { if (!/^\d{1,9}$/.test(String(v))) throw notFound('Not Found'); return Number(v); };
 
-async function signedIn(req: PReq, reply: FastifyReply, { closed = false } = {}) {
+async function signedIn(req: PReq, reply: FastifyReply) {
   const c = await eventFor(req);
-  if (closed) closedCheck(c);
   await requireAuth(req, reply);
   return c;
 }
@@ -65,7 +62,7 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
   });
 
   app.post('/events/:id/people/members', async (req, reply) => {
-    const c = await signedIn(req as PReq, reply, { closed: true });
+    const c = await signedIn(req as PReq, reply);
     anyOf(c, 'manageParticipants', 'manageJury', 'manageEvent');
     const body = (req.body || {}) as Loose;
     const role = String(body.role || '');
@@ -147,7 +144,6 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
     if (action === 'remove') anyOf(c, 'manageParticipants', 'manageJury', 'manageEvent');
     else if (action === 'block') eventWide(c, 'manageParticipants');
     else if (action === 'role') {
-      closedCheck(c);
       if (!registry.EVENT_ROLES[role] || !c.permissions.has(registry.ROLE_MANAGEMENT_PERMISSION[role])) return { ok: false, danger: say("You can't add people with that role.") };
     } else if (action === 'message') anyOf(c, 'sendNotifications');
     else return { ok: false, danger: say('Choose what to do.') };
@@ -214,7 +210,7 @@ export default async function eventPeopleRoutes(app: FastifyInstance) {
   });
 
   app.post('/events/:id/people/import', async (req, reply) => {
-    const c = await signedIn(req as PReq, reply, { closed: true });
+    const c = await signedIn(req as PReq, reply);
     anyOf(c, 'manageParticipants');
     try {
       const r = await participation.importParticipants({ actorId: req.user!.id, contest: c.contest, settings: c.settings });

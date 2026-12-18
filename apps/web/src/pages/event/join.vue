@@ -1,11 +1,6 @@
-<!-- Joining an event: the details the
-     event asks for, a team and the wiki one takes part from. Data from /api/events/:id/join; sending it
-     joins and goes back to the event page with the note. A participant gets the same form to fix their
-     own registration details (posted to /api/events/:id/join/details).
-     A detail saved on one's profile is shown partly hidden with a "share it with the organizers" box; the
-     server puts the saved one in only when that is ticked. Or one types another (optionally saved too). -->
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { needLogin } from '@/lib/login';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
@@ -75,7 +70,7 @@ onMounted(async () => {
   try {
     data = await api(url(`back=${encodeURIComponent(route.fullPath)}`));
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { window.location.href = '/login'; return; }
+    if (e instanceof ApiError && e.status === 401) { needLogin(); return; }
     say('error', e instanceof ApiError ? t(e.message) : t('Could not load.'));
     return;
   }

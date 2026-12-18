@@ -1,5 +1,3 @@
-<!-- An entry's discussion between its participant and the event's reviewers and organizers: a button with the unread
-     count, and a side panel with the conversation (the chat's own ChatThread on the entry's channel n<id>). -->
 <script lang="ts">
 import { reactive, ref } from 'vue';
 import { api } from '@/lib/api';

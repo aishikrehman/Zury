@@ -56,8 +56,6 @@ function freshCookie(now = Date.now()): CookieData {
   return { originalMaxAge: MAX_AGE_MS, expires: new Date(now + MAX_AGE_MS).toISOString(), secure: env.production, httpOnly: true, path: '/', sameSite: 'lax' };
 }
 const expiry = (s: SessionData) => (s.cookie?.expires ? new Date(s.cookie.expires) : new Date(Date.now() + DAY_MS));
-// Signed-out visitors' display choices (theme, colours, language) live in a cookie of their own, not in the
-// database: a session row is made only for what a sign-in needs.
 const LIGHT = 'zury_ui';
 const LIGHT_KEYS = ['ui', 'lang'] as const;
 const content = (s: SessionData) => {

@@ -80,7 +80,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     };
   });
 
-  // Every language and every open wiki, for the pickers that filter as one types (small lists, kept by the browser).
   app.get('/home/languages/all', async (req, reply) => {
     reply.header('Cache-Control', 'private, max-age=3600');
     const rows = await prisma.language.findMany({ select: { code: true, name: true, localName: true }, orderBy: { code: 'asc' } });
@@ -95,7 +94,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { q?: string; prefer?: string } }>('/home/languages', async (req) => {
     const term = String(req.query.q || '').trim();
     const lower = term.toLowerCase();
-    // Nothing typed yet: the languages asked for first (prefer=bn,en,…), in that order.
     const prefer = term ? [] : String(req.query.prefer || '').split(',').map((c) => c.trim().toLowerCase()).filter((c) => /^[a-z][a-z0-9-]{1,19}$/.test(c)).slice(0, 20);
     if (prefer.length) {
       const got = await prisma.language.findMany({ where: { code: { in: prefer } } });
@@ -120,7 +118,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     const known = body.preferredLanguage ? !!(await prisma.language.findUnique({ where: { code: String(body.preferredLanguage).trim() } })) : true;
     const { errors, values } = userService.validatePreferences({ preferredLanguage: body.preferredLanguage, timezone: body.timezone }, () => known);
     if (Object.keys(errors).length) return { ok: false, danger: say(Object.values(errors)[0]) };
-    // The home wiki chosen here (kept with the display choices); empty: CentralAuth's is used.
     const wantWiki = String(body.homeWiki ?? '').trim().toLowerCase();
     const cat = await wikiCatalog();
     if (wantWiki && (!/^[a-z0-9_]{2,40}$/.test(wantWiki) || !cat.known(wantWiki))) return { ok: false, danger: say('This wiki does not exist.') };
@@ -134,7 +131,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     return { ok: true, saved: true, lang: languageFor(req) };
   });
 
-  // Wikis to offer as the home wiki: where the person edits most (CentralAuth's attached accounts), busiest first.
   app.get('/user/setup/wikis', { preHandler: requireAuth }, async (req) => {
     const u = req.user as Loose;
     const d: Loose = await wikiApi.get('metawiki', { action: 'query', meta: 'globaluserinfo', guiuser: u.username, guiprop: 'merged' }).catch(() => null);
@@ -145,7 +141,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
     return { central: u.homeWiki || '', edits, email };
   });
 
-  // The one-time question after signing in: the person's language and home wiki (both needed) and an email (if they like).
   app.post<{ Body: Loose }>('/user/setup', { preHandler: requireAuth }, async (req) => {
     const body = req.body || {};
     const me = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { uiPrefs: true, preferredLanguage: true, profile: true } });
@@ -159,7 +154,6 @@ export default async function homeSettingsRoutes(app: FastifyInstance) {
       const wiki = String(body.homeWiki || '').trim().toLowerCase();
       if (!wiki) return { ok: false, danger: say('Choose your home wiki.') };
       if (wiki && (!/^[a-z0-9_]{2,40}$/.test(wiki) || !(await wikiCatalog()).known(wiki))) return { ok: false, danger: say('This wiki does not exist.') };
-      // An email is not required; given, it is kept with the person's details, which event registrations reuse.
       const email = String(body.email || '').trim();
       if (email && (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return { ok: false, danger: say('Enter a valid email address.') };
       if (email) {
