@@ -36,3 +36,4 @@ export function isLocalPath(value: unknown): value is string {
   return typeof value === 'string' && /^\/(?![\/\\])/.test(value) && !/[\u0000-\u001f\\]/.test(value);
 }
 export const localOr = (value: unknown, fallback: string): string => (isLocalPath(value) ? value : fallback);
+export const backTo = (value: unknown, fallback: string): string => { const v = localOr(value, fallback); return /^\/(api\/)?preferences\//.test(v) ? fallback : v; };

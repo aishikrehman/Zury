@@ -5,7 +5,7 @@ import { notification } from '@zury/core';
 import { i18n, display } from '@zury/shared';
 import { requireAuth, HttpError } from '../../auth';
 import { env } from '../../config';
-import { localOr } from '../../security';
+import { backTo, localOr } from '../../security';
 import { dictionary, languageFor, viewerZone } from '../shell';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -130,7 +130,7 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
     if (display.REVIEW_MODES.includes(q.reviewMode)) changes.reviewMode = q.reviewMode;
     await savePrefs(req, changes);
     if (req.headers['x-requested-with'] === 'zury') return reply.code(204).send();
-    return { go: localOr(q.next, '/') };
+    return { go: backTo(q.next, '/') };
   });
   app.get<{ Params: { code: string }; Querystring: Loose }>('/preferences/language/:code', async (req) => {
     const { code } = req.params;
@@ -138,7 +138,7 @@ export default async function homeMiscRoutes(app: FastifyInstance) {
       if (req.user) await prisma.user.update({ where: { id: req.user.id }, data: { preferredLanguage: code } });
       else req.session.lang = code;
     }
-    return { go: localOr(req.query.next, '/') };
+    return { go: backTo(req.query.next, '/') };
   });
 
   app.get<{ Params: { id: string } }>('/verify/:id', async (req, reply) => {
