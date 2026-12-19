@@ -7,6 +7,7 @@ import { addWiki, EventWikiError } from './wikis';
 import { createEvent, IMPORTED } from './events';
 import { moveEvent } from './structure';
 import { ensureMember, mergeRepeats, pageIds, people, wordCounts, type Placement } from './fountain';
+import { reviewIfUnsynced } from './syncReview';
 
 const API = 'https://feather.toolforge.org/api/contests';
 const PAGE = 50;
@@ -265,7 +266,7 @@ export async function unlink({ actorId, contestId, wikiId }: { actorId: number; 
   const w = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId } });
   if (!w || !w.featherCode) return;
   if (w.featherTrackOnly) await prisma.contestWiki.update({ where: { id: w.id }, data: { featherCode: '', featherTrackOnly: false, featherSyncedAt: null } });
-  else await prisma.contestWiki.update({ where: { id: w.id }, data: { featherAuto: false } });
+  else { await prisma.contestWiki.update({ where: { id: w.id }, data: { featherAuto: false } }); await reviewIfUnsynced(); }
   await audit.record({ actorId, contestId, action: 'feather.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.featherCode } });
 }
 
@@ -278,6 +279,7 @@ export async function importTracked({ actorId, contestId, wikiId }: { actorId: n
 
 export async function setAuto({ contestId, wikiId, on }: { contestId: number; wikiId: number; on: boolean }): Promise<void> {
   await prisma.contestWiki.updateMany({ where: { id: wikiId, contestId }, data: { featherAuto: on } });
+  if (!on) await reviewIfUnsynced();
 }
 
 
@@ -387,6 +389,7 @@ export async function syncUmbrella(editionId: number, { actorId = null, type = n
 export async function setUmbrellaAuto({ actorId, editionId, on }: { actorId: number; editionId: number; on: boolean }): Promise<Loose> {
   const edition = await prisma.edition.update({ where: { id: editionId }, data: { featherAuto: !!on } });
   await prisma.contestWiki.updateMany({ where: { featherCode: { not: '' }, contest: { editionId, deletedAt: null } }, data: { featherAuto: !!on } });
+  if (!on) await reviewIfUnsynced();
   await audit.record({ actorId, action: on ? 'feather.umbrella.on' : 'feather.umbrella.off', entityType: 'Edition', entityId: editionId, details: { code: edition.featherCode } });
   return edition;
 }
@@ -394,6 +397,7 @@ export async function setUmbrellaAuto({ actorId, editionId, on }: { actorId: num
 export async function unlinkUmbrella({ actorId, editionId }: { actorId: number; editionId: number }): Promise<void> {
   const before = await prisma.edition.findUnique({ where: { id: editionId }, select: { featherCode: true } });
   await prisma.contestWiki.updateMany({ where: { featherCode: { not: '' }, contest: { editionId, deletedAt: null } }, data: { featherAuto: false } });
+  await reviewIfUnsynced();
   await prisma.edition.update({ where: { id: editionId }, data: { featherCode: '', featherAuto: true, featherSyncedAt: null } });
   await audit.record({ actorId, action: 'feather.umbrella.unlink', entityType: 'Edition', entityId: editionId, details: { code: before && before.featherCode } });
 }

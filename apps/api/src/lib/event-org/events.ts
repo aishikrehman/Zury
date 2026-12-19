@@ -1,5 +1,5 @@
 import { prisma } from '@zury/db';
-import { assignment, audit, lifecycle, eventContext, organizers } from '@zury/core';
+import { assignment, audit, lifecycle, eventContext, organizers, review } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { defaultSettings, type Parsed, type Catalog } from './form';
 import * as inherit from './inherit';
@@ -140,11 +140,15 @@ function changedKeys(before: Loose, after: Loose): string[] {
 
 export async function update({ actorId, contest, settings, parsed, autoSlug }: { actorId: number; contest: Loose; settings: Loose; parsed: Parsed; autoSlug: boolean }): Promise<Loose> {
   const same = (a: unknown, b: unknown) => !!(a && b && new Date(a as string).getTime() === new Date(b as string).getTime());
+  for (const k of parsed.unsent || []) { delete parsed.contest[k]; delete parsed.settings[k]; }
   const c = parsed.contest;
   if (c.startDate && same(contest.submissionOpensAt, contest.startDate) && same(c.submissionOpensAt, contest.startDate)) c.submissionOpensAt = c.startDate;
   if (c.endDate && same(contest.submissionDeadline, contest.endDate) && same(c.submissionDeadline, contest.endDate)) c.submissionDeadline = c.endDate;
+  if (settings.wordCountEnabled && parsed.settings.wordCountEnabled === false && await prisma.contestWiki.count({ where: { contestId: contest.id, OR: [{ fountainCode: { not: '' } }, { featherCode: { not: '' } }] } })) parsed.settings.wordCountEnabled = true;
   parsed.lockedRefused = await inherit.guardUpdate(contest, settings, parsed.settings, parsed.contest);
+  if (settings.reviewAssignment === 'fixed' && parsed.settings.reviewAssignment === 'equal') { parsed.settings.reviewAssignment = 'fixed'; parsed.settings.assignPerJuror = settings.assignPerJuror; }
   const auto = (m: unknown) => ['equal', 'fixed'].includes(String(m));
+  const nowOpen = parsed.settings && parsed.settings.reviewAssignment === 'open' && settings.reviewAssignment !== 'open';
   const nowAuto = parsed.settings && auto(parsed.settings.reviewAssignment) && !auto(settings.reviewAssignment);
   const saved = await prisma.$transaction(async (tx: Db) => {
     const newType = parsed.type && parsed.type !== contest.type && contest.status === 'draft' ? parsed.type : contest.type;
@@ -174,6 +178,11 @@ export async function update({ actorId, contest, settings, parsed, autoSlug }: {
     return updated;
   }, { timeout: 20000 });
   if (nowAuto) await assignment.handOutWaiting({ contest, settings: { ...settings, ...parsed.settings } }).catch(() => null);
+  if (nowOpen) {
+    const open = await prisma.reviewAssignment.findMany({ where: { contestId: contest.id, submission: { status: { in: review.REVIEWABLE } } }, select: { id: true, jurorId: true, submission: { select: { reviews: { select: { jurorId: true } } } } } });
+    const ids = open.filter((x) => !x.submission.reviews.some((r) => r.jurorId === x.jurorId)).map((x) => x.id);
+    if (ids.length) await prisma.reviewAssignment.deleteMany({ where: { id: { in: ids } } });
+  }
   return saved;
 }
 

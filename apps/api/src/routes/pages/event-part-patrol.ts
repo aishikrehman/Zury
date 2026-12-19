@@ -9,42 +9,35 @@ import { checkEvent, flagsOf } from '../../lib/event-part/patrolWatch';
 import { statsPrivacy } from '../../lib/event-public/stats';
 import { untemplateLater } from '../../lib/event-part/untemplate';
 import { similarFor } from '../../lib/event-part/similar';
+import * as syncLog from '../../lib/event-org/syncLog';
 
 type R = { Params: { id: string; sid?: string; aid?: string }; Querystring: Loose; Body: Loose };
 const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')) || {}; } catch { return {}; } };
 const patrolStaff = (c: EventContext) => c.permissions.has('reviewAppeal') || c.permissions.has('manageAppeals') || c.permissions.has('manageEvent') || (c.scope.eventRoles || []).includes('jury');
-const SHOWS = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'burst', 'appeals', 'mine'];
-const BURST_N = 5;
-const BURST_WORDS = 300;
-const DAY = 864e5;
-
-async function burstIds(contestId: number, wikis: string[] | null): Promise<number[]> {
-  const all = await prisma.submission.findMany({
-    where: { contestId, status: { not: 'withdrawn' }, wordCount: { not: null }, ...(wikis && { wiki: { in: wikis } }) },
-    select: { id: true, participantId: true, submittedAt: true, wordCount: true }, orderBy: { submittedAt: 'asc' }, take: 20000,
-  });
-  if (all.length < BURST_N * 2) return [];
-  const sorted = all.map((r) => r.wordCount || 0).sort((x, y) => x - y);
-  const short = Math.min(BURST_WORDS, Math.floor(sorted[Math.floor(sorted.length / 2)] / 2));
-  const rows = all.filter((r) => (r.wordCount || 0) < short);
-  const by = new Map<number, { id: number; at: number }[]>();
-  for (const r of rows) { const list = by.get(r.participantId) || []; list.push({ id: r.id, at: new Date(r.submittedAt).getTime() }); by.set(r.participantId, list); }
-  const out = new Set<number>();
-  for (const list of by.values()) {
-    let i = 0;
-    for (let j = 0; j < list.length; j += 1) {
-      while (list[j].at - list[i].at > DAY) i += 1;
-      if (j - i + 1 >= BURST_N) for (let k = i; k <= j; k += 1) out.add(list[k].id);
-    }
+const SHOWS = ['all', 'deleted', 'redirect', 'moved', 'shrunk', 'grew', 'split', 'synced', 'appeals', 'mine'];
+async function syncSummary(c: EventContext): Promise<Loose[]> {
+  const ws: Loose[] = await prisma.contestWiki.findMany({ where: { contestId: c.contest.id, OR: [{ fountainCode: { not: '' } }, { featherCode: { not: '' } }] }, select: { id: true, wiki: true, fountainCode: true, featherCode: true } });
+  if (!ws.length) return [];
+  const runs = await syncLog.forWikis(ws.map((w) => w.id));
+  const out: Loose[] = [];
+  for (const w of ws) {
+    const kind = w.featherCode ? 'feather' : 'fountain';
+    const last = (runs.get(w.id) || []).find((r) => r.ok && r.kind === kind && r.total != null);
+    if (!last) continue;
+    const here = await prisma.submission.count({ where: { contestId: c.contest.id, wiki: w.wiki, status: { not: 'withdrawn' } } });
+    const notes: Loose[] = await prisma.submissionHistory.findMany({ where: { action: 'merged', actorId: null, submission: { contestId: c.contest.id, wiki: w.wiki, status: 'withdrawn' } }, select: { note: true, submissionId: true }, distinct: ['submissionId'] });
+    const gone = notes.filter((n) => /No longer/.test(String(n.note))).length;
+    if (last.total === here && !gone) continue;
+    out.push({ kind, wiki: w.wiki, tool: last.total, here, twice: Math.max(0, last.total! - here), gone });
   }
-  return [...out];
+  return out;
 }
 
 async function flaggedFor(c: EventContext): Promise<Loose[]> {
   const wikis = judgedWikis(c);
   const rows = await prisma.submission.findMany({
     where: { contestId: c.contest.id, status: { not: 'withdrawn' }, OR: ['"shrunk"', '"grew"', '"state":"deleted"', '"state":"redirect"', '"state":"moved"'].map((x) => ({ metadata: { contains: x } })), ...(wikis && { wiki: { in: wikis } }) },
-    select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, participant: { select: { username: true } } },
+    select: { id: true, title: true, wiki: true, url: true, status: true, revId: true, wordCount: true, metadata: true, entryType: true, participant: { select: { username: true } } },
     orderBy: { id: 'desc' }, take: 5000,
   });
   const flagged: Loose[] = rows.map((r) => ({ ...r, flags: flagsOf(r), watch: parse(r.metadata).watch || {} })).filter((r) => r.flags.length);
@@ -73,14 +66,17 @@ async function flaggedFor(c: EventContext): Promise<Loose[]> {
       if (have) { have.flags.push('split'); have.votes = r.reviews; have.gap = true; } else flagged.push({ ...r, flags: ['split'], watch: {}, votes: r.reviews, gap: true });
     }
   }
-  const bursts = await burstIds(c.contest.id, wikis);
-  if (bursts.length) {
-    const rows2: Loose[] = await prisma.submission.findMany({ where: { id: { in: bursts.slice(0, 2000) } }, select: pick as Loose, orderBy: { id: 'desc' } });
-    for (const r of rows2) {
-      const w0 = parse(r.metadata).watch || {};
-      if (w0.seen && w0.seen.burst) continue;
-      const have = flagged.find((x) => x.id === r.id);
-      if (have) have.flags.push('burst'); else flagged.push({ ...r, flags: ['burst'], watch: w0 });
+  const gone: Loose[] = await prisma.submission.findMany({
+    where: { contestId: c.contest.id, status: 'withdrawn', history: { some: { action: 'merged', actorId: null } }, ...(wikis && { wiki: { in: wikis } }) },
+    select: { ...pick, history: { where: { action: 'merged', actorId: null }, select: { note: true }, orderBy: { id: 'desc' }, take: 1 } } as Loose, orderBy: { id: 'desc' }, take: 500,
+  });
+  const fresh = gone.filter((r) => !((parse(r.metadata).watch || {}).seen || {}).synced);
+  if (fresh.length) {
+    const kept: Loose[] = await prisma.submission.findMany({ where: { contestId: c.contest.id, status: { not: 'withdrawn' }, title: { in: [...new Set(fresh.map((r) => r.title))] } }, select: { id: true, title: true, wiki: true } });
+    for (const r of fresh) {
+      const note = String((r.history[0] || {}).note || '');
+      const k = kept.find((x) => x.title === r.title && x.wiki === r.wiki);
+      flagged.push({ ...r, history: undefined, flags: ['synced'], watch: {}, why: /No longer/.test(note) ? 'gone' : 'twice', keptId: k ? k.id : null });
     }
   }
   const secret = !!(c.eventSettings || {}).secretBallot && !c.permissions.has('manageEvent');
@@ -146,6 +142,7 @@ export default async function eventPartPatrol(app: FastifyInstance) {
     const { hideNames } = statsPrivacy(c);
     const noName = { username: '' };
     const flagged = staff ? (await flaggedFor(c)).map((r) => (hideNames ? { ...r, participant: noName } : r)) : [];
+    const syncSum = staff ? await syncSummary(c) : [];
     const show = SHOWS.includes(req.query.show) ? req.query.show : 'all';
     const rights: Record<number, Loose> = {};
     if (req.user) for (const a of list.filter((x) => x.status === 'open')) rights[a.id] = await svc.appealRights({ actor: req.user, permissions: c.permissions, appeal: a });
@@ -158,7 +155,7 @@ export default async function eventPartPatrol(app: FastifyInstance) {
     }
     return {
       appeals: list.map((a) => ({ id: a.id, userId: a.userId, status: a.status, reason: a.reason, response: a.response, createdAt: a.createdAt, user: hideNames && a.userId !== req.user?.id ? noName : a.user, resolvedBy: a.resolvedBy, submission: a.submission })),
-      flagged, staff, show, rights, view: extra ? view : '', q, extra,
+      flagged, syncSum, staff, show, rights, view: extra ? view : '', q, extra,
     };
   });
 
@@ -190,7 +187,7 @@ export default async function eventPartPatrol(app: FastifyInstance) {
       if (!['manageEvent', 'manageAppeals', 'reviewAppeal'].some((p) => c.permissions.has(p)) && !canJudge(c, s1)) throw notFound('Not Found');
       const body = req.body || {};
       if (action === 'seen') {
-        await articleWatch.markSeen(s1, ['shrunk', 'grew', 'split', 'burst'].includes(body.flag) ? body.flag : 'state');
+        await articleWatch.markSeen(s1, ['shrunk', 'grew', 'split', 'synced'].includes(body.flag) ? body.flag : 'state');
         return { ok: true, success: say('Marked as looked at.') };
       }
       if (action === 'refresh') {

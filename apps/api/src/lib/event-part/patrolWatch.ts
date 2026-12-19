@@ -23,7 +23,8 @@ function pinTime(contest: Loose, wordsAt: string): Date | null {
 export function flagsOf(s: Loose): string[] {
   const w = parse(s.metadata).watch || {};
   const out: string[] = [];
-  if (['deleted', 'redirect', 'moved'].includes(w.state) && !(w.seen && w.seen[w.state])) out.push(w.state);
+  const quietMove = w.state === 'moved' && (s.entryType || 'article') === 'article' && !(w.movedNs != null && Number(w.movedNs) !== 0);
+  if (['deleted', 'redirect', 'moved'].includes(w.state) && !quietMove && !(w.seen && w.seen[w.state])) out.push(w.state);
   if (w.shrunk) out.push('shrunk');
   if (w.grew && !(w.seen && w.seen.grew)) out.push('grew');
   return out;
@@ -130,6 +131,7 @@ export async function checkEvent(contest: Loose, settings: Loose, { force = fals
             } else if (watch.state === 'deleted' || watch.state === 'redirect') {
               watch.state = 'restored';
             }
+            if (watch.state === 'moved') watch.movedNs = p.ns;
             meta.currentRevId = p.lastrevid;
             meta.currentSize = p.length;
             if (pinEnd && s.entryType === 'article' && !force && !m.pinnedAtEnd && fetched++ < MAX_FETCH) {

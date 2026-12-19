@@ -39,6 +39,8 @@ export const DATE_FIELDS: [string, string][] = [
   ['resultsAnnouncedAt', 'Results announced'],
 ];
 
+const KEEP_IF_UNSENT = [...DATE_FIELDS.map(([k]) => k), 'juryReviewEnabled', 'participationMode', 'minAccountAgeDays', 'minEditCount', 'participantLimit', 'anonymousParticipants', 'registrationRequired', 'selfReview', 'mainCategory', 'contributionDiscoveryEnabled', 'publicStatisticsEnabled', 'appealsEnabled', 'participantNotificationsEnabled', 'juryStatsEnabled', 'secretBallot'];
+
 const DATE_ORDER: [string, string][] = [
   ['registrationOpensAt', 'registrationClosesAt'],
   ['startDate', 'endDate'],
@@ -89,13 +91,12 @@ function readExtras(settings: Loose | null | undefined): Loose {
   let x: Loose = {};
   try { x = JSON.parse((settings && settings.extras) || '{}') || {}; } catch { x = {}; }
   const listOn = typeof x.worklist === 'boolean' ? x.worklist : Number((/^{"n":(\d+)/.exec((settings && settings.worklist) || '') || [])[1] || 0) > 0;
-  return { prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], faq: x.faq || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false, worklist: listOn, remind: x.remind === true };
+  return { prizes: x.prizes || [], topicsPage: x.topicsPage || '', topics: x.topics || [], announcements: x.announcements || [], chat: x.chat !== false, juryChat: x.juryChat !== false, worklist: listOn, remind: x.remind === true };
 }
 function parseExtras(body: Loose, previous: string): string {
   const prizes = lines(body.extras_prizes).slice(0, 30).map((l) => { const [place, ...rest] = l.split('|'); return rest.length ? { place: place.trim().slice(0, 60), prize: rest.join('|').trim().slice(0, 300) } : { place: '', prize: place.trim().slice(0, 300) }; });
   const topics = lines(body.extras_topics).slice(0, 200).map((s) => s.slice(0, 200));
-  const faq = String(body.extras_faq || '').split(/\r?\n\s*\r?\n/).map((b) => b.trim()).filter(Boolean).slice(0, 40).map((b) => { const [q, ...a] = b.split(/\r?\n/); return { q: q.trim().slice(0, 300), a: a.join('\n').trim().slice(0, 2000) }; });
-  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, faq, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on', remind: body.extras_remind === 'on', proof: (() => { try { return JSON.parse(previous || '{}').proof; } catch { return undefined; } })() });
+  return JSON.stringify({ prizes, topicsPage: String(body.extras_topicsPage || '').trim().slice(0, 300), topics, announcements: readExtras({ extras: previous }).announcements, reviewsReopenedAt: eventContext.reviewsReopenedAt({ extras: previous }) || undefined, chat: body.extras_chat !== 'off', juryChat: body.extras_juryChat !== 'off', worklist: body.extras_worklist === 'on', remind: body.extras_remind === 'on', proof: (() => { try { return JSON.parse(previous || '{}').proof; } catch { return undefined; } })() });
 }
 function extrasToForm(settings: Loose | null | undefined): Loose {
   const x = readExtras(settings);
@@ -103,7 +104,6 @@ function extrasToForm(settings: Loose | null | undefined): Loose {
     extras_prizes: x.prizes.map((p: Loose) => (p.place ? `${p.place} | ${p.prize}` : p.prize)).join('\n'),
     extras_topicsPage: x.topicsPage,
     extras_topics: x.topics.join('\n'),
-    extras_faq: x.faq.map((f: Loose) => `${f.q}\n${f.a}`).join('\n\n'),
     extras_chat: x.chat ? 'on' : 'off',
     extras_juryChat: x.juryChat ? 'on' : 'off',
     extras_worklist: x.worklist ? 'on' : 'off',
@@ -124,15 +124,13 @@ function fromChoices(input: Loose, type: string): Loose {
   if (b.rule_resultsHow) b.rule_results = b.rule_resultsHow === 'manual' ? 'manual' : ['always', 'afterReview', 'onDate'].includes(b.rule_resultsWhen) ? b.rule_resultsWhen : 'always';
   if (b.rule_hidden === 'on') Object.assign(b, { rule_seeOthers: 'no', rule_results: 'manual', rule_stats: 'organizers', rule_reviewerNames: 'no', rule_appealsPublic: 'no' });
   if (b.rule_seeOthers) b.secretBallot = b.rule_seeOthers === 'no' ? 'on' : '';
-  if (b.rule_bulk) b.bulkReviewEnabled = b.rule_bulk !== 'off' ? 'on' : '';
   if (b.rule_stats) b.juryStatsEnabled = b.rule_stats === 'anyone' ? 'on' : '';
   if (b.rule_appeals) b.appealsEnabled = b.rule_appeals !== 'off' ? 'on' : '';
   if (b.rule_results) b.publicStatisticsEnabled = b.rule_results !== 'manual' ? 'on' : '';
   if ('participation_who' in b) {
     b.participantNotificationsEnabled = 'on';
-    if (!('contributionDiscoveryEnabled' in b)) b.contributionDiscoveryEnabled = EVENT_TYPES[type]?.defaults?.contributionDiscoveryEnabled ? 'on' : '';
     if (b.sub_window !== 'on') { b.submissionOpensAt = ''; b.submissionDeadline = ''; }
-    if (b.track_on !== 'on') { b.trackHashtags = ''; b.trackCategories = ''; }
+    if (b.participation_who !== 'hashtag') { b.trackHashtags = ''; b.trackCategories = ''; }
     if (b.type_entryTemplateOnTalk === '') delete b.type_entryTemplateOnTalk;
   }
   return b;
@@ -179,6 +177,7 @@ export interface Parsed {
   settings: Loose;
   form: Loose;
   lockedRefused?: string[];
+  unsent?: string[];
 }
 
 export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE }: { type: string; wikiAllowed: (w: string) => boolean; catalog?: Catalog }): Parsed {
@@ -258,6 +257,7 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
     if (!parsed) errors[key] = `${label}: enter a valid date and time.`;
     else dates[key] = parsed;
   }
+  if (body.rule_results === 'onDate' && 'resultsAnnouncedAt' in body && !dates.resultsAnnouncedAt && !errors.resultsAnnouncedAt) errors.resultsAnnouncedAt = 'Choose the results date.';
   const labelOf = Object.fromEntries(DATE_FIELDS);
   for (const [a, b] of DATE_ORDER) {
     if (dates[a] && dates[b] && dates[a]! > dates[b]! && !errors[b]) errors[b] = `Must not be before "${labelOf[a]}".`;
@@ -294,7 +294,7 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   const hashtags = String(body[tagField] || '').split(/[\s,]+/).map((x) => x.replace(/^#+/, '')).filter(Boolean);
   if (hashtags.some((x) => !/^[\p{L}\p{M}\p{N}_-]{2,50}$/u.test(x))) errors[tagField] = 'Use hashtags of letters, numbers, - and _ such as wam2026.';
   else if (hashtags.length > 10) errors[tagField] = 'At most 10 hashtags.';
-  else if (!hashtags.length && body.participation_who === 'hashtag') errors[tagField] = 'Enter the event’s hashtag, such as #WPWP.';
+  else if (!hashtags.length && body.participation_who === 'hashtag' && !lines(body.trackCategories).length) errors[tagField] = 'Enter a hashtag such as #WPWP, or a category.';
   const categories = lines(body.trackCategories).map((c) => c.replace(/^Category:/i, '').trim());
   if (categories.some((c) => c.length > 200 || /[#<>[\]{}|]/.test(c))) errors.trackCategories = 'Enter category names without the "Category:" prefix.';
   else if (categories.length > 10) errors.trackCategories = 'At most 10 categories.';
@@ -328,7 +328,7 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   const reviewers = listOf(body.reviewers).filter((r) => ['jury', 'localAdmins', 'participants'].includes(r));
   settings.reviewers = JSON.stringify(reviewers.length ? reviewers : ['jury']);
   settings.selfReview = bool(body.selfReview);
-  settings.bulkReviewEnabled = bool(body.bulkReviewEnabled);
+  settings.juryReviewEnabled = bool(body.juryReviewEnabled);
   settings.juryStatsEnabled = bool(body.juryStatsEnabled);
   const wcRaw = String(body.wordCountMethod || '');
   const wcOld = wordCount.htmlOptions(wcRaw);
@@ -344,12 +344,17 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
   settings.decisionRule = ['stars', 'number'].includes(settings.reviewMethod) ? 'score' : ['majority', 'unanimous', 'any', 'veto', 'first', 'last', 'score'].includes(body.decisionRule) ? body.decisionRule : 'majority';
   settings.tieBreak = ['accept', 'wait'].includes(body.tieBreak) ? body.tieBreak : 'reject';
   settings.passScore = Math.max(0, Math.min(1000, Number(body.passScore) || 0));
+  const topScore = settings.reviewMethod === 'stars' ? 5 : settings.reviewMethod === 'number' && settings.scoreMax !== null ? settings.scoreMax : null;
+  if (topScore !== null && settings.passScore > topScore) errors.passScore = 'The pass mark cannot be above the highest score.';
   if (body.certificateMin !== undefined) settings.certificateMin = intField(body.certificateMin, { min: 0, max: 10000 }, errors, 'certificateMin') ?? 1;
   settings.secretBallot = body.secretBallot === 'on' || body.secretBallot === '1';
   settings.trackHashtags = JSON.stringify([...new Set(hashtags)]);
   settings.trackCategories = JSON.stringify([...new Set(categories)]);
   for (const [key] of FEATURE_FIELDS) settings[key] = bool(body[key]);
-  settings.wordCountEnabled = ['words', 'both'].includes(settings.rankBy);
+  if (settings.rankBy === 'points' && settings.reviewMethod === 'yesno') settings.rankBy = 'articles';
+  if (!reviewers.includes('jury')) { settings.reviewAssignment = 'open'; settings.assignPerJuror = 0; }
+  const maxRev = Number.parseInt(String(body.rule_maxReviews ?? ''), 10);
+  if (Number.isInteger(maxRev) && maxRev > 0 && maxRev < settings.requiredReviews) errors.rule_maxReviews = 'Must not be below the reviews each entry needs.';
 
   const typeInput = Object.fromEntries(typeDef.fields.map((f) => [f.key, body[`type_${f.key}`]]));
   const typeResult = parseTypeConfig(type, typeInput);
@@ -367,6 +372,7 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
     if (made.createdFrom && made.createdUntil && made.createdFrom > made.createdUntil) errors.type_createdUntil = 'Must not be before the start.';
   }
   settings.typeConfig = JSON.stringify(typeResult.values);
+  settings.wordCountEnabled = ['words', 'both'].includes(settings.rankBy) || Number(typeResult.values.minWordCount) > 0 || Number(typeResult.values.minAddedWords) > 0;
 
   return {
     type,
@@ -376,6 +382,7 @@ export function parse(rawBody: Loose, { type, wikiAllowed, catalog = PERMISSIVE 
     contest: { title, slug, description, organizingCommunity, category, previousEditionUrl, mainCategory, primaryWiki, language, timezone, visibility, contactInfo, logoUrl, bannerUrl, ...dates },
     settings,
     form: { ...body, slug: typedSlug && !autoSlug ? typedSlug : slug, type },
+    unsent: KEEP_IF_UNSENT.filter((k) => !(k in body)),
   };
 }
 
@@ -431,7 +438,7 @@ export function toForm(contest: Loose, settings: Loose | null): Loose {
     scoreMax: s.scoreMax == null ? '' : String(s.scoreMax),
     reviewers: arr(s.reviewers, '["jury"]'),
     selfReview: Boolean(s.selfReview),
-    bulkReviewEnabled: s.bulkReviewEnabled !== false,
+    juryReviewEnabled: s.juryReviewEnabled !== false,
     juryStatsEnabled: s.juryStatsEnabled !== false,
     ...(() => {
       const m = String(s.wordCountMethod || 'auto');

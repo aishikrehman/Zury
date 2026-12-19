@@ -5,7 +5,7 @@ import { shell } from '@/lib/shell';
 import { submitter } from '@/pages/admin/kit';
 import SpotArt from '@/components/SpotArt.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
-import { t, tn, fmt, fd, digits, userPath } from './srcKit';
+import { t, fmt, digits, userPath } from './srcKit';
 import Trackers from './parts/Trackers.vue';
 import LevelAnalysis from './parts/LevelAnalysis.vue';
 import LevelStats from './parts/LevelStats.vue';

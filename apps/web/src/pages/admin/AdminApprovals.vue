@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, watch, watchEffect } from 'vue';
-import { can } from '@/lib/shell';
+import { computed, watchEffect } from 'vue';
 import { setTitle } from '@/lib/title';
 import OverviewPanel from './OverviewPanel.vue';
 import ErrorPage from './ErrorPage.vue';
 import { useAdmin } from './useAdmin';
 import { t, tn, fmt, fd, submitter, adminPending } from './kit';
 
-const { data: d, error, load, route, router, go, onClick } = useAdmin((route) => `/api/admin?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
+const { data: d, error, load, onClick } = useAdmin((route) => `/api/admin?${new URLSearchParams(route.query as Record<string, string>).toString()}`);
 setTitle(`${t('Administration')} — Zury`);
 
 const ap = computed<any>(() => (d.value && d.value.approvals) || { total: 0, events: [], series: [], editions: [], who: {} });

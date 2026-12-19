@@ -400,7 +400,6 @@ export async function frontModel(c: EventContext, o: FrontOptions): Promise<Loos
     topics: extras.topics.length || extras.topicsPage ? { list: extras.topics.slice(0, 40), page: extras.topicsPage ? (/^https?:/.test(extras.topicsPage) ? extras.topicsPage : entryUrl({ wiki: contest.primaryWiki, title: extras.topicsPage })) : null } : null,
     eligibility: user && !eligibility.alreadyJoined && !(c.scope.eventRoles || []).length ? eligibility : null,
     join: { loggedIn: !!user, registrationRequired: !!settings.registrationRequired, isParticipant: joined },
-    faq: extras.faq,
     team: {
       groups: groups.filter((e) => e.role === 'organizer').map((e) => ({ name: e.name, href: orgHref(e.name) })),
       organizers: organizersList.slice(0, 30).map((u: Loose) => ({ ...u, rights: siteOf.get(u.id) || [] })),

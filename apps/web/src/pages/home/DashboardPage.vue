@@ -44,12 +44,6 @@ const ISSUE: Record<string, string> ={ norefs: 'No references', nocat: 'No categ
 const issueText = (i: string) => (i.startsWith('lint:') ? t('{n} markup errors', { n: fmt(Number(i.slice(5))) }) : t(ISSUE[i] || i));
 
 const wiki = (w: string | null | undefined) => (w && D.value?.wikiNames?.[w]) || w || '';
-const numbers = computed(() => (D.value ? [
-  ['calendar-event', D.value.myEventsCount, t('My events'), '/dashboard'],
-  ['briefcase', D.value.organizing, t('Organizing'), '/dashboard'],
-  ['grid-scan', D.value.juryCount, t('Reviewing'), '/review'],
-  ['files', D.value.submissionCount, t('Submissions'), '#mine'],
-] as [string, number, string, string][] : []));
 
 const qs = (extra: Record<string, string | null>) => {
   const f = D.value!.filters;
@@ -144,8 +138,6 @@ const goalLines = computed(() => {
 const lv = (n: number) => (n === 0 ? 0 : n < 2 ? 1 : n < 5 ? 2 : n < 10 ? 3 : 4);
 const certKind: Record<string, [string, string, string]> = { p: ['', 'award', 'Participant'], j: ['?as=reviewer', 'gavel', 'Reviewer'], o: ['?as=organizer', 'flag', 'Organizer'], s: ['', 'school', 'Sessions'] };
 const certHref = (c: any) => (c.kind === 's' ? `${c.contest.path}/sessions/certificate` : `${c.contest.path}/certificate${(certKind[c.kind] || certKind.p)[0]}`);
-const daysLeft = (end: unknown) => (end ? Math.ceil((new Date(end as string).getTime() - Date.now()) / 86400000) : null);
-const hintLabels = computed(() => JSON.stringify({ norefs: t('No sources'), nocat: t('No categories'), fewlinks: t('Few links to other articles'), lint: t('{n} markup errors'), edit: t('Edit') }));
 const artRings = computed(() => { const d = D.value as any; if (!d) return undefined; const cells = (d.streak && d.streak.cells) || []; return [d.myNumbers && d.myNumbers.rate != null ? d.myNumbers.rate / 100 : 0, cells.length ? cells.filter((x: any) => x.n > 0).length / cells.length : 0, d.streak && d.streak.best ? Math.min(1, d.streak.current / d.streak.best) : 0]; });
 const artBars = computed(() => { const cells = ((D.value as any)?.streak?.cells || []) as { n: number }[]; const out: number[] = []; for (let i = 0; i < cells.length; i += 7) out.push(cells.slice(i, i + 7).reduce((s, x) => s + x.n, 0)); return out.length ? out : undefined; });
 </script>

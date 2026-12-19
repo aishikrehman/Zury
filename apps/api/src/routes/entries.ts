@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { submission, stats, review as svc, participation, membership, eventTypes, award, eventContext, urls } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { byId, type EventContext } from '../event';
-import { judgedWikis, notFound } from './review';
+import { judgedWikis, notFound, bulkOk } from './review';
 import { languageFor } from './shell';
 import { wikiLocalFor } from '../eventLook';
 
@@ -146,6 +146,7 @@ export async function entriesData(c: EventContext, { user, query, cookie, back, 
       statuses: submission.STATUSES,
       showWiki,
       reviewWikis,
+      bulkOk: bulkOk(c),
       marks: svc.markScheme(c.eventSettings),
       juryOn: !!settings.juryReviewEnabled,
       withdrawable: submission.WITHDRAWABLE,

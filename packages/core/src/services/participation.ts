@@ -174,8 +174,8 @@ export function parse(body: Loose, errors: Record<string, string>) {
   const rules = {
     maxReviews: Number.isInteger(maxRev) && maxRev > 0 ? maxRev : null,
     onBehalf: ruleIn('onBehalf', ['off', 'staff', 'anyone']),
-    mass: ruleIn('mass', ['off', 'anyone', 'reviewers']),
-    bulk: ruleIn('bulk', ['off', 'reviewers']),
+    mass: ruleIn('mass', ['off', 'staff', 'anyone']),
+    bulk: ruleIn('bulk', ['off', 'organizers', 'reviewers']),
     quickOnEntries: ruleIn('quickOnEntries', ['off', 'on']),
     submitVia: ruleIn('submitVia', ['zury', 'fountain', 'feather', 'organizers']),
     stats: ruleIn('stats', ['off', 'anyone', 'reviewers', 'organizers']),
@@ -216,7 +216,7 @@ export function parse(body: Loose, errors: Record<string, string>) {
   if (source !== 'none' && !value) errors.eligible_value = 'Enter where the articles come from.';
   const participation = {
     checklist: parseChecklist(body.participation_checklist),
-    mode, ask, page, users, event: mode === 'campaign' ? event : '', outsiders: body.participation_outsiders === 'on',
+    mode, ask: mode === 'register' || mode === 'onwiki' || mode === 'campaign' || (mode === 'list' && body.participation_outsiders === 'on') ? ask : [], page, users, event: mode === 'campaign' ? event : '', outsiders: body.participation_outsiders === 'on',
     regWindow: body.participation_regWindow === 'event' ? 'event' : 'any',
     createdAfter: day(body.participation_createdAfter), createdBefore: day(body.participation_createdBefore),
     group: /^[a-z-]{2,40}$/.test(String(body.participation_group || '')) ? body.participation_group : '',

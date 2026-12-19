@@ -14,6 +14,11 @@ import * as proofreadLib from '../lib/event-part/proofread';
 
 const REVIEW_PERMISSION = 'reviewAssignedEntry';
 const OPEN = ['pending', 'validated', 'under_review'];
+export function bulkOk(c: Loose): boolean {
+  const rule = participation.read(c.settings).rules.bulk;
+  return rule === 'reviewers' || (rule === 'organizers' && c.permissions.has('manageEvent'));
+}
+
 export const notFound = (what = 'Submission Not Found') => new HttpError(404, what);
 
 export type Req = FastifyRequest<{ Params: { id: string; sid?: string }; Querystring: Loose; Body: Loose }>;
@@ -631,6 +636,7 @@ export default async function reviewRoutes(app: FastifyInstance) {
     const body = { ...(req.body || {}) };
     const t = helpersFor(req).t;
     if (req.query.one) body.ids = [req.query.one];
+    if (!req.query.one && (Array.isArray(body.ids) ? body.ids : [body.ids]).filter(Boolean).length > 1 && !bulkOk(c)) throw new HttpError(403, 'Reviewing many entries at once is off for this event.');
     if ((c.effectiveContest || c.contest).status === 'completed') {
       const asked = (Array.isArray(body.ids) ? body.ids : [body.ids]).map(Number).filter(Boolean);
       body.ids = (await prisma.submission.findMany({ where: { contestId: c.contest.id, id: { in: asked }, status: { in: OPEN } }, select: { id: true } })).map((s) => String(s.id));

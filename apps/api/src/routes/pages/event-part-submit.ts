@@ -17,6 +17,12 @@ function canSubmitOthers(req: PReq, c: EventContext): boolean {
   return rule === 'anyone' ? true : rule === 'staff' ? staff : c.permissions.has('deleteAnything');
 }
 
+function batchMax(req: PReq, c: EventContext): number {
+  const rule = participation.read(c.settings).rules.mass;
+  const staff = !!req.user && (c.permissions.has('submitOthersEntry') || c.permissions.has('manageEvent') || (c.scope.eventRoles || []).includes('jury'));
+  return rule === 'anyone' || ((rule === 'staff' || rule === 'reviewers') && staff) ? subSvc.MAX_BATCH : 1;
+}
+
 const NOTICE_CAP = 30;
 const noticesSent = new Map<number, number[]>();
 function noticeAllowed(senderId: number): boolean {
@@ -109,7 +115,7 @@ function formData(req: PReq, c: EventContext) {
   const typeConfig = eventTypes.readTypeConfig(c.contest.type, c.settings.typeConfig);
   const wikiList: string[] = c.eventWikis.length ? c.eventWikis.map((w) => w.wiki) : [c.effectiveContest.primaryWiki];
   return {
-    maxBatch: subSvc.MAX_BATCH,
+    maxBatch: batchMax(req, c),
     canOthers: canSubmitOthers(req, c),
     window: eventWindow(c),
     typeConfig,
@@ -172,6 +178,7 @@ export default async function eventPartSubmit(app: FastifyInstance) {
         selfBlocked = e.message;
         who = { participant: user, ensureParticipant: null };
       }
+      if (subSvc.splitLines(text).length > batchMax(req, c)) throw new SubmissionError('Submit one entry at a time.');
       const items = await subSvc.prepare({
         contest: c.contest,
         settings: c.eventSettings,

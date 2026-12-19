@@ -1,6 +1,4 @@
 import type { Loose } from '../types';
-import { prisma } from '@zury/db';
-import * as audit from './audit';
 
 export const AUTO_STATUSES = ['published', 'upcoming', 'active', 'submission_closed', 'under_review', 'completed'];
 export const STICKY_STATUSES = ['draft', 'paused', 'cancelled', 'archived'];
@@ -67,5 +65,4 @@ export function applyAction(contest: Loose, settings: Loose | null | undefined, 
       throw new LifecycleError('Unknown action.');
   }
 }
-
 

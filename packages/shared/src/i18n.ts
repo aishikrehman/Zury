@@ -80,14 +80,6 @@ export function translator(code: string, dict: Dictionary) {
   };
 }
 
-export function fromAcceptLanguage(header: unknown): string | null {
-  for (const part of String(header || '').split(',')) {
-    const code = part.trim().split(';')[0].toLowerCase().split('-')[0];
-    if (LANGUAGES[code]) return code;
-  }
-  return null;
-}
-
 export function helpers(code: string, dict: Dictionary, own: string | null = null) {
   const lang = LANGUAGES[code] || LANGUAGES[DEFAULT_LANGUAGE];
   const t = translator(lang.code, dict);

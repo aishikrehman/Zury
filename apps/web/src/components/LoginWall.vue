@@ -1,5 +1,3 @@
-<!-- Shown instead of a page that needs a login; only the button goes on to Wikimedia's login
-     (meta.wikimedia.org), which brings the visitor back to the page they asked for. -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { text } from '@/lib/shell';

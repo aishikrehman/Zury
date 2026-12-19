@@ -38,7 +38,7 @@ const statusColor: Record<string, string> = { open: 'yellow', upheld: 'green', d
 const statusLabel = (s: string) => ({ open: t('Open'), upheld: t('Upheld'), dismissed: t('Dismissed') } as Record<string, string>)[s] || s;
 const photoEv = computed(() => ['photo', 'photowalk'].includes(contest.value.type));
 const FLAGS = computed<Record<string, string[]>>(() => {
-  const all: Record<string, string[]> = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] , burst: ['Many short entries at once', 'bolt', 'orange'] };
+  const all: Record<string, string[]> = { deleted: ['Deleted', 'trash', 'red'], redirect: ['Now a redirect', 'arrow-forward-up', 'orange'], moved: ['Moved', 'arrows-right-left', 'blue'], shrunk: ['Much shorter since the decision', 'trending-down', 'yellow'], grew: ['Much improved since it was rejected', 'trending-up', 'green'], split: ['Reviewers disagree', 'arrows-split', 'purple'] , synced: ['Removed by sync', 'refresh-off', 'secondary'] };
   if (photoEv.value) { delete all.shrunk; delete all.grew; }
   return all;
 });
@@ -48,6 +48,8 @@ const q = ref(typeof route.query.q === 'string' ? route.query.q : '');
 const kind = ref(typeof route.query.kind === 'string' ? route.query.kind : '');
 const appeals = computed<Any[]>(() => (d.value ? d.value.appeals : []));
 const flagged = computed<Any[]>(() => (d.value ? d.value.flagged : []));
+const syncSum = computed<Any[]>(() => (d.value && d.value.syncSum) || []);
+const toolName = (k: string) => (k === 'feather' ? 'Feather' : 'Fountain');
 const staff = computed(() => !!(d.value && d.value.staff));
 const show = computed<string>(() => (d.value ? d.value.show : 'all'));
 const view = computed<string>(() => (d.value ? d.value.view : ''));
@@ -58,14 +60,9 @@ const onMine = (a: Any) => !!me.value && (a.submission.reviews || []).some((rv: 
 const mineCount = computed(() => appeals.value.filter((a) => a.status === 'open' && onMine(a)).length);
 const countOf = (k: string) => flagged.value.filter((r) => r.flags.includes(k)).length;
 const shown = computed(() => (show.value === 'all' ? flagged.value : ['appeals', 'mine'].includes(show.value) ? [] : flagged.value.filter((r) => r.flags.includes(show.value))));
-const flagOpen = computed(() => show.value !== 'all' && !['appeals', 'mine'].includes(show.value));
 const listA = computed(() => (show.value === 'mine' ? appeals.value.filter(onMine) : appeals.value));
 const openA = computed(() => listA.value.filter((a) => a.status === 'open'));
 const doneA = computed(() => listA.value.filter((a) => a.status !== 'open'));
-const vt = computed(() => [
-  ['', 'shield-search', t('Patrol')], ['decided', 'checks', t('My decisions')], ['log', 'list-details', t('Activity')],
-  ...(photoEv.value ? [] : [['sections', 'section', t('Missing sections')]]),
-]);
 const decidedGroups = computed(() => (extra.value && view.value === 'decided' ? [['accept', 'check', 'green', t('Accepted')], ['reject', 'x', 'red', t('Not accepted')], ['other', 'circle-dashed', 'secondary', t('Other')]].filter(([k]) => extra.value[k].length || k !== 'other').map(([k, icon, color, label]) => ({ k, icon, color, label, list: extra.value[k] as Any[] })) : []));
 const LOGI: Record<string, string> = { submission: 'file-text', review: 'checks', appeal: 'scale', assignment: 'arrows-split', conflict: 'user-x' };
 const wikiBase = (r: Any) => entryUrl(r).replace(/\/wiki\/.*$/, '');
@@ -91,7 +88,6 @@ async function load(quiet = false) {
 let typeTimer = 0;
 const typed = () => { clearTimeout(typeTimer); typeTimer = window.setTimeout(() => load(true), 400); };
 function resetFilters() { q.value = ''; kind.value = ''; void load(true); }
-const viewHref = (k: string) => `${base.value}/patrol${k ? '?view=' + k : ''}`;
 
 const msg = (m: Any) => (typeof m === 'string' ? t(m) : m ? t(m.text, m.params || {}) : '');
 async function act(path: string, body: Record<string, unknown> = {}, confirm = '') {
@@ -107,7 +103,7 @@ async function act(path: string, body: Record<string, unknown> = {}, confirm = '
 const responses = ref<Record<number, string>>({});
 const settle = (a: Any, action: string) => act(`/appeals/${a.id}/${action}`, { response: responses.value[a.id] || '' });
 const rowAct = (r: Any, a: string, confirm = '', flag = '') => act(`/patrol/${r.id}/${a}`, { show: show.value, ...(flag ? { flag } : {}) }, confirm);
-const seenFlag = (r: Any) => (r.flags.length === 1 && ['shrunk', 'grew', 'split', 'burst'].includes(r.flags[0]) ? r.flags[0] : 'state');
+const seenFlag = (r: Any) => (r.flags.length === 1 && ['shrunk', 'grew', 'split', 'synced'].includes(r.flags[0]) ? r.flags[0] : 'state');
 const picked = ref(new Set<number>());
 const busy = ref(false);
 const allPicked = computed(() => shown.value.length > 0 && shown.value.every((r) => picked.value.has(r.id)));
@@ -221,6 +217,7 @@ onMounted(async () => {
         <RouterLink :class="show === 'all' || !FLAGS[show] ? 'is-on' : ''" :to="`${base}/patrol`"><i class="ti ti-list"></i>{{ t('All') }}<b>{{ formatNumber(flagged.length) }}</b></RouterLink>
         <template v-for="(fl, k) in FLAGS" :key="k"><RouterLink v-if="countOf(String(k))" :class="show === k ? 'is-on' : ''" :to="`${base}/patrol?show=${k}`"><i :class="`ti ti-${fl[1]} text-${fl[2]}`"></i>{{ t(fl[0]) }}<b>{{ formatNumber(countOf(String(k))) }}</b></RouterLink></template>
       </nav>
+      <p v-for="x in syncSum" :key="x.kind + x.wiki" class="small text-secondary mb-0 mt-2"><i class="ti ti-refresh me-1"></i>{{ wikiLocal(x.wiki) }} · {{ t('{tool}: {there} there, {here} here', { tool: toolName(x.kind), there: formatNumber(x.tool), here: formatNumber(x.here) }) }}<template v-if="x.twice"> · {{ t('{n} pages entered twice, counted once', { n: formatNumber(x.twice) }) }}</template><template v-if="x.gone"> · {{ t('{n} no longer on {tool}', { n: formatNumber(x.gone), tool: toolName(x.kind) }) }}</template></p>
     </div>
     <div v-if="!over && shown.length" class="z-patrol-bulk">
       <label class="form-check m-0"><input class="form-check-input" type="checkbox" :checked="allPicked" :indeterminate.prop="picked.size > 0 && !allPicked" @change="pickAll"><span class="form-check-label">{{ picked.size ? t('{n} chosen', { n: formatNumber(picked.size) }) : t('Choose all') }}</span></label>
@@ -244,6 +241,7 @@ onMounted(async () => {
                       <span v-for="k in r.flags" :key="k" :class="`badge bg-${(FLAGS[k] || [])[2]}-lt`"><i :class="`ti ti-${(FLAGS[k] || [])[1]} me-1`"></i>{{ t((FLAGS[k] || [k])[0]) }}<template v-if="k === 'moved' && r.watch.movedFrom">: {{ r.watch.movedFrom }} → {{ r.title }}</template><template v-if="k === 'shrunk' && r.watch.shrunk">: {{ formatNumber(r.watch.shrunk.from) }} → {{ formatNumber(r.watch.shrunk.to) }}</template><template v-if="k === 'grew' && r.watch.grew">: {{ formatNumber(r.watch.grew.from) }} → {{ formatNumber(r.watch.grew.to) }}</template></span>
                     <span v-if="r.votes && r.votes.length" class="z-votes" :title="t('Who decided what')"><span v-for="(v, i) in r.votes" :key="i" :class="v.decision === 'accept' ? 'is-yes' : 'is-no'"><i :class="`ti ti-${v.decision === 'accept' ? 'check' : 'x'}`"></i>{{ v.juror ? v.juror.username : '?' }}<template v-if="r.gap"> <b>{{ formatNumber(v.points) }}</b></template></span></span>
                   </div>
+                  <div v-if="r.flags.includes('synced')" class="small text-secondary mt-1"><i class="ti ti-info-circle me-1"></i>{{ r.why === 'gone' ? t('Removed on the tool, so removed here too.') : t('The same article was entered twice; one entry stays.') }}<RouterLink v-if="r.keptId" class="ms-1" :to="`${base}/review?entry=${r.keptId}`">{{ t('Entry that stays') }}</RouterLink></div>
                   <div v-if="r.flags.includes('split')" class="small text-purple mt-1"><i class="ti ti-bulb me-1"></i>{{ r.gap ? t('Points far apart: worth a look.') : r.status === 'under_review' ? t('A third look would settle it.') : t('Decided, but the reviewers did not agree: worth a second look.') }}</div>
                 </div>
                 <div class="btn-list flex-nowrap">
@@ -251,10 +249,15 @@ onMounted(async () => {
                   <a v-if="r.flags.includes('shrunk') && r.revId" class="btn btn-sm btn-icon" :href="`${wikiBase(r)}/w/index.php?diff=cur&oldid=${r.revId}`" target="_blank" rel="noopener" :title="t('Changes since the reviewed revision')" :aria-label="t('Changes since the reviewed revision')"><i class="ti ti-file-diff"></i></a>
                   <a v-if="r.flags.includes('deleted')" class="btn btn-sm btn-icon" :href="`${wikiBase(r)}/w/index.php?title=Special:Log&type=delete&page=${encodeURIComponent(r.title)}`" target="_blank" rel="noopener" :title="t('Deletion log')" :aria-label="t('Deletion log')"><i class="ti ti-list-search"></i></a>
                   <template v-if="!over">
-                  <form v-if="!r.flags.includes('deleted')" method="post" @submit.prevent="rowAct(r, 'refresh')"><button class="btn btn-sm" type="submit" :title="t('Update')"><i class="ti ti-refresh me-1"></i>{{ t('Update') }}</button></form>
-                  <form v-if="(can('manageEvent') || can('manageAppeals')) && ['approved', 'rejected', 'disqualified'].includes(r.status)" method="post" @submit.prevent="rowAct(r, 'reopen', t('Clear its reviews and send it back to the reviewers?'))"><button class="btn btn-sm" type="submit" :title="t('Review again')"><i class="ti ti-arrow-back-up me-1"></i>{{ t('Review again') }}</button></form>
-                  <form v-if="can('manageEvent')" method="post" @submit.prevent="rowAct(r, 'withdraw', t('Remove this entry from the event?'))"><button class="btn btn-sm btn-ghost-danger" type="submit" :title="t('Remove')"><i class="ti ti-circle-minus me-1"></i>{{ t('Remove') }}</button></form>
-                  <form v-if="!(r.flags.length === 1 && r.flags[0] === 'split' && r.status === 'under_review')" method="post" @submit.prevent="rowAct(r, 'seen', '', seenFlag(r))"><button class="btn btn-sm btn-ghost-secondary" type="submit" :title="t('Looked at')"><i class="ti ti-eye-check me-1"></i>{{ t('Looked at') }}</button></form>
+                  <button v-if="!(r.flags.length === 1 && r.flags[0] === 'split' && r.status === 'under_review')" class="btn btn-sm" type="button" :title="t('Looked at')" @click="rowAct(r, 'seen', '', seenFlag(r))"><i class="ti ti-eye-check me-1"></i>{{ t('Looked at') }}</button>
+                  <div v-if="r.status !== 'withdrawn'" class="dropdown">
+                    <button class="btn btn-sm btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots-vertical"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end">
+                      <button v-if="!r.flags.includes('deleted')" class="dropdown-item" type="button" @click="rowAct(r, 'refresh')"><i class="ti ti-refresh me-2"></i>{{ t('Update') }}</button>
+                      <button v-if="(can('manageEvent') || can('manageAppeals')) && ['approved', 'rejected', 'disqualified'].includes(r.status)" class="dropdown-item" type="button" @click="rowAct(r, 'reopen', t('Clear its reviews and send it back to the reviewers?'))"><i class="ti ti-arrow-back-up me-2"></i>{{ t('Review again') }}</button>
+                      <button v-if="can('manageEvent')" class="dropdown-item text-danger" type="button" @click="rowAct(r, 'withdraw', t('Remove this entry from the event?'))"><i class="ti ti-circle-minus me-2"></i>{{ t('Remove') }}</button>
+                    </div>
+                  </div>
                   </template>
                 </div>
               </div>

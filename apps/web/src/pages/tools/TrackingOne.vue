@@ -14,7 +14,6 @@ const route = useRoute();
 const router = useRouter();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
-const fmt = (n: unknown) => text.value.formatNumber(n);
 const fd = (d: unknown) => text.value.formatDate(d);
 const STATUSES: Record<string, { label: string; badge: string }> = { upcoming: { label: 'Upcoming', badge: 'info' }, active: { label: 'Active', badge: 'success' }, completed: { label: 'Completed', badge: 'dark' } };
 

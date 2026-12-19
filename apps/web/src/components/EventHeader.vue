@@ -9,7 +9,6 @@ import SignArt from '@/components/SignArt.vue';
 import { defineAsyncComponent } from 'vue';
 import EventControls from '@/components/EventControls.vue';
 const ShareItems = defineAsyncComponent(() => import('@/components/ShareItems.vue'));
-const EvHistory = defineAsyncComponent(() => import('@/components/event/EvHistory.vue'));
 
 const props = defineProps<{ event: Record<string, any>; active: string }>(); // eslint-disable-line @typescript-eslint/no-explicit-any
 const { head, activeKey } = useEventHead(() => props.event, () => props.active);
@@ -18,7 +17,6 @@ const artDone = computed(() => { const d = head.value && head.value.dates; if (!
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const missing = (h: HeadModel): number => (h.checks || []).filter((c) => !c.ok).length;
 const sharing = ref(false);
-const logging = ref(false);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const fd = (d: unknown, tz?: string | null) => text.value.formatDate(d, tz as string);
 const fdt = (d: unknown, tz?: string | null) => text.value.formatDateTime(d, tz as string);
@@ -116,19 +114,10 @@ onBeforeUnmount(() => { clearInterval(tick); });
               <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
               <div class="dropdown-menu dropdown-menu-end">
                 <button class="dropdown-item" type="button" @click="sharing = true"><i class="ti ti-share me-2"></i>{{ t('Share') }}</button>
-                <button v-if="head.log" class="dropdown-item" type="button" @click="logging = true"><i class="ti ti-history me-2"></i>{{ t('Log') }}</button>
                 <div v-if="head.more.length" class="dropdown-divider"></div>
                 <template v-for="(m, i) in head.more" :key="i">
                   <div v-if="!m" class="dropdown-divider"></div>
-                  <div v-else-if="m.assign" class="z-dd-assign">
-                    <a class="dropdown-item" :href="m.href"><i :class="`ti ti-${m.icon} me-2`"></i>{{ t(m.label) }}</a>
-                    <form method="post" :action="m.assign.action" class="z-seg z-assign-mode is-sm" role="group" :aria-label="t('Who reviews which entry')">
-                      <input type="hidden" name="_csrf" :value="shell.csrfToken"><input type="hidden" name="back" :value="m.assign.back">
-                      <button type="submit" name="mode" value="open" :class="m.assign.mode === 'open' ? 'is-on' : ''" :title="t('Any reviewer of the wiki')" :data-confirm="m.assign.mode !== 'open' ? t('Turn assignment off? Entries not yet reviewed go back to every reviewer.') : undefined">{{ t('Off') }}</button>
-                      <button type="submit" name="mode" value="equal" :class="['equal', 'fixed'].includes(m.assign.mode) ? 'is-on' : ''" :title="t('Shared out equally, automatically')">{{ t('Automatic') }}</button>
-                      <button type="submit" name="mode" value="assigned" :class="m.assign.mode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')">{{ t('Manual') }}</button>
-                    </form>
-                  </div>
+                  <a v-else-if="m.assign" class="dropdown-item" :href="m.href"><i :class="`ti ti-${m.icon} me-2`"></i>{{ t(m.label) }}<small class="text-secondary ms-auto ps-2">{{ t(m.assign.mode === 'open' ? 'Off' : m.assign.mode === 'assigned' ? 'Manual' : 'Automatic') }}</small></a>
                   <a v-else class="dropdown-item" :href="m.href"><i :class="`ti ti-${m.icon} me-2`"></i>{{ t(m.label) }}</a>
                 </template>
               </div>
@@ -139,7 +128,6 @@ onBeforeUnmount(() => { clearInterval(tick); });
       </div>
     </header>
     <ShareItems v-if="sharing" :open="sharing" :title="head.title" :path="event.base || '/'" :event-id="event.contest.id" :scope="event.wikiScope && event.wikiScope.code" @close="sharing = false" />
-    <EvHistory v-if="logging" :event-id="event.contest.id" :scope="event.wikiScope ? event.wikiScope.code : ''" @close="logging = false" />
     <EventControls v-if="head.controls" :controls="head.controls" :checks="head.checks" />
   </template>
 </template>

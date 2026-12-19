@@ -84,19 +84,15 @@ onMounted(() => { setTitle(`Assignments — ${props.event.contest.title}`); void
   <div v-if="!d.assignedMode && d.openAssignments" class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
     <i class="ti ti-alert-triangle"></i>
     <span class="me-auto">{{ t('{n} entries are handed out, but any reviewer can still review them.', { n: d.openAssignments }) }}</span>
-    <form v-if="!d.wikiScope" method="post" :action="`${base}/assignments/mode`"><input type="hidden" name="_csrf" :value="shell.csrfToken"><button class="btn btn-sm btn-primary" type="submit" name="mode" value="assigned"><i class="ti ti-lock me-1"></i>{{ t('Turn assignment on') }}</button></form>
+    <a v-if="!d.wikiScope" class="btn btn-sm btn-primary" :href="`${base}/config#judging`"><i class="ti ti-settings me-1"></i>{{ t('Change in configuration') }}</a>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <div>
       <div class="h3 m-0">{{ t('Assignments') }}</div>
       <div class="text-secondary small">{{ tn('{n} review needed per entry', '{n} reviews needed per entry', d.overview.required) }}</div>
     </div>
-    <form v-if="!d.wikiScope" method="post" :action="`${base}/assignments/mode`" class="z-seg z-assign-mode" role="group" :aria-label="t('Who reviews which entry')">
-      <input type="hidden" name="_csrf" :value="shell.csrfToken">
-      <button type="submit" name="mode" value="open" :class="d.assignMode === 'open' ? 'is-on' : ''" :title="t('Any reviewer of the wiki')" :data-confirm="d.assignMode !== 'open' && d.openAssignments ? t('Turn assignment off? {n} assignments not yet reviewed will be cancelled.', { n: d.openAssignments }) : undefined"><i class="ti ti-users"></i>{{ t('Off') }}</button>
-      <button type="submit" name="mode" value="equal" :class="['equal', 'fixed'].includes(d.assignMode) ? 'is-on' : ''" :title="t('Shared out equally, automatically')"><i class="ti ti-arrows-split"></i>{{ t('Automatic') }}</button>
-      <button type="submit" name="mode" value="assigned" :class="d.assignMode === 'assigned' ? 'is-on' : ''" :title="t('Only assigned reviewers')"><i class="ti ti-hand-finger"></i>{{ t('Manual') }}</button>
-    </form>
+    <span class="badge bg-secondary-lt" :title="t('Who reviews which entry')"><i :class="`ti ti-${d.assignMode === 'open' ? 'users' : d.assignMode === 'assigned' ? 'hand-finger' : 'arrows-split'} me-1`"></i>{{ t(d.assignMode === 'open' ? 'Off: any reviewer' : d.assignMode === 'assigned' ? 'Manual: handed out by organizers' : 'Automatic: shared out equally') }}</span>
+    <a v-if="!d.wikiScope" class="btn btn-sm btn-ghost-secondary" :href="`${base}/config#judging`"><i class="ti ti-settings me-1"></i>{{ t('Change') }}</a>
     <div class="dropdown ms-auto">
       <button class="btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" :disabled="d.overview.jurors.length <= 1" :title="t('Rebalance')"><i class="ti ti-scale me-1"></i>{{ t('Rebalance') }}<i class="ti ti-chevron-down ms-1"></i></button>
       <div class="dropdown-menu dropdown-menu-end">

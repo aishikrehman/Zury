@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
 import { shell } from '@/lib/shell';
 import { t, tn, fd } from '../srcKit';
 import { inheritValueText } from '@/components/event/inheritValue';
@@ -12,7 +12,7 @@ const GROUPS: [string, string, string[]][] = [
   ['users', 'Taking part', ['registrationRequired', 'participationMode', 'minAccountAgeDays', 'minEditCount', 'participantLimit', 'allowJuryParticipation', 'allowOrganizerParticipation', 'anonymousParticipants']],
   ['file-text', 'Entries', ['participationRules', 'entryChecklist', 'eligibleNamespaces', 'minRefs', 'noDisambig', 'rejectRedirects', 'mustBeCreator', 'createdFrom', 'createdUntil', 'wordCountMethod']],
   ['hash', 'Tracking', ['trackHashtags', 'trackCategories', 'editSummary']],
-  ['scan', 'Review', ['requiredReviews', 'decisionRule', 'passScore', 'tieBreak', 'secretBallot', 'reviewAssignment', 'assignPerJuror', 'reviewMethod', 'scoreMin', 'scoreMax', 'marks', 'rounds', 'selfReview', 'bulkReviewEnabled', 'juryStatsEnabled']],
+  ['scan', 'Review', ['requiredReviews', 'decisionRule', 'passScore', 'tieBreak', 'secretBallot', 'reviewAssignment', 'assignPerJuror', 'reviewMethod', 'scoreMin', 'scoreMax', 'marks', 'rounds', 'selfReview']],
   ['trophy', 'Results', ['rankBy', 'certificateMin', 'prizes']],
 ];
 const ICON: Record<string, string> = { bool: 'toggle-right', enum: 'list', int: 'number', float: 'number', list: 'list-details', text: 'pencil', date: 'calendar', copy: 'copy' };

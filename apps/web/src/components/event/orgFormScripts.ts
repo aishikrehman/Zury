@@ -156,11 +156,12 @@ export function initEventForm(root: ParentNode): void {
       edition.disabled = !list.length;
       if (chosen && autoPrev !== null && prev && prev.value === autoPrev) prev.value = '';
       if (chosen) autoPrev = null;
-      if (chosen && item?.latest && prev && !prev.value) prev.value = autoPrev = `${location.origin}/${item.value}/${item.latest}`;
+      const before = list.find((e) => e.slug !== edition.value)?.slug;
+      if (chosen && before && prev && !prev.value) prev.value = autoPrev = `${location.origin}/${item.value}/${before}`;
       showAddress();
       showGroups();
     };
-    series.addEventListener('change', () => fillEditions(series.value && series.tomselect?.options[series.value], null, true));
+    series.addEventListener('change', () => { const it = series.value && series.tomselect?.options[series.value]; fillEditions(it, it?.latest || null, true); });
     edition.addEventListener('change', () => { showAddress(); showGroups(); });
     if (series.value) {
       fetch(`/api/org-lookup/series?q=${encodeURIComponent(series.value)}`, { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((rows) => {
@@ -175,9 +176,29 @@ export function initEventForm(root: ParentNode): void {
     const sel = form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
     return sel ? sel.value : (form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`) || form.querySelector<HTMLInputElement>(`input[type=hidden][name="${name}"][data-switch-val]`) || ({} as Any)).value;
   };
-  const showWhen = () => form.querySelectorAll<HTMLElement>('[data-show-when]').forEach((el) => {
-    el.hidden = !(el.dataset.showWhen || '').split(';').every((cond) => { const [name, values] = cond.split(':'); return values.split(',').includes(picked(name) as string); });
-  });
+  const showWhen = () => {
+    form.querySelectorAll<HTMLElement>('[data-show-when]').forEach((el) => {
+      el.hidden = !(el.dataset.showWhen || '').split('|').some((group) => group.split(';').every((cond) => { const [name, values] = cond.split(':'); const p = picked(name); return p === undefined || values.split(',').includes(p); }));
+    });
+    form.querySelectorAll<HTMLOptionElement>('option[data-show-when]').forEach((o) => { o.disabled = o.hidden; });
+    form.querySelectorAll<HTMLSelectElement>('select').forEach((sl) => {
+      const o = sl.selectedOptions[0];
+      if (!o || !o.hidden) return;
+      const next = [...sl.options].find((x) => !x.hidden);
+      if (next) { sl.value = next.value; sl.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    form.querySelectorAll<HTMLInputElement>('label[data-show-when][hidden] > input[type=radio]:checked').forEach((r) => {
+      const next = [...form.querySelectorAll<HTMLInputElement>(`input[type=radio][name="${r.name}"]`)].find((x) => !(x.closest('label') as HTMLElement).hidden);
+      if (next) { next.checked = true; next.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    const rq = form.querySelector<HTMLSelectElement>('select[name="requiredReviews"]');
+    const mx = form.querySelector<HTMLSelectElement>('select[name="rule_maxReviews"]');
+    if (rq && mx) {
+      const n = Number(rq.value) || 1;
+      [...mx.options].forEach((o) => { o.disabled = !!o.value && Number(o.value) < n; });
+      if (mx.value && Number(mx.value) < n) mx.value = String(n);
+    }
+  };
   form.addEventListener('change', showWhen);
   form.querySelector('#primaryWiki')?.addEventListener('change', showWhen);
   showWhen();
@@ -187,7 +208,11 @@ export function initEventForm(root: ParentNode): void {
     for (const name of JSON.parse(box.dataset.lockedSettings || '[]')) {
       form.querySelectorAll<HTMLInputElement>(`[name="${name}"]`).forEach((el) => {
         if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'hidden'].includes(el.type))) el.readOnly = true;
-        else if (el.type !== 'hidden') el.disabled = true;
+        else if (el.type !== 'hidden') {
+          const keep = el.tagName === 'SELECT' || ((el.type === 'radio' || el.type === 'checkbox') && el.checked);
+          el.disabled = true;
+          if (keep) { const copy = document.createElement('input'); copy.type = 'hidden'; copy.name = name; copy.value = el.value; el.after(copy); }
+        }
         el.title = zt('Locked by the series or edition');
         const label = el.closest('.z-set-row, .form-check, .mb-3, .col, [class*="col-"]')?.querySelector('label, .form-check-label');
         if (label && !label.querySelector('.ti-lock')) label.insertAdjacentHTML('afterbegin', '<i class="ti ti-lock me-1"></i>');
@@ -226,6 +251,66 @@ export function initEventForm(root: ParentNode): void {
 
 const ENDPOINT: Record<string, string> = { language: '/api/org-lookup/languages', user: '/api/org-lookup/users', series: '/api/org-lookup/series', community: '/api/org-lookup/communities' };
 let seq = 0;
+
+function seriesCombo(el: HTMLSelectElement): void {
+  const keep = document.createElement('input') as Any;
+  keep.type = 'hidden'; keep.name = el.name; keep.id = el.id; keep.value = el.value || '';
+  const box = document.createElement('div'); box.className = 'z-combo';
+  const input = document.createElement('input');
+  input.type = 'text'; input.className = 'form-control' + (el.classList.contains('is-invalid') ? ' is-invalid' : ''); input.autocomplete = 'off';
+  input.placeholder = el.getAttribute('placeholder') || ''; input.value = keep.value; input.setAttribute('role', 'combobox'); input.setAttribute('aria-expanded', 'false');
+  const label = document.querySelector<HTMLLabelElement>(`label[for="${el.id}"]`); if (label) { input.id = el.id + '-pick'; label.htmlFor = input.id; }
+  const list = document.createElement('div'); list.className = 'z-combo-list'; list.hidden = true; list.setAttribute('role', 'listbox');
+  box.append(input, list); el.replaceWith(box); box.after(keep);
+  const rows = new Map<string, Any>();
+  keep.tomselect = { wrapper: box, settings: {}, options: new Proxy({}, { get: (_, k) => rows.get(String(k)) }) };
+  let items: Any[] = []; let timer: number | undefined; let at = -1;
+  const fire = (x: HTMLElement) => { x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); };
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); at = -1; };
+  const pick = (it: Any, ed: string) => {
+    keep.value = it.value; input.value = it.text || it.value; close(); fire(keep);
+    const sel = document.getElementById('edition') as HTMLSelectElement | null;
+    if (sel && ed) { sel.value = ed; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  };
+  const draw = () => {
+    list.replaceChildren();
+    for (const it of items) {
+      const row = document.createElement('div'); row.className = 'z-combo-row';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'z-combo-name'; b.textContent = it.text || it.value; b.setAttribute('role', 'option');
+      b.addEventListener('mousedown', (e) => { e.preventDefault(); pick(it, ''); });
+      row.append(b);
+      const eds: Any[] = (it.editionList || []).slice(0, 8);
+      if (eds.length) {
+        const w = document.createElement('span'); w.className = 'z-combo-eds';
+        for (const e of eds) {
+          const c = document.createElement('button'); c.type = 'button'; c.className = 'z-combo-ed'; c.textContent = e.slug; if (e.title) c.title = e.title;
+          c.addEventListener('mousedown', (ev) => { ev.preventDefault(); pick(it, e.slug); });
+          w.append(c);
+        }
+        row.append(w);
+      }
+      list.append(row);
+    }
+    list.hidden = !items.length; input.setAttribute('aria-expanded', String(!list.hidden));
+  };
+  const load = () => json(`${ENDPOINT.series}?q=${encodeURIComponent(input.value.trim() === (rows.get(keep.value)?.text || '') ? '' : input.value.trim())}`).then((r: Any) => {
+    items = Array.isArray(r) ? r.slice(0, 30) : []; items.forEach((it) => rows.set(String(it.value), it)); if (document.activeElement === input) draw();
+  });
+  input.addEventListener('focus', load);
+  input.addEventListener('blur', () => setTimeout(close, 120));
+  input.addEventListener('input', () => {
+    const t = input.value.trim(); const hit = [...rows.values()].find((r) => r.text === t || r.value === t.toLowerCase());
+    keep.value = hit ? hit.value : t; fire(keep); clearTimeout(timer); timer = window.setTimeout(load, 200);
+  });
+  input.addEventListener('keydown', (e) => {
+    const names = [...list.querySelectorAll<HTMLButtonElement>('.z-combo-name')];
+    if (e.key === 'Escape') { close(); return; }
+    if (list.hidden || !names.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + names.length) % names.length; names.forEach((n, i) => n.classList.toggle('is-on', i === at)); names[at].scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); pick(items[at], ''); }
+  });
+  if (keep.value) json(`${ENDPOINT.series}?q=${encodeURIComponent(keep.value)}`).then((r: Any) => { const it = (Array.isArray(r) ? r : []).find((x: Any) => x.value === keep.value); if (it) { rows.set(it.value, it); if (document.activeElement !== input) input.value = it.text || it.value; } });
+}
 
 function typed(el: HTMLSelectElement, kind: string): void {
   const input = document.createElement('input') as Any;
@@ -405,6 +490,7 @@ export function initPickers(root: ParentNode): void {
     const kind = el.dataset.picker || '';
     if (kind === 'namespace') namespaces(el);
     else if (kind === 'wiki') wikiPicker(el);
+    else if (kind === 'series' && !el.multiple) seriesCombo(el);
     else if (ENDPOINT[kind]) typed(el, kind);
   });
 }

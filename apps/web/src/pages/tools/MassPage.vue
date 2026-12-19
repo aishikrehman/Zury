@@ -19,7 +19,6 @@ const PERIODS: [string, string][] = [['30', 'Last 30 days'], ['90', 'Last 90 day
 const d = ref<any>(null);
 const failed = ref<{ status: number; message: string } | null>(null);
 const busy = ref(false);
-const root = ref<HTMLElement | null>(null);
 
 const form = computed(() => (d.value && d.value.form) || {});
 const evOn = computed(() => ([] as string[]).concat(form.value.events || []).map(String));

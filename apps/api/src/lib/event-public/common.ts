@@ -25,7 +25,7 @@ export function extrasOf(settings: Loose | null | undefined) {
   const x = json(settings && settings.extras);
   const listN = Number((/^{"n":(\d+)/.exec((settings && settings.worklist) || '') || [])[1] || 0);
   return {
-    prizes: (x.prizes || []) as Loose[], topicsPage: (x.topicsPage || '') as string, topics: (x.topics || []) as string[], faq: (x.faq || []) as Loose[],
+    prizes: (x.prizes || []) as Loose[], topicsPage: (x.topicsPage || '') as string, topics: (x.topics || []) as string[],
     announcements: (x.announcements || []) as Loose[], chat: x.chat !== false, juryChat: x.juryChat !== false,
     worklist: typeof x.worklist === 'boolean' ? x.worklist : listN > 0,
   };

@@ -4,6 +4,7 @@ import type { Loose } from '@zury/core';
 import { leaderboard } from '../event-public/leaderboard';
 import { publishedBoard } from '../event-public/resultsCopy';
 import { rollup } from '../series/levels';
+import { reviewIfUnsynced } from './syncReview';
 
 export class ControlError extends Error {}
 
@@ -40,6 +41,7 @@ export async function setAssignment({ actorId, contest, mode }: { actorId: numbe
 
 export async function setAuto({ contest, wikiId, kind, on }: { contest: Loose; wikiId: number; kind: 'fountain' | 'feather'; on: boolean }): Promise<void> {
   await prisma.contestWiki.updateMany({ where: { id: wikiId, contestId: contest.id }, data: kind === 'feather' ? { featherAuto: on } : { fountainAuto: on } });
+  if (!on) await reviewIfUnsynced();
 }
 
 export async function unlink({ actorId, contest, wikiId, kind }: { actorId: number; contest: Loose; wikiId: number; kind: 'fountain' | 'feather' }): Promise<void> {
@@ -48,12 +50,12 @@ export async function unlink({ actorId, contest, wikiId, kind }: { actorId: numb
   if (kind === 'feather') {
     if (!w.featherCode) return;
     if (w.featherTrackOnly) await prisma.contestWiki.update({ where: { id: w.id }, data: { featherCode: '', featherTrackOnly: false, featherSyncedAt: null } });
-    else await prisma.contestWiki.update({ where: { id: w.id }, data: { featherAuto: false } });
+    else { await prisma.contestWiki.update({ where: { id: w.id }, data: { featherAuto: false } }); await reviewIfUnsynced(); }
     await audit.record({ actorId, contestId: contest.id, action: 'feather.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.featherCode } });
     return;
   }
   if (w.fountainTrackOnly) await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainCode: '', fountainTrackOnly: false, fountainSyncedAt: null } });
-  else await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainAuto: false } });
+  else { await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainAuto: false } }); await reviewIfUnsynced(); }
   await audit.record({ actorId, contestId: contest.id, action: 'fountain.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.fountainCode } });
 }
 

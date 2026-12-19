@@ -20,10 +20,6 @@ const STATUSES: Record<string, { label: string; badge: string }> = {
   active: { label: 'Active', badge: 'success' }, submission_closed: { label: 'Submission closed', badge: 'warning' }, under_review: { label: 'Under review', badge: 'warning' },
   completed: { label: 'Completed', badge: 'dark' }, archived: { label: 'Archived', badge: 'light' }, paused: { label: 'Paused', badge: 'secondary' }, cancelled: { label: 'Cancelled', badge: 'danger' },
 };
-const TYPES: Record<string, string> = {
-  photo: 'Photo contest', writing: 'Writing contest', data: 'Data/Lexeme event', audio: 'Audio edit-a-thon', editathon: 'Edit-a-thon', workshop: 'Workshop',
-  training: 'Training', photowalk: 'Photowalk', proofread: 'Proofread-a-thon', glam: 'GLAM partnership', digitization: 'Scanning and digitization',
-};
 const edShort = (ed: { title?: string | null; slug: string }, ser: { title?: string | null }) => { const t = String(ed.title || ''); const s = String(ser.title || ''); const rest = s && t.toLowerCase().startsWith(s.toLowerCase()) ? t.slice(s.length).replace(/^[\s:–—-]+/, '') : ''; return rest || ed.slug || t; };
 const DAY = 86400000;
 const D = computed(() => {

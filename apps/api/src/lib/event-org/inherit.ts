@@ -25,22 +25,20 @@ export const KEYS: Record<string, Loose> = {
   editSummary: { label: 'Edit summary', type: 'text', max: 1000, fields: ['editSummary'] },
   prizes: { label: 'Prizes', type: 'list', item: 'prize', store: 'part', column: 'extras', part: 'prizes', empty: [], fields: ['extras_prizes'] },
   requiredReviews: { label: 'Reviews per entry', type: 'int', min: 1, max: 20 },
-  decisionRule: { label: 'How reviews decide', type: 'enum', options: ['majority', 'unanimous', 'any', 'veto', 'first', 'score'] },
+  decisionRule: { label: 'How reviews decide', type: 'enum', options: ['majority', 'unanimous', 'any', 'veto', 'first', 'last', 'score'] },
   passScore: { label: 'Pass mark', type: 'float', min: 0, max: 1000 },
   certificateMin: { label: 'Accepted entries for a certificate', type: 'int', min: 0, max: 10000 },
   tieBreak: { label: 'A tie', type: 'enum', options: ['reject', 'accept', 'wait'] },
   secretBallot: { label: 'Secret ballot', type: 'bool' },
   reviewAssignment: { label: 'Who reviews which entry', type: 'enum', options: ['open', 'assigned', 'equal', 'fixed'] },
   assignPerJuror: { label: 'Entries per reviewer', type: 'int', min: 0, max: 100000 },
-  rankBy: { label: 'What the results count', type: 'enum', options: ['articles', 'words', 'points'] },
+  rankBy: { label: 'What the results count', type: 'enum', options: ['articles', 'words', 'points', 'both'] },
   reviewMethod: { label: 'How reviewers judge', type: 'enum', options: ['yesno', 'stars', 'number', 'marks'] },
   scoreMin: { label: 'Lowest score', type: 'float', min: -1000000, max: 1000000, optional: true },
   scoreMax: { label: 'Highest score', type: 'float', min: -1000000, max: 1000000, optional: true },
   marks: { label: 'Marks', type: 'copy', store: 'json', empty: [], fields: ['marks'] },
   rounds: { label: 'Rounds', type: 'copy', store: 'json', empty: [], fields: [] },
   selfReview: { label: 'Reviewers may review their own entries', type: 'bool' },
-  bulkReviewEnabled: { label: 'Review many at once', type: 'bool' },
-  juryStatsEnabled: { label: 'Reviewer statistics for everyone', type: 'bool' },
   wordCountMethod: { label: 'How words are counted', type: 'enum', options: wordCount.METHODS },
   minRefs: { label: 'Minimum references', type: 'int', min: 0, max: 10000, store: 'part', column: 'typeConfig', part: 'minRefs', empty: 0, fields: ['type_minRefs'] },
   noDisambig: { label: 'No disambiguation pages', type: 'bool', store: 'part', column: 'typeConfig', part: 'noDisambig', empty: false, fields: ['type_noDisambig'] },
@@ -122,6 +120,10 @@ function writeKey(key: string, value: unknown, patch: Target, base: Target): voi
     const whole = parse(d.column in patch.settings ? patch.settings[d.column] : base.settings?.[d.column]);
     whole[d.part] = plain(value) ? { ...(plain(whole[d.part]) ? whole[d.part] : {}), ...value } : value ?? d.empty;
     patch.settings[d.column] = JSON.stringify(whole);
+    if (key === 'participationRules' && plain(whole.rules)) {
+      if (whole.rules.appeals) patch.settings.appealsEnabled = whole.rules.appeals !== 'off';
+      if (whole.rules.stats) patch.settings.juryStatsEnabled = whole.rules.stats === 'anyone';
+    }
   } else {
     patch.settings[key] = value;
   }

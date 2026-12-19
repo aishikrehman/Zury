@@ -6,6 +6,7 @@ import * as syncLog from './syncLog';
 import { addWiki, EventWikiError } from './wikis';
 import { createEvent, IMPORTED } from './events';
 import type { Parsed } from './form';
+import { reviewIfUnsynced } from './syncReview';
 
 export type Placement = Parsed['series'];
 
@@ -321,7 +322,7 @@ export async function unlink({ actorId, contestId, wikiId }: { actorId: number; 
   const w = await prisma.contestWiki.findFirst({ where: { id: wikiId, contestId } });
   if (!w) return;
   if (w.fountainTrackOnly) await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainCode: '', fountainTrackOnly: false, fountainSyncedAt: null } });
-  else await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainAuto: false } });
+  else { await prisma.contestWiki.update({ where: { id: w.id }, data: { fountainAuto: false } }); await reviewIfUnsynced(); }
   await audit.record({ actorId, contestId, action: 'fountain.unlinked', entityType: 'ContestWiki', entityId: w.id, details: { code: w.fountainCode } });
 }
 
@@ -340,6 +341,7 @@ export async function importTracked({ actorId, contestId, wikiId }: { actorId: n
 
 export async function setAuto({ contestId, wikiId, on }: { contestId: number; wikiId: number; on: boolean }): Promise<void> {
   await prisma.contestWiki.updateMany({ where: { id: wikiId, contestId }, data: { fountainAuto: on } });
+  if (!on) await reviewIfUnsynced();
 }
 
 

@@ -23,7 +23,6 @@ const wikiLocal = (db: string) => wikiName(db, text.value.lang.locale, (s) => t(
 const wikiHost = (db: string) => dbnameToHost(db);
 
 const contest = computed(() => props.event.contest as Any);
-const base = computed(() => props.event.base as string);
 const scopeQ = computed(() => { const c = props.event.wikiScope && props.event.wikiScope.code; return c ? `scope=${encodeURIComponent(c)}` : ''; });
 const apiUrl = (path: string, q = '') => `/api/events/${contest.value.id}/submit${path}${[scopeQ.value, q].filter(Boolean).length ? '?' + [scopeQ.value, q].filter(Boolean).join('&') : ''}`;
 const perms = computed(() => new Set<string>(props.event.permissions || []));

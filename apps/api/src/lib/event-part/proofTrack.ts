@@ -72,7 +72,7 @@ async function lastRevs(wiki: string, ids: number[]): Promise<Map<number, { rev:
 const pidOf = (pageKey: string): number | null => { const m = /^[^:]+:(\d+)(:v)?$/.exec(pageKey || ''); return m ? Number(m[1]) : null; };
 
 async function recheck(ctx: Ctx, budget: { left: number }, force: boolean): Promise<number> {
-  const { contest, wiki, eff, ps, win } = ctx;
+  const { contest, wiki, eff, win } = ctx;
   const rows = await prisma.submission.findMany({
     where: { contestId: contest.id, wiki, status: { notIn: CHECKED } },
     select: { id: true, title: true, pageKey: true, participantId: true, status: true, metadata: true, participant: { select: { username: true } } },

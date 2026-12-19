@@ -35,7 +35,6 @@ export interface HeadModel {
   manage: boolean;
   clock: string | null;
   checks: { key: string; icon: string; label: string; ok: boolean; href: string }[] | null;
-  log?: boolean;
   more: ({ href: string; icon: string; label: string; assign?: { action: string; back: string; mode: string } } | null)[];
   tabs: HeadTab[];
   chat?: boolean;

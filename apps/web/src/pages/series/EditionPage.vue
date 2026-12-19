@@ -7,13 +7,9 @@ import { submitter, inPlaceLinks } from '@/pages/admin/kit';
 import { initPickers } from '@/components/event/orgFormScripts';
 import SpotArt from '@/components/SpotArt.vue';
 import ContestCard from '@/pages/home/ContestCard.vue';
-import { t, tn, fmt, fd, digits, srcKinds, evSync, lfEv, lfEvFields, asTable } from './srcKit';
+import { t, fmt, srcKinds, evSync, lfEv, lfEvFields, asTable } from './srcKit';
 import { srcChip } from './behave';
-import InlineEdit from './parts/InlineEdit.vue';
-import TeamStrip from './parts/TeamStrip.vue';
-import PrizeList from './parts/PrizeList.vue';
 import ListFilter from './parts/ListFilter.vue';
-import Survival from './parts/Survival.vue';
 import EventsTable from './parts/EventsTable.vue';
 import LevelSources from './parts/LevelSources.vue';
 import LevelPeople from './parts/LevelPeople.vue';
@@ -43,11 +39,6 @@ const events = computed<any[]>(() => {
   const lang = document.documentElement.lang || undefined;
   return list.sort((a: any, b: any) => rank(a) - rank(b) || wikiName(a.primaryWiki).localeCompare(wikiName(b.primaryWiki), lang));
 });
-const nWikis = computed(() => new Set(events.value.map((e) => e.primaryWiki)).size);
-const totals = computed(() => props.v.totals);
-const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];
-const banner = computed(() => ed.value.bannerUrl || sr.value.bannerUrl);
-const prizeGroups = computed(() => [{ label: sr.value.title, icon: 'stack-2', prizes: sr.value.prizesList || [] }, { label: ed.value.identifier || ed.value.title, icon: 'calendar', prizes: ed.value.prizesList || [] }]);
 const umbrellas = computed(() => (ed.value.featherCode ? [{ title: '', code: ed.value.featherCode, auto: !!ed.value.featherAuto, syncedAt: ed.value.featherSyncedAt, base: base.value }] : []));
 
 const SRC = srcKinds();
@@ -56,7 +47,6 @@ const showChips = computed(() => SRC.slice(1).filter(([k]) => srcN(k)).length > 
 const table = ref(asTable() || new URLSearchParams(location.search).get('view') === 'table');
 const SORTS: [string, string][] = [['', 'Sort'], ['date:desc', 'Newest first'], ['date:asc', 'Oldest first'], ['title:asc', 'Title']];
 const evFields = computed(() => lfEvFields(events.value, wikiName));
-const stepTitle = (e: any, dir: string) => `${t(dir === 'left' ? 'Previous edition' : 'Next edition')}: ${digits(e.identifier || e.slug)}`;
 
 const SET_TABS = computed<[string, string, string][]>(() => [['basics', 'info-circle', 'Basic info'], ['dates', 'calendar', 'Dates'], ['images', 'photo', 'Images'], ['orgs', 'users-group', 'Organizers'], ['prizes', 'award', 'Recognition'], ['people', 'users', 'People'], ['rules', 'adjustments', 'Rules'], ['end', 'database', 'Database']]);
 const STATUSES: [string, string][] = [['draft', 'Draft'], ['planned', 'Planned'], ['upcoming', 'Upcoming'], ['active', 'Active'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];

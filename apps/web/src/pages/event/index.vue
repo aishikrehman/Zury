@@ -183,12 +183,6 @@ async function announce() {
       </div>
     </div>
 
-        <div v-if="d.faq.length" class="card mb-3">
-          <div class="card-header"><h3 class="card-title"><i class="ti ti-help-circle me-2"></i>{{ t('Questions and answers') }}</h3></div>
-          <div class="list-group list-group-flush">
-            <details v-for="(f, i) in d.faq" :key="i" class="list-group-item z-faq"><summary>{{ f.q }}</summary><div class="text-secondary mt-2" style="white-space: pre-line">{{ f.a }}</div></details>
-          </div>
-        </div>
         <div v-if="d.team.organizers.length || d.team.reviewers.length || d.team.groups.length || d.team.settings" class="card mb-3">
           <div class="card-header"><h3 class="card-title"><i class="ti ti-users-group me-2"></i>{{ t('Team') }}</h3><div v-if="d.team.settings" class="card-actions"><a class="btn btn-sm btn-icon" :href="d.team.settings" :title="t('People')" :aria-label="t('People')"><i class="ti ti-settings"></i></a></div></div>
           <div class="card-body z-team">

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { text } from '@/lib/shell';
 let seen = false;
 try { seen = sessionStorage.getItem('z-art-seen') === '1'; } catch { seen = false; }
 const still = seen;
@@ -33,10 +32,8 @@ const PADDY = Array.from({ length: 9 }, (_, i) => 150 + i * 26);
 const SHIMUL = [[230, 64], [262, 50], [300, 70], [282, 96], [214, 98]];
 const ALPANA = Array.from({ length: 40 }, (_, i) => 20 + i * 40);
 const uid = Math.random().toString(36).slice(2, 8);
-const CX = 1250; const CY = 100; const R = 80;
+const CX = 1250; const CY = 100;
 const PX = CX - 34; const PY = CY + 14;
-const star = (r: number) => Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2 - Math.PI / 2; const rr = i % 2 ? r * 0.72 : r; return `${i ? 'L' : 'M'}${(Math.cos(a) * rr).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`; }).join('') + 'Z';
-const STARS = [14, 28, 42, 56, 70, 84, 98].map(star);
 const leaf = (l: number) => `M0 0 C${l * 0.3} ${-l * 0.3} ${l * 0.22} ${-l * 0.8} 0 ${-l} C${-l * 0.22} ${-l * 0.8} ${-l * 0.3} ${-l * 0.3} 0 0Z`;
 const KANTHA = [{ r: 46, n: 12, l: 16 }].map((k) => ({ ...k, d: leaf(k.l), a: Array.from({ length: k.n }, (_, i) => (i * 360) / k.n) }));
 const STITCH = [20, 64];

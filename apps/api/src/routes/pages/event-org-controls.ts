@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@zury/db';
-import { chat, eventTypes, wikiApi } from '@zury/core';
+import { eventTypes, wikiApi } from '@zury/core';
 import type { Loose } from '@zury/core';
 import { i18n } from '@zury/shared';
 import { byId } from '../../event';

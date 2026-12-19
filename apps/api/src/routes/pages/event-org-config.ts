@@ -121,6 +121,7 @@ async function pageData(req: Req, c: EventContext, shown: { form: Loose; errors?
     contest: { id: contest.id, slug: contest.slug, path: contest.path, status: contest.status, seriesId: contest.seriesId, editionId: contest.editionId, timezone: contest.timezone },
     eventWikis: c.eventWikis.map((w) => ({ id: w.id, wiki: w.wiki, code: w.code, fountainCode: w.fountainCode, featherCode: w.featherCode })),
     allWikis: c.allWikis.map((w) => ({ id: w.id, wiki: w.wiki, code: w.code, status: w.status, fountainCode: w.fountainCode, fountainTrackOnly: w.fountainTrackOnly, fountainAuto: w.fountainAuto, fountainSyncedAt: w.fountainSyncedAt, href: contest.editionId && w.code === contest.slug ? c.eventBase : `${c.eventBase}/${w.code}` })),
+    syncFrom: c.syncFrom || null,
     wikiNames: names,
     wikiScopeList,
     dateFields: form.DATE_FIELDS,

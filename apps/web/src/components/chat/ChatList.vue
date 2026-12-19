@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
-import { text, shell } from '@/lib/shell';
+import { text } from '@/lib/shell';
 import { chat, chatPath, directWith, listTime, personChat, type Person, type Room } from '@/lib/chat';
 import { presence, needPresence } from '@/lib/presence';
 import { load, store } from '@/lib/uiBase';

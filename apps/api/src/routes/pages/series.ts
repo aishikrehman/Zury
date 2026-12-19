@@ -24,6 +24,7 @@ import { editionReport } from '../../lib/series/report';
 import { env } from '../../config';
 import * as evControls from '../../lib/event-org/controls';
 import * as resultsCopy from '../../lib/event-public/resultsCopy';
+import { reviewIfUnsynced } from '../../lib/event-org/syncReview';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Req = FastifyRequest<{ Querystring: Loose; Body: Loose; Params: Loose }>;
@@ -827,6 +828,7 @@ export default async function seriesRoutes(app: FastifyInstance) {
       const where = { contest: belowOf(sr, edition) };
       const a = await prisma.contestWiki.updateMany({ where: { ...where, fountainCode: { not: '' }, fountainTrackOnly: false }, data: { fountainAuto: on } });
       const b = await prisma.contestWiki.updateMany({ where: { ...where, featherCode: { not: '' }, featherTrackOnly: false, fountainCode: '' }, data: { featherAuto: on } });
+      if (!on) await reviewIfUnsynced();
       await audit.record({ actorId, action: on ? 'level.syncHourly' : 'level.syncByHand', entityType: edition ? 'Edition' : 'EventSeries', entityId: edition ? edition.id : sr.id, details: { wikis: a.count + b.count } } as never);
       return { ok: true, success: say(on ? 'Every linked wiki updates every hour.' : 'Linked wikis update only when you ask.') };
     }

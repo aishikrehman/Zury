@@ -8,7 +8,7 @@ const parse = (s: unknown): Loose => { try { return JSON.parse(String(s || '{}')
 export async function markSeen(submission: Loose, kind: string): Promise<void> {
   const m = parse(submission.metadata);
   const watch = { ...(m.watch || {}) };
-  if (kind === 'shrunk') { watch.shrinkSeen = true; delete watch.shrunk; } else if (kind === 'split' || kind === 'burst') { watch.seen = { ...(watch.seen || {}), [kind]: new Date().toISOString() }; } else if (kind === 'grew') { watch.seen = { ...(watch.seen || {}), grew: new Date().toISOString() }; } else { watch.seen = { ...(watch.seen || {}), [watch.state]: new Date().toISOString() }; }
+  if (kind === 'shrunk') { watch.shrinkSeen = true; delete watch.shrunk; } else if (kind === 'split' || kind === 'synced') { watch.seen = { ...(watch.seen || {}), [kind]: new Date().toISOString() }; } else if (kind === 'grew') { watch.seen = { ...(watch.seen || {}), grew: new Date().toISOString() }; } else { watch.seen = { ...(watch.seen || {}), [watch.state]: new Date().toISOString() }; }
   await prisma.submission.update({ where: { id: submission.id }, data: { metadata: JSON.stringify({ ...m, watch }) } });
 }
 
