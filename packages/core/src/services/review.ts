@@ -686,6 +686,7 @@ async function bulkSave({ actor, contest, settings, ids, decision, marks = {}, c
   for (const id of list) {
     const entry = await entryForReview(contest.id, id);
     if (!entry || !canJudge(entry)) { problems.add('Some entries are not yours to review.'); continue; }
+    if (source === 'bulk' && !REVIEWABLE.includes(entry.status)) { problems.add('Entries already decided were left as they are.'); continue; }
     try {
       await saveReview({ actor, contest, settings, submission: entry, decision, marks, comment, source, permissions });
       saved += 1;

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { api, ApiError } from '@/lib/api';
 import { text } from '@/lib/shell';
 
 const props = defineProps<{ eventId: number; scope: string }>();
+const emit = defineEmits<{ close: [] }>();
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const fdt = (d: unknown) => text.value.formatDateTime(d);
 
-const open = ref(false);
 const busy = ref(false);
 const failed = ref('');
 const rows = ref<any[]>([]);
@@ -97,16 +97,15 @@ async function load(more = false) {
     busy.value = false;
   }
 }
-function toggle(e: Event) {
-  open.value = (e.target as HTMLDetailsElement).open;
-  if (open.value && !rows.value.length && !busy.value) void load();
-}
+onMounted(() => { void load(); });
 function pick(k: string) { kind.value = k; void load(); }
 </script>
 
 <template>
-  <details class="card mt-3 z-hist" @toggle="toggle">
-    <summary class="card-header"><h3 class="card-title"><i class="ti ti-history me-2"></i>{{ t('History') }}</h3><span class="ms-auto small text-secondary d-none d-sm-inline">{{ t('Settings, roles, decisions and messages') }}</span></summary>
+<Teleport to="body">
+  <div class="z-share" role="dialog" aria-modal="true" :aria-label="t('Log')" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div class="card z-share-card z-hist">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-history me-2"></i>{{ t('Log') }}</h3><button type="button" class="btn-close ms-auto" :aria-label="t('Close')" @click="emit('close')"></button></div>
     <div class="card-body py-2 border-bottom z-hist-bar">
       <nav class="z-msg-chips" :aria-label="t('Show')">
         <a v-for="k in KINDS" :key="k[0]" href="#" :class="kind === k[0] ? 'is-on' : ''" @click.prevent="pick(k[0])"><i :class="`ti ti-${k[2]}`"></i>{{ t(k[1]) }}</a>
@@ -128,5 +127,7 @@ function pick(k: string) { kind.value = k; void load(); }
       </div>
     </div>
     <div v-if="next" class="card-footer text-center"><button class="btn btn-sm" type="button" :disabled="busy" @click="load(true)">{{ t('Show more') }}</button></div>
-  </details>
+  </div>
+  </div>
+</Teleport>
 </template>

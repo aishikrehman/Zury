@@ -72,22 +72,13 @@ function builtFiles(): Record<string, string> {
 let index = '';
 let indexAt = '';
 const STYLES = ['css/style.css', 'icons/icons.css'];
-const PARTS = ['event', 'review', 'home', 'tools', 'admin'];
-const HOME = /^\/(home|dashboard|login|review|notifications|verify)?\/?$|^\/(users?|preferences|notifications|verify)\//;
-const TOOLS = /^\/(events(\/|$)|tools\/|series\/[^/]+(\/[^/]+)?\/certificates$)/;
-function partLinks(pathname: string, onEvent: boolean, page: string): string {
-  const want = onEvent ? ['event', ...(page === '/review' ? ['review'] : [])] : /^\/admin(\/|$)/.test(pathname) ? ['admin'] : HOME.test(pathname) ? ['home'] : TOOLS.test(pathname) ? ['tools'] : [];
-  return want.map((n) => { const v = versionOf(`css/${n}.css`); return `<link rel="stylesheet" id="css-${n}" href="/css/${n}.css${v ? `?v=${v}` : ''}">\n`; }).join('');
-}
 function indexHtml(): string {
   const file = path.join(DIST, 'index.html');
   let at = indexAt;
-  try { at = [fs.statSync(file).mtimeMs, ...STYLES.map(versionOf), ...PARTS.map((n) => versionOf(`css/${n}.css`))].join(':'); } catch {}
+  try { at = [fs.statSync(file).mtimeMs, ...STYLES.map(versionOf)].join(':'); } catch {}
   if (!index || at !== indexAt) {
     index = fs.readFileSync(file, 'utf8');
     for (const rel of STYLES) { const v = versionOf(rel); if (v) index = index.replace(`href="/${rel}"`, `href="/${rel}?v=${v}"`); }
-    const parts = JSON.stringify(Object.fromEntries(PARTS.map((n) => [n, versionOf(`css/${n}.css`)])));
-    index = index.replace('</head>', `<meta name="zury-css" content="${parts.replace(/"/g, '&quot;')}">\n</head>`);
     indexAt = at;
   }
   return index;
@@ -117,7 +108,7 @@ export async function notFound(req: FastifyRequest, reply: FastifyReply) {
     const [data, found, there] = await Promise.all([bootFor(req, req.url), previewFor(pathname, siteOrigin).catch(() => null), pageExists(pathname).catch(() => true)]);
     const pre = await preload(req, (data as unknown as boot.Boot).event).catch(() => ({}));
     if (Object.keys(pre).length) (data as unknown as boot.Boot).pre = pre;
-    return reply.code(there ? 200 : 404).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), found || (there ? siteDefault(pathname, siteOrigin) : { ...siteDefault(pathname, siteOrigin), title: 'Zury', noindex: true })), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code, (String((data as unknown as boot.Boot).event?.data?.page || '').match(/^\/[a-z-]+/) || [''])[0]) + partLinks(pathname, !!(data as unknown as boot.Boot).event, (String((data as unknown as boot.Boot).event?.data?.page || '').match(/^\/[a-z-]+/) || [''])[0])));
+    return reply.code(there ? 200 : 404).header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boot.injectBoot(titled(indexHtml(), found || (there ? siteDefault(pathname, siteOrigin) : { ...siteDefault(pathname, siteOrigin), title: 'Zury', noindex: true })), data as unknown as boot.Boot, fontPreloads((data as unknown as boot.Boot).shell?.lang?.code, (String((data as unknown as boot.Boot).event?.data?.page || '').match(/^\/[a-z-]+/) || [''])[0])));
   }
   return reply.code(404).send({ error: 'Not Found' });
 }

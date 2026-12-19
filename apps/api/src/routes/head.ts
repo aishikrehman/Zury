@@ -228,6 +228,7 @@ export async function headModel(c: EventContext, o: HeadOptions): Promise<Loose>
     manage: canManageLife,
     checks,
     more,
+    log: c.scope.global.has('deleteAnything') && can('manageEvent'),
     tabs: tabs.map(([key, label, suffix, icon, group]): Tab & { divider: boolean } => {
       const team = group === 'team';
       const divider = team && !teamStarted;

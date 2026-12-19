@@ -132,6 +132,7 @@ function fromChoices(input: Loose, type: string): Loose {
     b.participantNotificationsEnabled = 'on';
     if (!('contributionDiscoveryEnabled' in b)) b.contributionDiscoveryEnabled = EVENT_TYPES[type]?.defaults?.contributionDiscoveryEnabled ? 'on' : '';
     if (b.sub_window !== 'on') { b.submissionOpensAt = ''; b.submissionDeadline = ''; }
+    if (b.track_on !== 'on') { b.trackHashtags = ''; b.trackCategories = ''; }
     if (b.type_entryTemplateOnTalk === '') delete b.type_entryTemplateOnTalk;
   }
   return b;

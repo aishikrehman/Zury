@@ -19,22 +19,19 @@ const ROLE_LABELS: Record<string, string> = { organizer: 'Organizer', jury: 'Jur
       <span v-if="c.communities <= 1" class="z-camp-chip" :title="c.typeLabel"><span class="text-truncate">{{ c.multiKind ? t('Multi-wiki event') : c.kind }}</span></span>
       <span v-if="c.srcBadge" style="display: contents" v-html="c.srcBadge"></span>
       <span v-if="c.private" class="badge bg-yellow-lt">{{ t('Private') }}</span>
-      <span v-if="c.over && c.endShort" class="ms-auto small text-secondary text-nowrap">{{ c.endShort }}</span>
     </div>
     <div class="z-camp-head">
       <span :class="['z-camp-logo', stRing(c.status)]" :title="t(c.stLabel)" role="img" :aria-label="t(c.stLabel)"><i class="z-st-dot"></i><img v-if="c.logo" :src="sized(c.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="c.projLogo" alt="" loading="lazy"></span>
       <div class="z-camp-tt"><h3 class="z-camp-title"><a :href="c.href" class="text-reset">{{ c.title }}</a></h3><nav v-if="c.crumbs && c.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in c.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav></div>
     </div>
-    <template v-if="!c.over">
-    <p v-if="c.desc" class="z-camp-desc" :title="c.desc">{{ c.desc }}</p>
-    <div class="z-camp-when">
-      <span v-if="c.toStart != null && c.toStart > 0" class="is-soon"><i class="ti ti-clock"></i>{{ tn('Starts in {n} day', 'Starts in {n} days', c.toStart) }}</span>
-      <span v-else-if="c.toEnd != null && c.toEnd >= 0 && !c.closed" :class="c.toEnd === 0 ? 'is-last' : 'is-live'"><i class="ti ti-hourglass-low"></i>{{ c.toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', c.toEnd) }}</span>
-      <span v-else-if="c.ended" class="is-done"><i class="ti ti-flag-check"></i>{{ t('Ended') }}</span>
-      <span class="z-camp-type">{{ c.whenShort }}</span>
+    <div v-if="c.range" class="z-camp-when">
+      <span class="z-camp-range"><i class="ti ti-calendar"></i>{{ c.range }}</span>
+      <span v-if="c.toStart != null && c.toStart > 0" class="is-soon">{{ tn('Starts in {n} day', 'Starts in {n} days', c.toStart) }}</span>
+      <span v-else-if="c.toEnd != null && c.toEnd >= 0 && !c.closed" :class="c.toEnd === 0 ? 'is-last' : 'is-live'">{{ c.toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', c.toEnd) }}</span>
+      <span v-else-if="c.ago" class="is-done">{{ tn('Ended {n} day ago', 'Ended {n} days ago', c.ago) }}</span>
+      <span v-else-if="c.ended" class="is-done">{{ t('Ended') }}</span>
     </div>
-    <div class="z-camp-bar"><i :style="`width: ${c.pct}%`"></i></div>
-    </template>
+    <div v-if="c.range" :class="['z-camp-bar', { 'is-done': c.over }]"><i :style="`width: ${c.pct}%`"></i><b v-if="!c.over && c.pct > 0 && c.pct < 100" class="z-camp-dot" :style="`inset-inline-start: ${c.pct}%`"></b></div>
     <div v-if="!c.notYet || !c.single" class="z-camp-stats">
       <span v-if="!c.notYet" :title="t('Entries')"><i class="ti ti-file-text"></i><b>{{ c.n ? fmt(c.n.e) : '–' }}</b> <span class="z-camp-lbl">{{ t('Submitted') }}</span></span>
       <span v-if="!c.notYet" :title="t('Accepted')"><i class="ti ti-circle-check"></i><b>{{ c.n ? fmt(c.n.a) : '–' }}</b> <span class="z-camp-lbl">{{ t('Accepted') }}</span></span>

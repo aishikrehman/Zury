@@ -13,7 +13,6 @@ import { initEventFormPage } from '@/components/event/orgFormScripts';
 import { sendForm, msgText, type Reply } from '@/components/event/orgPost';
 import { inheritValueText } from '@/components/event/inheritValue';
 import { initWikiAdd, addWikis, removeWiki } from '@/components/event/orgWikis';
-import EvHistory from '@/components/event/EvHistory.vue';
 
 type Any = any;
 const props = defineProps<{ event: Record<string, Any> }>();
@@ -160,7 +159,6 @@ onMounted(() => { setTitle(`Configuration — ${props.event.contest.title}`); vo
       <div v-if="draft && can('editEvent')" class="alert alert-warning d-flex flex-wrap align-items-center gap-2 z-draft-bar"><i class="ti ti-device-floppy"></i><span class="me-auto">{{ t('Changes from {when} were not saved.', { when: text.formatDateTime(new Date(draft.at)) }) }}</span><button class="btn btn-sm btn-warning" type="button" @click="restoreDraft">{{ t('Bring them back') }}</button><button class="btn btn-sm" type="button" @click="discardDraft">{{ t('Discard') }}</button></div>
       <div v-if="can('editEvent')" :key="`f${gen}`" v-html="formHtml"></div>
       <div v-else :key="`db${gen}`" v-html="dbOnly"></div>
-      <EvHistory v-if="d.canHistory" :event-id="props.event.contest.id" :scope="props.event.wikiScope ? props.event.wikiScope.code : ''" />
     </template>
   </div>
   </div>

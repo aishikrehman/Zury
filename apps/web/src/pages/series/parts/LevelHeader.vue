@@ -30,7 +30,8 @@ const HERE = { series: ['stack-3', 'Series'], edition: ['stack-2', 'Edition'], o
         </div>
       </div>
       <div class="z-evhead-actions"><slot name="actions" />
-        <div class="dropdown">
+        <button v-if="!$slots.more" class="btn btn-icon" type="button" :title="t('Share')" :aria-label="t('Share')" @click="sharing = true"><i class="ti ti-share"></i></button>
+        <div v-else class="dropdown">
           <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
           <div class="dropdown-menu dropdown-menu-end">
             <button class="dropdown-item" type="button" @click="sharing = true"><i class="ti ti-share me-2"></i>{{ t('Share') }}</button>

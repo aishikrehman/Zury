@@ -21,7 +21,7 @@ const onClick = inPlaceLinks(router, ['/organizers']);
 const d = shallowRef<any | null>(null);
 const missing = ref(false);
 const gen = ref(0);
-const TITLES: Record<string, string> = { series: 'Series', people: 'People', statistics: 'Statistics', settings: 'Settings' };
+const TITLES: Record<string, string> = { series: 'Series', people: 'People', statistics: 'Statistics', settings: 'Configuration' };
 
 async function load() {
   const tab = props.tab;
@@ -49,7 +49,7 @@ const tabs = computed<HeadTab[]>(() => {
     ...(H.value.places.length ? [{ key: 'series', icon: 'stack-3', label: 'Series', href: `${b}/series` }] : []),
     ...(H.value.members || H.value.events ? [{ key: 'people', icon: 'users', label: 'People', href: `${b}/people` }] : []),
     { key: 'statistics', icon: 'chart-bar', label: 'Statistics', href: `${b}/statistics` },
-    ...(d.value.editable ? [{ key: 'settings', icon: 'settings', label: 'Settings', href: `${b}/settings` }] : []),
+    ...(d.value.editable ? [{ key: 'settings', icon: 'settings', label: 'Configuration', href: `${b}/settings` }] : []),
   ];
 });
 const site = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -64,10 +64,6 @@ const site = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, 
   <template #actions>
     <a v-if="d.editable" class="btn btn-primary" href="/create/event"><i class="ti ti-plus"></i><span class="z-evhead-lbl">{{ t('New event') }}</span></a>
     <RouterLink v-if="d.editable" class="btn z-evhead-manage" :to="`${base}/settings`" :title="t('Manage')"><i class="ti ti-adjustments"></i><span class="z-evhead-lbl">{{ t('Manage') }}</span></RouterLink>
-  </template>
-  <template #more>
-    <RouterLink class="dropdown-item" :to="`${base}/statistics`"><i class="ti ti-chart-bar me-2"></i>{{ t('Statistics') }}</RouterLink>
-    <RouterLink v-if="d.editable" class="dropdown-item" :to="`${base}/settings`"><i class="ti ti-settings me-2"></i>{{ t('Settings') }}</RouterLink>
   </template>
 </LevelHeader>
 <OrgSeries v-if="d.tab === 'series'" :key="gen" :d="d" />

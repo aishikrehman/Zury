@@ -99,7 +99,7 @@ export const userPath = (name: string) => '/users/' + encodeURIComponent(name).r
 export const nameInPath = (name: string) => String(name || '').trim().replace(/ /g, '_').replace(/[%?#/&+\\]/g, (c) => encodeURIComponent(c));
 
 type LevelTab = { key: string; icon: string; label: string; href: string; team?: string; divider?: boolean };
-const settingsTab = (base: string): LevelTab => ({ key: 'settings', icon: 'settings', label: 'Settings', href: `${base}/settings`, team: 'team', divider: true });
+const settingsTab = (base: string): LevelTab => ({ key: 'settings', icon: 'settings', label: 'Configuration', href: `${base}/settings`, team: 'team', divider: true });
 export const seriesTabs = (slug: string, canRun: boolean): LevelTab[] => [
   { key: 'editions', icon: 'calendar', label: 'Editions', href: `/${slug}` },
   { key: 'statistics', icon: 'chart-bar', label: 'Statistics', href: `/${slug}/statistics` },

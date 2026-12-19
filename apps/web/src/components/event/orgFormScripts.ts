@@ -107,6 +107,7 @@ export function initEventForm(root: ParentNode): void {
     const check = () => {
       if (!status) return;
       clearTimeout(timer);
+      if (!slug.value.trim()) { status.replaceChildren(); return; }
       timer = window.setTimeout(async () => {
         const q = new URLSearchParams({ slug: slug.value.trim(), series: String(series.value || '').trim(), edition: edition.value.trim(), wiki: ($('primaryWiki') || {}).value || '', exclude: form.dataset.eventId || '' });
         const mine = ++asked;

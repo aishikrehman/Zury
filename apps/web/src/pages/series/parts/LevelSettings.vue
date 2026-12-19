@@ -8,10 +8,25 @@ import { inheritValueText } from '@/components/event/inheritValue';
 const props = defineProps<{ seriesSlug: string; editionId: number | null; rules: any[]; history: any[]; KEYS: Record<string, any>; events?: { id: number; title: string }[] }>();
 const csrf = computed(() => shell.csrfToken || '');
 const shown = computed(() => Object.fromEntries(Object.entries(props.KEYS).filter(([, d]) => props.editionId || !d.editionOnly)));
-const key = ref(Object.keys(shown.value)[0] || '');
-const def = computed(() => props.KEYS[key.value] || { type: 'int' });
-const wide = computed(() => ['list', 'copy', 'date', 'text'].includes(def.value.type));
-const listHint = computed(() => (def.value.item === 'prize' ? t('Place | prize, one per line') : def.value.item === 'category' ? t('One per line') : def.value.item === 'ns' ? '0 6' : '#'));
+const GROUPS: [string, string, string[]][] = [
+  ['users', 'Taking part', ['registrationRequired', 'participationMode', 'minAccountAgeDays', 'minEditCount', 'participantLimit', 'allowJuryParticipation', 'allowOrganizerParticipation', 'anonymousParticipants']],
+  ['file-text', 'Entries', ['participationRules', 'entryChecklist', 'eligibleNamespaces', 'minRefs', 'noDisambig', 'rejectRedirects', 'mustBeCreator', 'createdFrom', 'createdUntil', 'wordCountMethod']],
+  ['hash', 'Tracking', ['trackHashtags', 'trackCategories', 'editSummary']],
+  ['scan', 'Review', ['requiredReviews', 'decisionRule', 'passScore', 'tieBreak', 'secretBallot', 'reviewAssignment', 'assignPerJuror', 'reviewMethod', 'scoreMin', 'scoreMax', 'marks', 'rounds', 'selfReview', 'bulkReviewEnabled', 'juryStatsEnabled']],
+  ['trophy', 'Results', ['rankBy', 'certificateMin', 'prizes']],
+];
+const ICON: Record<string, string> = { bool: 'toggle-right', enum: 'list', int: 'number', float: 'number', list: 'list-details', text: 'pencil', date: 'calendar', copy: 'copy' };
+const groups = computed(() => {
+  const keys = Object.keys(shown.value);
+  const used = new Set<string>();
+  const out = GROUPS.map(([icon, label, ks]) => { const list = ks.filter((k) => keys.includes(k)); list.forEach((k) => used.add(k)); return { icon, label, keys: list }; });
+  const rest = keys.filter((k) => !used.has(k));
+  if (rest.length) out.push({ icon: 'adjustments', label: 'Other', keys: rest });
+  return out.filter((g) => g.keys.length);
+});
+const ruleOf = (k: string) => props.rules.find((r) => r.key === k);
+const listHint = (d: any) => (d.item === 'prize' ? t('Place | prize, one per line') : d.item === 'category' ? t('One per line') : d.item === 'ns' ? '0 6' : '#');
+const asText = (v: unknown) => (Array.isArray(v) ? v.map((x) => (typeof x === 'object' && x ? Object.values(x).join(' | ') : String(x))).join('\n') : v == null ? '' : String(v));
 const modeLabel = (m: string) => t(m === 'locked' ? 'Locked' : m === 'default' ? 'Default' : 'Suggested');
 const valText = (v: unknown) => inheritValueText(v, t);
 const detailsOf = (h: any) => { try { return JSON.parse(h.details || '{}'); } catch { return {}; } };
@@ -21,34 +36,33 @@ const show = (x: any) => (x ? `${valText(x.value)} (${modeLabel(x.mode)})` : '�
 <template>
 <div class="card mb-3" id="settings">
   <div class="card-header"><h3 class="card-title"><i class="ti ti-adjustments me-2"></i>{{ t('Settings for the events below') }}</h3></div>
-  <form method="post" :action="`/series/${seriesSlug}/settings`" class="card-body border-bottom" data-level-setting>
-    <input type="hidden" name="_csrf" :value="csrf">
-    <input v-if="editionId" type="hidden" name="editionId" :value="editionId">
-    <div class="row g-2 align-items-end">
-      <div class="col-12 col-md-4"><label class="form-label" for="ls-key">{{ t('Setting') }}</label><select v-model="key" class="form-select" id="ls-key" name="key"><option v-for="(d, k) in shown" :key="k" :value="k">{{ t(d.label) }}</option></select></div>
-      <div :class="wide ? 'col-12 col-md-3' : 'col-6 col-md-3'"><label class="form-label" for="ls-value">{{ def.type === 'copy' ? t('Take it from') : t('Value') }}</label><div data-value-slot :key="`slot-${def.type}`">
-        <select v-if="def.type === 'bool'" :key="`b-${key}`" class="form-select" name="value" id="ls-value"><option value="true">{{ t('Yes') }}</option><option value="false">{{ t('No') }}</option></select>
-        <select v-else-if="def.type === 'enum'" :key="`e-${key}`" class="form-select" name="value" id="ls-value"><option v-for="o in def.options || []" :key="o" :value="o">{{ o }}</option></select>
-        <input v-else-if="def.type === 'date'" :key="`d-${key}`" class="form-control" type="datetime-local" name="value" id="ls-value" :title="t('In each event’s own time zone')">
-        <input v-else-if="def.type === 'text'" :key="`t-${key}`" class="form-control" type="text" name="value" id="ls-value" :maxlength="def.max || 1000">
-        <textarea v-else-if="def.type === 'list'" :key="`l-${key}`" class="form-control" name="value" id="ls-value" rows="3" :placeholder="listHint"></textarea>
-        <select v-else-if="def.type === 'copy'" :key="`c-${key}`" class="form-select" name="value" id="ls-value" required :disabled="!(events || []).length">
-          <option v-if="!(events || []).length" value="">{{ t('No events below yet') }}</option>
-          <option v-for="e in events || []" :key="e.id" :value="e.id">{{ e.title }}</option>
-        </select>
-        <input v-else :key="`n-${key}`" class="form-control" type="number" name="value" id="ls-value" :min="def.min" :max="def.max" :step="def.type === 'float' ? 'any' : 1" :required="!def.optional">
-      </div></div>
-      <div class="col-6 col-md-3"><label class="form-label" for="ls-mode">{{ t('How') }}</label><select class="form-select" id="ls-mode" name="mode"><option value="default">{{ t('Default') }}</option><option value="locked">{{ t('Locked') }}</option><option value="optional">{{ t('Suggested') }}</option></select></div>
-      <div :class="wide ? 'col-6 col-md-2' : 'col-12 col-md-2'"><button class="btn btn-primary w-100" type="submit">{{ t('Save') }}</button></div>
-    </div>
-  </form>
-  <div v-if="!rules.length" class="card-body text-secondary">{{ t('Nothing set here yet; each event has its own settings.') }}</div>
-  <div v-else class="list-group list-group-flush">
-    <div v-for="r in rules" :key="r.id" class="list-group-item"><div class="row align-items-center">
-      <div class="col"><span class="fw-medium">{{ KEYS[r.key] ? t(KEYS[r.key].label) : r.key }}</span>: {{ valText(r.value) }}
-        <span :class="`badge ${r.mode === 'locked' ? 'bg-red-lt' : r.mode === 'default' ? 'bg-blue-lt' : 'bg-secondary-lt'} ms-1`"><i v-if="r.mode === 'locked'" class="ti ti-lock me-1"></i>{{ modeLabel(r.mode) }}</span></div>
-      <div class="col-auto"><form method="post" :action="`/series/${seriesSlug}/settings/${r.id}/remove`" :data-confirm="t('Remove this setting? Events below keep their current values.')"><input type="hidden" name="_csrf" :value="csrf"><input v-if="editionId" type="hidden" name="editionId" :value="editionId"><button class="btn btn-sm btn-icon btn-ghost-danger" type="submit" :title="t('Remove')" :aria-label="t('Remove')"><i class="ti ti-x"></i></button></form></div>
-    </div></div>
+  <div class="card-body">
+    <p class="text-secondary small mb-3">{{ t('Nothing set here yet; each event has its own settings.') }}</p>
+    <template v-for="g in groups" :key="g.label">
+      <div class="z-feat-head"><i :class="`ti ti-${g.icon}`"></i>{{ t(g.label) }}</div>
+      <div class="z-feats z-lvl-feats mb-3">
+        <form v-for="k in g.keys" :key="k" method="post" :action="`/series/${seriesSlug}/settings`" :class="['z-feat', 'z-lvl-rule', { 'is-set': ruleOf(k) }]" data-level-setting>
+          <input type="hidden" name="_csrf" :value="csrf"><input v-if="editionId" type="hidden" name="editionId" :value="editionId"><input type="hidden" name="key" :value="k">
+          <span class="z-feat-ico is-blue"><i :class="`ti ti-${ICON[KEYS[k].type] || 'adjustments'}`"></i></span>
+          <span class="z-feat-txt"><b>{{ t(KEYS[k].label) }}</b><small v-if="ruleOf(k)"><span :class="`badge ${ruleOf(k).mode === 'locked' ? 'bg-red-lt' : ruleOf(k).mode === 'default' ? 'bg-blue-lt' : 'bg-secondary-lt'}`"><i v-if="ruleOf(k).mode === 'locked'" class="ti ti-lock me-1"></i>{{ modeLabel(ruleOf(k).mode) }}</span> {{ valText(ruleOf(k).value) }}</small></span>
+          <span class="z-feat-ctl z-lvl-ctl">
+            <select v-if="KEYS[k].type === 'bool'" class="form-select form-select-sm" name="value" :aria-label="t(KEYS[k].label)"><option value="true" :selected="ruleOf(k) && String(ruleOf(k).value) === 'true'">{{ t('Yes') }}</option><option value="false" :selected="ruleOf(k) && String(ruleOf(k).value) === 'false'">{{ t('No') }}</option></select>
+            <select v-else-if="KEYS[k].type === 'enum'" class="form-select form-select-sm" name="value" :aria-label="t(KEYS[k].label)"><option v-for="o in KEYS[k].options || []" :key="o" :value="o" :selected="ruleOf(k) && ruleOf(k).value === o">{{ o }}</option></select>
+            <input v-else-if="KEYS[k].type === 'date'" class="form-control form-control-sm" type="datetime-local" name="value" :value="ruleOf(k) ? String(ruleOf(k).value || '').slice(0, 16) : ''" :title="t('In each event’s own time zone')" :aria-label="t(KEYS[k].label)">
+            <input v-else-if="KEYS[k].type === 'text'" class="form-control form-control-sm" type="text" name="value" :value="ruleOf(k) ? asText(ruleOf(k).value) : ''" :maxlength="KEYS[k].max || 1000" :aria-label="t(KEYS[k].label)">
+            <textarea v-else-if="KEYS[k].type === 'list'" class="form-control form-control-sm" name="value" rows="2" :placeholder="listHint(KEYS[k])" :value="ruleOf(k) ? asText(ruleOf(k).value) : ''" :aria-label="t(KEYS[k].label)"></textarea>
+            <select v-else-if="KEYS[k].type === 'copy'" class="form-select form-select-sm" name="value" required :disabled="!(events || []).length" :aria-label="t('Take it from')">
+              <option v-if="!(events || []).length" value="">{{ t('No events below yet') }}</option>
+              <option v-for="e in events || []" :key="e.id" :value="e.id">{{ e.title }}</option>
+            </select>
+            <input v-else class="form-control form-control-sm" type="number" name="value" :value="ruleOf(k) ? ruleOf(k).value : ''" :min="KEYS[k].min" :max="KEYS[k].max" :step="KEYS[k].type === 'float' ? 'any' : 1" :required="!KEYS[k].optional" :aria-label="t(KEYS[k].label)">
+            <select class="form-select form-select-sm z-lvl-mode" name="mode" :aria-label="t('How')"><option value="default" :selected="ruleOf(k) && ruleOf(k).mode === 'default'">{{ t('Default') }}</option><option value="locked" :selected="ruleOf(k) && ruleOf(k).mode === 'locked'">{{ t('Locked') }}</option><option value="optional" :selected="ruleOf(k) && ruleOf(k).mode === 'optional'">{{ t('Suggested') }}</option></select>
+            <button class="btn btn-sm btn-primary" type="submit" :title="t('Save')" :aria-label="t('Save')"><i class="ti ti-check"></i></button>
+            <button v-if="ruleOf(k)" class="btn btn-sm btn-icon btn-ghost-danger" type="submit" :formaction="`/series/${seriesSlug}/settings/${ruleOf(k).id}/remove`" formnovalidate :data-confirm="t('Remove this setting? Events below keep their current values.')" :title="t('Remove')" :aria-label="t('Remove')"><i class="ti ti-x"></i></button>
+          </span>
+        </form>
+      </div>
+    </template>
   </div>
   <details v-if="history.length" class="card-footer"><summary class="text-secondary">{{ t('History') }}</summary>
     <ul class="list-unstyled small m-0 mt-2">

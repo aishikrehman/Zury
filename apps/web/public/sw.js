@@ -30,15 +30,19 @@ async function keep(req, res) {
   for (const k of ks.slice(0, Math.max(0, ks.length - MAX_DATA))) await c.delete(k);
 }
 function networkFirst(e, fallback) {
-  return fetch(e.request).then((res) => { const copy = res.clone(); e.waitUntil(keep(e.request, copy).catch(() => null)); return res; })
-    .catch(() => caches.match(e.request, { cacheName: DATA }).then((hit) => hit || fallback()));
+  const net = fetch(e.request);
+  e.waitUntil(net.then((res) => keep(e.request, res.clone())).catch(() => null));
+  return net.catch(() => caches.match(e.request, { cacheName: DATA }).then((hit) => hit || fallback()));
 }
 function cacheFirst(e, refresh) {
-  return caches.open(CACHE).then((c) => c.match(e.request).then((hit) => {
-    const net = fetch(e.request).then((res) => { if (res.ok) e.waitUntil(c.put(e.request, res.clone())); return res; });
-    if (hit) { if (refresh) e.waitUntil(net.catch(() => null)); return hit; }
-    return net;
+  const got = caches.open(CACHE).then((c) => c.match(e.request).then((hit) => {
+    if (hit && !refresh) return { hit };
+    const net = fetch(e.request);
+    const saved = net.then((res) => (res.ok ? c.put(e.request, res.clone()) : null)).catch(() => null);
+    return { hit, net, saved };
   }));
+  e.waitUntil(got.then((r) => r.saved).catch(() => null));
+  return got.then((r) => r.hit || r.net);
 }
 
 self.addEventListener('fetch', (e) => {

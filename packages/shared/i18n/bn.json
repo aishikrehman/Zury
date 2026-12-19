@@ -198,6 +198,7 @@
   "Enter at least one URL or title.": "অন্তত একটি শিরোনাম লিখুন।",
   "Enter category names without the \"Category:\" prefix.": "\"বিষয়শ্রেণি:\" অংশ ছাড়া বিষয়শ্রেণির নাম লিখুন।",
   "Enter when the session starts.": "সেশন কখন শুরু হবে লিখুন।",
+  "Taking part": "অংশগ্রহণ",
   "Entries": "জমা",
   "Entries by wiki": "উইকি অনুযায়ী জমা",
   "Entries that break these rules are still accepted, with a warning for reviewers.": "এসব নিয়ম না মানলেও জমা নেওয়া হবে, তবে পর্যালোচকেরা সতর্কবার্তা দেখবেন।",
@@ -3969,5 +3970,12 @@
   "Top three": "শীর্ষ তিন",
   "Entries each day": "প্রতিদিনের ভুক্তি",
   "busiest {n}": "সর্বোচ্চ {n}",
-  "All steps done": "সব ধাপ সম্পূর্ণ"
+  "All steps done": "সব ধাপ সম্পূর্ণ",
+  "Track by hashtag or category": "হ্যাশট্যাগ বা বিষয়শ্রেণি দিয়ে ট্র্যাক",
+  "Not needed when participants submit their entries": "অংশগ্রহণকারীরা নিজেরা জমা দিলে লাগে না",
+  "Edits and templates": "সম্পাদনা ও টেমপ্লেট",
+  "Log": "লগ",
+  "Every change to this event, for Zury admins": "এই ইভেন্টের সব পরিবর্তন, শুধু জুরি প্রশাসকদের জন্য",
+  "Only Zury admins can see the log": "লগ শুধু জুরি প্রশাসকেরা দেখতে পারেন",
+  "Entries already decided were left as they are.": "আগেই সিদ্ধান্ত হয়ে যাওয়া ভুক্তিগুলো যেমন ছিল তেমনই রাখা হয়েছে।"
 }

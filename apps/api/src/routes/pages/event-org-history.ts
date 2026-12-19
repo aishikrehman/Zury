@@ -22,6 +22,7 @@ export default async function orgHistoryRoutes(app: FastifyInstance) {
   app.get('/events/:id/org/history', async (req: Req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const c = await orgEvent(req, reply, 'manageEvent');
+    if (!c.scope.global.has('deleteAnything')) return reply.code(403).send({ error: 'Only Zury admins can see the log' });
     const kind = Object.keys(KINDS).includes(req.query.kind) ? String(req.query.kind) : '';
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     const before = req.query.before && !Number.isNaN(Date.parse(String(req.query.before))) ? new Date(String(req.query.before)) : null;

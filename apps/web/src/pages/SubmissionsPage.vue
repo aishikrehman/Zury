@@ -82,8 +82,8 @@ const QUICK_ICON: Record<string, string> = {
   feather: '<svg class="z-rv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4M2 13h4M4 17h3"/><path d="M10.5 19.5l9-9M19.5 10.5c.8 3.6-2 7.4-6.3 8M19.5 10.5c-3.6-.8-7.4 2-8 6.3M12.6 17.4h3M12.6 17.4v-3"/></svg>',
 };
 const bulk = computed(() => !locked.value && !!me.value && reviewWikis.value !== undefined && (reviewWikis.value === null || reviewWikis.value.length > 0));
-const showTick = computed(() => !linkedName.value && (bulk.value || tickMgr.value) && (lazyRows.value || items.value.some((s) => tickMgr.value || (bulk.value && reviewable(s)))));
-const tickable = (s: Any) => tickMgr.value || (bulk.value && reviewable(s));
+const showTick = computed(() => !linkedName.value && (bulk.value || tickMgr.value) && (lazyRows.value || items.value.length > 0));
+const tickable = (_s: Any) => tickMgr.value || bulk.value;
 
 const infos = new WeakMap<object, Any>();
 function I(s: Any): Any {

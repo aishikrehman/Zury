@@ -41,7 +41,6 @@ const D = computed(() => {
   const communities = props.communityCount ? props.communityCount : nWikis;
   const single = !props.communityCount && nWikis === 1;
   const wikiList: string[] = !single ? [...new Set((props.langs ? props.langs : (c.wikis || []).map((w: any) => (w && w.wiki) || w)).filter(Boolean))] as string[] : [];
-  const desc = String(c.description || (c.editionOf && c.editionOf.description) || (parentSeries && parentSeries.shortDescription) || '').replace(/\s+/g, ' ').slice(0, 220);
   const now = Date.now();
   const toStart = c.startDate ? Math.ceil((new Date(c.startDate).getTime() - now) / DAY) : null;
   const toEnd = c.endDate ? Math.ceil((new Date(c.endDate).getTime() - now) / DAY) : null;
@@ -57,7 +56,9 @@ const D = computed(() => {
   if (parentSeries && parentSeries.slug) crumbs.push({ label: parentSeries.title || parentSeries.slug, href: `/${parentSeries.slug}` });
   if (c.editionOf && c.editionOf.slug && parentSeries && parentSeries.slug && c.editionOf.title !== c.title) crumbs.push({ label: edShort(c.editionOf, parentSeries), href: `/${parentSeries.slug}/${c.editionOf.slug}` });
   const notYet = ['draft', 'published', 'upcoming'].includes(c.status) || (toStart != null && toStart > 0);
-  return { crumbs, notYet, st, proj, stColor, logo, kind, n, communities, single, wikiList, desc, toStart, toEnd, href, over, isGroup, cuts: isGroup ? cuts : cuts.slice(1), pct, ended: !!(c.endDate && new Date(c.endDate) < new Date()) };
+  const range = c.startDate && c.endDate ? `${short(c.startDate)} – ${short(c.endDate)}` : c.endDate ? short(c.endDate) : '';
+  const ago = c.endDate && new Date(c.endDate).getTime() < now ? Math.max(1, Math.floor((now - new Date(c.endDate).getTime()) / DAY)) : null;
+  return { range, ago, crumbs, notYet, st, proj, stColor, logo, kind, n, communities, single, wikiList, toStart, toEnd, href, over, isGroup, cuts: isGroup ? cuts : cuts.slice(1), pct, ended: !!(c.endDate && new Date(c.endDate) < new Date()) };
 });
 const short = (d: unknown) => new Date(d as string).toLocaleDateString(text.value.lang.locale || 'en', { day: 'numeric', month: 'short', timeZone: zone() || props.c.timezone || 'UTC' });
 const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiquote|wikisource|wikinews|wikivoyage|wikiversity)$/, '').replace(/_/g, '-').slice(0, 5) || 'w';
@@ -71,22 +72,19 @@ const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiqu
       <span v-if="D.communities <= 1" class="z-camp-chip" :title="TYPES[c.type] ? t(TYPES[c.type]) : c.type"><span class="text-truncate">{{ D.kind }}</span></span>
       <EvSrcBadge :c="c" />
       <span v-if="c.visibility === 'private'" class="badge bg-yellow-lt">{{ t('Private') }}</span>
-      <span v-if="D.over && c.endDate" class="ms-auto small text-secondary text-nowrap">{{ short(c.endDate) }}</span>
     </div>
     <div class="z-camp-head">
       <span :class="['z-camp-logo', stRing(c.status)]" :title="t(D.st.label)" role="img" :aria-label="t(D.st.label)"><i class="z-st-dot"></i><img v-if="D.logo" :src="sized(D.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="D.proj.logo" alt="" loading="lazy"></span>
       <div class="z-camp-tt"><h3 class="z-camp-title"><a :href="D.href" class="text-reset">{{ c.title }}</a></h3><nav v-if="D.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in D.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav></div>
     </div>
-    <template v-if="!D.over">
-    <p v-if="D.desc" class="z-camp-desc" :title="D.desc">{{ D.desc }}</p>
-    <div class="z-camp-when">
-      <span v-if="D.toStart != null && D.toStart > 0" class="is-soon"><i class="ti ti-clock"></i>{{ tn('Starts in {n} day', 'Starts in {n} days', D.toStart) }}</span>
-      <span v-else-if="D.toEnd != null && D.toEnd >= 0 && !['completed', 'archived', 'cancelled'].includes(c.status)" :class="D.toEnd === 0 ? 'is-last' : 'is-live'"><i class="ti ti-hourglass-low"></i>{{ D.toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', D.toEnd) }}</span>
-      <span v-else-if="D.ended" class="is-done"><i class="ti ti-flag-check"></i>{{ t('Ended') }}</span>
-      <span class="z-camp-type">{{ c.startDate ? short(D.toStart != null && D.toStart > 0 ? c.startDate : c.endDate) : '' }}</span>
+    <div v-if="D.range" class="z-camp-when">
+      <span class="z-camp-range"><i class="ti ti-calendar"></i>{{ D.range }}</span>
+      <span v-if="D.toStart != null && D.toStart > 0" class="is-soon">{{ tn('Starts in {n} day', 'Starts in {n} days', D.toStart) }}</span>
+      <span v-else-if="D.toEnd != null && D.toEnd >= 0 && !['completed', 'archived', 'cancelled'].includes(c.status)" :class="D.toEnd === 0 ? 'is-last' : 'is-live'">{{ D.toEnd === 0 ? t('Ends today') : tn('{n} day left', '{n} days left', D.toEnd) }}</span>
+      <span v-else-if="D.ago" class="is-done">{{ tn('Ended {n} day ago', 'Ended {n} days ago', D.ago) }}</span>
+      <span v-else-if="D.ended" class="is-done">{{ t('Ended') }}</span>
     </div>
-    <div class="z-camp-bar"><i :style="`width: ${D.pct}%`"></i></div>
-    </template>
+    <div v-if="D.range" :class="['z-camp-bar', { 'is-done': D.over }]"><i :style="`width: ${D.pct}%`"></i><b v-if="!D.over && D.pct > 0 && D.pct < 100" class="z-camp-dot" :style="`inset-inline-start: ${D.pct}%`"></b></div>
     <div v-if="!D.notYet || !D.single" class="z-camp-stats">
       <span v-if="!D.notYet" :title="t('Entries')"><i class="ti ti-file-text"></i><b>{{ D.n ? fmt(D.n.e) : '–' }}</b> <span class="z-camp-lbl">{{ t('Submitted') }}</span></span>
       <span v-if="!D.notYet" :title="t('Accepted')"><i class="ti ti-circle-check"></i><b>{{ D.n ? fmt(D.n.a) : '–' }}</b> <span class="z-camp-lbl">{{ t('Accepted') }}</span></span>

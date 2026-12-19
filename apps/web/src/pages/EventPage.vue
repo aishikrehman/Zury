@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError, onForget, setGuess } from '@/lib/api';
 import { lazy, stubborn } from '@/lib/lazy';
-import { withCss } from '@/lib/css';
 import { setTitle } from '@/lib/title';
 import { takeEvent } from '@/lib/boot';
 import { prefetchEv, evApi } from '@/components/event/evKit';
@@ -13,7 +12,7 @@ import EventHeader from '@/components/EventHeader.vue';
 import NotFound from '@/pages/NotFound.vue';
 import LoginWall from '@/components/LoginWall.vue';
 import { loginWall, wallHosts } from '@/lib/login';
-const ReviewWindow = lazy(withCss('review', () => import('@/pages/ReviewWindow.vue')));
+const ReviewWindow = lazy(() => import('@/pages/ReviewWindow.vue'));
 const SubmissionsPage = lazy(() => import('@/pages/SubmissionsPage.vue'));
 
 const files = import.meta.glob<{ default: Component }>('./event/*.vue');

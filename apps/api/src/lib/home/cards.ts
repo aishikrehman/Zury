@@ -85,7 +85,6 @@ export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null 
   const single = !o.communityCount && nWikis === 1;
   const wikiList: string[] = !single ? [...new Set((o.langs || (c.wikis || []).map((w: Loose) => (w && w.wiki) || w)).filter(Boolean) as string[])] : [];
   const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiquote|wikisource|wikinews|wikivoyage|wikiversity)$/, '').replace(/_/g, '-').slice(0, 5) || 'w';
-  const desc = String(c.description || (c.editionOf && c.editionOf.description) || (parentSeries && parentSeries.shortDescription) || '').replace(/\s+/g, ' ').slice(0, 220);
   const day = 86400000;
   const now = Date.now();
   const toStart = c.startDate ? Math.ceil((new Date(c.startDate).getTime() - now) / day) : null;
@@ -125,8 +124,9 @@ export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null 
     closed,
     ended,
     endShort: c.endDate ? short(c.endDate) : '',
+    range: c.startDate && c.endDate ? `${short(c.startDate)} – ${short(c.endDate)}` : c.endDate ? short(c.endDate) : '',
+    ago: ended ? Math.max(1, Math.floor((now - new Date(c.endDate).getTime()) / day)) : null,
     whenShort: c.startDate ? short(toStart != null && toStart > 0 ? c.startDate : c.endDate) : '',
-    desc,
     toStart,
     toEnd,
     pct,

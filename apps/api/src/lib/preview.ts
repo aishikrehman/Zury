@@ -71,5 +71,9 @@ export async function pageExists(pathname: string): Promise<boolean> {
     prisma.contest.findFirst({ where: { path: { in: paths }, deletedAt: null }, select: { id: true } }),
     prisma.eventSeries.findFirst({ where: { slug: segs[0], deletedAt: null }, select: { id: true } }),
   ]);
-  return !!(c || sr);
+  if (c) return true;
+  if (!sr || segs.length > 3) return false;
+  if (segs.length === 1 || (segs.length === 2 && ['statistics', 'settings', 'current'].includes(segs[1]))) return true;
+  if (segs.length === 3 && !['statistics', 'settings'].includes(segs[2])) return false;
+  return !!(await prisma.edition.findFirst({ where: { seriesId: sr.id, slug: segs[1], deletedAt: null }, select: { id: true } }));
 }

@@ -9,6 +9,7 @@ import SignArt from '@/components/SignArt.vue';
 import { defineAsyncComponent } from 'vue';
 import EventControls from '@/components/EventControls.vue';
 const ShareItems = defineAsyncComponent(() => import('@/components/ShareItems.vue'));
+const EvHistory = defineAsyncComponent(() => import('@/components/event/EvHistory.vue'));
 
 const props = defineProps<{ event: Record<string, any>; active: string }>(); // eslint-disable-line @typescript-eslint/no-explicit-any
 const { head, activeKey } = useEventHead(() => props.event, () => props.active);
@@ -17,6 +18,7 @@ const artDone = computed(() => { const d = head.value && head.value.dates; if (!
 const t = (s: string, v?: Record<string, unknown>) => text.value.t(s, v);
 const missing = (h: HeadModel): number => (h.checks || []).filter((c) => !c.ok).length;
 const sharing = ref(false);
+const logging = ref(false);
 const tn = (one: string, other: string, n: number) => text.value.tn(one, other, n);
 const fd = (d: unknown, tz?: string | null) => text.value.formatDate(d, tz as string);
 const fdt = (d: unknown, tz?: string | null) => text.value.formatDateTime(d, tz as string);
@@ -114,6 +116,7 @@ onBeforeUnmount(() => { clearInterval(tick); });
               <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" :title="t('More')" :aria-label="t('More')"><i class="ti ti-dots"></i></button>
               <div class="dropdown-menu dropdown-menu-end">
                 <button class="dropdown-item" type="button" @click="sharing = true"><i class="ti ti-share me-2"></i>{{ t('Share') }}</button>
+                <button v-if="head.log" class="dropdown-item" type="button" @click="logging = true"><i class="ti ti-history me-2"></i>{{ t('Log') }}</button>
                 <div v-if="head.more.length" class="dropdown-divider"></div>
                 <template v-for="(m, i) in head.more" :key="i">
                   <div v-if="!m" class="dropdown-divider"></div>
@@ -136,6 +139,7 @@ onBeforeUnmount(() => { clearInterval(tick); });
       </div>
     </header>
     <ShareItems v-if="sharing" :open="sharing" :title="head.title" :path="event.base || '/'" :event-id="event.contest.id" :scope="event.wikiScope && event.wikiScope.code" @close="sharing = false" />
+    <EvHistory v-if="logging" :event-id="event.contest.id" :scope="event.wikiScope ? event.wikiScope.code : ''" @close="logging = false" />
     <EventControls v-if="head.controls" :controls="head.controls" :checks="head.checks" />
   </template>
 </template>

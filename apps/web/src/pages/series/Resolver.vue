@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '@/lib/api';
 import { setTitle } from '@/lib/title';
 import { t } from './srcKit';
-const TAB_NAMES: Record<string, string> = { statistics: 'Statistics', settings: 'Settings' };
+const TAB_NAMES: Record<string, string> = { statistics: 'Statistics', settings: 'Configuration' };
 import NotFound from '@/pages/NotFound.vue';
 
 const SeriesPage = lazy(() => import('./SeriesPage.vue'));

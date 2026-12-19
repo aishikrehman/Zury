@@ -46,7 +46,7 @@ export function submitter(after?: (r: Reply, form: HTMLFormElement) => unknown) 
     if (e.defaultPrevented) return;
     e.preventDefault();
     const by = (e as SubmitEvent).submitter as HTMLElement | null;
-    const u = new URL(form.getAttribute('action') || location.pathname, location.href);
+    const u = new URL((by && by.getAttribute('formaction')) || form.getAttribute('action') || location.pathname, location.href);
     const buttons = [...form.querySelectorAll<HTMLButtonElement>('button[type=submit], button:not([type])')];
     const params = formParams(form, by);
     buttons.forEach((b) => { b.disabled = true; });
