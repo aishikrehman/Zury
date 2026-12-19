@@ -165,6 +165,8 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const ids = await pageIds(wiki, [...new Set(articles.map((a) => String(a.title || '')).filter(Boolean))]);
   const existing = await prisma.submission.findMany({ where: { contestId, wiki }, select: { id: true, pageKey: true, status: true, wordCount: true, metadata: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
+  const fidOf = (s: Loose): string => { try { return String(JSON.parse(s.metadata || '{}').featherId ?? ''); } catch { return ''; } };
+  const byFid = new Map<string, Loose>(existing.filter((s) => fidOf(s)).map((s) => [fidOf(s), s]));
   const fresh = [...new Set(articles.map((a) => ids.get(a.title)).filter((id): id is number => !!id && !byKey.has(`${wiki}:${id}`)))];
   const method = fresh.length ? (await prisma.contestSettings.findUnique({ where: { contestId }, select: { wordCountMethod: true } }))?.wordCountMethod || undefined : undefined;
   const counts = fresh.length ? await wordCounts(wiki, fresh, method).catch(() => new Map<string, number>()) : new Map<string, number>();
@@ -178,11 +180,14 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     prog.done = articles.length + added + updated;
     const pageid = ids.get(a.title);
     const u = a.submitter_username ? await person(a.submitter_username) : null;
-    if (!pageid || !u) continue;
+    const fid = a.id != null ? String(a.id) : '';
     const pageKey = `${wiki}:${pageid}`;
+    const onPage = pageid ? byKey.get(pageKey) : undefined;
+    const have = (fid && byFid.get(fid)) || (onPage && (!fid || !fidOf(onPage) || fidOf(onPage) === fid) ? onPage : undefined);
+    if (!u || (!pageid && !have)) continue;
     let status = statusOf(a);
-    const wordCount = counts.get(String(pageid)) ?? (Number(a.word_count) > 0 ? Number(a.word_count) : null);
-    const have = byKey.get(pageKey);
+    const ownPage = !!pageid && (!have || have.pageKey === pageKey);
+    const wordCount = ownPage ? counts.get(String(pageid)) ?? (Number(a.word_count) > 0 ? Number(a.word_count) : null) : null;
     if (have) {
       if (status === 'pending') status = have.status;
       let m: Loose = {};

@@ -219,6 +219,8 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const existing = await prisma.submission.findMany({ where: { contestId, wiki }, select: { id: true, pageKey: true, status: true, score: true, wordCount: true, metadata: true } });
   const settings = await prisma.contestSettings.findUnique({ where: { contestId }, select: { wordCountMethod: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
+  const fidOf = (s: Loose): number => { try { return Number(JSON.parse(s.metadata || '{}').fountainId) || 0; } catch { return 0; } };
+  const byFid = new Map<number, Loose>(existing.filter((s) => fidOf(s)).map((s) => [fidOf(s), s]));
   const finish = editathon.finish ? new Date(editathon.finish) : null;
   const ended = !!finish && Date.now() > finish.getTime();
   const isFinal = (s: Loose) => { try { return Boolean(JSON.parse(s.metadata || '{}').wordsAtFinish); } catch { return false; } };
@@ -235,17 +237,19 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   for (const a of articles) {
     prog.done += 1;
     const pageid = ids.get(a.name);
-    const u = await person(a.user);
-    if (!pageid || !u) continue;
-    const idKey = String(pageid);
+    const fid = Number(a.id) || 0;
+    const idKey = String(pageid || '');
     const pageKey = `${wiki}:${pageid}`;
+    const onPage = pageid ? byKey.get(pageKey) : undefined;
+    const have = (fid && byFid.get(fid)) || (onPage && (!fid || !fidOf(onPage) || fidOf(onPage) === fid) ? onPage : undefined);
+    if (!pageid && !have) continue;
     let { status, score } = decision(a, editathon.marks);
-    const wordCount = counts.has(idKey) ? counts.get(idKey)! : null;
-    const have = byKey.get(pageKey);
+    const ownPage = !!have && !!pageid && have.pageKey === pageKey;
+    const wordCount = ownPage && counts.has(idKey) ? counts.get(idKey)! : null;
     if (have) {
       if (status === 'pending') { status = have.status; score = have.score; }
       const newWords = wordCount ?? have.wordCount;
-      const markFinal = ended && counts.has(idKey);
+      const markFinal = ended && ownPage && counts.has(idKey);
       if (have.status !== status || have.score !== score || have.wordCount !== newWords || markFinal) {
         const meta = markFinal ? JSON.stringify({ ...JSON.parse(have.metadata || '{}'), wordsAtFinish: finish!.toISOString() }) : undefined;
         await prisma.submission.update({ where: { id: have.id }, data: { status, score, wordCount: newWords, ...(meta && { metadata: meta }) } });
@@ -255,6 +259,8 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
       await syncReviews(contestId, have.id, a, editathon.marks || {}, person, ensureJury);
       continue;
     }
+    const u = await person(a.user);
+    if (!u) continue;
     await ensureMember(contestId, u.id, 'participant', '', actorId);
     const row = await prisma.submission.create({
       data: {

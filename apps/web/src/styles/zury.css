@@ -9965,7 +9965,9 @@ html body .z-camp .z-camp-grp .z-camp-ico, html body .z-camp .z-camp-icons .z-ca
 }
 @media (max-width: 575.98px) {
   html body .z-camp.z-camp .z-camp-stats.z-camp-stats > * { flex: 0 0 auto !important; justify-content: flex-start !important; }
-  html body .z-camp.z-camp .z-camp-stats.z-camp-stats > .z-camp-comm { flex: 1 1 100% !important; justify-content: flex-start !important; }
+  html body .z-camp.z-camp .z-camp-stats.z-camp-stats { flex-wrap: nowrap !important; gap: .4rem .7rem !important; align-items: center; }
+  html body .z-camp.z-camp .z-camp-stats.z-camp-stats > * { white-space: nowrap; }
+  html body .z-camp.z-camp .z-camp-stats.z-camp-stats > .z-camp-comm { flex: 0 1 auto !important; min-width: 0; margin-inline-start: auto !important; justify-content: flex-end !important; }
 }
 html body .z-camp.z-camp .z-camp-cuts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between !important; gap: .5rem; }
 html body .z-camp.z-camp .z-camp-cuts > .z-camp-grp { margin: 0 !important; flex: 0 0 auto !important; }
@@ -10015,3 +10017,6 @@ html body .z-ev2.z-camp.z-camp[class*=" st-"]:hover { border-color: var(--z-cb) 
 html body .list-group-item > .text-truncate.flex-fill { min-width: 0; }
 html body .z-speed-route { overflow-wrap: anywhere; white-space: normal; }
 html body .btn-group.z-seg.z-seg > .btn:is(.active, [aria-pressed="true"]) { background: var(--z-brand) !important; color: var(--z-on-brand, #fff) !important; border-color: var(--z-brand) !important; font-weight: 600; }
+@media (max-width: 400px) { html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * + * { margin-inline-start: -.35rem !important; } html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * { box-shadow: 0 0 0 2px var(--zury-bg-surface, #fff); } }
+@media (max-width: 400px) { html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * { width: 1.4rem !important; height: 1.4rem !important; min-width: 1.4rem !important; font-size: .62rem !important; } }
+@media (max-width: 400px) { html body .z-camp.z-camp .z-camp-stats.z-camp-stats { gap: .4rem .5rem !important; } html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * { width: 1.3rem !important; height: 1.3rem !important; min-width: 1.3rem !important; } html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * + * { margin-inline-start: -.45rem !important; } }
