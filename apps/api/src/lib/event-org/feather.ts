@@ -4,7 +4,7 @@ import type { Loose } from '@zury/core';
 import { setProgress } from './progress';
 import * as syncLog from './syncLog';
 import { addWiki, EventWikiError } from './wikis';
-import { createEvent } from './events';
+import { createEvent, IMPORTED } from './events';
 import { moveEvent } from './structure';
 import { ensureMember, mergeRepeats, pageIds, people, wordCounts, type Placement } from './fountain';
 
@@ -287,10 +287,10 @@ export async function importOne(code: string, { actorId, type = 'writing', place
         submissionOpensAt: start,
         submissionDeadline: finish,
       },
-      settings: { juryReviewEnabled: false },
+      settings: { ...IMPORTED },
     });
     if (start && finish) {
-      const status = lifecycle.computeAutoStatus({ startDate: start, endDate: finish, submissionDeadline: finish }, { juryReviewEnabled: false });
+      const status = lifecycle.computeAutoStatus({ startDate: start, endDate: finish, submissionDeadline: finish }, { juryReviewEnabled: true });
       await prisma.contest.update({ where: { id: contest.id }, data: { status, statusMode: 'auto' } });
     }
     await applyRules(contest.id, c);

@@ -4,7 +4,7 @@ import type { Loose } from '@zury/core';
 import { setProgress } from './progress';
 import * as syncLog from './syncLog';
 import { addWiki, EventWikiError } from './wikis';
-import { createEvent } from './events';
+import { createEvent, IMPORTED } from './events';
 import type { Parsed } from './form';
 
 export type Placement = Parsed['series'];
@@ -346,10 +346,10 @@ export async function importEvent({ actorId, input, type = 'writing', placement 
         submissionOpensAt: start,
         submissionDeadline: finish,
       },
-      settings: { juryReviewEnabled: false },
+      settings: { ...IMPORTED },
     });
     if (start && finish) {
-      const status = lifecycle.computeAutoStatus({ startDate: start, endDate: finish, submissionDeadline: finish }, { juryReviewEnabled: false });
+      const status = lifecycle.computeAutoStatus({ startDate: start, endDate: finish, submissionDeadline: finish }, { juryReviewEnabled: true });
       await prisma.contest.update({ where: { id: contest.id }, data: { status, statusMode: 'auto' } });
     }
     const eventWiki = await prisma.contestWiki.findFirst({ where: { contestId: contest.id, wiki } });

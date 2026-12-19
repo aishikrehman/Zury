@@ -48,7 +48,7 @@ const SORTS: [string, string][] = [['', 'Sort'], ['date:desc', 'Newest first'], 
 const evFields = computed(() => lfEvFields(events.value, wikiName));
 const stepTitle = (e: any, dir: string) => `${t(dir === 'left' ? 'Previous edition' : 'Next edition')}: ${digits(e.identifier || e.slug)}`;
 
-const SET_TABS = computed<[string, string, string][]>(() => [['basics', 'info-circle', 'Basic info'], ['dates', 'calendar', 'Dates'], ['images', 'photo', 'Images'], ['orgs', 'users-group', 'Organizers'], ['prizes', 'award', 'Recognition'], ['people', 'users', 'People'], ['rules', 'adjustments', 'Rules'], ['end', 'archive', props.v.canRunSeries ? 'Copy, archive and delete' : 'Archive and delete']]);
+const SET_TABS = computed<[string, string, string][]>(() => [['basics', 'info-circle', 'Basic info'], ['dates', 'calendar', 'Dates'], ['images', 'photo', 'Images'], ['orgs', 'users-group', 'Organizers'], ['prizes', 'award', 'Recognition'], ['people', 'users', 'People'], ['rules', 'adjustments', 'Rules'], ['end', 'database', 'Database']]);
 const STATUSES: [string, string][] = [['draft', 'Draft'], ['planned', 'Planned'], ['upcoming', 'Upcoming'], ['active', 'Active'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
 const host = location.host;
 const csrf = computed(() => shell.csrfToken || '');

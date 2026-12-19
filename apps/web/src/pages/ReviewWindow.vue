@@ -201,12 +201,6 @@ const roundJurors = computed<number[]>(() => {
 });
 const statusOptions: [string, string][] = [['pending', 'Pending'], ['appealed', 'Appealed'], ['approved', 'Accepted'], ['rejected', 'Not accepted'], ['needs_fix', 'Needs fix']];
 const kind = computed<string>(() => (w.value && w.value.reviewKind) || 'text');
-const FIX_ASK: Record<string, string> = {
-  text: 'What should the participant fix? They fix it on the wiki and send it back; it then comes back to the queue.',
-  proofread: 'What is wrong with this page? The participant fixes it on the wiki and sends it back; it then comes back to the queue.',
-  media: 'What should the uploader fix on the file page (description, categories, licence)? It comes back to the queue when they send it back.',
-  data: 'What should be fixed on the item? It comes back to the queue when the participant sends it back.',
-};
 const sortOptions = computed(() => [['', t('Oldest first')], ['newest', t('Newest first')], ['random', t('Shuffled for me')], ...(settings.value.wordCountEnabled ? [['words-desc', t('Most words')], ['words-asc', t('Fewest words')]] : []), ['title', t('Title')]]);
 const notifyOptions: [string, string, string][] = [['auto', 'Bell only if not accepted', 'bell'], ['bell', 'Bell always, accepted too', 'bell-ringing'], ['onwiki', 'Message on their talk page', 'message'], ['none', 'Do not tell', 'bell-off']];
 const notifyIcon = computed(() => (notifyOptions.find((o) => o[0] === form.notify) || notifyOptions[0])[2]);
@@ -257,7 +251,6 @@ const E = computed(() => {
     big: ph.thumbUrl ? (ph.width >= 1280 ? ph.thumbUrl.replace(/\/\d+px-/, '/1280px-') : (ph.url || ph.thumbUrl)) : '',
     readyReasons: (kind.value === 'proofread' ? READY_REASONS.proofread : e.entryType === 'file' ? READY_REASONS.file : READY_REASONS.text).map((r) => t(r)),
     wtOn: kind.value !== 'proofread' && kind.value !== 'media' && !['file', 'item', 'property', 'lexeme'].includes(e.entryType),
-    fixOn: !viewingAs.value && !settings.value.roundsOn && (OPEN.includes(e.status) || (['approved', 'rejected'].includes(e.status) && (can('manageEvent') || can('manageAppeals')))),
     fixed: meta.fixed && meta.fixed.note ? meta.fixed : null,
     myPick: d.mine && d.mine.decision,
     prevEntry: pi > 0 ? pl[pi - 1] : null,
@@ -348,19 +341,6 @@ async function handOver() {
   if (!r) return;
   sayReply(r);
   if (r.query) navigate(merge(d.filterQuery, r.query));
-}
-async function sendBack() {
-  const d = w.value;
-  if (!d || !d.entry || busy.value) return;
-  const sid = d.entry.id;
-  const note = await zDialog.prompt(t(FIX_ASK[kind.value] || FIX_ASK.text), { min: 3 });
-  if (!note || note.trim().length < 3) return;
-  busy.value = true;
-  const r = await post(`/review/${sid}/fix`, { note: note.trim(), filters: d.filterQuery });
-  busy.value = false;
-  if (!r) return;
-  sayReply(r);
-  if (r.ok) navigate(r.query || fq({ after: sid }));
 }
 async function copyWikitext() {
   const d = w.value;
@@ -650,7 +630,7 @@ function afterLoad(d: Any, before: number | null, opts: LoadOpts) {
 
 const keysHtml = computed(() => {
   const meta = (w.value && w.value.meta) || null;
-  const rows: [string, string][] = [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ...((meta && meta.file && meta.file.thumbUrl ? [['Z', t('Zoom the photo')]] : []) as [string, string][]), ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ...((E.value && E.value.fixOn && !(E.value.e.entryType === 'file' && w.value.myFaves) ? [['F', t('Needs fix')]] : []) as [string, string][]), ...((E.value && (E.value.wtOn || kind.value === 'proofread') ? [['W', t('Wikitext')]] : []) as [string, string][]), ['?', t('These keys')]];
+  const rows: [string, string][] = [['A', t('Accept')], ['R', t('Reject')], ['S  →  ↓', t('Skip to the next')], ['U  ←  ↑', t('Back to the one decided last')], ['1–9', t('Choose a mark')], ...((meta && meta.file && meta.file.thumbUrl ? [['Z', t('Zoom the photo')]] : []) as [string, string][]), ['Ctrl+Enter', t('Save the note')], ['Esc', t('Leave full screen')], ['H', t('On hold')], ...((E.value && (E.value.wtOn || kind.value === 'proofread') ? [['W', t('Wikitext')]] : []) as [string, string][]), ['?', t('These keys')]];
   return `<div class="card-header"><h3 class="card-title"><i class="ti ti-keyboard me-2"></i>${escapeHtml(t('Keys'))}</h3><button type="button" class="btn btn-sm btn-icon btn-ghost-secondary ms-auto" data-keys-close aria-label="${escapeHtml(t('Close'))}"><i class="ti ti-x"></i></button></div>`
     + `<div class="card-body"><table class="table table-sm m-0"><tbody>${rows.map(([k, l]) => `<tr><td><kbd>${escapeHtml(k)}</kbd></td><td>${escapeHtml(l)}</td></tr>`).join('')}</tbody></table></div>`;
 });
@@ -705,7 +685,6 @@ function onKey(e: KeyboardEvent) {
     if (hb) { e.preventDefault(); hb.click(); }
   } else if (key === 'f') {
     if (root.value.querySelector('[data-fave]')) { e.preventDefault(); toggleFave(); }
-    else if (root.value.querySelector('[data-fix]')) { e.preventDefault(); void sendBack(); }
   } else if (key === 'w') {
     const wt = root.value.querySelector<HTMLElement>('[data-wikitext-split], [data-prv-tab="wikitext"]');
     if (wt) { e.preventDefault(); wt.click(); }
@@ -1034,7 +1013,6 @@ onBeforeUnmount(() => {
               <button type="submit" :class="['btn btn-success', E.myPick === 'accept' ? 'is-chosen' : E.myPick ? 'is-other' : '']" data-decide="accept" :title="`${t('Accept')} (A)`" :aria-label="t('Accept')" :aria-pressed="E.myPick ? E.myPick === 'accept' : undefined" :disabled="failing" @click="onDecide($event, 'accept')"><i v-if="E.myPick === 'accept'" class="ti ti-check"></i>{{ t('Accepted?') }}</button>
               <button type="submit" :class="['btn btn-danger', E.myPick === 'reject' ? 'is-chosen' : E.myPick ? 'is-other' : '']" data-decide="reject" :title="`${t('Reject')} (R)`" :aria-label="t('Reject')" :aria-pressed="E.myPick ? E.myPick === 'reject' : undefined" @click="onDecide($event, 'reject')"><i v-if="E.myPick === 'reject'" class="ti ti-check"></i>{{ t('Not accepted?') }}</button>
               </template>
-              <button v-if="E.fixOn" type="button" class="btn btn-outline-warning z-fix-btn" data-fix :title="`${t('Needs fix')}${E.e.entryType === 'file' && w.myFaves ? '' : ' (F)'}`" :aria-label="t('Needs fix')" @click="sendBack"><i class="ti ti-tool"></i><span class="z-fix-label">{{ t('Needs fix') }}</span></button>
               <button v-if="E.showHold" type="submit" :class="['btn btn-warning z-hold-btn', E.held ? 'is-chosen' : '']" :formaction="`${base}/review/${E.e.id}/hold`" formnovalidate data-hold :title="holdTitle" :aria-label="E.held ? t('Release from hold') : t('Considering')"><i :class="`ti ti-${E.held ? 'player-play' : 'clock-pause'} me-1`"></i>{{ E.held ? t('Release from hold') : t('Considering') }}</button>
               <a class="btn" :href="`${base}/review?${fq({ after: E.e.id })}`" data-review-skip :title="`${t('Next')} (S)`" :aria-label="t('Next')"><i class="ti ti-chevron-right"></i></a>
               <div class="dropdown z-decide-more"><button class="btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="t('More')"><i class="ti ti-dots"></i></button><div class="dropdown-menu dropdown-menu-end">

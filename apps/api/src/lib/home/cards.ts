@@ -73,6 +73,7 @@ export interface CardOptions { photo?: string | null; roles?: string[]; sub?: st
 
 export type Card = ReturnType<typeof cardOf>;
 
+const edShort = (ed: { title?: string | null; slug: string }, ser: { title?: string | null }) => { const t = String(ed.title || ''); const s = String(ser.title || ''); const rest = s && t.toLowerCase().startsWith(s.toLowerCase()) ? t.slice(s.length).replace(/^[\s:–—-]+/, '') : ''; return rest || ed.slug || t; };
 export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null | undefined) => string, o: CardOptions = {}) {
   const st = CONTEST_STATUSES[c.status] || { label: c.status, badge: 'secondary' };
   const proj = eventProject(c);
@@ -100,9 +101,14 @@ export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null 
     ? [[href + '?view=table', 'table', 'Table'], [href.split('/').filter(Boolean).length > 1 ? '/series' + href + '/statistics' : href + '/statistics', 'chart-bar', 'Statistics']]
     : [[href, 'info-circle', 'Details'], over ? [href + '/results', 'trophy', 'Results'] : [href + '/submissions', 'files', 'Entries'], [href + '/statistics', 'chart-bar', 'Statistics']];
   const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((now - new Date(c.startDate).getTime()) / span) * 100))) : 0;
+  const crumbs: { label: string; href: string }[] = [];
+  if (parentSeries && parentSeries.slug) crumbs.push({ label: parentSeries.title || parentSeries.slug, href: `/${parentSeries.slug}` });
+  if (c.editionOf && c.editionOf.slug && parentSeries && parentSeries.slug && c.editionOf.title !== c.title) crumbs.push({ label: edShort(c.editionOf, parentSeries), href: `/${parentSeries.slug}/${c.editionOf.slug}` });
   return {
     id: c.id as number,
     title: c.title as string,
+    crumbs,
+    notYet: ['draft', 'published', 'upcoming'].includes(c.status) || (toStart != null && toStart > 0),
     status: c.status as string,
     stLabel: st.label,
     stColor,

@@ -62,7 +62,7 @@ export async function peopleModel(c: EventContext, o: PeopleOptions): Promise<Lo
   const via = team ? await sourcesFor(c.contest.id, rows.map((p) => ({ id: p.user.id, participant: p.roles.some((m) => m.role === 'participant') })), pp.mode) : new Map<number, string>();
   const notes = team ? await notesFor(c.contest.id) : new Map();
   const isPart = (p: P) => p.roles.some((m) => m.role === 'participant');
-  const earlier = only !== 'staff' && (staff || !c.settings.anonymousParticipants) ? await previousOf(c.contest) : null;
+  const earlier = only !== 'staff' && team ? await previousOf(c.contest) : null;
   const then = earlier ? await earlierPeople(earlier.before.id) : null;
   const retOf = (p: P) => (then && isPart(p) ? (then.has(p.user.id) ? 'back' : 'new') : '');
   const goneIds = then ? [...then].filter((id) => !(people.has(id) && isPart(people.get(id)!))) : [];

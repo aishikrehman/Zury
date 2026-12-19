@@ -65,7 +65,7 @@ const SORTS: [string, string][] = [['', 'Sort'], ['date:desc', 'Newest first'], 
 const evFields = computed(() => lfEvFields(directEvents.value, wikiName));
 
 const SERIES_STATUS: Record<string, string> = { draft: 'Draft', active: 'Active', paused: 'Paused', archived: 'Archived' };
-const SET_TABS: [string, string, string][] = [['basics', 'info-circle', 'Basic info'], ['images', 'photo', 'Images'], ['orgs', 'users-group', 'Organizers'], ['prizes', 'award', 'Recognition'], ['links', 'link', 'Links'], ['people', 'users', 'People'], ['rules', 'adjustments', 'Rules'], ['end', 'archive', 'Archive and delete']];
+const SET_TABS: [string, string, string][] = [['basics', 'info-circle', 'Basic info'], ['images', 'photo', 'Images'], ['orgs', 'users-group', 'Organizers'], ['prizes', 'award', 'Recognition'], ['links', 'link', 'Links'], ['people', 'users', 'People'], ['rules', 'adjustments', 'Rules'], ['end', 'database', 'Database']];
 const linksText = computed(() => links.value.map((l) => (l.label === l.url ? l.url : `${l.label} | ${l.url}`)).join('\n'));
 const csrf = computed(() => shell.csrfToken || '');
 

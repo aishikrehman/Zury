@@ -68,9 +68,9 @@ export async function decide(req: FastifyRequest, kind: string, id: number, acti
     if (!c || !canApproveWiki(req, c.primaryWiki)) return false;
     await prisma.contest.update({ where: { id }, data: { approval: value } });
     if (value === 'approved') {
-      const ev = await prisma.contest.findUnique({ where: { id }, select: { status: true, startDate: true, endDate: true, submissionDeadline: true, wikis: { select: { featherCode: true, fountainCode: true } } } });
+      const ev = await prisma.contest.findUnique({ where: { id }, select: { status: true, startDate: true, endDate: true, submissionDeadline: true, settings: { select: { juryReviewEnabled: true } }, wikis: { select: { featherCode: true, fountainCode: true } } } });
       if (ev && ev.status === 'draft' && ev.startDate && ev.endDate && ev.wikis.some((w) => w.featherCode || w.fountainCode)) {
-        const status = lifecycle.computeAutoStatus({ startDate: ev.startDate, endDate: ev.endDate, submissionDeadline: ev.submissionDeadline || ev.endDate }, { juryReviewEnabled: false });
+        const status = lifecycle.computeAutoStatus({ startDate: ev.startDate, endDate: ev.endDate, submissionDeadline: ev.submissionDeadline || ev.endDate }, { juryReviewEnabled: !!(ev.settings && ev.settings.juryReviewEnabled) });
         await prisma.contest.update({ where: { id }, data: { status, statusMode: 'auto' } });
       }
     }

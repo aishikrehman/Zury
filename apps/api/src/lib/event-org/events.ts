@@ -103,6 +103,8 @@ async function editionSlug(tx: Db, parent: Loose, wiki: string, excludeId: numbe
   return code;
 }
 
+export const IMPORTED = { juryReviewEnabled: true, allowJuryParticipation: true, allowOrganizerParticipation: true, wordCountEnabled: true };
+
 export async function createEvent({ actorId, type, contest, settings = {}, series = null, autoSlug = true }: { actorId: number; type: string; contest: Loose; settings?: Loose; series?: Parsed['series']; autoSlug?: boolean }): Promise<Loose> {
   return prisma.$transaction(async (tx: Db) => {
     const parent = await seriesFields(tx, series, contest.title, actorId, null, type);
