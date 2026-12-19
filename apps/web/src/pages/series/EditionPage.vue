@@ -31,8 +31,18 @@ const ed = computed(() => props.v.edition);
 const base = computed(() => `/series/${sr.value.slug}/${ed.value.slug}`);
 const CYCLES: Record<string, string> = { annual: 'Annual', season: 'Season', phase: 'Phase', special: 'Special', other: 'Other' };
 const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : '');
-const events = computed<any[]>(() => (props.v.events || []).map((c: any) => ({ ...c, _umb: ed.value.featherCode })));
 const wikiName = (db: string) => (props.v.wikiNames && props.v.wikiNames[db]) || db;
+const events = computed<any[]>(() => {
+  const list = (props.v.events || []).map((c: any) => ({ ...c, _umb: ed.value.featherCode }));
+  let home: number | null = null;
+  for (const p of shell.wikiOrder || []) {
+    const hit = list.find((c: any) => (p.wiki ? c.primaryWiki === p.wiki : p.lang ? c.primaryWiki === p.lang.replace(/-/g, '_') + 'wiki' : false));
+    if (hit) { home = hit.id; break; }
+  }
+  const rank = (c: any) => (c.id === home ? 0 : ['active', 'paused'].includes(c.status) ? 1 : ['upcoming', 'published'].includes(c.status) ? 2 : 3);
+  const lang = document.documentElement.lang || undefined;
+  return list.sort((a: any, b: any) => rank(a) - rank(b) || wikiName(a.primaryWiki).localeCompare(wikiName(b.primaryWiki), lang));
+});
 const nWikis = computed(() => new Set(events.value.map((e) => e.primaryWiki)).size);
 const totals = computed(() => props.v.totals);
 const CONTRIB: [string, string][] = [['edits', 'Edits'], ['added', 'Bytes added'], ['newPages', 'New pages'], ['contributors', 'Contributors']];

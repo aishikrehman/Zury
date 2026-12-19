@@ -135,11 +135,12 @@ function groupsOf(list: any[]): any[] {
     const desc = (g.ed && g.ed.description) || g.sr.shortDescription || '';
     const ec = (d.value && d.value.entryCounts) || {};
     const sum = g.items.reduce((m, c) => { const n = ec[c.id] || {}; m.e += n.entries || 0; m.a += n.accepted || 0; return m; }, { e: 0, a: 0 });
-    const localEv = localOf(g.items);
+    sum.p = g.ed ? (((d.value && d.value.edPeople) || {})[g.items[0].editionId] || 0) : g.items.reduce((m, c) => m + ((ec[c.id] || {}).people || 0), 0);
+    const localEv = localOf(g.items) || (g.ed ? localOf(((d.value && d.value.siblings) || {})[g.items[0].editionId] || []) : undefined);
     const card = { ...g.items[0], description: desc, title: localEv ? localEv.title : g.sr.title + (eds.length === 1 ? ' ' + (text.value.digits(eds[0].replace(g.sr.title, '').trim()) || '') : ''), path: href, logoUrl: g.sr.logoUrl || (g.ed && g.ed.logoUrl) || null, status: st, startDate: st0, endDate: en0, wikis: [], visibility: 'public', _count: null };
     out.push({
       key: 'g' + href, card, sub: nWikis > 1 ? t('Multi-community campaign') : t('Series event'), stats: sum, communityCount: nWikis, langs: [...new Set(g.items.map((c) => c.primaryWiki))],
-      localLink: localEv && nWikis > 1 ? { href: localEv.path || `/contest/${localEv.id}`, name: wikiName(localEv.primaryWiki) } : null,
+      localLink: localEv && (nWikis > 1 || !g.items.includes(localEv)) ? { href: localEv.path || `/contest/${localEv.id}`, name: wikiName(localEv.primaryWiki) } : null,
     });
   }
   return out;

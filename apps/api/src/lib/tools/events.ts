@@ -11,7 +11,7 @@ export const STATUS_GROUPS: Record<string, string[]> = {
 };
 export const GROUP_TITLES: Record<string, string> = { active: 'Active events', upcoming: 'Upcoming events', completed: 'Completed events' };
 
-const PUBLIC_WHERE = { visibility: 'public', status: { not: 'draft' }, deletedAt: null };
+export const PUBLIC_WHERE = { visibility: 'public', status: { not: 'draft' }, deletedAt: null };
 export const SORTS: Record<string, Loose[]> = {
   newest: [{ startDate: 'desc' }, { id: 'desc' }],
   soonest: [{ startDate: 'asc' }, { id: 'asc' }],

@@ -22,6 +22,8 @@ import { impactFor } from '../../lib/event-public/statistics';
 import { wikitext } from '../../lib/event-public/report';
 import { editionReport } from '../../lib/series/report';
 import { env } from '../../config';
+import * as evControls from '../../lib/event-org/controls';
+import * as resultsCopy from '../../lib/event-public/resultsCopy';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Req = FastifyRequest<{ Querystring: Loose; Body: Loose; Params: Loose }>;
@@ -153,7 +155,7 @@ async function editionPage(req: Req, sSlug: string, eSlug: string, tab0: 'overvi
   const lang = languageFor(req);
   const h = i18n.helpers(lang, dictionary(lang), viewerZone(req));
   const wl = await wikiLocalFor(lang);
-  const events = eventsRaw.map((c) => { const st = each ? each.get(c.id) : null; return cardOf(c, { _umb: edition.featherCode, stats: st, card: homeCard({ ...c, editionOf: { ...c.editionOf, featherCode: edition.featherCode } }, h, wl, { stats: st ? { e: st.entries || 0, a: st.approved || 0 } : null }) }); });
+  const events = eventsRaw.map((c) => { const st = each ? each.get(c.id) : null; return cardOf(c, { _umb: edition.featherCode, stats: st, card: homeCard({ ...c, editionOf: { ...c.editionOf, featherCode: edition.featherCode } }, h, wl, { stats: st ? { e: st.entries || 0, a: st.approved || 0, p: Number(st.participants) || 0 } : null }) }); });
   const shown = { ...edition, status: L.editionStatus(edition, eventsRaw), prizesList: prizesOf(edition.prizes), prizesText: prizesText(edition.prizes), orgs: organizers.entriesOf(edition.organizingCommunity) };
   const siblings = allEds.sort((a, b) => L.when(a) - L.when(b));
   const at = siblings.findIndex((e) => e.id === edition.id);
@@ -777,4 +779,69 @@ export default async function seriesRoutes(app: FastifyInstance) {
   };
   app.post('/series/:series/track/:id/import', (req, reply) => trackImport(req as Req, reply));
   app.post('/series/:series/:edition/track/:id/import', (req, reply) => trackImport(req as Req, reply));
+  const STATE: Record<string, string> = { active: 'running', published: 'upcoming', upcoming: 'upcoming', submission_closed: 'closing', under_review: 'closing', paused: 'closing', completed: 'finished', archived: 'archived', cancelled: 'cancelled', draft: 'draft' };
+  const ENDED = ['submission_closed', 'under_review', 'completed'];
+  const belowOf = (sr: Loose, edition: Loose | null) => ({ deletedAt: null, ...(edition ? { editionId: edition.id } : { OR: [{ seriesId: sr.id }, { editionOf: { seriesId: sr.id } }] }) });
+  const levelEvents2 = async (sr: Loose, edition: Loose | null) => {
+    const list = await prisma.contest.findMany({ where: belowOf(sr, edition), select: { id: true, title: true, status: true, resultsPublishedAt: true, settings: true } });
+    return list.map((c: Loose) => ({ ...c, locked: eventContext.reviewsLocked(c, c.settings), auto: eventContext.resultsMode(c.settings) === 'always' })) as Loose[];
+  };
+  const pick = (list: Loose[], what: string) => list.filter((c) => {
+    if (what === 'publish') return !c.resultsPublishedAt && ENDED.includes(c.status);
+    if (what === 'hide') return !!c.resultsPublishedAt && c.status !== 'archived';
+    if (what === 'lock') return !!c.resultsPublishedAt && !c.auto && !c.locked && c.status !== 'archived';
+    if (what === 'reopen') return c.locked && c.status !== 'archived';
+    return false;
+  });
+  const controlsView = async (req: Req, reply: FastifyReply) => {
+    const { sr, edition } = await levelFor(req, reply);
+    const list = await levelEvents2(sr, edition);
+    const status: Record<string, number> = {};
+    for (const c of list) { const k = STATE[c.status] || 'other'; status[k] = (status[k] || 0) + 1; }
+    const wikis = await prisma.contestWiki.findMany({ where: { contest: belowOf(sr, edition), OR: [{ fountainCode: { not: '' } }, { featherCode: { not: '' } }] }, select: { fountainCode: true, featherCode: true, fountainAuto: true, featherAuto: true, fountainTrackOnly: true, featherTrackOnly: true } });
+    const linked = wikis.filter((w) => (w.fountainCode && !w.fountainTrackOnly) || (w.featherCode && !w.featherTrackOnly));
+    const on = linked.filter((w) => (w.fountainCode ? w.fountainAuto : w.featherAuto)).length;
+    const lvl = edition || sr;
+    return {
+      events: list.length, status,
+      sync: { fountain: linked.filter((w) => w.fountainCode).length, feather: linked.filter((w) => w.featherCode && !w.fountainCode).length, on, total: linked.length },
+      results: { publish: pick(list, 'publish').length, hide: pick(list, 'hide').length, lock: pick(list, 'lock').length, reopen: pick(list, 'reopen').length, out: list.filter((c) => c.resultsPublishedAt).length },
+      archived: lvl.status === 'archived',
+      canDelete: req.permissions.has('deleteAnything'),
+    };
+  };
+  app.get('/series/:series/controls', (req, reply) => controlsView(req as Req, reply));
+  app.get('/series/:series/:edition/controls', (req, reply) => controlsView(req as Req, reply));
+  const controlsAct = async (req: Req, reply: FastifyReply) => {
+    const { sr, edition } = await levelFor(req, reply);
+    const what = String(req.params.what);
+    const actorId = req.user!.id;
+    if (what === 'sync') {
+      const f = await fountain.syncLevel({ actorId, ...(edition ? { editionId: edition.id } : { seriesId: sr.id }) });
+      const rows = await prisma.contestWiki.findMany({ where: { featherCode: { not: '' }, featherTrackOnly: false, fountainCode: '', contest: belowOf(sr, edition) } });
+      (async () => { for (const row of rows) await feather.sync(row, { actorId }).catch(() => null); })().catch(() => null);
+      return { ok: true, success: say('Updating {n} from Fountain and Feather. It takes a few minutes; reload to see the numbers.', { n: f.wikis + rows.length }) };
+    }
+    if (what === 'auto-on' || what === 'auto-off') {
+      const on = what === 'auto-on';
+      const where = { contest: belowOf(sr, edition) };
+      const a = await prisma.contestWiki.updateMany({ where: { ...where, fountainCode: { not: '' }, fountainTrackOnly: false }, data: { fountainAuto: on } });
+      const b = await prisma.contestWiki.updateMany({ where: { ...where, featherCode: { not: '' }, featherTrackOnly: false, fountainCode: '' }, data: { featherAuto: on } });
+      await audit.record({ actorId, action: on ? 'level.syncHourly' : 'level.syncByHand', entityType: edition ? 'Edition' : 'EventSeries', entityId: edition ? edition.id : sr.id, details: { wikis: a.count + b.count } } as never);
+      return { ok: true, success: say(on ? 'Every linked wiki updates every hour.' : 'Linked wikis update only when you ask.') };
+    }
+    if (!['publish', 'hide', 'lock', 'reopen'].includes(what)) throw notFound();
+    const list = pick(await levelEvents2(sr, edition), what);
+    if (!list.length) return { ok: false, warning: say('No event here needs this.') };
+    for (const c of list) {
+      if (what === 'publish' || what === 'hide') {
+        await evControls.setResultsPublished({ actorId, contest: c, published: what === 'publish' });
+        if (what === 'publish') await resultsCopy.save({ subject: req.subject, contestId: c.id, actorId }).catch((err) => req.log.error({ err }, 'results copy not saved'));
+      } else await evControls.setReviewsOpen({ actorId, contest: c, open: what === 'reopen' });
+    }
+    const msg: Record<string, string> = { publish: 'Results published in {n} events.', hide: 'Results hidden again in {n} events.', lock: 'Reviews locked in {n} events.', reopen: 'Reviews reopened in {n} events.' };
+    return { ok: true, success: say(msg[what], { n: list.length }) };
+  };
+  app.post('/series/:series/controls/:what', (req, reply) => controlsAct(req as Req, reply));
+  app.post('/series/:series/:edition/controls/:what', (req, reply) => controlsAct(req as Req, reply));
 }

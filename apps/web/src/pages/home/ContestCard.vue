@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { sized } from '@/lib/thumb';
-import { stRing } from '@/lib/stRing';
 import { text } from '@/lib/shell';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,12 +15,11 @@ const ROLE_LABELS: Record<string, string> = { organizer: 'Organizer', jury: 'Jur
   <div class="card-body">
     <div class="z-camp-top">
       
-      <span v-if="c.communities <= 1" class="z-camp-chip" :title="c.typeLabel"><span class="text-truncate">{{ c.multiKind ? t('Multi-wiki event') : c.kind }}</span></span>
       <span v-if="c.srcBadge" style="display: contents" v-html="c.srcBadge"></span>
       <span v-if="c.private" class="badge bg-yellow-lt">{{ t('Private') }}</span>
     </div>
     <div class="z-camp-head">
-      <span :class="['z-camp-logo', stRing(c.status)]" :title="t(c.stLabel)" role="img" :aria-label="t(c.stLabel)"><i class="z-st-dot"></i><img v-if="c.logo" :src="sized(c.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="c.projLogo" alt="" loading="lazy"></span>
+      <span class="z-camp-logo" :title="t(c.stLabel)" role="img" :aria-label="t(c.stLabel)"><img v-if="c.logo" :src="sized(c.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="c.projLogo" alt="" loading="lazy"></span>
       <div class="z-camp-tt"><h3 class="z-camp-title"><a :href="c.href" class="text-reset">{{ c.title }}</a></h3><nav v-if="c.crumbs && c.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in c.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav></div>
     </div>
     <div v-if="c.range" class="z-camp-when">
@@ -32,10 +30,11 @@ const ROLE_LABELS: Record<string, string> = { organizer: 'Organizer', jury: 'Jur
       <span v-else-if="c.ended" class="is-done">{{ t('Ended') }}</span>
     </div>
     <div v-if="c.range" :class="['z-camp-bar', { 'is-done': c.over }]"><i :style="`width: ${c.pct}%`"></i><b v-if="!c.over && c.pct > 0 && c.pct < 100" class="z-camp-dot" :style="`inset-inline-start: ${c.pct}%`"></b></div>
-    <div v-if="!c.notYet || !c.single" class="z-camp-stats">
+    <div v-if="!c.notYet || (c.communities <= 1 && c.wikiList.length)" class="z-camp-stats">
       <span v-if="!c.notYet" :title="t('Entries')"><i class="ti ti-file-text"></i><b>{{ c.n ? fmt(c.n.e) : '–' }}</b> <span class="z-camp-lbl">{{ t('Submitted') }}</span></span>
       <span v-if="!c.notYet" :title="t('Accepted')"><i class="ti ti-circle-check"></i><b>{{ c.n ? fmt(c.n.a) : '–' }}</b> <span class="z-camp-lbl">{{ t('Accepted') }}</span></span>
-      <span v-if="!c.single" class="ms-auto z-camp-comm" :title="tn('{n} community', '{n} communities', c.communities)"><span v-if="c.wikiList.length" class="z-camp-langs"><i v-for="w in c.wikiList" :key="w.code" :title="w.name">{{ w.code }}</i><i v-if="c.communities > 4" class="is-more">+{{ fmt(c.communities - 4) }}</i></span><template v-else><i class="ti ti-world"></i><b>{{ fmt(c.communities) }}</b> {{ t('communities') }}</template></span>
+      <span v-if="!c.notYet && c.n && c.n.p != null" :title="t('Participants')"><i class="ti ti-users"></i><b>{{ fmt(c.n.p) }}</b> <span class="z-camp-lbl">{{ t('Participants') }}</span></span>
+      <span v-if="c.notYet && c.communities <= 1 && c.wikiList.length" class="ms-auto z-camp-comm"><span class="z-camp-langs"><i v-for="w in c.wikiList" :key="w.code" :title="w.name">{{ w.code }}</i></span></span>
     </div>
     <div class="z-camp-cuts"><span class="z-camp-grp"><a v-if="c.communities > 1" class="z-camp-go is-multi" :href="c.href" :title="t('Many communities, one campaign')"><i class="ti ti-world"></i>{{ tn('{n} community', '{n} communities', c.communities) }}</a><a v-else class="z-camp-go" :href="c.href"><i class="ti ti-calendar-event"></i>{{ t('View event') }}</a><span v-if="!c.notYet" class="z-camp-icons"><a v-for="[u, ic, lb] in c.cuts" :key="u" class="z-camp-ico" :href="u" :title="t(lb)" :aria-label="t(lb)"><i :class="`ti ti-${ic}`"></i></a></span></span><a v-if="c.localLink" class="z-camp-local" :href="c.localLink.href" :title="c.localLink.name"><i class="ti ti-language"></i><span class="z-camp-local-t">{{ c.localLink.name }}</span></a></div>
     <div v-if="c.roles && c.roles.length" class="mt-2"><span v-for="r in c.roles" :key="r" class="badge bg-blue-lt me-1">{{ ROLE_LABELS[r] ? t(ROLE_LABELS[r]) : r }}</span></div>

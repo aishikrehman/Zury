@@ -166,7 +166,25 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const existing = await prisma.submission.findMany({ where: { contestId, wiki }, select: { id: true, pageKey: true, status: true, wordCount: true, metadata: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
   const fidOf = (s: Loose): string => { try { return String(JSON.parse(s.metadata || '{}').featherId ?? ''); } catch { return ''; } };
-  const byFid = new Map<string, Loose>(existing.filter((s) => fidOf(s)).map((s) => [fidOf(s), s]));
+  const live = new Map<string, number | undefined>(articles.filter((a) => a.id != null).map((a) => [String(a.id), ids.get(a.title)]));
+  const drop = async (s: Loose, note: string) => {
+    await prisma.submission.update({ where: { id: s.id }, data: { status: 'withdrawn', history: { create: { actorId: null, action: 'merged', previousValue: s.status, newValue: 'withdrawn', note } } } });
+    s.status = 'withdrawn';
+  };
+  const groups = new Map<string, Loose[]>();
+  for (const s of existing) { const f = fidOf(s); if (f && s.status !== 'withdrawn') { if (!groups.has(f)) groups.set(f, []); groups.get(f)!.push(s); } }
+  for (const [f, list] of groups) {
+    if (list.length < 2) continue;
+    const page = live.get(f);
+    const keep = list.find((s) => page && s.pageKey === `${wiki}:${page}`) || [...list].sort((x, y) => x.id - y.id)[0];
+    for (const s of list) if (s !== keep) await drop(s, 'The same Feather entry twice; one stays.');
+  }
+  const gone = [...groups.keys()].filter((f) => !live.has(f));
+  if (live.size && gone.length <= Math.max(5, Math.ceil(live.size * 0.02))) {
+    for (const f of gone) for (const s of groups.get(f)!) if (s.status !== 'withdrawn') await drop(s, 'No longer on Feather.');
+  }
+  const byFid = new Map<string, Loose>(existing.filter((s) => fidOf(s) && s.status !== 'withdrawn').map((s) => [fidOf(s), s]));
+  const shelved = new Set(existing.filter((s) => fidOf(s) && s.status === 'withdrawn').map((s) => fidOf(s)));
   const fresh = [...new Set(articles.map((a) => ids.get(a.title)).filter((id): id is number => !!id && !byKey.has(`${wiki}:${id}`)))];
   const method = fresh.length ? (await prisma.contestSettings.findUnique({ where: { contestId }, select: { wordCountMethod: true } }))?.wordCountMethod || undefined : undefined;
   const counts = fresh.length ? await wordCounts(wiki, fresh, method).catch(() => new Map<string, number>()) : new Map<string, number>();
@@ -185,6 +203,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     const onPage = pageid ? byKey.get(pageKey) : undefined;
     const have = (fid && byFid.get(fid)) || (onPage && (!fid || !fidOf(onPage) || fidOf(onPage) === fid) ? onPage : undefined);
     if (!u || (!pageid && !have)) continue;
+    if (have ? have.status === 'withdrawn' : fid && shelved.has(fid)) continue;
     let status = statusOf(a);
     const ownPage = !!pageid && (!have || have.pageKey === pageKey);
     const wordCount = ownPage ? counts.get(String(pageid)) ?? (Number(a.word_count) > 0 ? Number(a.word_count) : null) : null;

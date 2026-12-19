@@ -69,7 +69,7 @@ export function evSrcBadge(t: (s: string) => string, c: Loose, zury = false): st
   return `<span class="z-srcb" title="${esc(t('Tracked only'))}">${evSrcMark(t, only, sy.site)}<span class="z-srcb-k is-${sy.kind}"><i class="ti ti-radar"></i>${esc(t('Tracked'))}</span></span>`;
 }
 
-export interface CardOptions { photo?: string | null; roles?: string[]; sub?: string | null; stats?: { e: number; a: number } | null; communityCount?: number; langs?: string[]; localLink?: { href: string; name: string } | null }
+export interface CardOptions { photo?: string | null; roles?: string[]; sub?: string | null; stats?: { e: number; a: number; p?: number } | null; communityCount?: number; langs?: string[]; localLink?: { href: string; name: string } | null }
 
 export type Card = ReturnType<typeof cardOf>;
 
@@ -83,7 +83,7 @@ export function cardOf(c: Loose, h: i18n.Helpers, wikiLocal: (db: string | null 
   const nWikis = c.wikis && c.wikis.length ? c.wikis.length : 1;
   const communities = o.communityCount || nWikis;
   const single = !o.communityCount && nWikis === 1;
-  const wikiList: string[] = !single ? [...new Set((o.langs || (c.wikis || []).map((w: Loose) => (w && w.wiki) || w)).filter(Boolean) as string[])] : [];
+  const wikiList: string[] = !single ? [...new Set((o.langs || (c.wikis || []).map((w: Loose) => (w && w.wiki) || w)).filter(Boolean) as string[])] : [c.primaryWiki].filter(Boolean);
   const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiquote|wikisource|wikinews|wikivoyage|wikiversity)$/, '').replace(/_/g, '-').slice(0, 5) || 'w';
   const day = 86400000;
   const now = Date.now();

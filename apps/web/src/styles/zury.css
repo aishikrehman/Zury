@@ -9842,13 +9842,6 @@ html body .card.z-side-tabs .z-config-tabs .nav-link.active .z-step-num, html bo
 html body .card.z-side-tabs .z-config-tabs .nav-link.active .z-step-num .ti, html body .card.z-side-tabs .z-config-tabs .active > .nav-link .z-step-num .ti { color: var(--zury-bg-surface, #fff) !important; }
 @media (max-width: 767.98px) {
   html body .z-tabs-wrap { position: sticky; top: 0; z-index: 20; background: var(--zury-bg-body, #fff); border-bottom: 1px solid var(--z-hair) !important; }
-  html body .z-evhead-tabs { gap: .35rem; padding: .5rem .75rem !important; scrollbar-width: none; border: 0 !important; }
-  html body .z-evhead-tabs::-webkit-scrollbar { display: none; }
-  html body .z-evhead-tabs a, html body .z-evhead-tabs a:hover, html body .z-evhead-tabs a:focus { border-radius: 999px !important; padding: .45rem .9rem !important; min-height: 2.5rem; background: var(--z-soft) !important; box-shadow: none !important; border: 0 !important; white-space: nowrap; }
-  html body .z-evhead-tabs a.active { background: var(--z-fg, #111) !important; color: var(--zury-bg-surface, #fff) !important; }
-  html body .z-evhead-tabs a.active > .ti { color: inherit !important; opacity: 1; }
-  html body .z-evhead-tabs a::after, html body .z-evhead-tabs a.active::after { display: none !important; }
-  html body .z-evhead-tabs .z-tab-sep, html body .z-evhead-tabs > .vr { display: none !important; }
 }
 :root { --z-wb: #006699; --z-wg: #339966; --z-wr: #990000; }
 [data-bs-theme="dark"] { --z-wb: #5aa9d6; --z-wg: #5fbf8e; --z-wr: #e06666; }
@@ -9914,22 +9907,6 @@ html body .z-camp-grp > .z-camp-go .ti { color: var(--z-wb); }
 html body .z-camp-grp > .z-camp-go:hover .ti { color: inherit; }
 html body .z-side-tabs :is(.z-set-row, .z-set-head, .z-feat, .z-feat-head, .z-set-list, .z-feats)[hidden], html body .z-side-tabs [data-show-when][hidden] { display: none !important; }
 html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row.z-set-row[hidden], html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-head.z-set-head[hidden], html body .z-lvl-card.z-lvl-card section .z-set-list.z-set-list > .z-set-row.z-set-row[hidden] { display: none !important; }
-@media (min-width: 1200px) {
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list, html body .z-lvl-card.z-lvl-card section .z-set-list.z-set-list { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem !important; row-gap: 0 !important; align-items: start; }
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row, html body .z-lvl-card.z-lvl-card section .z-set-list.z-set-list > .z-set-row { grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr) !important; border-bottom: 1px solid var(--z-hair) !important; }
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > :is(.z-set-head, .z-set-row:has(.z-choices, textarea, .z-prize-row, .input-group + .input-group)), html body .z-lvl-card.z-lvl-card section .z-set-list.z-set-list > :is(.z-set-head, .z-set-row:has(textarea)) { grid-column: 1 / -1 !important; }
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row:has(.z-choices, textarea) { grid-template-columns: minmax(7rem, 20%) minmax(0, 1fr) !important; }
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row.z-set-row[hidden] { display: none !important; }
-}
-@media (min-width: 1200px) {
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row:is(:has(.z-choices), :has(textarea), :has(> .z-set-control > * + *), :not(:has(> .z-set-label))) { grid-column: 1 / -1 !important; }
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row:is(:has(.z-choices), :not(:has(> .z-set-label))) { grid-template-columns: minmax(0, 1fr) !important; }
-  html body .z-config.z-config .wizard-pane .z-set-list.z-set-list > .z-set-row:has(> .z-set-control > * + *):not(:has(.z-choices)) { grid-template-columns: minmax(7rem, 20%) minmax(0, 1fr) !important; }
-}
-@media (min-width: 1200px) {
-  html body .z-lvl-card.z-lvl-card section .z-set-list.z-set-list > .z-set-row:is(:has(textarea), :has(> .z-set-control > * + *), :not(:has(> .z-set-label))) { grid-column: 1 / -1 !important; grid-template-columns: minmax(7rem, 20%) minmax(0, 1fr) !important; }
-  html body .z-lvl-card.z-lvl-card section .z-set-list.z-set-list > .z-set-row:not(:has(> .z-set-label)) { grid-template-columns: minmax(0, 1fr) !important; }
-}
 html body .z-lvl-card section .z-set-list { margin-bottom: 0 !important; }
 html body .z-evhead-tabs > a:nth-of-type(3n+1) { --z-wc: var(--z-wb); }
 html body .z-evhead-tabs > a:nth-of-type(3n+2) { --z-wc: var(--z-wg); }
@@ -10022,3 +9999,20 @@ html body .btn-group.z-seg.z-seg > .btn:is(.active, [aria-pressed="true"]) { bac
 @media (max-width: 400px) { html body .z-camp.z-camp .z-camp-stats.z-camp-stats { gap: .4rem .5rem !important; } html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * { width: 1.3rem !important; height: 1.3rem !important; min-width: 1.3rem !important; } html body .z-camp.z-camp .z-camp-stats.z-camp-stats .z-camp-langs > * + * { margin-inline-start: -.45rem !important; } }
 html body .z-appr .z-appr-empty { min-height: 12rem; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; color: var(--zury-text-secondary, #6b7280); }
 html body .z-appr .z-appr-empty > .ti { font-size: 2.25rem; color: var(--z-wg); }
+html body .z-set-label.z-set-label.required { justify-content: flex-start !important; flex-wrap: wrap; align-items: baseline; column-gap: .25rem; }
+html body .z-set-label.z-set-label.required::after { content: "*"; order: 1; }
+html body .z-set-label.z-set-label.required > small { order: 2; flex-basis: 100%; }
+html body .z-camp.z-camp { container-type: inline-size; }
+@container (max-width: 380px) { html body .z-camp .z-camp-stats .z-camp-lbl { display: none !important; } html body .z-camp .z-camp-stats { flex-wrap: nowrap !important; } }
+:root { --z-radius: 6px; --z-radius-sm: 5px; }
+html body :is(.card, .page-body .card, .z-camp, .z-ks, .z-rv-tile, .z-hub-tile, .z-cmpx-tile, .z-report-tile, .z-pick-card, .z-wiki-card, .z-set-card, .z-review-side .card, .z-ed-tile) { border-radius: 6px !important; }
+html body .z-camp.z-camp:hover { background: color-mix(in srgb, var(--z-cb, var(--z-brand)) 6%, var(--zury-bg-surface, #fff)) !important; }
+html body .z-life-actions.z-life-actions { display: flex !important; flex-wrap: wrap; gap: .5rem; align-items: center; }
+html body .z-life-actions form { display: inline-flex; width: auto !important; }
+html body .z-life-actions.z-life-actions .btn { flex: none; width: auto !important; height: 2.25rem; padding: 0 .85rem; justify-content: center; gap: .4rem; border-radius: 6px; white-space: nowrap; }
+html body .z-life-actions .btn .z-lc-n { margin-inline-start: .1rem; }
+@media (max-width: 991.98px) {
+  html body .card.z-side-tabs .z-config-tabs .z-step-num { width: 1.4rem !important; height: 1.4rem !important; min-width: 1.4rem; border-radius: 5px !important; }
+  html body .card.z-side-tabs .z-config-tabs .z-step-num .ti { font-size: .85rem !important; }
+  html body .card.z-side-tabs .z-config-tabs .nav-link { padding: .3rem .7rem .3rem .3rem !important; gap: .4rem; font-size: .85rem; }
+}

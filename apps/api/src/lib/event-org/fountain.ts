@@ -220,7 +220,25 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
   const settings = await prisma.contestSettings.findUnique({ where: { contestId }, select: { wordCountMethod: true } });
   const byKey = new Map<string, Loose>(existing.map((s) => [s.pageKey, s]));
   const fidOf = (s: Loose): number => { try { return Number(JSON.parse(s.metadata || '{}').fountainId) || 0; } catch { return 0; } };
-  const byFid = new Map<number, Loose>(existing.filter((s) => fidOf(s)).map((s) => [fidOf(s), s]));
+  const live = new Map<number, number | undefined>(articles.filter((a) => Number(a.id)).map((a) => [Number(a.id), ids.get(a.name)]));
+  const drop = async (s: Loose, note: string) => {
+    await prisma.submission.update({ where: { id: s.id }, data: { status: 'withdrawn', history: { create: { actorId: null, action: 'merged', previousValue: s.status, newValue: 'withdrawn', note } } } });
+    s.status = 'withdrawn';
+  };
+  const groups = new Map<number, Loose[]>();
+  for (const s of existing) { const f = fidOf(s); if (f && s.status !== 'withdrawn') { if (!groups.has(f)) groups.set(f, []); groups.get(f)!.push(s); } }
+  for (const [f, list] of groups) {
+    if (list.length < 2) continue;
+    const page = live.get(f);
+    const keep = list.find((s) => page && s.pageKey === `${wiki}:${page}`) || [...list].sort((x, y) => x.id - y.id)[0];
+    for (const s of list) if (s !== keep) await drop(s, 'The same Fountain entry twice; one stays.');
+  }
+  const gone = [...groups.keys()].filter((f) => !live.has(f));
+  if (live.size && gone.length <= Math.max(5, Math.ceil(live.size * 0.02))) {
+    for (const f of gone) for (const s of groups.get(f)!) if (s.status !== 'withdrawn') await drop(s, 'No longer on Fountain.');
+  }
+  const byFid = new Map<number, Loose>(existing.filter((s) => fidOf(s) && s.status !== 'withdrawn').map((s) => [fidOf(s), s]));
+  const shelved = new Set(existing.filter((s) => fidOf(s) && s.status === 'withdrawn').map((s) => fidOf(s)));
   const finish = editathon.finish ? new Date(editathon.finish) : null;
   const ended = !!finish && Date.now() > finish.getTime();
   const isFinal = (s: Loose) => { try { return Boolean(JSON.parse(s.metadata || '{}').wordsAtFinish); } catch { return false; } };
@@ -243,6 +261,7 @@ async function syncOnce(eventWiki: Loose, actorId: number | null) {
     const onPage = pageid ? byKey.get(pageKey) : undefined;
     const have = (fid && byFid.get(fid)) || (onPage && (!fid || !fidOf(onPage) || fidOf(onPage) === fid) ? onPage : undefined);
     if (!pageid && !have) continue;
+    if (have ? have.status === 'withdrawn' : fid && shelved.has(fid)) continue;
     let { status, score } = decision(a, editathon.marks);
     const ownPage = !!have && !!pageid && have.pageKey === pageKey;
     const wordCount = ownPage && counts.has(idKey) ? counts.get(idKey)! : null;

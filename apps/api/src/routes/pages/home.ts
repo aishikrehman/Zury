@@ -28,11 +28,12 @@ export default async function homeRoutes(app: FastifyInstance) {
     const activeAll = [...active].sort((a, b) => groupKey(a).localeCompare(groupKey(b)) || a.title.localeCompare(b.title));
     const wikiLocal = await wikiLocalFor(code);
     const shown = activeAll.slice(0, 10);
-    const counts: Record<number, { e: number; a: number }> = {};
+    const counts: Record<number, { e: number; a: number; p: number }> = {};
     const ids = [...shown, ...recentDone].map((c: Loose) => c.id);
     if (ids.length) {
       const rows = await prisma.submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: ids }, status: { not: 'withdrawn' } }, _count: { _all: true } });
-      for (const r of rows) { const c = counts[r.contestId] || (counts[r.contestId] = { e: 0, a: 0 }); c.e += r._count._all; if (r.status === 'approved') c.a += r._count._all; }
+      for (const r of rows) { const c = counts[r.contestId] || (counts[r.contestId] = { e: 0, a: 0, p: 0 }); c.e += r._count._all; if (r.status === 'approved') c.a += r._count._all; }
+      for (const r of await prisma.submission.groupBy({ by: ['contestId', 'participantId'], where: { contestId: { in: ids }, status: { not: 'withdrawn' } } })) (counts[r.contestId] ||= { e: 0, a: 0, p: 0 }).p += 1;
     }
     return {
       activeTotal: activeAll.length,

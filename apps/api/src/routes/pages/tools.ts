@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { prisma } from '@zury/db';
 import { eventProject, CONTEST_TYPES, wikiLocalFor } from '../../eventLook';
 import { languageFor } from '../shell';
-import { listPublic, evSync, organizerNames, STATUS_GROUPS, GROUP_TITLES, SORTS, PROJECTS, type Filters } from '../../lib/tools/events';
+import { listPublic, PUBLIC_WHERE, evSync, organizerNames, STATUS_GROUPS, GROUP_TITLES, SORTS, PROJECTS, type Filters } from '../../lib/tools/events';
 import { HttpError } from '../../auth';
 import * as features from '../../features';
 
@@ -62,10 +62,23 @@ export default async function (app: FastifyInstance) {
       const p = Math.min(page, pages);
       result = { ...all, items: items.slice((p - 1) * per, p * per), page: p, perPage: per, pages, total: items.length };
     }
-    const entryCounts: Record<number, { entries: number; accepted: number }> = {};
+    const entryCounts: Record<number, { entries: number; accepted: number; people: number }> = {};
+    const edPeople: Record<number, number> = {};
     if (result.items.length) {
       const rows = await prisma.submission.groupBy({ by: ['contestId', 'status'], where: { contestId: { in: result.items.map((c: Loose) => c.id) }, status: { not: 'withdrawn' } }, _count: { _all: true } });
-      for (const r of rows) { const c = entryCounts[r.contestId] || (entryCounts[r.contestId] = { entries: 0, accepted: 0 }); c.entries += r._count._all; if (r.status === 'approved') c.accepted += r._count._all; }
+      for (const r of rows) { const c = entryCounts[r.contestId] || (entryCounts[r.contestId] = { entries: 0, accepted: 0, people: 0 }); c.entries += r._count._all; if (r.status === 'approved') c.accepted += r._count._all; }
+      const edOf = new Map<number, number>(result.items.filter((c: Loose) => c.editionId).map((c: Loose) => [c.id, c.editionId]));
+      const seen = new Map<number, Set<number>>();
+      for (const r of await prisma.submission.groupBy({ by: ['contestId', 'participantId'], where: { contestId: { in: result.items.map((c: Loose) => c.id) }, status: { not: 'withdrawn' } } })) {
+        (entryCounts[r.contestId] ||= { entries: 0, accepted: 0, people: 0 }).people += 1;
+        const e = edOf.get(r.contestId); if (e) { if (!seen.has(e)) seen.set(e, new Set()); seen.get(e)!.add(r.participantId); }
+      }
+      for (const [e, s] of seen) edPeople[e] = s.size;
+    }
+    const siblings: Record<number, { id: number; primaryWiki: string; path: string | null; title: string }[]> = {};
+    const edIds = filters.view === 'series' ? [...new Set(result.items.map((c: Loose) => c.editionId).filter(Boolean))] as number[] : [];
+    if (edIds.length) {
+      for (const s of await prisma.contest.findMany({ where: { ...PUBLIC_WHERE, editionId: { in: edIds } } as never, select: { id: true, primaryWiki: true, path: true, title: true, editionId: true } })) (siblings[s.editionId!] ||= []).push({ id: s.id, primaryWiki: s.primaryWiki, path: s.path, title: s.title });
     }
     const wikiLocal = await wikiLocalFor(languageFor(req));
     const wikiNames: Record<string, string> = {};
@@ -79,7 +92,7 @@ export default async function (app: FastifyInstance) {
     });
     return {
       heading: (group && GROUP_TITLES[group]) || 'All events',
-      filters, result, srcCounts, entryCounts, wikiNames,
+      filters, result, srcCounts, entryCounts, wikiNames, siblings, edPeople,
       groups: Object.keys(GROUP_TITLES),
       projects: Object.entries(PROJECTS).map(([key, p]) => [key, p.label]),
       types: Object.entries(CONTEST_TYPES),

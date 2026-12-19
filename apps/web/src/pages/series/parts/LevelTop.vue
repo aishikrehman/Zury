@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router';
 import { levelHere } from '@/lib/chatDock';
 import { t, tn, fd, digits, seriesTabs, editionTabs } from '../srcKit';
 import LevelHeader from './LevelHeader.vue';
+import LevelControls from './LevelControls.vue';
 
 const props = defineProps<{ v: any }>();
 const route = useRoute();
@@ -12,6 +13,7 @@ const isSeries = computed(() => props.v.kind === 'series');
 const sr = computed(() => (isSeries.value ? props.v.series : props.v.sr));
 const ed = computed(() => (isSeries.value ? null : props.v.edition));
 const base = computed(() => `/${sr.value.slug}${isSeries.value ? '' : `/${ed.value.slug}`}`);
+const apiBase = computed(() => `/series${base.value}`);
 const tabs = computed(() => (isSeries.value ? seriesTabs(sr.value.slug, !!props.v.canRun) : editionTabs(base.value, !!props.v.canRun)));
 const active = computed(() => {
   const last = route.path.replace(/\/+$/, '').split('/').pop() || '';
@@ -48,7 +50,7 @@ onBeforeUnmount(() => { levelHere.value = null; });
 
   <template #actions>
     <div v-if="v.canRun" class="dropdown"><button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus"></i><span class="z-evhead-lbl">{{ t('New') }}</span></button><div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" :href="`/series/${sr.slug}/new-edition`"><i class="ti ti-calendar-plus me-2"></i>{{ t('New edition') }}</a><a v-if="summary.length" class="dropdown-item" :href="`/series/${sr.slug}/new-edition?method=copy`"><i class="ti ti-copy me-2"></i>{{ t('Copy an earlier edition') }}</a><a class="dropdown-item" :href="`/create/event?series=${sr.slug}`"><i class="ti ti-file-plus me-2"></i>{{ t('New event') }}</a><button v-if="active === 'editions' && (v.directEvents || []).length" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-clone"><i class="ti ti-copy me-2"></i>{{ t('Clone an event') }}</button><button v-if="active === 'editions'" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#lvl-sources" aria-controls="lvl-sources"><i class="ti ti-refresh me-2"></i>{{ t('Sync and tracking') }}</button></div></div>
-    <RouterLink v-if="v.canRun" class="btn z-evhead-manage" :to="`${base}/settings`" :title="t('Manage')"><i class="ti ti-adjustments"></i><span class="z-evhead-lbl">{{ t('Manage') }}</span></RouterLink>
+    <button v-if="v.canRun" class="btn z-evhead-manage" type="button" :title="t('Manage')" :aria-label="t('Manage')" data-bs-toggle="modal" data-bs-target="#level-controls"><i class="ti ti-adjustments"></i><span class="z-evhead-lbl">{{ t('Manage') }}</span></button>
   </template>
 </LevelHeader>
 <LevelHeader v-else kind="edition" :share-path="base" :mark="digits(ed.identifier || ed.slug)" :crumbs="[[t('Events'), '/events'], [sr.title, `/${sr.slug}`]]" :heading="ed.title" :logo="ed.logoUrl || sr.logoUrl || ''" logo-icon="stack-2" :banner="ed.bannerUrl || sr.bannerUrl || ''" :progress="progress" :dots="nEvents" :span="span" :marks="marks" :status="ed.status" :tab="active" :tabs="tabs">
@@ -56,7 +58,8 @@ onBeforeUnmount(() => { levelHere.value = null; });
 
   <template #actions>
     <div v-if="v.canRun" class="dropdown"><button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus"></i><span class="z-evhead-lbl">{{ t('New event') }}</span></button><div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" :href="`/create/event?series=${sr.slug}&edition=${ed.slug}`"><i class="ti ti-file-plus me-2"></i>{{ t('New event') }}</a><button v-if="active === 'events' && (v.events || []).length" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#add-clone"><i class="ti ti-copy me-2"></i>{{ t('Clone an event') }}</button><button v-if="active === 'events'" class="dropdown-item" type="button" data-bs-toggle="collapse" data-bs-target="#lvl-sources" aria-controls="lvl-sources"><i class="ti ti-refresh me-2"></i>{{ t('Sync and tracking') }}</button></div></div>
-    <RouterLink v-if="v.canRun" class="btn z-evhead-manage" :to="`${base}/settings`" :title="t('Manage')"><i class="ti ti-adjustments"></i><span class="z-evhead-lbl">{{ t('Manage') }}</span></RouterLink>
+    <button v-if="v.canRun" class="btn z-evhead-manage" type="button" :title="t('Manage')" :aria-label="t('Manage')" data-bs-toggle="modal" data-bs-target="#level-controls"><i class="ti ti-adjustments"></i><span class="z-evhead-lbl">{{ t('Manage') }}</span></button>
   </template>
 </LevelHeader>
+<LevelControls v-if="v.canRun" :kind="isSeries ? 'series' : 'edition'" :api-base="apiBase" :page-base="base" />
 </template>

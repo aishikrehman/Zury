@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { sized } from '@/lib/thumb';
-import { stRing } from '@/lib/stRing';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue';
 import { text, zone } from '@/lib/shell';
@@ -8,8 +7,8 @@ import { EVENT_ROLE_LABELS } from '@/lib/entries';
 import EvSrcBadge from './EvSrcBadge.vue';
 
 const props = defineProps<{
-  c: Record<string, any>; roles?: string[]; sub?: string; stats?: { e: number; a: number } | null; communityCount?: number;
-  langs?: string[]; localLink?: { href: string; name: string } | null; entryCounts?: Record<string, { entries: number; accepted: number }>;
+  c: Record<string, any>; roles?: string[]; sub?: string; stats?: { e: number; a: number; p?: number } | null; communityCount?: number;
+  langs?: string[]; localLink?: { href: string; name: string } | null; entryCounts?: Record<string, { entries: number; accepted: number; people?: number }>;
   wikiName: (db: string) => string;
 }>();
 
@@ -37,10 +36,10 @@ const D = computed(() => {
   const nWikis = c.wikis && c.wikis.length ? c.wikis.length : 1;
   const kind = props.sub ? props.sub : (nWikis > 1 ? t('Multi-wiki event') : props.wikiName(c.primaryWiki));
   const ec = props.entryCounts && props.entryCounts[c.id];
-  const n = props.stats ? props.stats : (ec ? { e: ec.entries, a: ec.accepted } : null);
+  const n = props.stats ? props.stats : (ec ? { e: ec.entries, a: ec.accepted, p: ec.people || 0 } : null);
   const communities = props.communityCount ? props.communityCount : nWikis;
   const single = !props.communityCount && nWikis === 1;
-  const wikiList: string[] = !single ? [...new Set((props.langs ? props.langs : (c.wikis || []).map((w: any) => (w && w.wiki) || w)).filter(Boolean))] as string[] : [];
+  const wikiList: string[] = !single ? [...new Set((props.langs ? props.langs : (c.wikis || []).map((w: any) => (w && w.wiki) || w)).filter(Boolean))] as string[] : [c.primaryWiki].filter(Boolean);
   const now = Date.now();
   const toStart = c.startDate ? Math.ceil((new Date(c.startDate).getTime() - now) / DAY) : null;
   const toEnd = c.endDate ? Math.ceil((new Date(c.endDate).getTime() - now) / DAY) : null;
@@ -69,12 +68,11 @@ const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiqu
   <div class="card-body">
     <div class="z-camp-top">
       
-      <span v-if="D.communities <= 1" class="z-camp-chip" :title="TYPES[c.type] ? t(TYPES[c.type]) : c.type"><span class="text-truncate">{{ D.kind }}</span></span>
       <EvSrcBadge :c="c" />
       <span v-if="c.visibility === 'private'" class="badge bg-yellow-lt">{{ t('Private') }}</span>
     </div>
     <div class="z-camp-head">
-      <span :class="['z-camp-logo', stRing(c.status)]" :title="t(D.st.label)" role="img" :aria-label="t(D.st.label)"><i class="z-st-dot"></i><img v-if="D.logo" :src="sized(D.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="D.proj.logo" alt="" loading="lazy"></span>
+      <span class="z-camp-logo" :title="t(D.st.label)" role="img" :aria-label="t(D.st.label)"><img v-if="D.logo" :src="sized(D.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="D.proj.logo" alt="" loading="lazy"></span>
       <div class="z-camp-tt"><h3 class="z-camp-title"><a :href="D.href" class="text-reset">{{ c.title }}</a></h3><nav v-if="D.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in D.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav></div>
     </div>
     <div v-if="D.range" class="z-camp-when">
@@ -85,10 +83,11 @@ const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiqu
       <span v-else-if="D.ended" class="is-done">{{ t('Ended') }}</span>
     </div>
     <div v-if="D.range" :class="['z-camp-bar', { 'is-done': D.over }]"><i :style="`width: ${D.pct}%`"></i><b v-if="!D.over && D.pct > 0 && D.pct < 100" class="z-camp-dot" :style="`inset-inline-start: ${D.pct}%`"></b></div>
-    <div v-if="!D.notYet || !D.single" class="z-camp-stats">
+    <div v-if="!D.notYet || (D.communities <= 1 && D.wikiList.length)" class="z-camp-stats">
       <span v-if="!D.notYet" :title="t('Entries')"><i class="ti ti-file-text"></i><b>{{ D.n ? fmt(D.n.e) : '–' }}</b> <span class="z-camp-lbl">{{ t('Submitted') }}</span></span>
       <span v-if="!D.notYet" :title="t('Accepted')"><i class="ti ti-circle-check"></i><b>{{ D.n ? fmt(D.n.a) : '–' }}</b> <span class="z-camp-lbl">{{ t('Accepted') }}</span></span>
-      <span v-if="!D.single" class="ms-auto z-camp-comm" :title="tn('{n} community', '{n} communities', D.communities)"><span v-if="D.wikiList.length" class="z-camp-langs"><i v-for="w in D.wikiList.slice(0, 4)" :key="w" :title="wikiName(w)">{{ code(w) }}</i><i v-if="D.communities > 4" class="is-more">+{{ fmt(D.communities - 4) }}</i></span><template v-else><i class="ti ti-world"></i><b>{{ fmt(D.communities) }}</b> {{ t('communities') }}</template></span>
+      <span v-if="!D.notYet && D.n && D.n.p != null" :title="t('Participants')"><i class="ti ti-users"></i><b>{{ fmt(D.n.p) }}</b> <span class="z-camp-lbl">{{ t('Participants') }}</span></span>
+      <span v-if="D.notYet && D.communities <= 1 && D.wikiList.length" class="ms-auto z-camp-comm"><span class="z-camp-langs"><i v-for="w in D.wikiList" :key="w" :title="wikiName(w)">{{ code(w) }}</i></span></span>
     </div>
     <div class="z-camp-cuts"><span class="z-camp-grp"><a v-if="D.communities > 1" class="z-camp-go is-multi" :href="D.href" :title="t('Many communities, one campaign')"><i class="ti ti-world"></i>{{ tn('{n} community', '{n} communities', D.communities) }}</a><a v-else class="z-camp-go" :href="D.href"><i class="ti ti-calendar-event"></i>{{ t('View event') }}</a><span v-if="!D.notYet" class="z-camp-icons"><a v-for="[u, ic, lb] in D.cuts" :key="u" class="z-camp-ico" :href="u" :title="lb" :aria-label="lb"><i :class="`ti ti-${ic}`"></i></a></span></span><a v-if="localLink" class="z-camp-local" :href="localLink.href" :title="localLink.name"><i class="ti ti-language"></i><span class="z-camp-local-t">{{ localLink.name }}</span></a></div>
     <div v-if="roles && roles.length" class="mt-2"><span v-for="r in roles" :key="r" class="badge bg-blue-lt me-1">{{ EVENT_ROLE_LABELS[r] ? t(EVENT_ROLE_LABELS[r]) : r }}</span></div>
