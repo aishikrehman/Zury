@@ -15,7 +15,7 @@ const ROLE_LABELS: Record<string, string> = { organizer: 'Organizer', jury: 'Jur
 <div :class="`card h-100 z-ev2 z-camp${c.communities > 1 ? ' is-multi' : ''} is-${c.stColor} st-${c.status}`" :style="`--z-proj-c: ${c.projColor}`">
   <div class="card-body">
     <div class="z-camp-top">
-      <nav v-if="c.crumbs && c.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in c.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav>
+      
       <span v-if="c.communities <= 1" class="z-camp-chip" :title="c.typeLabel"><span class="text-truncate">{{ c.multiKind ? t('Multi-wiki event') : c.kind }}</span></span>
       <span v-if="c.srcBadge" style="display: contents" v-html="c.srcBadge"></span>
       <span v-if="c.private" class="badge bg-yellow-lt">{{ t('Private') }}</span>
@@ -23,7 +23,7 @@ const ROLE_LABELS: Record<string, string> = { organizer: 'Organizer', jury: 'Jur
     </div>
     <div class="z-camp-head">
       <span :class="['z-camp-logo', stRing(c.status)]" :title="t(c.stLabel)" role="img" :aria-label="t(c.stLabel)"><i class="z-st-dot"></i><img v-if="c.logo" :src="sized(c.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="c.projLogo" alt="" loading="lazy"></span>
-      <h3 class="z-camp-title"><a :href="c.href" class="text-reset">{{ c.title }}</a></h3>
+      <div class="z-camp-tt"><h3 class="z-camp-title"><a :href="c.href" class="text-reset">{{ c.title }}</a></h3><nav v-if="c.crumbs && c.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in c.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav></div>
     </div>
     <template v-if="!c.over">
     <p v-if="c.desc" class="z-camp-desc" :title="c.desc">{{ c.desc }}</p>

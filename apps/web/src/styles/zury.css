@@ -9700,3 +9700,6 @@ html body .z-camp-logo.z-st img { max-width: 66%; max-height: 66%; }
 .z-st.is-hollow > .z-st-dot { background: var(--zury-bg-surface, #fff); box-shadow: inset 0 0 0 2px var(--z-st), 0 0 0 2px var(--zury-bg-surface, #fff); }
 html.z-dark .z-st-black, [data-bs-theme="dark"] .z-st-black { --z-st: #e5e7eb; }
 html body .z-camp .z-camp-logo.z-st { width: 2.9rem; min-width: 2.9rem; height: 2.9rem; aspect-ratio: 1; }
+.z-camp-tt { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: .15rem; }
+.z-camp-tt > .z-camp-crumbs { margin: 0; }
+.z-camp-top:not(:has(> *)) { display: none; }

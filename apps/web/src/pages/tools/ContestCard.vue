@@ -67,7 +67,7 @@ const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiqu
 <div :class="['card h-100 z-ev2 z-camp', D.communities > 1 && 'is-multi', `is-${D.stColor}`, `st-${c.status}`]" :style="`--z-proj-c: ${D.proj.color}`">
   <div class="card-body">
     <div class="z-camp-top">
-      <nav v-if="D.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in D.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav>
+      
       <span v-if="D.communities <= 1" class="z-camp-chip" :title="TYPES[c.type] ? t(TYPES[c.type]) : c.type"><span class="text-truncate">{{ D.kind }}</span></span>
       <EvSrcBadge :c="c" />
       <span v-if="c.visibility === 'private'" class="badge bg-yellow-lt">{{ t('Private') }}</span>
@@ -75,7 +75,7 @@ const code = (w: string) => String(w).replace(/(wiki|wiktionary|wikibooks|wikiqu
     </div>
     <div class="z-camp-head">
       <span :class="['z-camp-logo', stRing(c.status)]" :title="t(D.st.label)" role="img" :aria-label="t(D.st.label)"><i class="z-st-dot"></i><img v-if="D.logo" :src="sized(D.logo, 96)" alt="" loading="lazy"><img v-else class="is-proj" :src="D.proj.logo" alt="" loading="lazy"></span>
-      <h3 class="z-camp-title"><a :href="D.href" class="text-reset">{{ c.title }}</a></h3>
+      <div class="z-camp-tt"><h3 class="z-camp-title"><a :href="D.href" class="text-reset">{{ c.title }}</a></h3><nav v-if="D.crumbs.length" class="z-camp-crumbs" :aria-label="t('Series')"><template v-for="(b, i) in D.crumbs" :key="b.href"><i v-if="i" class="ti ti-chevron-right z-camp-sep" aria-hidden="true"></i><a :href="b.href" :title="b.label">{{ b.label }}</a></template></nav></div>
     </div>
     <template v-if="!D.over">
     <p v-if="D.desc" class="z-camp-desc" :title="D.desc">{{ D.desc }}</p>
